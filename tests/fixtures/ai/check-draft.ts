@@ -20,6 +20,7 @@ function markdownShape(markdown: string) {
   let balanced = true;
   let fencedBlocks = 0;
   let bulletItems = 0;
+  let pendingBulletDepth = 0;
   for (const raw of markdown.split(/\r\n?|\n/)) {
     let extra = 0;
     let line = raw.replace(/\t/g, (_, offset: number) => {
@@ -35,6 +36,8 @@ function markdownShape(markdown: string) {
       line = line.slice(prefix.length);
       depth++;
     }
+    if (pendingBulletDepth && depth >= pendingBulletDepth && line.trim()) bulletItems++;
+    pendingBulletDepth = 0;
     if (depth < containers.length) {
       if (fence) balanced = false;
       fence = undefined;
@@ -47,6 +50,13 @@ function markdownShape(markdown: string) {
     }
     // A thematic break takes precedence over a bullet marker (even with spaces between marks).
     if (/^ {0,3}(?:(?:\* *){3,}|(?:- *){3,}|(?:_ *){3,})$/.test(line)) continue;
+    const markerOnly = /^( {0,3}[-+*]) *$/.exec(line);
+    if (markerOnly) {
+      // Content on the next line belongs to this item only if it stays indented under the marker.
+      containers.push(" ".repeat(markerOnly[1]!.length + 1));
+      pendingBulletDepth = containers.length;
+      continue;
+    }
     if (/^ {0,3}[-+*][ \t]+\S/.test(raw)) bulletItems++;
     for (;;) {
       const prefix = /^ {0,3}(?:> ?|(?:[-+*]|\d{1,9}[.)])(?: {1,4}(?! )| ))/.exec(line)?.[0];

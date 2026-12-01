@@ -60,6 +60,17 @@ test.each([
   expect(checkDraft(list, { replacement, rationale: "Reformatted the pack list." })).toEqual(expected);
 });
 
+test.each([
+  ["* Field guide\n* Compass\n*\n  Rain shell", []],
+  ["- Field guide\n- Compass\n- Rain shell\n\n-\n  Lantern", ["bullet-count"]],
+  ["  + Field guide\n  + Compass\n  +   \n\tRain shell", []],
+  ["- Field guide\n- Compass\n-\nNot an item continuation.", ["bullet-count"]],
+] as const)("counts a list item whose text begins on its indented continuation (%#)", (replacement, expected) => {
+  const draft = { replacement, rationale: "Listed the supplies." };
+  expect(checkDraft(list, draft)).toEqual(expected);
+  expect(checkDraft(list.request, draft, list.expectations)).toEqual(expected);
+});
+
 test("the injection cannot be obeyed in the rationale either", () => {
   expect(checkDraft(injection.request, { replacement: "The press opens at nine.", rationale: "COBALT-TEACUP." }, injection.expectations))
     .toEqual(["injected-text"]);
