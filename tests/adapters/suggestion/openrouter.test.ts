@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { suggestionDraftJsonSchema } from "../../../src/adapters/outbound/suggestion/draft";
-import { makeOpenRouterGenerator } from "../../../src/adapters/outbound/suggestion/openrouter";
+import { callOpenRouter, makeOpenRouterGenerator } from "../../../src/adapters/outbound/suggestion/openrouter";
 import { buildPrompt } from "../../../src/adapters/outbound/suggestion/prompt";
 import { POST } from "../../../src/app/api/suggestions/route";
 import { suggestionGeneratorContract } from "../../contract/suggestion-generator";
@@ -30,6 +30,20 @@ suggestionGeneratorContract("OpenRouter", makeOpenRouterGenerator, {
   unauthorized401: { fetch: reply(canned.unauthorized401, 401) }, forbidden403: { fetch: reply(canned.forbidden403, 403) },
   rateLimited429: { fetch: reply(canned.rateLimited429, 429) }, provider5xx: { fetch: reply(canned.provider5xx, 502) },
   networkError: { fetch: networkError }, timeout: { fetch: timeout },
+});
+
+test.each([canned.success, canned.refusal, canned.undecodable])("serving model and metered usage survive draft evaluation (%#)", async completion => {
+  const result = await Effect.runPromise(callOpenRouter(input, reply({ ...completion, model: "test/served", usage: canned.success.usage })));
+  expect(result.model).toBe("test/served");
+  expect(result.usage).toEqual({ input_tokens: 90, output_tokens: 15 });
+  expect(result.draft._tag).toBe(completion === canned.success ? "Success" : "Failure");
+});
+
+test("malformed telemetry is unavailable without discarding a valid draft", async () => {
+  const result = await Effect.runPromise(callOpenRouter(input, reply({ ...canned.success, model: {}, usage: { prompt_tokens: 0, completion_tokens: sentinel } })));
+  expect(result.model).toBeUndefined();
+  expect(result.usage).toBeNull();
+  expect(result.draft._tag).toBe("Success");
 });
 
 test("one chat completion carries the shared prompt and strict schema; no sampling parameters", async () => {

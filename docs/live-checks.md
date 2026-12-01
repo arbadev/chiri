@@ -1,0 +1,40 @@
+# Live provider checks
+
+Run these by hand from the project root **where the owner keeps `.env.local`**. No server is needed. The live commands send one paid request per fixture; check the provider budget before running or retrying. They are not part of `npm run gate`.
+
+1. **Check key presence without making a request:**
+
+   ```sh
+   npm run ai:check -- --status
+   ```
+
+   Look for `ANTHROPIC_API_KEY: set` before the Claude run or `OPENROUTER_API_KEY: set` before the OpenRouter run. `missing` for the other provider is fine. If the chosen key is missing, stop: the owner sets it privately in `.env.local`, never in a command, chat, or tracked file. `set` confirms presence, not validity.
+
+2. **Run the chosen provider** (POSIX shell). For OpenRouter, also set `OPENROUTER_MODEL` in `.env.local` to a model slug supporting strict JSON-schema output; `.env.example` gives an example. Claude uses `CLAUDE_MODEL` if set, otherwise its configured default. These overrides select a provider for one command without changing source or the running app:
+
+   ```sh
+   SUGGESTION_PROVIDER=claude npm run ai:check
+   ```
+
+   ```sh
+   SUGGESTION_PROVIDER=openrouter npm run ai:check
+   ```
+
+3. **Record the result.** Every fixture must say `PASS`, and the command must exit 0. Keep the fixture lines: they show the provider, model and actual input/output token counts. Example format (illustrative numbers, not a live result):
+
+   ```text
+   shorten PASS provider=openrouter model=anthropic/claude-sonnet-5.5 input_tokens=210 output_tokens=32
+   ```
+
+   `model=unavailable` or `tokens=n/a` means metadata was missing or not safe to print. A structural `PASS` alone is not evidence of the serving model or usage. The check's output is safe to paste: it does not include keys, headers, document text, or raw provider diagnostics. Do not attach `.env.local`, environment dumps or HTTP traces.
+
+| Failure on a fixture line | What to do |
+|---|---|
+| `GeneratorMisconfigured` | Check `--status`, provider and model spelling, model access, key permissions and account credit. For a Claude account that rejects the refusal fallback, try `CLAUDE_REFUSAL_FALLBACK=off` in `.env.local` and record the setting. |
+| `GeneratorRateLimited` | Wait for the provider's rate limit to reset before another run. |
+| `GeneratorUnavailable` | Check connectivity and provider status. Retry after the outage or timeout clears. |
+| `GeneratorRefused` | The model declined the fixture. Record its name and model; review the instruction before retrying. |
+| `InvalidGeneratorOutput` | The reply was truncated, unreadable or did not match the draft schema. Confirm structured-output support and report the fixture if it repeats. |
+| Structural codes such as `not-shorter`, `expected-change` or `bullet-count` | A draft arrived but did not satisfy that fixture. Record the fixture and codes; do not count the run as a pass. |
+
+**Back to demo:** unset `SUGGESTION_PROVIDER` or set it to `fake` in the app's configuration, then restart the app. `npm run e2e` starts the app on the fake. To preview the fixture report without sending any requests, run `SUGGESTION_PROVIDER=fake npm run ai:check -- --allow-fake`. The fake reports zero tokens and can legitimately fail structural fixtures it does not implement; this preview is not a live check.

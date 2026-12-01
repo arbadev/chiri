@@ -42,6 +42,25 @@ test("fake is opt-in and reports every fixture with zero token usage", () => {
   expect(fake.stdout).toMatch(/^no-change PASS /m);
 });
 
+test("mocked OpenRouter reports the serving model, counts and fixture result without provider diagnostics", () => {
+  const env = { OPENROUTER_API_KEY: sentinel, OPENROUTER_MODEL: "test/requested", SUGGESTION_PROVIDER: "openrouter" };
+  const success = run([], env, `globalThis.fetch = async (_, init) => {
+    const { document } = JSON.parse(JSON.parse(init.body).messages[1].content);
+    const replacement = document.target === ${JSON.stringify(unchanged.request.original)} ? document.target : ${JSON.stringify("- A\n- B\n- C\n\n```sh\nx\n```")};
+    return Response.json({ model: "test/served-1.0", usage: { prompt_tokens: 24, completion_tokens: 8 },
+      choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ replacement, rationale: "Mocked." }) } }] });
+  };`);
+  expect(success.status).toBe(0);
+  expect(success.stdout.trimEnd().split("\n")).toEqual(fixtures.map(name =>
+    `${name} PASS provider=openrouter model=test/served-1.0 input_tokens=24 output_tokens=8`));
+  const denied = run([], env, `globalThis.fetch = async () => Response.json({ model: "test/${sentinel}",
+    usage: { prompt_tokens: "${sentinel}", completion_tokens: 8 }, error: { code: 401, message: "Authorization: Bearer ${sentinel}" } });`);
+  expect(denied.status).toBe(1);
+  expect(denied.stdout.trimEnd().split("\n")).toEqual(fixtures.map(name =>
+    `${name} FAIL provider=openrouter model=unavailable input_tokens=n/a output_tokens=n/a (GeneratorMisconfigured)`));
+  expect(success.stderr + denied.stderr).toBe("");
+});
+
 test("mocked Messages runs every fixture, reports actual model and usage and exits zero only on success", () => {
   const env = { ANTHROPIC_API_KEY: sentinel, SUGGESTION_PROVIDER: "claude" };
   const success = run([], env, `globalThis.fetch = async (_, init) => {

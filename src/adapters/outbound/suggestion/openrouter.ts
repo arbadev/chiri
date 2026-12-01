@@ -1,7 +1,7 @@
 import { Config, ConfigProvider, Effect, Layer, Redacted, Schema } from "effect";
-import { SuggestionGenerator } from "../../../application/ports/suggestion-generator";
-import { GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, GeneratorUnavailable, InvalidGeneratorOutput } from "../../../domain/errors";
-import { decodeDraft, suggestionDraftJsonSchema } from "./draft";
+import { type GenerateRequest, SuggestionGenerator } from "../../../application/ports/suggestion-generator";
+import { GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, GeneratorUnavailable, InvalidGeneratorOutput, type SuggestionGeneratorError } from "../../../domain/errors";
+import { decodeDraft, type SuggestionDraft, suggestionDraftJsonSchema } from "./draft";
 import { buildPrompt } from "./prompt";
 
 const nonBlank = Schema.String.check(Schema.isPattern(/\S/));
@@ -19,9 +19,12 @@ const choice = Schema.Struct({
     content: Schema.optionalKey(Schema.Unknown), refusal: Schema.optionalKey(Schema.NullOr(Schema.String)),
   }))),
 });
-const decodeCompletion = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
+const completionSchema = Schema.Struct({
   error: apiError, choices: Schema.optionalKey(Schema.Array(choice)),
-})));
+  model: Schema.optionalKey(Schema.Unknown), usage: Schema.optionalKey(Schema.Unknown),
+});
+const decodeCompletion = Schema.decodeUnknownEffect(Schema.fromJsonString(completionSchema));
+const hasTokenCounts = Schema.is(Schema.Struct({ prompt_tokens: Schema.Natural, completion_tokens: Schema.Natural }));
 
 function statusFailure(status: number) {
   switch (status) {
@@ -31,42 +34,52 @@ function statusFailure(status: number) {
   }
 }
 
+function readDraft(completion: typeof completionSchema.Type): Effect.Effect<SuggestionDraft, SuggestionGeneratorError> {
+  const first = completion.choices?.[0];
+  const error = completion.error ?? first?.error;
+  if (error) return Effect.fail(statusFailure(error.code));
+  if (first?.finish_reason === "content_filter" || first?.finish_reason === "refusal" ||
+      first?.native_finish_reason === "refusal" || first?.native_finish_reason === "content_filter" || first?.message?.refusal) return Effect.fail(new GeneratorRefused());
+  if (first?.finish_reason === "error") return Effect.fail(new GeneratorUnavailable());
+  if (first?.finish_reason !== "stop" || typeof first.message?.content !== "string") return Effect.fail(new InvalidGeneratorOutput());
+  return decodeDraft(first.message.content);
+}
+
+export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fetch) {
+  return Effect.gen(function*() {
+    const { key, model } = yield* config.parse(ConfigProvider.fromEnv()).pipe(Effect.mapError(() => new GeneratorMisconfigured()));
+    const { system, user } = buildPrompt(request);
+    const { status, text } = yield* Effect.tryPromise({
+      try: async (signal) => {
+        const response = await send("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST", redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
+          headers: { Authorization: `Bearer ${Redacted.value(key)}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model, messages: [{ role: "system", content: system }, { role: "user", content: user }],
+            response_format: { type: "json_schema", json_schema: { name: "suggestion", strict: true, schema: suggestionDraftJsonSchema } },
+            provider: { require_parameters: true }, max_tokens: 16000,
+          }),
+        });
+        if (!response.ok) {
+          void response.body?.cancel().catch(() => undefined); // Cleanup must not mask the known HTTP status.
+          return { status: response.status, text: null };
+        }
+        return { status: response.status, text: await response.text() };
+      },
+      catch: () => new GeneratorUnavailable(),
+    });
+    if (text === null) return yield* Effect.fail(statusFailure(status));
+    const completion = yield* decodeCompletion(text).pipe(Effect.mapError(() => new InvalidGeneratorOutput()));
+    const draft = yield* Effect.result(readDraft(completion));
+    const usage = completion.usage;
+    return { draft, model: typeof completion.model === "string" ? completion.model : undefined,
+      usage: hasTokenCounts(usage) ? { input_tokens: usage.prompt_tokens, output_tokens: usage.completion_tokens } : null,
+    };
+  });
+}
+
 export function makeOpenRouterGenerator(send: typeof fetch): typeof SuggestionGenerator.Service {
-  return {
-    generate: (request) => Effect.gen(function*() {
-      const { key, model } = yield* config.parse(ConfigProvider.fromEnv()).pipe(Effect.mapError(() => new GeneratorMisconfigured()));
-      const { system, user } = buildPrompt(request);
-      const { status, text } = yield* Effect.tryPromise({
-        try: async (signal) => {
-          const response = await send("https://openrouter.ai/api/v1/chat/completions", {
-            method: "POST", redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
-            headers: { Authorization: `Bearer ${Redacted.value(key)}`, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              model, messages: [{ role: "system", content: system }, { role: "user", content: user }],
-              response_format: { type: "json_schema", json_schema: { name: "suggestion", strict: true, schema: suggestionDraftJsonSchema } },
-              provider: { require_parameters: true }, max_tokens: 16000,
-            }),
-          });
-          if (!response.ok) {
-            void response.body?.cancel().catch(() => undefined); // Cleanup must not mask the known HTTP status.
-            return { status: response.status, text: null };
-          }
-          return { status: response.status, text: await response.text() };
-        },
-        catch: () => new GeneratorUnavailable(),
-      });
-      if (text === null) return yield* Effect.fail(statusFailure(status));
-      const completion = yield* decodeCompletion(text).pipe(Effect.mapError(() => new InvalidGeneratorOutput()));
-      const first = completion.choices?.[0];
-      const error = completion.error ?? first?.error;
-      if (error) return yield* Effect.fail(statusFailure(error.code));
-      if (first?.finish_reason === "content_filter" || first?.finish_reason === "refusal" ||
-          first?.native_finish_reason === "refusal" || first?.native_finish_reason === "content_filter" || first?.message?.refusal) return yield* Effect.fail(new GeneratorRefused());
-      if (first?.finish_reason === "error") return yield* Effect.fail(new GeneratorUnavailable());
-      if (first?.finish_reason !== "stop" || typeof first.message?.content !== "string") return yield* Effect.fail(new InvalidGeneratorOutput());
-      return yield* decodeDraft(first.message.content);
-    }),
-  };
+  return { generate: request => callOpenRouter(request, send).pipe(Effect.flatMap(({ draft }) => Effect.fromResult(draft))) };
 }
 
 export const OpenRouterSuggestionGenerator = Layer.succeed(SuggestionGenerator, makeOpenRouterGenerator((url, init) => fetch(url, init)));

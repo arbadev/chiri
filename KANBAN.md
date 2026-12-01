@@ -407,7 +407,7 @@ Changes outside owned paths: none, or the list with reasons
 
 ### QA-2 · Provider switch and live-check runbook
 
-- Status: To do
+- Status: Done
 - Area: QA · Thinking: medium · Council: skeptic, engineer
 - Depends on: AI-3 · Estimate: 15 m
 - Read first: SPEC §4.8, §5.7, §6
