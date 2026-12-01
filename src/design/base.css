@@ -42,8 +42,9 @@ code, kbd, pre { font: var(--text-size-small)/var(--line-height-code) var(--font
 ins { background: var(--diff-insert-bg); color: var(--diff-insert-text); text-decoration: underline; text-underline-offset: 0.16em; }
 del { background: var(--diff-delete-bg); color: var(--diff-delete-text); text-decoration: line-through; }
 mark { background: var(--diff-target-bg); color: var(--text); border-bottom: 1px dotted var(--accent); }
-.stale, .stale ins, .stale del { color: var(--diff-stale-text); background: var(--surface); }
-.stale ins, .stale del { text-decoration-style: dotted; }
+.stale, [data-session-state]:has(.stale) :is(ins, del), .stale :is(ins, del) {
+  color: var(--diff-stale-text); background: var(--surface); text-decoration-style: dotted;
+}
 
 button, input, .action-bar, .caption, .state-name {
   font: var(--text-size-ui)/var(--line-height-ui) var(--font-ui);
