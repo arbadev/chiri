@@ -98,6 +98,18 @@ test("a quote marker inside a list fence belongs to the code, not its container"
   expect(draft(code + "\nWe utilize maps.").replacement).toBe(code + "\nWe use maps.");
 });
 
+test("preserves a blockquote fence inside a list and resumes after its closer", () => {
+  const code = "- > ~~~js\n  > utilize();\n  > ~~~\n";
+  expect(draft(code + "We utilize maps.").replacement).toBe(code + "We use maps.");
+});
+
+test("shortening cannot delete half an inline code span at the selection boundary", () => {
+  const markdown = "We utilize maps. Drop `utilize maps` now.";
+  const to = markdown.indexOf(" maps`");
+  const { replacement } = Effect.runSync(fakeSuggestionGenerator.generate({ markdown, target: { from: 0, to }, original: markdown.slice(0, to), history: [], instruction: "shorter" }));
+  expect(replacement + markdown.slice(to)).toBe("We use maps. Drop `utilize maps` now.");
+});
+
 test.each(["***", "_ _ _", "- - -"])("shortens the paragraphs on both sides of a thematic break: %s", (divider) => {
   expect(draft(`One. More.\n${divider}\nTwo. More.`, "shorter").replacement).toBe(`One.\n${divider}\nTwo.`);
 });

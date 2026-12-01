@@ -18,6 +18,33 @@ const keepCase = (before: string, after: string) => /^[A-Z]/.test(before) ? afte
 const inlineMarkup = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\\[^\r\n]|(?<=\])\((?:\\.|[^()\\\r\n]|\([^()\r\n]*\))*\)|<[^>\r\n]+>|https?:\/\/[^\s<>]+/g;
 const noSuggestion = "Demo mode has no suggestion for this text; an API key enables real suggestions.";
 
+// Remember the container order: a quote inside a list is not a list inside a quote.
+function openingFence(body: string, quoteDepth: number, listIndent: number) {
+  if (!body.includes("```") && !body.includes("~~~")) return;
+  const containers = Array<string>(quoteDepth).fill(">");
+  if (listIndent) containers.push(" ".repeat(listIndent));
+  for (;;) {
+    const prefix = /^ {0,3}(?:>[ \t]?|(?:[-+*]|\d{1,9}[.)])[ \t]+)/.exec(body)?.[0];
+    if (!prefix) break;
+    containers.push(prefix.includes(">") ? ">" : " ".repeat(prefix.length));
+    body = body.slice(prefix.length);
+  }
+  const mark = /^ {0,3}(`{3,}|~{3,})/.exec(body)?.[1];
+  if (mark) return { mark, containers };
+}
+
+function fenceContent(line: string, containers: readonly string[]) {
+  for (const container of containers) {
+    if (container === ">") {
+      const quote = /^ {0,3}>[ \t]?/.exec(line)?.[0];
+      if (!quote) return;
+      line = line.slice(quote.length);
+    } else if (line.startsWith(container) || !line.trim()) line = line.slice(container.length);
+    else return;
+  }
+  return line;
+}
+
 function draft({ original, instruction, history, markdown, target }: GenerateRequest) {
   const source = history.at(-1)?.replacement ?? original;
   // Parse the surrounding Markdown too: a selection can start in the middle of a code span or fence.
@@ -54,6 +81,8 @@ function draft({ original, instruction, history, markdown, target }: GenerateReq
       const cut = end.index + 1;
       const first = edited.slice(0, cut);
       const rest = edited.slice(cut);
+      // Never truncate protected markup: its closing delimiter can be outside the selection.
+      if (rest.includes("\0")) return restore(edited);
       const open: string[] = [];
       for (const mark of first.match(/\*+|_+|~~/g) ?? []) {
         if (open.at(-1) === mark) open.pop();
@@ -80,24 +109,22 @@ function draft({ original, instruction, history, markdown, target }: GenerateReq
   let block = "";
   let quoteDepth = 0;
   const listIndents: number[] = [];
-  let fence: { mark: string; depth: number; padding: string } | undefined;
+  let fence: ReturnType<typeof openingFence>;
   const flush = () => { emit(block, true); block = ""; };
   for (const line of context.match(/[^\r\n]*(?:\r\n|[\r\n]|$)/g) ?? []) {
     if (!line) continue;
-    const quote = /^(?: {0,3}>[ \t]?)+/.exec(line)?.[0] ?? "";
-    const marks = quote.match(/ {0,3}>[ \t]?/g) ?? [];
-    const depth = marks.length;
     if (fence) {
-      // Strip only the opener's quote depth; additional markers are literal code.
-      const literal = line.slice(marks.slice(0, fence.depth).join("").length);
-      if (depth >= fence.depth && (!literal.trim() || literal.startsWith(fence.padding))) {
-        const closer = /^ {0,3}(`{3,}|~{3,})$/.exec(literal.slice(fence.padding.length).trimEnd())?.[1];
+      const literal = fenceContent(line, fence.containers);
+      if (literal !== undefined) {
+        const closer = /^ {0,3}(`{3,}|~{3,})$/.exec(literal.trimEnd())?.[1];
         if (closer?.startsWith(fence.mark)) fence = undefined;
         emit(line);
         continue;
       }
       fence = undefined; // Leaving the enclosing quote or list ends its fence.
     }
+    const quote = /^(?: {0,3}>[ \t]?)+/.exec(line)?.[0] ?? "";
+    const depth = (quote.match(/>/g) ?? []).length;
     const content = line.slice(quote.length);
     const indent = /^ */.exec(content)![0].length;
     if (depth !== quoteDepth) { flush(); listIndents.length = 0; }
@@ -110,12 +137,11 @@ function draft({ original, instruction, history, markdown, target }: GenerateReq
     const marker = /^ {0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+/.exec(nested)?.[0] ?? "";
     if (!divider && marker) listIndents.push(parent + marker.length);
     const body = nested.slice(marker.length);
-    const delimiter = /^ {0,3}(`{3,}|~{3,})/.exec(body)?.[1];
+    fence = openingFence(body, depth, parent + marker.length);
     const heading = /^ {0,3}#{1,6}(?:[ \t]+|$)/.test(body.trimEnd());
-    if (delimiter || divider || /^(?: {4}|\t| {0,3}\[[^\]]+\]:)/.test(body)) {
+    if (fence || divider || /^(?: {4}|\t| {0,3}\[[^\]]+\]:)/.test(body)) {
       flush();
       emit(line);
-      if (delimiter) fence = { mark: delimiter, depth, padding: " ".repeat(parent + marker.length) };
     } else {
       if (heading || marker) flush();
       if (marker) emit(line.slice(0, line.length - body.length));
