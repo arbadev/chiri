@@ -86,6 +86,32 @@ test("refine sends the previous draft, reject writes nothing, and no change show
   await state(editor, "idle");
 });
 
+for (const failure of ["noop", "fail:GeneratorRefused"]) {
+  test(`after ${failure}, rephrasing keeps the mapped target and successful history, not the current caret`, async ({ page }) => {
+    const editor = await setup(page);
+    await editor.press("ControlOrMeta+k");
+    await page.getByTestId("quick-improve").click();
+    const refine = page.getByTestId("refine");
+    await refine.fill(failure);
+    const first = request(page);
+    await refine.press("Enter");
+    const previous = (await first).postDataJSON();
+    const field = page.getByRole("textbox", { name: copy["ask.placeholder"] });
+    await expect(field).toHaveValue(failure);
+    await editor.getByText("Unrelated ending.").click();
+    await prefix(editor, "Shift ");
+    await field.fill("Shorter");
+    const retried = request(page);
+    await field.press("Enter");
+    const next = (await retried).postDataJSON();
+    expect(next).toMatchObject({ instruction: "Shorter", history: previous.history, baseRevision: previous.baseRevision + 1 });
+    expect(next.history).toHaveLength(1);
+    expect(next.target.from).toBe(previous.target.from + 6);
+    expect(next.markdown.slice(next.target.from, next.target.to)).toBe("We utilize very clear words. A second sentence stays.");
+    await state(editor, "pending");
+  });
+}
+
 test("parser-equivalent replacements are information, and formatted replacements match the preview on Accept", async ({ page }) => {
   const editor = await setup(page);
   let equivalent = true;
@@ -224,9 +250,12 @@ test("edits while prompting, in flight and pending use mapped blocks, never the 
   await state(editor, "idle");
   await expect(page.getByText(copy["stale.notice"])).toBeVisible();
   await expect(page.getByTestId("regenerate")).toHaveCount(0);
+  await prefix(editor, "Fresh ");
+  await expect(page.getByText(copy["stale.notice"])).toHaveCount(0);
 });
 
 test("retry after an edit sends current text and revision; every fake failure is actionable", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
   const editor = await setup(page);
   for (const [tag, message] of [
     ["GeneratorRateLimited", copy["error.rateLimited"]], ["GeneratorUnavailable", copy["error.unavailable"]],
@@ -241,7 +270,12 @@ test("retry after an edit sends current text and revision; every fake failure is
     const sent = Schema.decodeUnknownSync(SuggestionRequest)((await first).postDataJSON());
     await state(editor, "failed");
     await expect(page.getByTestId("failure-message")).toHaveText(message!);
-    await expect(page.getByTestId("retry")).toBeEnabled();
+    await expect(page.getByRole("textbox", { name: copy["ask.placeholder"] })).toHaveValue(tag === "noop" ? tag : `fail:${tag}`);
+    if (tag === "GeneratorMisconfigured") {
+      await expect(page.getByTestId("retry")).toHaveCount(0);
+      await expect(page.getByTestId("dismiss")).toBeInViewport({ ratio: 1 });
+    }
+    else await expect(page.getByTestId("retry")).toBeEnabled();
     if (tag === "GeneratorRateLimited") {
       await prefix(editor, "Shift ");
       const retry = request(page);

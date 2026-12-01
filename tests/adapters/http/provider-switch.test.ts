@@ -1,8 +1,20 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vitest";
+import { BrowserEditor } from "../../../src/composition/browser";
+import { getProviderName } from "../../../src/composition/server";
 import { POST } from "../../../src/app/api/suggestions/route";
 import { original, request } from "../../fixtures/eng-2";
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+test.each([[" CLauDE ", "claude", "Claude"], ["\tOpenRouter", "openrouter", "OpenRouter"], [" FAKE", "fake", "Demo mode"],
+  ["  ", null, "Not set up"], ["Claud", null, "Not set up"]] as const)("normalizes %j and shows the short label", (setting, name, label) => {
+  vi.stubEnv("SUGGESTION_PROVIDER", setting);
+  const provider = getProviderName();
+  expect(provider).toBe(name);
+  expect(renderToStaticMarkup(createElement(BrowserEditor, { provider, starterMarkdown: "Example" }))).toContain(`>${label}</span>`);
+});
 
 test.each([undefined, "fake", "claude", "openrouter", "unregistered"])("keyless route with SUGGESTION_PROVIDER=%s", async provider => {
   vi.stubEnv("SUGGESTION_PROVIDER", provider);

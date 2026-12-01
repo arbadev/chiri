@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { TiptapEditorHTMLElement } from "@tiptap/react";
 import { MAX_INSTRUCTION_LENGTH } from "../src/domain/limits";
 
 async function openDocument(page: Page, markdown: string) {
@@ -37,6 +38,166 @@ test("Ask floats only for a selection; the shortcut also works at the cursor", a
   await refine.fill(limit + "x");
   await expect(refine).toHaveValue(limit);
 });
+
+test("the selected Ask survives Cancel and Reject in development Strict Mode", async ({ page }) => {
+  const editor = await openDocument(page, "We utilize very clear words.");
+  const ask = page.getByTestId("ask");
+  await editor.click();
+  await editor.press("ControlOrMeta+a");
+  for (const close of ["cancel", "reject"]) {
+    await ask.click();
+    await expect(ask).toBeHidden();
+    if (close === "reject") await page.getByTestId("quick-improve").click();
+    await page.getByTestId(close).click();
+    // Tiptap removes an unregistered React menu one frame later.
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await expect(ask).toBeVisible();
+    expect(await editor.evaluate(el => !(el as TiptapEditorHTMLElement).editor!.state.selection.empty)).toBe(true);
+  }
+});
+
+test("page shortcuts dismiss, focus the bar and accept even after clicking the header", async ({ page }) => {
+  const editor = await openDocument(page, "We utilize very clear words.");
+  const title = page.getByRole("banner").getByText("Chiri", { exact: true }), prompt = page.getByTestId("prompt");
+  await editor.press("ControlOrMeta+k");
+  await title.click();
+  await page.keyboard.press("Escape");
+  await expect(editor).toHaveAttribute("data-session-state", "idle");
+  await editor.press("ControlOrMeta+k");
+  const ask = page.getByRole("button", { name: "Ask", exact: true });
+  await expect(ask).toBeDisabled();
+  await prompt.fill("  ");
+  await expect(ask).toBeDisabled();
+  await prompt.fill("Improve");
+  await expect(ask).toBeEnabled();
+  await ask.click();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await title.click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByTestId("refine")).toBeFocused();
+  await title.click();
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(editor).toHaveText("We use clear words.");
+});
+
+test("asking on an empty document explains why without sending a request", async ({ page }) => {
+  const editor = await openDocument(page, "");
+  const sent: string[] = [];
+  page.on("request", request => { if (request.url().endsWith("/api/suggestions")) sent.push(request.url()); });
+  await editor.press("ControlOrMeta+k");
+  await expect(page.getByRole("status").filter({ hasText: "That selection can't be sent. Try a smaller one." })).toBeVisible();
+  await editor.press("a");
+  await expect(page.getByText("That selection can't be sent. Try a smaller one.")).toBeHidden();
+  expect(sent).toEqual([]);
+});
+
+test("asking on an empty last paragraph explains why without losing the caret on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const editor = await openDocument(page, Array(80).fill("An ordinary paragraph.").join("\n\n"));
+  const sent: string[] = [];
+  page.on("request", req => { if (req.url().endsWith("/api/suggestions")) sent.push(req.url()); });
+  await editor.locator("p").last().click();
+  await editor.press("End");
+  await editor.press("Enter");
+  await editor.press("ControlOrMeta+k");
+  const notice = page.getByRole("status").filter({ hasText: "That selection can't be sent. Try a smaller one." });
+  await expect(notice).toBeInViewport({ ratio: 1 });
+  await expect(editor.locator("p").last()).toBeInViewport();
+  await expect(editor).toBeFocused();
+  expect(sent).toEqual([]);
+  await editor.locator("p").nth(79).dblclick();
+  await expect(notice).toBeHidden();
+  await expect(page.getByTestId("ask")).toBeVisible();
+});
+
+test("first paint makes no title or save claim before opening", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  try {
+    await page.goto(baseURL!);
+    const header = page.getByRole("banner");
+    await expect(header).toContainText("Chiri");
+    await expect(header).not.toContainText(/Untitled document|Saving…|Saved/);
+  } finally { await page.close(); }
+});
+
+test("the first two Tabs do not edit the first-run starter", async ({ page }) => {
+  await page.goto("/");
+  const editor = page.getByTestId("editor");
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  const before = await editor.innerText();
+  await page.keyboard.press("Tab");
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(editor.locator("li li")).toHaveCount(0);
+  expect(await editor.innerText()).toBe(before);
+  await expect(editor).toHaveAttribute("data-revision", "0");
+});
+
+test("a long document opens at its start on keyboard focus", async ({ page }) => {
+  const editor = await openDocument(page, `# Beginning\n\n${Array(50).fill("One more paragraph.").join("\n\n")}\n\n- First\n- Last`);
+  await page.keyboard.press("Tab");
+  await expect(editor).toBeFocused();
+  expect(await editor.evaluate(el => (el as TiptapEditorHTMLElement).editor!.state.selection.from)).toBe(1);
+  await expect(editor.getByText("Beginning")).toBeInViewport();
+  await page.keyboard.press("Tab");
+  await expect(editor.locator("li li")).toHaveCount(0);
+  await expect(editor).toHaveAttribute("data-revision", "0");
+});
+
+test("the provider badge keeps the normal header height at 360px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openDocument(page, "# Notes");
+  const header = page.getByRole("banner");
+  const badge = header.getByText("Demo mode", { exact: true });
+  const height = await header.evaluate(el => el.getBoundingClientRect().height);
+  // The server-side tests exercise the actual selector; measure the unknown setting's label in the same layout.
+  await badge.evaluate(el => { el.textContent = "Not set up"; });
+  await expect(header.getByText("Not set up", { exact: true })).toBeVisible();
+  expect(await header.evaluate(el => el.getBoundingClientRect().height)).toBe(height);
+});
+
+test("the dock does not cover the end of a short selected passage", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const editor = await openDocument(page, Array(15).fill("One preceding paragraph.").concat("We utilize these maps. ".repeat(14).trim()).join("\n\n"));
+  const last = editor.locator("p").last();
+  await last.dblclick();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await editor.press("ControlOrMeta+k");
+  // Wait for the development overlay to mount; its inspector button must not cover the dock.
+  await expect(page.locator("[data-next-badge-root]")).toBeAttached();
+  await expect(page.locator("#next-logo")).toHaveCount(0);
+  const visible = () => editor.locator("mark").last().evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.top >= Math.max(0, document.querySelector("header")!.getBoundingClientRect().bottom) && rect.bottom <= document.querySelector(".action-bar")!.getBoundingClientRect().top;
+  });
+  await expect.poll(visible).toBe(true);
+});
+
+for (const width of [360, 1000]) {
+  test(`a ${width}px writer sees the first change on a long target, and the dock never covers the passage or controls`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    const editor = await openDocument(page, `${Array(32).fill("We utilize very clear words.").join("\n\n")}\n\nA final paragraph.`);
+    await editor.locator("p").last().click();
+    await editor.press("ControlOrMeta+a");
+    await editor.press("ControlOrMeta+k");
+    const inReadingArea = (selector: string) => editor.locator(selector).first().evaluate(el => {
+      const rect = el.getClientRects()[0]!, bar = document.querySelector(".action-bar")!;
+      return rect.top >= Math.max(0, document.querySelector("header")!.getBoundingClientRect().bottom) && rect.bottom <= (getComputedStyle(bar).position === "fixed" ? bar.getBoundingClientRect().top : innerHeight);
+    });
+    const unobstructed = (id: string) => page.getByTestId(id).evaluate(el => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    });
+    if (width === 360) {
+      await expect.poll(() => inReadingArea("mark")).toBe(true);
+      await expect.poll(() => unobstructed("quick-improve")).toBe(true);
+    }
+    await page.getByTestId("quick-improve").click();
+    await expect(editor).toHaveAttribute("data-session-state", "pending");
+    await expect.poll(() => inReadingArea("del,ins")).toBe(true);
+    if (width === 360) await expect.poll(() => unobstructed("accept")).toBe(true);
+  });
+}
 
 for (const action of ["type", "paste"] as const) {
   test(`${action}: save only intentional links, including existing and explicit Markdown links`, async ({ page }) => {

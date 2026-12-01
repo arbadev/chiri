@@ -65,19 +65,24 @@ test("a queued save committed on navigation never conflicts with a later writer"
   await expect(first).toContainText("subsequent edit");
 });
 
-test("a tab-only draft warns on leaving even without another edit when locks are denied", async ({ page }) => {
-  const editor = await open(page);
-  await page.evaluate(() => {
-    const id = localStorage.getItem("chiri:current-document"), doc = JSON.parse(localStorage.getItem(`chiri:document:${id}`)!);
-    sessionStorage.setItem(`chiri:pending:${id}`, JSON.stringify({ ...doc, markdown: "only in this tab" }));
+for (const denied of ["locks", "localStorage"]) {
+  test(`a tab-only draft warns on leaving even without another edit when ${denied} is denied`, async ({ page }) => {
+    const editor = await open(page);
+    await page.evaluate(() => {
+      const id = localStorage.getItem("chiri:current-document"), doc = JSON.parse(localStorage.getItem(`chiri:document:${id}`)!);
+      sessionStorage.setItem(`chiri:pending:${id}`, JSON.stringify({ ...doc, markdown: "only in this tab" }));
+    });
+    await page.addInitScript(denied => {
+      if (denied === "locks") Object.defineProperty(navigator, "locks", { value: undefined });
+      else Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Denied", "SecurityError"); } });
+    }, denied);
+    await page.reload();
+    await expect(editor).toContainText("only in this tab");
+    await expect(editor).toHaveAttribute("data-save-state", "unavailable");
+    await editor.click();
+    expect(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })))).toBe(true);
   });
-  await page.addInitScript(() => Object.defineProperty(navigator, "locks", { value: undefined }));
-  await page.reload();
-  await expect(editor).toContainText("only in this tab");
-  await expect(editor).toHaveAttribute("data-save-state", "unavailable");
-  await editor.click();
-  expect(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })))).toBe(true);
-});
+}
 
 test("a losing tab preserves its text, cannot Ask, and never replaces the winning revision", async ({ page: a, context }) => {
   const first = await open(a), b = await context.newPage(), second = await open(b);
@@ -121,12 +126,31 @@ test("a failed save closes the prompt without a request and leaves the writer's 
   expect(sent).toEqual([]);
 });
 
-test("blocked storage at launch never offers Ask", async ({ page }) => {
-  await page.addInitScript(() => { Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Denied", "SecurityError"); } }); });
-  await page.goto("/");
-  await expect(page.getByTestId("editor")).toHaveAttribute("data-save-state", "unavailable");
-  await noAsk(page);
-});
+for (const mode of ["blocked storage", "plain HTTP"]) {
+  test(`${mode} at launch keeps an editable, unsaved session with working suggestions`, async ({ page }) => {
+    await page.addInitScript(mode => {
+      if (mode === "blocked storage") Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Denied", "SecurityError"); } });
+      else {
+        Object.defineProperty(navigator, "locks", { value: undefined });
+        Object.defineProperty(crypto, "randomUUID", { value: undefined });
+      }
+    }, mode);
+    await page.goto("/");
+    const editor = page.getByTestId("editor");
+    await expect(editor).toHaveAttribute("data-save-state", "unavailable");
+    const warning = page.getByRole("banner").getByText("Can't save in this browser. Copy your text before leaving.");
+    await expect(warning).toBeVisible();
+    await editor.fill("We utilize very clear words.");
+    await editor.press("ControlOrMeta+k");
+    await page.getByTestId("quick-improve").click();
+    await page.getByTestId("accept").click();
+    await expect(editor).toHaveText("We use clear words.");
+    await expect(editor).toHaveAttribute("data-revision", "2");
+    await expect(warning).toBeVisible();
+    expect(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })))).toBe(true);
+    if (mode === "plain HTTP") expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  });
+}
 
 test("the failed request explains an overlong document even when the selected paragraph is short", async ({ page }) => {
   const editor = await open(page);
@@ -138,4 +162,5 @@ test("the failed request explains an overlong document even when the selected pa
   await editor.press("ControlOrMeta+k");
   await page.getByTestId("quick-improve").click();
   await expect(page.getByTestId("failure-message")).toHaveText("This document is too long for suggestions. The limit is 100,000 characters.");
+  await expect(page.getByTestId("retry")).toHaveCount(0);
 });

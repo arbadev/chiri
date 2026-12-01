@@ -71,7 +71,7 @@ A writer drafting a document: notes, a README, a post. They stay in the text. Th
 6. The suggestion arrives as a tracked change in place: removed words struck through, added words underlined, one line saying why, and three actions.
 7. **Refine** with a follow-up ("shorter", "more formal"): a new suggestion replaces the pending one for the same text.
 8. **Accept** applies it as one change that a single undo reverses. **Reject** leaves the document untouched.
-9. If the document changes while a suggestion is pending, the suggestion goes stale: Apply is disabled, and the writer regenerates or dismisses.
+9. If the document changes while a suggestion is pending, the suggestion goes stale: Accept is disabled, and the writer regenerates or dismisses.
 10. Failures show in the same place, in plain words, with a retry.
 
 The target is always the selected blocks, or the block holding the cursor. The AI never rewrites the whole document unprompted.
@@ -113,7 +113,7 @@ The target is always the selected blocks, or the block holding the cursor. The A
 ### 3.2 Layout
 
 - One square-edged proof sheet on a quieter desk, with a centred column sized for 68–72 characters of running prose (57ch, not 70 digit widths) inside its margins. At 360 px the sheet is edge to edge, with 24 px margins.
-- A sticky ruled header: insertion mark and italic wordmark (not a heading), document title, provider badge (provider name or "Demo mode") and separate save state. The document owns the main heading. On a phone the title takes a second line.
+- A sticky ruled header: insertion mark and italic wordmark (not a heading), document title, provider badge ("Claude", "OpenRouter", "Demo mode" for the fake, or "Not set up" for an unrecognised setting) and separate save state. The document owns the main heading. On a phone the title takes a second line.
 - No persistent sidebar or toolbar. The Ask control and the suggestion bar are anchored to the text they concern.
 - Usable from 360 px wide; on narrow screens the suggestion bar docks to the bottom edge.
 
@@ -127,16 +127,16 @@ These names are the states of the suggestion session in the code (§4.2) and the
 | `prompting` | Ask is opened on a target | Target softly highlighted; a prompt bar with quick actions and an instruction field | Submit, Cancel |
 | `generating` | An instruction, refine, regenerate or retry is sent | Target marked as being worked on; a progress indicator; when refining, the previous diff stays visible, dimmed | Cancel |
 | `pending` | A suggestion arrives for the current revision | The tracked change in place, the rationale, the action bar | Accept, Reject, Refine |
-| `stale` | The document changes while pending, or a suggestion arrives for an older revision | Diff dimmed; a notice that the text changed; Apply disabled | Regenerate, Dismiss |
-| `failed` | The request fails with a typed failure | The message for that failure, in the same bar | Retry, Dismiss |
+| `stale` | The document changes while pending, or a suggestion arrives for an older revision | Diff dimmed; a notice that the text changed; Accept disabled | Regenerate, Dismiss |
+| `failed` | The request fails with a typed failure | The message and last instruction, in the same bar | Rephrase, Dismiss; Try again unless the setup or request is invalid |
 
 Transitions:
 
 - `idle` → `prompting` on ask. `prompting` → `generating` on submit, → `idle` on cancel.
-- `generating` → `pending` when the suggestion's base revision is current, → `stale` when it is not, → `failed` on a failure. On cancel it returns to `pending` when a refine was in flight, otherwise to `idle`.
+- `generating` → `pending` when the suggestion's base revision is current, → `stale` when it is not, → `failed` on a failure. On cancel it restores the previous diff when refining (stale if edited), otherwise returns to `idle`.
 - `pending` → `idle` on accept (document updated) or reject, → `generating` on refine, → `stale` when the document changes.
 - `stale` → `generating` on regenerate, → `idle` on dismiss.
-- `failed` → `generating` on retry, → `idle` on dismiss, or back to `pending` when a refine failed.
+- `failed` → `generating` on retry with the same or an edited instruction; dismiss restores the previous diff (stale if edited), or returns to `idle`.
 
 ### 3.4 Diff legibility
 
@@ -167,17 +167,17 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 
 | Key | Where | Does |
 |---|---|---|
-| `Ctrl/⌘ K` | Editor | Open Ask on the selection or current block |
-| `Enter` | Prompt bar | Submit the instruction |
-| `Esc` | Prompt bar, generating | Cancel |
-| `Ctrl/⌘ Enter` | Pending | Accept |
-| `Esc` | Pending, stale, failed | Reject or dismiss |
+| `Ctrl/⌘ K` | Page | Open Ask on the selection or current block, or focus the open bar; explain when there is no target |
+| `Enter` | Instruction field | Submit the instruction for this target |
+| `Esc` | Anywhere while prompting or generating | Cancel |
+| `Ctrl/⌘ Enter` | Anywhere while pending | Accept |
+| `Esc` | Anywhere while pending, stale or failed | Reject or dismiss |
 | `Tab` | Pending | Move to the Refine field |
 | `Ctrl/⌘ Z` | Editor, after accept | Undo the whole accepted change |
 
 ### 3.7 Microcopy
 
-Plain and short, no hype. One module holds every user-facing string.
+Plain and short, no hype. One module holds the editor's interface copy. The document and suggestion rationales are content, including the demo generator's reasons for a change or for leaving the text alone.
 
 | Key | Text |
 |---|---|
@@ -206,6 +206,9 @@ Plain and short, no hype. One module holds every user-facing string.
 | `error.invalidRequest` | That selection can't be sent. Try a smaller one. |
 | `retry` | Try again |
 | `demo.badge` | Demo mode |
+| `provider.claude` | Claude |
+| `provider.openrouter` | OpenRouter |
+| `provider.unconfigured` | Not set up |
 | `save.saved` | Saved |
 | `save.saving` | Saving… |
 | `announce.ready` | Suggestion ready: {rationale} |
@@ -557,7 +560,7 @@ The port carries updates and presence between clients for one document. Adapters
 
 ### 9.3 An incoming edit and a pending suggestion
 
-Rule v1, the safe rule: any applied update, local or remote, advances the document revision. A pending suggestion whose base revision is no longer current becomes stale: its diff dims, Apply is blocked, and the writer regenerates against the current text or dismisses. Nothing is rebased or applied automatically. Pending suggestions are local view state and are not shared with the other writer.
+Rule v1, the safe rule: any applied update, local or remote, advances the document revision. A pending suggestion whose base revision is no longer current becomes stale: its diff dims, Accept is blocked, and the writer regenerates against the current text or dismisses. Nothing is rebased or applied automatically. Pending suggestions are local view state and are not shared with the other writer.
 
 A possible later refinement, not built with v1: narrow staleness to edits that touch the suggestion's target.
 
@@ -568,7 +571,7 @@ Two isolated browser contexts open the same document.
 1. Writer A types a run of unique tokens (`A1 A2 A3 …`) at the start of a paragraph while writer B types another run (`B1 B2 B3 …`) at its end.
 2. Both then type at the same position at the same time.
 3. After sync, both documents are identical and contain every token from both writers exactly once.
-4. A has a pending suggestion; B edits the document. A's Apply is disabled with the stale notice. A regenerates and accepts; B sees the accepted change; still no token is lost.
+4. A has a pending suggestion; B edits the document. A's Accept is disabled with the stale notice. A regenerates and accepts; B sees the accepted change; still no token is lost.
 
 ## 10. How the work is run
 

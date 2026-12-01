@@ -1,8 +1,9 @@
 "use client";
 
+import { Selection } from "@tiptap/pm/state";
 import { type Editor, type EditorEvents, EditorContent, useEditor } from "@tiptap/react";
 import { Effect, type Layer, Result } from "effect";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { acceptSuggestion, recordEdit } from "../../../application/documents";
 import { applySuggestion, editDocument } from "../../../domain/document";
 import type { DocumentRepository } from "../../../application/ports/document-repository";
@@ -21,25 +22,33 @@ type OpenDocument = (starter: string) => Effect.Effect<{
   saveOnLeave?: (next: Document, expected: Document["revision"]) => Effect.Effect<Document, { readonly _tag: string }>;
   draft: Document | null; checkpoint: (draft: Document | null) => Effect.Effect<void, { readonly _tag: string }>;
 }, { readonly _tag: string }>;
-type SaveState = "saved" | "saving" | "unavailable" | "conflict";
+type SaveState = "opening" | "saved" | "saving" | "memory" | "unavailable" | "conflict";
 
 export function EditorSurface({ starterMarkdown, openDocument, provider }: { starterMarkdown: string; openDocument: OpenDocument; provider: string | null }) {
   const suggestions = useSuggestionSession();
   const { session } = suggestions;
-  const [saveState, setSaveState] = useState<SaveState>("saving");
+  const [saveState, setSaveState] = useState<SaveState>("opening");
+  const displaySaveState = saveState === "memory" ? "unavailable" : saveState;
   const flow = session._tag === "idle" && (saveState === "conflict" || saveState === "unavailable") ? null : suggestions.flow;
   const [revision, setRevision] = useState<number | null>(null);
-  const [title, setTitle] = useState<string>(copy["document.untitled"]);
+  const [title, setTitle] = useState("");
   const [recovered, setRecovered] = useState(false);
   const editor = useEditor({
     immediatelyRender: false, editable: false, extensions, content: starterMarkdown, contentType: "markdown",
     onCreate: ({ editor }) => connect(editor),
     editorProps: { attributes: {
       class: styles.writing!, role: "textbox", "aria-multiline": "true", "aria-label": copy["document.label"],
-      "data-testid": "editor", "data-revision": revision?.toString() ?? "", "data-save-state": saveState,
+      "data-testid": "editor", "data-revision": revision?.toString() ?? "", "data-save-state": displaySaveState,
       "data-session-state": session._tag,
     } },
   });
+
+  useEffect(() => {
+    if (!flow) return;
+    const keydown = (event: KeyboardEvent) => shortcut(event, flow);
+    document.addEventListener("keydown", keydown, true);
+    return () => document.removeEventListener("keydown", keydown, true);
+  }, [flow]);
 
   async function connect(editor: Editor) {
     const manager = editor.markdown!;
@@ -55,29 +64,25 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     const protect = () => window.addEventListener("beforeunload", warn);
     const release = () => window.removeEventListener("beforeunload", warn);
     editor.on("destroy", release);
-    if (Result.isFailure(loaded) || loaded.success.unavailable) {
-      if (Result.isSuccess(loaded)) {
-        editor.chain().setMeta("addToHistory", false).setContent(loaded.success.document.markdown, { contentType: "markdown", emitUpdate: false }).run();
-        setRevision(loaded.success.document.revision);
-        if (loaded.success.draft) protect();
-      }
+    if (Result.isFailure(loaded)) {
       setSaveState("unavailable");
       updateTitle();
       editor.on("update", () => { updateTitle(); protect(); });
       return;
     }
-    const { repository, document: initial, draft, checkpoint, saveOnLeave } = loaded.success;
+    const { repository, document: initial, draft, checkpoint, saveOnLeave, unavailable: memory } = loaded.success;
     const unsaved = draft && draft.markdown !== initial.markdown ? draft : null;
     let conflict = unsaved !== null && unsaved.revision !== initial.revision;
     let saved = conflict && unsaved ? unsaved : initial;
-    editor.chain().setMeta("addToHistory", false).setContent(unsaved?.markdown ?? saved.markdown, { contentType: "markdown", emitUpdate: false }).run();
+    editor.chain().setMeta("addToHistory", false).setContent(unsaved?.markdown ?? saved.markdown, { contentType: "markdown", emitUpdate: false })
+      .command(({ tr }) => { tr.setSelection(Selection.atStart(tr.doc)); return true; }).run();
     updateTitle();
     // Reopening adjacent Markdown lists can join them; requests must use these bytes at a committed revision.
     let dirty = unsaved !== null || canonicalMarkdown(editor.state.doc, manager) !== saved.markdown;
     setRevision(saved.revision);
-    setSaveState(conflict ? "conflict" : dirty ? "saving" : "saved");
+    setSaveState(memory ? "memory" : conflict ? "conflict" : dirty ? "saving" : "saved");
     setRecovered(loaded.success.recovered);
-    if (dirty) protect();
+    if (dirty || (memory && draft)) protect();
     let checkpointed = !!draft;
     const stash = (draft: Document | null) => {
       checkpointed = draft !== null;
@@ -102,8 +107,7 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
         saved = result.success;
         setRevision(saved.revision);
         if (!dirty) {
-          release();
-          setSaveState("saved");
+          if (!memory) { release(); setSaveState("saved"); }
           if (checkpointed) stash(null);
         } else if (checkpointed) stashDraft();
         return true;
@@ -126,7 +130,7 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
       protect();
       dirty = true;
       if (conflict) return;
-      setSaveState("saving");
+      if (!memory) setSaveState("saving");
       clearTimeout(timer);
       timer = setTimeout(flush, saveDelay);
     };
@@ -162,7 +166,7 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
       if (dirty || writing || conflict) return false;
       const applied = Effect.runSync(Effect.result(applySuggestion(saved, suggestion)));
       if (Result.isFailure(applied) || canonicalMarkdown(tr.doc, manager) !== applied.success.markdown) return false;
-      setSaveState("saving");
+      if (!memory) setSaveState("saving");
       commit(acceptSuggestion(saved, suggestion));
       editor.view.dispatch(tr);
       return true;
@@ -180,12 +184,13 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     <header className={styles.header}>
       <span className="wordmark">{copy.wordmark}</span>
       <span className={`caption ${styles.title}`}>{title}</span>
-      <span className={`caption ${styles.provider}`}>{provider === "fake" ? copy["demo.badge"] : provider ?? copy["error.misconfigured"]}</span>
-      <span className={`state-name ${styles.save}`} data-save={saveState} role={saveState === "conflict" || saveState === "unavailable" ? "alert" : "status"}>{copy[`save.${saveState}`]}</span>
+      <span className={`caption ${styles.provider}`}>{provider === "fake" ? copy["demo.badge"] : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`] : copy["provider.unconfigured"]}</span>
+      <span className={`state-name ${styles.save}`} data-save={displaySaveState} role={displaySaveState === "conflict" || displaySaveState === "unavailable" ? "alert" : "status"}>{displaySaveState !== "opening" && copy[`save.${displaySaveState}`]}</span>
+      {suggestions.notice === "error.invalidRequest" && <span className="caption" style={{ gridColumn: "1 / -1" }} role="status">{copy["error.invalidRequest"]}</span>}
     </header>
-    <main className={styles.sheet} onKeyDownCapture={event => shortcut(event, flow)}>
+    <main className={styles.sheet}>
       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
-      {suggestions.targetGone && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.notice"]}</p>}
+      {suggestions.notice === "stale.notice" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.notice"]}</p>}
       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
         {session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => session.suggestion.rationale)}
       </span>

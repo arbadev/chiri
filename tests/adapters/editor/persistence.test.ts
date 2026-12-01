@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 import { documentRepositoryContract } from "../../contract/document-repository";
 import { document, otherId } from "../../fixtures/eng-2";
 import { recordEdit } from "../../../src/application/documents";
-import { openCurrentDocument } from "../../../src/composition/browser";
+import { openCurrentDocument, openSessionDocument } from "../../../src/composition/browser";
 import { makeLocalStorageRepository } from "../../../src/adapters/outbound/document/local-storage";
 
 function freshStorage(): Storage {
@@ -128,6 +128,33 @@ test.each(["lock denied", "backup full"])("%s still opens this tab's copyable dr
     expect(storage.length).toBe(2);
     expect(tab.getItem(`chiri:pending:${document.id}`)).toBe(JSON.stringify(draft));
   } finally { vi.unstubAllGlobals(); }
+});
+
+test("a memory session starts from the last readable tab draft and never writes it back", async () => {
+  const storage = freshStorage(), tab = freshStorage(), draft = { ...document, markdown: "my uncommitted text" };
+  storage.setItem("chiri:current-document", document.id);
+  storage.setItem(`chiri:document:${document.id}`, JSON.stringify(document));
+  tab.setItem(`chiri:pending:${document.id}`, JSON.stringify(draft));
+  vi.stubGlobal("navigator", {});
+  try {
+    const opened = await Effect.runPromise(openSessionDocument("starter", () => storage, () => tab));
+    expect(opened).toMatchObject({ unavailable: true, document: draft, draft });
+    const edit = await Effect.runPromise(recordEdit(opened.document, "memory edit").pipe(Effect.provide(opened.repository)));
+    expect(edit.revision).toBe(document.revision + 1);
+    expect(storage.getItem(`chiri:document:${document.id}`)).toBe(JSON.stringify(document));
+    expect(tab.getItem(`chiri:pending:${document.id}`)).toBe(JSON.stringify(draft));
+  } finally { vi.unstubAllGlobals(); }
+});
+
+test.each(["multiple", "misfiled", "invalid"])('without a readable pointer, %s tab checkpoints are neither opened nor changed', async kind => {
+  const tab = freshStorage(), key = `chiri:pending:${document.id}`;
+  const raw = kind === "invalid" ? "broken" : JSON.stringify(kind === "misfiled" ? { ...document, id: otherId } : document);
+  tab.setItem(key, raw);
+  if (kind === "multiple") tab.setItem(`chiri:pending:${otherId}`, JSON.stringify({ ...document, id: otherId }));
+  const opened = await Effect.runPromise(openSessionDocument("starter", () => { throw Error("denied"); }, () => tab));
+  expect(opened).toMatchObject({ unavailable: true, draft: null, document: { markdown: "starter" } });
+  expect(tab.getItem(key)).toBe(raw);
+  expect(tab.length).toBe(kind === "multiple" ? 2 : 1);
 });
 
 test("an unavailable but already committed checkpoint is not reported as a tab-only draft", async () => {

@@ -1,11 +1,14 @@
 "use client";
 
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { createElement } from "react";
+import { makeInMemoryRepository } from "../adapters/outbound/document/in-memory";
 import { EditorSurface } from "../adapters/inbound/editor/editor-surface";
 import { BackedUpRecord, lastReadable, makeLocalStorageRepository, readCurrentId, rememberCurrentId, saveRecord, storageIO, tabCheckpoint, withStorageLock } from "../adapters/outbound/document/local-storage";
 import { loadOrCreateDocument } from "../application/documents";
 import { DocumentRepository } from "../application/ports/document-repository";
+import { Document, DocumentId, Revision } from "../domain/model";
 
 export function openCurrentDocument(starter: string, getStorage = () => window.localStorage, getTab = () => window.sessionStorage) {
   return Effect.gen(function*() {
@@ -37,6 +40,34 @@ export function openCurrentDocument(starter: string, getStorage = () => window.l
   });
 }
 
+// With no readable pointer, only this tab's single, valid checkpoint has an unambiguous owner.
+function strandedDraft(getStorage: () => Storage, getTab: () => Storage) {
+  return storageIO(() => {
+    try { getStorage().getItem("chiri:current-document"); return null; } catch { /* The pointer is blocked. */ }
+    const tab = getTab();
+    const keys = Array.from({ length: tab.length }, (_, i) => tab.key(i)).filter(key => key?.startsWith("chiri:pending:") && key.split(":").length === 3);
+    if (keys.length !== 1) return null;
+    const key = keys[0]!;
+    const draft = Option.getOrNull(Schema.decodeUnknownOption(Schema.fromJsonString(Document))(tab.getItem(key)));
+    return draft && key === `chiri:pending:${draft.id}` ? draft : null;
+  }).pipe(Effect.orElseSucceed(() => null));
+}
+
+export function openSessionDocument(starter: string, getStorage = () => window.localStorage, getTab = () => window.sessionStorage) {
+  return Effect.gen(function*() {
+    const stored = yield* openCurrentDocument(starter, getStorage, getTab).pipe(Effect.catchTag("RepositoryError", () => Effect.succeed(null)));
+    if (stored && !stored.unavailable) return stored;
+    // Keep any readable draft, but never write through a denied lock or overwrite a damaged record.
+    const memory = makeInMemoryRepository();
+    const draft = stored ? stored.draft : yield* strandedDraft(getStorage, getTab);
+    const document = yield* memory.create(stored?.document ?? draft ?? {
+      id: DocumentId.make(SecureRandom.uuidV4Unsafe()), revision: Revision.make(0), markdown: starter,
+    });
+    return { document, draft, repository: Layer.succeed(DocumentRepository, memory),
+      unavailable: true, recovered: false, checkpoint: () => Effect.void };
+  });
+}
+
 export function BrowserEditor(props: { starterMarkdown: string; provider: string | null }) {
-  return createElement(EditorSurface, { ...props, openDocument: openCurrentDocument });
+  return createElement(EditorSurface, { ...props, openDocument: openSessionDocument });
 }

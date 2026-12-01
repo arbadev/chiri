@@ -22,7 +22,7 @@ export type SessionEvent =
   | { readonly _tag: "ask"; readonly target: TextRange }
   | { readonly _tag: "regenerate"; readonly target: TextRange; readonly requestId: string; readonly resetHistory?: boolean }
   | { readonly _tag: "submit" | "refine"; readonly instruction: string; readonly requestId: string }
-  | { readonly _tag: "retry"; readonly requestId: string; readonly resetHistory?: boolean }
+  | { readonly _tag: "retry"; readonly requestId: string; readonly instruction?: string; readonly resetHistory?: boolean }
   | { readonly _tag: "received"; readonly requestId: string; readonly suggestion: Suggestion; readonly document: Document }
   | { readonly _tag: "failure"; readonly requestId: string; readonly error: SuggestionRequestError }
   | { readonly _tag: "accept" | "reject" | "documentChanged" | "cancel" | "dismiss" };
@@ -63,11 +63,12 @@ export function transition(state: Session, event: SessionEvent): Session {
       } };
       break;
     case "failed":
-      if (event._tag === "retry") return { _tag: "generating", attempt: { ...state.attempt, requestId: event.requestId, history: event.resetHistory ? [] : state.attempt.history } };
+      if (event._tag === "retry") return { _tag: "generating", attempt: { ...state.attempt, requestId: event.requestId,
+        instruction: event.instruction ?? state.attempt.instruction, history: event.resetHistory ? [] : state.attempt.history } };
       if (event._tag === "dismiss") return state.attempt.previous ?? idle;
       break;
   }
-  // A cancelled or failed refinement must not re-enable Apply on a superseded draft.
+  // A cancelled or failed refinement must not re-enable Accept on a superseded draft.
   if (event._tag === "documentChanged" && (state._tag === "generating" || state._tag === "failed") && state.attempt.previous?._tag === "pending") {
     return { ...state, attempt: { ...state.attempt, previous: { ...state.attempt.previous, _tag: "stale" } } };
   }

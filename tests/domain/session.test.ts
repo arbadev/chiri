@@ -75,6 +75,12 @@ test("retry after a target edit drops old replacements but keeps the refinement 
   expect(retry).toMatchObject({ _tag: "generating", attempt: { instruction: "Shorter", history: [] } });
 });
 
+test("rephrasing a failed refinement changes only its instruction and request id", () => {
+  expect(transition(refineFailed, { _tag: "retry", requestId: "edited", instruction: "Clearer" })).toEqual({
+    ...refining, attempt: { ...refining.attempt, requestId: "edited", instruction: "Clearer" },
+  });
+});
+
 test("refinement carries the five most recent instruction/replacement pairs", () => {
   const history = Array.from({ length: MAX_HISTORY_TURNS }, (_, i) => ({ ...turn, instruction: `edit ${i}` }));
   const next = transition({ ...pending, suggestion: { ...suggestion, history } }, { _tag: "refine", requestId: "again", instruction: "Again" });

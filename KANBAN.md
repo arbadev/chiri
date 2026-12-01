@@ -292,6 +292,7 @@ Changes outside owned paths: none, or the list with reasons
 
 - Status: Done
 - ENG-5b follow-up: Done — selection-only Ask, explicit automatic links and capped instructions.
+- ENG-H2b amendment: the button is **Accept**; failed requests can be rephrased, and a setup or invalid-request failure does not offer **Try again**.
 - Area: Tech · Thinking: max · Council: engineer, experience, skeptic
 - Depends on: ENG-3, ENG-4 · Estimate: 45 m
 - Read first: SPEC §2.3, §3.3, §3.4, §3.6, §3.7, §4.2, §4.9
@@ -371,6 +372,7 @@ Changes outside owned paths: none, or the list with reasons
 
 1. The suite runs against the app started with the fake provider. A request interceptor fails the test on any call to an Anthropic or OpenRouter host.
 2. Scenarios: accept; reject; refine over two turns; stale (edit while pending, Apply disabled, regenerate, accept); one typed failure with retry; reload restores the document.
+   - ENG-H2b naming note: the disabled button is **Accept**.
 3. Every scenario asserts the document text, and asserts it is unchanged while a suggestion is pending.
 4. `npm run e2e` finishes in under 90 seconds locally, with three consecutive green runs recorded in the report.
 5. `npm run gate` includes the suite.
@@ -512,6 +514,13 @@ Final verification, run by the project lead:
 - Approved exceptions to (2): two mono key hints; one positioned click in the regenerate scenario (the `End` key and every assertion stay); the smoke test now requires exact visible wordmark text and no heading in the banner, reserving H1 for the document. No other existing browser test changes.
 - Owns: `src/design/**`, editor styling and presentational markup, `src/app/layout.tsx` and icon, `tests/design/**`, `design.md`, SPEC §3 and this entry. Screenshots and review evidence stay outside the repository.
 
+### ENG-H2b · Nothing silent: feedback, keys, first paint and setup
+
+- Status: Done
+- Area: Tech · Council: engineer, experience, skeptic (two passes)
+- Definition: keep the writing session usable and explain each action, from opening the page to retrying a scoped suggestion.
+- Acceptance: unobstructed phone controls and a persistent selection Ask in development; page-wide shortcuts; in-memory editing when storage cannot open; visible target and first change; start caret and truthful first paint; notices clear on edit; rephrase in place and omit inapplicable actions; normalized provider badges and accurate copy documentation. Browser and unit regressions, gate and secret scan; no new dependencies, design or stale-rule change.
+
 ---
 
 ## Card 3 — Later: multiple documents (blocked)
@@ -542,3 +551,5 @@ Final verification, run by the project lead:
 | DSN-4 | Presence, remote edits, connection states | Design | PRD-4 | 45 m | States specified and styled |
 | AI-4 | Pending suggestion under concurrent edits | AI | ENG-9 | 30 m | A remote edit blocks Apply; Regenerate re-requests against current text; nothing is applied automatically |
 | QA-5 | Two-browser acceptance test | QA | ENG-9, AI-4 | 90 m | The four steps of SPEC §9.4 pass in two isolated browser contexts |
+
+ENG-H2b terminology note: AI-4’s “Apply” refers to the **Accept** button.

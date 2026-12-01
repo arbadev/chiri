@@ -10,7 +10,7 @@ const names = Struct.keys(providers);
 
 // Never send an unrecognised environment value to the provider badge.
 export function getProviderName() {
-  const configured = process.env.SUGGESTION_PROVIDER ?? "fake";
+  const configured = (process.env.SUGGESTION_PROVIDER ?? "fake").trim().toLowerCase();
   return names.find((name) => name === configured) ?? null;
 }
 

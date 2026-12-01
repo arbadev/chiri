@@ -31,12 +31,15 @@ export function selectionTarget(editor: Editor, selection: TextRange = editor.st
   return { target, range: { from, to } };
 }
 
-export function connectSuggestion(editor: Editor, documents: Documents, render: (session: Session) => void, notice: (gone: boolean) => void) {
+type Notice = "stale.notice" | "error.invalidRequest" | null;
+
+export function connectSuggestion(editor: Editor, documents: Documents, render: (session: Session) => void, notice: (message: Notice) => void) {
   editor.registerPlugin(overlayPlugin);
   const overlay = () => overlayKey.getState(editor.state)!;
   const bar = document.createElement("div");
   bar.contentEditable = "false";
   const previews = new WeakMap<Suggestion, Fragment>();
+  let requestNumber = 0;
   let askedDoc: Node | undefined;
   let submitted: { base: Document; target: TextRange; range: TextRange };
   let mapping: Mapping | undefined;
@@ -87,8 +90,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   });
   function ask() {
     const selection = selectionTarget(editor);
-    if (!selection || session.current()._tag !== "idle") return;
-    notice(false);
+    if (session.current()._tag !== "idle") return;
+    if (!selection) return notice("error.invalidRequest");
+    notice(null);
     askedDoc = editor.state.doc;
     session.dispatch({ _tag: "ask", target: selection.target }, { range: selection.range });
   }
@@ -103,7 +107,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   }
   function targetGone() {
     closeAll();
-    notice(true);
+    notice("stale.notice");
   }
   async function request(action: "submit" | "refine" | "retry" | "regenerate", instruction = ""): Promise<void> {
     const before = session.current();
@@ -122,7 +126,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       session.dispatch({ _tag: "cancel" });
       session.dispatch({ _tag: "ask", target: live.target }, { range: live.range });
     }
-    const requestId = crypto.randomUUID();
+    const requestId = String(++requestNumber);
     const original = before._tag === "stale" ? before.suggestion.original : before._tag === "failed"
       ? submitted.base.markdown.slice(submitted.target.from, submitted.target.to) : undefined;
     const resetHistory = original !== undefined && original !== base.markdown.slice(live.target.from, live.target.to);
@@ -147,6 +151,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     for (const tr of appendedTransactions) mapping.appendMapping(tr.mapping);
   });
   editor.on("update", ({ transaction }) => {
+    notice(null);
     if (transaction.getMeta(acceptedEdit) || session.current()._tag === "idle") return;
     const { range } = overlay();
     const first = range && editor.state.doc.nodeAt(range.from);
@@ -155,7 +160,23 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     else session.dispatch({ _tag: "documentChanged" });
   });
   editor.on("destroy", () => session.destroy());
-  return { bar, ask, close, request, accept, current: session.current };
+  function reveal(prompting: boolean) {
+    const { range } = overlay(), controls = bar.querySelector(".action-bar");
+    if (!range || !controls) return;
+    const docked = getComputedStyle(controls).position === "fixed";
+    if (prompting && !docked) return;
+    const line = editor.view.dom.querySelector(prompting ? "mark" : "del, ins")?.getClientRects()[0];
+    if (!line) return;
+    const top = Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
+    const bottom = docked ? controls.getBoundingClientRect().top : window.innerHeight;
+    const start = Math.min(editor.view.coordsAtPos(range.from).top, line.top);
+    const end = prompting ? editor.view.coordsAtPos(range.to, -1).bottom : line.bottom;
+    // Show the whole passage when it fits; otherwise prioritize the first changed line.
+    const fits = end - start <= bottom - top;
+    const y = fits ? start : line.top;
+    if (y < top || (fits ? end : line.bottom) > bottom) window.scrollBy(0, Math.floor(y - top));
+  }
+  return { bar, ask, close, request, accept, reveal, current: session.current };
 }
 
 export type SuggestionFlow = ReturnType<typeof connectSuggestion>;
@@ -163,9 +184,10 @@ export type SuggestionFlow = ReturnType<typeof connectSuggestion>;
 export function useSuggestionSession() {
   const [session, setSession] = useState<Session>({ _tag: "idle" });
   const [flow, setFlow] = useState<SuggestionFlow | null>(null);
-  const [targetGone, setTargetGone] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
   function connect(editor: Editor, documents: Documents) {
-    setFlow(connectSuggestion(editor, documents, setSession, setTargetGone));
+    editor.on("selectionUpdate", () => setNotice(message => message === "error.invalidRequest" ? null : message));
+    setFlow(connectSuggestion(editor, documents, setSession, setNotice));
   }
-  return { session, flow, targetGone, connect };
+  return { session, flow, notice, connect };
 }

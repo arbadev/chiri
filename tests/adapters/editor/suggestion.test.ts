@@ -19,7 +19,7 @@ import { document, otherId, request, suggestion, target } from "../../fixtures/e
 const schema = getSchema(extensions), manager = new MarkdownManager({ extensions });
 const parse = (md: string) => schema.nodeFromJSON(manager.parse(md));
 
-test.each(["stale.notice", "error.misconfigured"] as const)("%s matches the approved writer-facing explanation", key => {
+test.each(["stale.notice", "error.misconfigured", "provider.claude", "provider.openrouter", "provider.unconfigured"] as const)("%s matches the approved writer-facing explanation", key => {
   const spec = readFileSync(new URL("../../../SPEC.md", import.meta.url), "utf8");
   expect(spec.split("\n").find(line => line.startsWith(`| \`${key}\` |`))).toBe(`| \`${key}\` | ${copy[key]} |`);
 });
