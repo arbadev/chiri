@@ -1,7 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import type { TiptapEditorHTMLElement } from "@tiptap/react";
 import { selectText } from "./select-text";
 import starter from "../tests/fixtures/ai/focus-sentence.json" with { type: "json" };
+
+async function openDraft(page: Page, markdown: string) {
+  await page.goto("/");
+  const editor = page.getByTestId("editor");
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  await editor.evaluate((el, md) => (el as TiptapEditorHTMLElement).editor!.commands.setContent(md, { contentType: "markdown" }), markdown);
+  return editor;
+}
 
 const { original, focus } = starter.request;
 for (const colorScheme of ["light", "dark"] as const) {
@@ -56,6 +64,55 @@ test("overwriting a selected occurrence while asking does not send a different o
   await expect(page.getByTestId("stale-notice")).toBeVisible();
   await expect(editor.getByText("I utilize ink. They utilise chalk.", { exact: true })).toBeVisible();
   expect(posts).toBe(0);
+});
+
+test("a partial selection containing only a horizontal rule never falls back to a whole-block request", async ({ page }) => {
+  const editor = await openDraft(page, "> We utilize ink.\n>\n> ---\n\nEnd.");
+  let posts = 0;
+  page.on("request", req => { if (req.url().endsWith("/api/suggestions")) posts++; });
+  await editor.evaluate(el => {
+    const tiptap = (el as TiptapEditorHTMLElement).editor!;
+    tiptap.state.doc.descendants((node, pos) => { if (node.type.name === "horizontalRule") tiptap.commands.setNodeSelection(pos); });
+    tiptap.view.focus();
+  });
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByText("That selection can't be sent. Try a smaller one.")).toBeVisible();
+  await expect(editor).toHaveAttribute("data-session-state", "idle");
+  expect(posts).toBe(0);
+});
+
+test("a selection ending at the next paragraph stays marked and regenerates after an unrelated edit", async ({ page }) => {
+  const editor = await openDraft(page, "We utilize paper.\n\nUnrelated.\n\nThird paragraph.");
+  await editor.evaluate(el => {
+    const tiptap = (el as TiptapEditorHTMLElement).editor!;
+    tiptap.commands.setTextSelection({ from: 4, to: tiptap.state.doc.firstChild!.nodeSize + 1 });
+    tiptap.view.focus();
+  });
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-shorten").click();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await editor.evaluate(el => {
+    const tiptap = (el as TiptapEditorHTMLElement).editor!;
+    tiptap.view.dispatch(tiptap.state.tr.insertText("!", tiptap.state.doc.content.size - 1));
+  });
+  expect((await editor.locator("[data-selection-focus]").allTextContents()).join("")).toBe("utilize paper.");
+  const post = page.waitForRequest(req => req.url().endsWith("/api/suggestions"));
+  await page.getByTestId("regenerate").click();
+  expect((await post).postDataJSON().focus).toBe("utilize paper.");
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+});
+
+test("the phone dock keeps a focus near the end of a tall paragraph visible", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const editor = await openDraft(page, "A long line in this passage. ".repeat(70) + "We utilize the final maps.");
+  await selectText(editor.locator("p").first(), "utilize");
+  await page.keyboard.press("ControlOrMeta+k");
+  const mark = editor.locator("[data-selection-focus]");
+  await expect(mark).toHaveText("utilize");
+  await expect.poll(() => mark.evaluate(el => {
+    const line = el.getClientRects()[0]!;
+    return line.top >= document.querySelector("header")!.getBoundingClientRect().bottom && line.bottom <= document.querySelector(".action-bar")!.getBoundingClientRect().top;
+  })).toBe(true);
 });
 
 test("a whole paragraph or just a cursor sends no focus", async ({ page }) => {

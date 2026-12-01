@@ -56,7 +56,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       (state._tag === "generating" || state.attempt.previous._tag === "stale"));
     bar.classList.toggle("stale", dim);
     const tr = editor.state.tr;
-    if (event._tag === "ask" || state._tag === "idle") tr.setMeta(focusKey, event._tag === "ask" && (event.focus ?? false));
+    if (event._tag === "ask" || state._tag === "idle") tr.setMeta(focusKey, event._tag === "ask" && range && event.focus ? { block: range, focus: event.focus } : false);
     tr.setMeta(overlayKey, range && state._tag !== "idle" ? {
       range, diff: attempting && !state.attempt.previous ? DecorationSet.empty : diff,
       bar, mark: state._tag === "prompting" || state._tag === "generating", dim,
@@ -95,8 +95,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const selection = selectionTarget(editor);
     if (session.current()._tag !== "idle") return;
     if (!selection) return notice("error.invalidRequest");
-    notice(null);
     const focus = selectionFocus(editor.state.doc, editor.state.selection, selection.range);
+    if (focus === "") return notice("error.invalidRequest");
+    notice(null);
     session.dispatch({ _tag: "ask", target: selection.target, focus }, { range: selection.range });
   }
   function close() {
@@ -164,7 +165,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     if (!range || !controls) return;
     const docked = getComputedStyle(controls).position === "fixed";
     if (prompting && !docked) return;
-    const line = editor.view.dom.querySelector(prompting ? "mark" : "del, ins")?.getClientRects()[0];
+    const line = ((prompting && editor.view.dom.querySelector("[data-selection-focus]")) || editor.view.dom.querySelector(prompting ? "mark" : "del, ins"))?.getClientRects()[0];
     if (!line) return;
     const top = Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
     const bottom = docked ? controls.getBoundingClientRect().top : window.innerHeight;

@@ -24,7 +24,7 @@ test("all the words are still a partial selection if a horizontal rule is outsid
 
 test("the underline follows the selected quote but never marks words that replaced it", () => {
   let state = EditorState.create({ doc: node, plugins: [focusPlugin] });
-  state = state.apply(state.tr.setSelection(TextSelection.create(node, 5, 9)).setMeta(focusKey, "maps"));
+  state = state.apply(state.tr.setSelection(TextSelection.create(node, 5, 9)).setMeta(focusKey, { block, focus: "maps" }));
   state = state.apply(state.tr.insertText("Please ", 1));
   expect(focusKey.getState(state)!.find()).toMatchObject([{ from: 12, to: 16 }]);
   state = state.apply(state.tr.insertText("pens", 12, 16));

@@ -74,7 +74,7 @@ A writer drafting a document: notes, a README, a post. They stay in the text. Th
 9. If the document changes while a suggestion is pending, the suggestion goes stale: Accept is disabled, and the writer regenerates or dismisses.
 10. Failures show in the same place, in plain words, with a retry.
 
-The target is always the selected blocks, or the block holding the cursor. A partial selection also supplies a **focus**: the writer’s selected plain text. A stronger, solid underline distinguishes it while asking and reviewing. A cursor or whole-target selection supplies no focus. The AI never rewrites the whole document unprompted.
+The target is always the selected blocks, or the block holding the cursor. A partial selection also supplies a **focus**: the writer’s selected plain text. A stronger, solid underline distinguishes it while asking and reviewing. A cursor or whole-target selection supplies no focus. A partial selection without text (such as a nested horizontal rule) cannot be sent: it never widens to a whole-block request. The AI never rewrites the whole document unprompted.
 
 ### 2.4 Scope by card
 
