@@ -443,7 +443,7 @@ Final verification, run by the project lead:
 
 ### PRD-2 · README
 
-- Status: To do
+- Status: Done
 - Area: Product · Thinking: medium · Council: experience, skeptic
 - Depends on: ENG-5 · Estimate: 20 m
 - Read first: SPEC §1, §2, §4.8, §10
