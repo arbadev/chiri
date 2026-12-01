@@ -76,13 +76,17 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
         return true;
       },
       clipboardTextSerializer(slice, view) {
-        const copy = new Transform(editor.schema.topNodeType.create(null, slice.content));
-        const { $from } = view.state.selection;
+        // Set numbering on the intact tree: an open slice may omit a list item's required first paragraph.
+        const copy = new Transform(view.state.doc), { $from, to } = view.state.selection;
+        let root = 0;
         for (let depth = 1; depth <= slice.openStart; depth++) {
-          const node = $from.node(depth);
-          if (node.type.name === "orderedList") copy.setNodeAttribute(depth - 1, "start", node.attrs.start + $from.index(depth));
+          const node = $from.node(depth), index = $from.index(depth);
+          if (node.type.name === "orderedList" && index) copy.setNodeAttribute($from.before(depth), "start", node.attrs.start + index);
+          if (node.type.name === "listItem" && index && to <= $from.end(depth)) root = depth;
         }
-        return canonicalMarkdown(copy.doc, manager);
+        const pos = copy.doc.resolve($from.pos), offset = pos.start(root);
+        const content = root || copy.docChanged ? pos.node(root).content.cut(pos.pos - offset, to - offset) : slice.content;
+        return canonicalMarkdown(editor.schema.topNodeType.create(null, content), manager);
       },
     });
     const updateTitle = () => {

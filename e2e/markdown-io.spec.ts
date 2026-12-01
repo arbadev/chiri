@@ -151,6 +151,19 @@ test("copying part of a numbered list keeps the selected item numbers", async ({
   expect(plain).toBe("4. Four\n5. Five");
 });
 
+test("copying a nested item does not include its unselected outer label", async ({ page }) => {
+  const editor = await start(page, "1. Outer\n   1. First\n   2. Inner");
+  await expect(editor.locator("ol ol li").last()).toHaveText("Inner");
+  const copied = await editor.evaluate(el => {
+    const e = (el as TiptapEditorHTMLElement).editor!;
+    e.state.doc.descendants((node, pos) => { if (node.text === "Inner") e.commands.setTextSelection({ from: pos, to: pos + node.nodeSize }); });
+    const data = new DataTransfer();
+    el.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
+    return data.getData("text/plain");
+  });
+  expect(copied).toBe("2. Inner");
+});
+
 async function propose(page: Page, editor: Locator, replacement: string, expected = "pending") {
   await page.route("**/api/suggestions", async route => {
     const { suggestion } = await (await route.fetch()).json();
@@ -174,6 +187,7 @@ test("a context-only list reply is no change and does not move the revision", as
 
 for (const [caseName, source, replacement, accepted] of [
   ["empty replacement", "Before\n\nWe utilize maps.\n\nAfter", "", "Before\n\nAfter"],
+  ["two surviving empty paragraphs", "\n\nWe utilize maps.\n\n", "", "\n\n&nbsp;"],
   ["joining both list edges", "3. Start\n\nWe utilize maps.\n\n1. End", "1. Middle", "3. Start\n4. Middle\n5. End"],
   ["untouched list suffix", "We utilize maps.\n\nKeep\n\n- A\n\n* B", "", "Keep\n\n- A\n\n* B"],
   ["distinct ordered lists", "We utilize maps.", "1. Start\n\n[split]: /notes\n\n7. End", "1. Start\n\n[//]: #\n\n7. End"],
@@ -191,6 +205,7 @@ for (const [caseName, source, replacement, accepted] of [
   await expect(editor).toHaveAttribute("data-session-state", "idle");
   await expect(editor).toHaveAttribute("data-revision", String(revision + 1));
   if (caseName === "empty replacement") await expect(editor.locator(":scope > p")).toHaveText(["Before", "After"]);
+  if (caseName === "two surviving empty paragraphs") await expect(editor.locator(":scope > p")).toHaveText(["", ""]);
   if (caseName === "joining both list edges") await expect(editor.locator(":scope > ol")).toHaveCount(1);
   if (caseName === "distinct ordered lists") await expect(editor.locator(":scope > ol")).toHaveCount(2);
   if (replacement.startsWith("-")) await expect(editor.locator(":scope > ul")).toHaveText(["Paper", "Pencil"]);
@@ -202,6 +217,7 @@ test("rejecting a list continuation restores the original numbering", async ({ p
   await propose(page, editor, "1. Middle");
   await page.getByTestId("reject").click();
   await expect(editor.locator(":scope > ol").last()).toHaveAttribute("start", "7");
+  await expect(editor.locator(":scope > ol").last().locator("li").first()).not.toHaveAttribute("value", /.+/);
 });
 
 test("removing the paragraph between two lists joins them in the same undo step", async ({ page }) => {
