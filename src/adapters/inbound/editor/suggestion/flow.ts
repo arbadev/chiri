@@ -56,7 +56,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       (state._tag === "generating" || state.attempt.previous._tag === "stale"));
     bar.classList.toggle("stale", dim);
     const tr = editor.state.tr;
-    if (event._tag === "ask" || state._tag === "idle") tr.setMeta(focusKey, event._tag === "ask" && !!event.focus);
+    if (event._tag === "ask" || state._tag === "idle") tr.setMeta(focusKey, event._tag === "ask" && (event.focus ?? false));
     tr.setMeta(overlayKey, range && state._tag !== "idle" ? {
       range, diff: attempting && !state.attempt.previous ? DecorationSet.empty : diff,
       bar, mark: state._tag === "prompting" || state._tag === "generating", dim,

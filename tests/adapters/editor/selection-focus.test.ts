@@ -1,7 +1,8 @@
+import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { getSchema } from "@tiptap/react";
 import { expect, test } from "vitest";
 import { extensions } from "../../../src/adapters/inbound/editor/markdown/extensions";
-import { selectionFocus } from "../../../src/adapters/inbound/editor/suggestion/focus";
+import { focusKey, focusPlugin, selectionFocus } from "../../../src/adapters/inbound/editor/suggestion/focus";
 
 const schema = getSchema(extensions);
 const node = schema.node("doc", null, [schema.node("paragraph", null, [schema.text("Use "), schema.text("maps", [schema.mark("bold")]),
@@ -12,4 +13,13 @@ test("reads visible selected words and hard breaks, not Markdown markup or the e
   expect(selectionFocus(node, { from: 5, to: 12 }, block)).toBe("maps\nno");
   expect(selectionFocus(node, { from: 1, to: block.to - 1 }, block)).toBeUndefined();
   expect(selectionFocus(node, { from: 5, to: 5 }, block)).toBeUndefined();
+});
+
+test("the underline follows the selected quote but never marks words that replaced it", () => {
+  let state = EditorState.create({ doc: node, plugins: [focusPlugin] });
+  state = state.apply(state.tr.setSelection(TextSelection.create(node, 5, 9)).setMeta(focusKey, "maps"));
+  state = state.apply(state.tr.insertText("Please ", 1));
+  expect(focusKey.getState(state)!.find()).toMatchObject([{ from: 12, to: 16 }]);
+  state = state.apply(state.tr.insertText("pens", 12, 16));
+  expect(focusKey.getState(state)!.find()).toEqual([]);
 });
