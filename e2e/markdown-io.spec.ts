@@ -98,6 +98,14 @@ test("plain prose and code paste are not reinterpreted by external paste rules",
   await unchangedOnReload(page, editor, "```ts\nbefore1. Alpha\n2. Betaafter\n```");
 });
 
+test("multiline paste in an inline code span uses the same spaces before and after reload", async ({ page }) => {
+  const editor = await start(page, "`beforeafter`");
+  await editor.evaluate(el => (el as TiptapEditorHTMLElement).editor!.commands.setTextSelection(7));
+  await paste(editor, "1. Alpha\r\n2. Beta");
+  await expect(editor.locator("code")).toHaveJSProperty("textContent", "before1. Alpha 2. Betaafter");
+  await unchangedOnReload(page, editor, "`before1. Alpha 2. Betaafter`");
+});
+
 test("unsupported table cells and image syntax survive as text alongside supported blocks", async ({ page }) => {
   const editor = await start(page, "Replace me");
   await editor.press("ControlOrMeta+a");

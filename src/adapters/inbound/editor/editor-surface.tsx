@@ -58,8 +58,9 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
       handlePaste(view, event) {
         const data = event.clipboardData, text = data?.getData("text/plain");
         if (!text) return false;
-        if (editor.isActive("codeBlock") || editor.isActive("code")) {
-          view.dispatch(view.state.tr.insertText(text.replace(/\r\n?/g, "\n")).setMeta("preventAutolink", true).scrollIntoView());
+        const fence = editor.isActive("codeBlock");
+        if (fence || editor.isActive("code")) {
+          view.dispatch(view.state.tr.insertText(text.replace(/\r\n?|\n/g, fence ? "\n" : " ")).setMeta("preventAutolink", true).scrollIntoView());
           return true;
         }
         if (data?.getData("text/html")) return false;
