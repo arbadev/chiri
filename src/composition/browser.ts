@@ -3,12 +3,12 @@
 import { Effect, Layer } from "effect";
 import { createElement } from "react";
 import { EditorSurface } from "../adapters/inbound/editor/editor-surface";
-import { BackedUpRecord, makeLocalStorageRepository, readCurrentId, rememberCurrentId, storageIO } from "../adapters/outbound/document/local-storage";
+import { BackedUpRecord, makeLocalStorageRepository, readCurrentId, rememberCurrentId, storageIO, tabCheckpoint, withStorageLock } from "../adapters/outbound/document/local-storage";
 import { loadOrCreateDocument } from "../application/documents";
 import { DocumentRepository } from "../application/ports/document-repository";
 
-export function openCurrentDocument(starter: string, getStorage: () => Storage = () => window.localStorage) {
-  return Effect.gen(function*() {
+export function openCurrentDocument(starter: string, getStorage = () => window.localStorage, getTab = () => window.sessionStorage) {
+  return withStorageLock("chiri:current-document", Effect.gen(function*() {
     const storage = yield* storageIO(getStorage);
     const repository = Layer.succeed(DocumentRepository, makeLocalStorageRepository(storage));
     const current = yield* readCurrentId(storage);
@@ -20,8 +20,10 @@ export function openCurrentDocument(starter: string, getStorage: () => Storage =
       Effect.provide(repository),
     );
     if (current.id !== loaded.document.id) yield* rememberCurrentId(storage, loaded.document.id);
-    return { ...loaded, repository };
-  });
+    const tab = tabCheckpoint(yield* storageIO(getTab), loaded.document.id);
+    const { draft, recovered } = yield* tab.read;
+    return { ...loaded, recovered: recovered || loaded.recovered, draft, checkpoint: tab.write, repository };
+  }));
 }
 
 export function BrowserEditor({ starterMarkdown }: { starterMarkdown: string }) {

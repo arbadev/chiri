@@ -1,19 +1,21 @@
 import { readFileSync } from "node:fs";
 import { MarkdownManager } from "@tiptap/markdown";
 import { getSchema } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
 import { expect, test } from "vitest";
 
 import { blockRange, canonicalMarkdown, markdownBlocks } from "./blocks";
 
-const schema = getSchema([StarterKit]);
-const manager = new MarkdownManager({ extensions: [StarterKit] });
+import { extensions } from "./extensions";
+
+const schema = getSchema(extensions);
+const manager = new MarkdownManager({ extensions });
 const fixtures = [
   ["headings", ["heading", "heading", "heading"]],
   ["nested-lists", ["bulletList", "orderedList"]],
   ["emphasis", ["paragraph"]],
   ["links", ["paragraph"]],
   ["code-blocks", ["codeBlock"]],
+  ["literal-fence", ["codeBlock"]],
   ["blockquotes", ["blockquote"]],
   ["rule", ["paragraph", "horizontalRule", "paragraph"]],
   ["mixed", ["heading", "paragraph", "blockquote", "bulletList", "paragraph"]],

@@ -1,8 +1,6 @@
 "use client";
 
-import { Markdown } from "@tiptap/markdown";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
 import { Effect, type Layer, Result } from "effect";
 import { useState } from "react";
 import { recordEdit } from "../../../application/documents";
@@ -11,12 +9,13 @@ import type { Document } from "../../../domain/model";
 import { copy } from "./copy";
 import styles from "./editor-surface.module.css";
 import { canonicalMarkdown } from "./markdown/blocks";
+import { extensions } from "./markdown/extensions";
 
-const extensions = [StarterKit.configure({ trailingNode: false, link: { markdownLinks: true, openOnClick: false } }), Markdown];
 const saveDelay = 300;
 
 type OpenDocument = (starter: string) => Effect.Effect<{
   document: Document; recovered: boolean; repository: Layer.Layer<DocumentRepository>;
+  draft: Document | null; checkpoint: (draft: Document | null) => Effect.Effect<void, { readonly _tag: string }>;
 }, { readonly _tag: string }>;
 type SaveState = "saved" | "saving" | "unavailable" | "conflict";
 
@@ -26,7 +25,7 @@ export function EditorSurface({ starterMarkdown, openDocument }: { starterMarkdo
   const [title, setTitle] = useState<string>(copy["document.untitled"]);
   const [recovered, setRecovered] = useState(false);
   const editor = useEditor({
-    immediatelyRender: false, extensions, content: starterMarkdown, contentType: "markdown",
+    immediatelyRender: false, editable: false, extensions, content: starterMarkdown, contentType: "markdown",
     onCreate: ({ editor }) => connect(editor),
     editorProps: { attributes: {
       class: styles.writing!, role: "textbox", "aria-multiline": "true", "aria-label": copy["document.label"],
@@ -34,44 +33,65 @@ export function EditorSurface({ starterMarkdown, openDocument }: { starterMarkdo
     } },
   });
 
-  function connect(editor: Editor) {
+  async function connect(editor: Editor) {
     const manager = editor.markdown!;
     const updateTitle = () => {
       const first = editor.state.doc.firstChild;
       setTitle((first?.type.name === "heading" && first.textContent) || copy["document.untitled"]);
     };
-    const loaded = Effect.runSync(Effect.result(openDocument(canonicalMarkdown(editor.state.doc, manager))));
+    const loaded = await Effect.runPromise(Effect.result(openDocument(canonicalMarkdown(editor.state.doc, manager))));
+    if (editor.isDestroyed) return;
+    editor.setEditable(true, false);
     if (Result.isFailure(loaded)) {
       setSaveState("unavailable");
       updateTitle();
       editor.on("update", updateTitle);
       return;
     }
-    const { repository, document: initial } = loaded.success;
+    const { repository, document: initial, draft, checkpoint } = loaded.success;
     let saved = initial;
-    editor.chain().setMeta("addToHistory", false).setContent(initial.markdown, { contentType: "markdown", emitUpdate: false }).run();
+    const unsaved = draft && draft.markdown !== initial.markdown ? draft : null;
+    let conflict = unsaved !== null && unsaved.revision !== saved.revision;
+    editor.chain().setMeta("addToHistory", false).setContent(unsaved?.markdown ?? saved.markdown, { contentType: "markdown", emitUpdate: false }).run();
     updateTitle();
     setRevision(saved.revision);
-    setSaveState("saved");
+    setSaveState(conflict ? "conflict" : unsaved ? "saving" : "saved");
     setRecovered(loaded.success.recovered);
+    const stash = (draft: Document | null) => {
+      if (Result.isFailure(Effect.runSync(Effect.result(checkpoint(draft))))) setSaveState("unavailable");
+    };
+    if (draft && (!unsaved || conflict)) stash(null);
 
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let dirty = false;
-    let conflict = false;
-    function flush() {
+    let dirty = unsaved !== null;
+    let pending: string | null = null;
+    let writing = false;
+    async function flush() {
       clearTimeout(timer);
       if (!dirty || conflict) return;
-      const markdown = canonicalMarkdown(editor.state.doc, manager);
-      const result = Effect.runSync(recordEdit(saved, markdown).pipe(Effect.provide(repository), Effect.result));
-      if (Result.isFailure(result)) {
-        conflict = result.failure._tag === "RevisionConflict";
-        setSaveState(conflict ? "conflict" : "unavailable");
-        return;
-      }
+      pending = canonicalMarkdown(editor.state.doc, manager);
       dirty = false;
-      saved = result.success;
-      setRevision(saved.revision);
-      setSaveState("saved");
+      if (writing) return;
+      writing = true;
+      while (pending !== null) {
+        const markdown = pending;
+        pending = null;
+        const result = await Effect.runPromise(recordEdit(saved, markdown).pipe(Effect.provide(repository), Effect.result));
+        if (Result.isFailure(result)) {
+          conflict = result.failure._tag === "RevisionConflict";
+          dirty = true;
+          if (conflict) stash(null);
+          setSaveState(conflict ? "conflict" : "unavailable");
+          break;
+        }
+        saved = result.success;
+        setRevision(saved.revision);
+        if (!dirty && pending === null) {
+          setSaveState("saved");
+          stash(null);
+        }
+      }
+      writing = false;
     }
     const changed = () => {
       updateTitle();
@@ -81,14 +101,19 @@ export function EditorSurface({ starterMarkdown, openDocument }: { starterMarkdo
       clearTimeout(timer);
       timer = setTimeout(flush, saveDelay);
     };
-    const onVisibility = () => { if (document.visibilityState === "hidden") flush(); };
+    const leaving = () => {
+      if (!conflict && (dirty || writing)) stash({ ...saved, markdown: canonicalMarkdown(editor.state.doc, manager) });
+      void flush();
+    };
+    if (dirty && !conflict) void flush();
+    const onVisibility = () => { if (document.visibilityState === "hidden") leaving(); };
     editor.on("update", changed);
     document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("pagehide", flush);
+    window.addEventListener("pagehide", leaving);
     editor.on("destroy", () => {
-      flush();
+      leaving();
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("pagehide", leaving);
     });
   }
 
