@@ -48,6 +48,13 @@ test.each([
   expect(error.message).not.toContain(original);
 });
 
+test("invalid input still names the first failing field when no provider is registered", async () => {
+  vi.stubEnv("SUGGESTION_PROVIDER", "unregistered");
+  const response = await send({ ...request, documentId: undefined });
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({ error: { _tag: "InvalidRequest", message: "Invalid documentId." } });
+});
+
 test.each(["private-unregistered-value", "constructor", ""])("unknown provider never reaches the badge or response", async (value) => {
   vi.stubEnv("SUGGESTION_PROVIDER", value);
   expect(getProviderName()).toBeNull();
