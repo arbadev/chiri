@@ -1,0 +1,9 @@
+{
+  "id": "msg_fixture", "type": "message", "role": "assistant", "model": "claude-opus-5-5",
+  "stop_reason": "end_turn", "stop_sequence": null,
+  "content": [
+    { "type": "thinking", "thinking": "", "signature": "fixture" },
+    { "type": "text", "text": "{\"replacement\":\"Deadlines matter.\",\"rationale\":\"Remove filler.\"}" }
+  ],
+  "usage": { "input_tokens": 137, "output_tokens": 21 }
+}

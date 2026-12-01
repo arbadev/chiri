@@ -1,0 +1,7 @@
+{
+  "401": { "type": "error", "error": { "type": "authentication_error", "message": "Rejected credentials." } },
+  "403": { "type": "error", "error": { "type": "permission_error", "message": "Access denied." } },
+  "404": { "type": "error", "error": { "type": "not_found_error", "message": "Unknown model." } },
+  "429": { "type": "error", "error": { "type": "rate_limit_error", "message": "Too many requests." } },
+  "503": { "type": "error", "error": { "type": "api_error", "message": "Temporarily unavailable." } }
+}

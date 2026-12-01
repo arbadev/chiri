@@ -268,7 +268,7 @@ Changes outside owned paths: none, or the list with reasons
 
 ### AI-2 · Claude adapter (direct API)
 
-- Status: To do
+- Status: Done
 - Area: AI · Thinking: max · Council: engineer, skeptic
 - Depends on: ENG-2, ENG-3, AI-1 · Estimate: 30 m
 - Read first: SPEC §4.4, §4.7, §4.8, §5.4, §5.5, §5.7, §6
