@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import { Effect } from "effect";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { suggestionDraftJsonSchema } from "../../../src/adapters/outbound/suggestion/draft";
@@ -44,6 +46,14 @@ test("malformed telemetry is unavailable without discarding a valid draft", asyn
   expect(result.model).toBeUndefined();
   expect(result.usage).toBeNull();
   expect(result.draft._tag).toBe("Success");
+});
+
+test("copying the example supplies a model for the first OpenRouter request", async () => {
+  const example = parseEnv(readFileSync(new URL("../../../.env.example", import.meta.url), "utf8"));
+  vi.stubEnv("OPENROUTER_MODEL", example.OPENROUTER_MODEL);
+  const send = vi.fn(reply(canned.success));
+  await Effect.runPromise(generate(send));
+  expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body)).model).toMatch(/^\S+\/\S+$/);
 });
 
 test("one chat completion carries the shared prompt and strict schema; no sampling parameters", async () => {

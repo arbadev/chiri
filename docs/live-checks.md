@@ -12,7 +12,7 @@ Run these by hand from the project root **where the owner keeps `.env.local`**. 
 
    If every Claude fixture says `GeneratorMisconfigured` even though the key is set, check its workspace scope. Anthropic returns HTTP 400 if an organization-scoped key is used without selecting a workspace. Set `ANTHROPIC_WORKSPACE_ID` privately in `.env.local` to a workspace the key can access, or switch to a key scoped to one workspace and leave the variable unset or empty. A configured ID must contain only printable ASCII without spaces. `--status` shows only `set` or `missing`; neither the ID nor the provider's error text is printed.
 
-2. **Run the chosen provider** (POSIX shell). For OpenRouter, also set `OPENROUTER_MODEL` in `.env.local` to a model slug supporting strict JSON-schema output; `.env.example` gives an example. Claude uses `CLAUDE_MODEL` if set, otherwise its configured default. These overrides select a provider for one command without changing source or the running app:
+2. **Run the chosen provider** (POSIX shell). For OpenRouter, the copied `.env.example` already sets `OPENROUTER_MODEL` to a model supporting strict JSON-schema output. Keep it or choose another compatible model. Claude uses `CLAUDE_MODEL` if set, otherwise its configured default. These overrides select a provider for one command without changing source or the running app:
 
    ```sh
    SUGGESTION_PROVIDER=claude npm run ai:check -- --only shorten --show
