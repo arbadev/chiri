@@ -135,11 +135,13 @@ test.each([
   ["more formal", "Collect a handful to start a row of your own.", "used more formal wording"],
 ])("%s touches prose, not the same words inside a link, code span or fence", (instruction, expected, action) => {
   const words = "Take a handful to start a row of your own.";
-  const opaque = [`\`${words}\``, `[${words}](seed "${words}")`, `[${words}][seed]`, `~~~md\n${words}\n~~~`,
+  const titleThenCode = '[guide](/seed "Agenda:\n2. Type `") then `' + words + '`';
+  const opaque = [titleThenCode, `\`${words}\``, `[${words}](seed "${words}")`, `[${words}][seed]`, `~~~md\n${words}\n~~~`,
     `[agenda](/workshop "1) ${words} Share the seeds.")`, `[agenda](<path) ${words} Share the seeds.>)`,
     "Use \\``" + words + "` now.", `[guide](/seed "Agenda:\n2. ${words}")`, `[seed]: /guide "Agenda:\n2. ${words}"`];
   const literal = opaque.join("\n\n");
   expect(draft(`${literal}\n\n${words}`, instruction)).toEqual({ replacement: `${literal}\n\n${expected}`, rationale: `Demo mode: ${action}.` });
+  expect(draft(`${titleThenCode} ${words}`, instruction).replacement).toBe(`${titleThenCode} ${expected}`);
   for (const markdown of opaque) {
     const from = markdown.indexOf(words);
     const result = Effect.runSync(fakeSuggestionGenerator.generate({ markdown, target: { from, to: from + words.length },

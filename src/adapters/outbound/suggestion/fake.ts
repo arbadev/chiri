@@ -99,9 +99,8 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
   const shorten = /\b(?:short(?:er|en)?|concise|brief)\b/i.test(instruction);
   const formal = /\b(?:fix tone|more formal)\b/i.test(instruction);
   const actions = new Set<string>();
-  // A list-looking line can continue an inline code span or link title. Mask across lines before splitting blocks, preserving offsets.
-  const continuations = context.replace(/[^\r\n]+(?:(?:\r\n?|\n)[^\r\n]+)+/g, chunk =>
-    chunk.replace(inlineMarkup, item => /[\r\n]/.test(item) ? hide(item) : item));
+  // shortcut: a list-looking line can split a title beside code. Protect spans found in either view, even if some ambiguous prose is skipped.
+  const beforeSplit = context.replace(/[^\r\n]+(?:(?:\r\n?|\n)[^\r\n]+)+/g, chunk => chunk.replace(inlineMarkup, hide));
   function paragraph(block: string, from: number, to: number) {
     const text = block.slice(from, to);
     if (!text || text.includes("\0")) return text;
@@ -109,7 +108,7 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
     const restore = (s: string) => s.replace(/\0(\d+)\0/g, (_, index: string) => protectedText[Number(index)]!);
     const at = offset + from;
     const masked = block.replace(inlineMarkup, hide).slice(from, to)
-      .replace(/[^\0]+/g, (prose, i: number) => continuations.slice(at + i, at + i + prose.length))
+      .replace(/[^\0]+/g, (prose, i: number) => beforeSplit.slice(at + i, at + i + prose.length))
       .replace(/\0+/g, (literal, i: number) => `\0${protectedText.push(text.slice(i, i + literal.length)) - 1}\0`);
     // shortcut: the demo can split at St. or join a lowercase-starting sentence to the previous one; use a real provider for linguistic judgment.
     const stop = shorten && /[.!?](?=\s+\p{Lu})/u.exec(masked);
