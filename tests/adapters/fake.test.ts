@@ -28,7 +28,7 @@ test("ordinary prose loses filler, gains a substantive word, and is deterministi
   expect(draft(original, "noop").replacement).toBe(original);
 });
 
-test.each([["Birds migrate.", "A bird migrates."], ["Pilots fly planes.", "A pilot flies planes."]])(
+test.each([["Birds migrate.", "A bird migrates."], ["Pilots fly planes.", "A pilot flies planes."], ["This works.", "It works."]])(
   "rewrites unpadded prose rather than just prefixing %j", (original, expected) => {
     expect(draft(original).replacement).toBe(expected);
   },
