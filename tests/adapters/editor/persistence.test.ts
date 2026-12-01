@@ -1,10 +1,10 @@
 import { Effect } from "effect";
 import { expect, test } from "vitest";
-import { documentRepositoryContract } from "../../../../tests/contract/document-repository";
-import { document, otherId } from "../../../../tests/fixtures/eng-2";
-import { recordEdit } from "../../../application/documents";
-import { openCurrentDocument } from "../../../composition/browser";
-import { makeLocalStorageRepository } from "../../outbound/document/local-storage";
+import { documentRepositoryContract } from "../../contract/document-repository";
+import { document, otherId } from "../../fixtures/eng-2";
+import { recordEdit } from "../../../src/application/documents";
+import { openCurrentDocument } from "../../../src/composition/browser";
+import { makeLocalStorageRepository } from "../../../src/adapters/outbound/document/local-storage";
 
 function freshStorage(): Storage {
   const entries = new Map<string, string>();

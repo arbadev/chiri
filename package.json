@@ -15,7 +15,6 @@
     "gate": "npm run check && npm run e2e"
   },
   "dependencies": {
-    "@tiptap/extension-code-block": "3.35.1",
     "@tiptap/markdown": "3.35.1",
     "@tiptap/pm": "3.35.1",
     "@tiptap/react": "3.35.1",

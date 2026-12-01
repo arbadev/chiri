@@ -28,7 +28,7 @@ export const copy = {
   wordmark: "Chiri",
   "document.untitled": "Untitled document",
   "document.label": "Document text",
-  "save.conflict": "Another tab saved a newer version. Copy your edits before reloading.",
+  "save.conflict": "Another tab saved a newer version. Copy your edits before closing this tab.",
   "save.unavailable": "Can't save in this browser. Copy your text before leaving.",
   "save.recovered": "The previous draft was unreadable. A backup was kept and a new draft opened.",
 } as const;

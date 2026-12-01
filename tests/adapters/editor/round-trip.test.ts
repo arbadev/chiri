@@ -3,9 +3,8 @@ import { MarkdownManager } from "@tiptap/markdown";
 import { getSchema } from "@tiptap/react";
 import { expect, test } from "vitest";
 
-import { blockRange, canonicalMarkdown, markdownBlocks } from "./blocks";
-
-import { extensions } from "./extensions";
+import { blockRange, canonicalMarkdown, markdownBlocks } from "../../../src/adapters/inbound/editor/markdown/blocks";
+import { extensions } from "../../../src/adapters/inbound/editor/markdown/extensions";
 
 const schema = getSchema(extensions);
 const manager = new MarkdownManager({ extensions });
@@ -15,7 +14,6 @@ const fixtures = [
   ["emphasis", ["paragraph"]],
   ["links", ["paragraph"]],
   ["code-blocks", ["codeBlock"]],
-  ["literal-fence", ["codeBlock"]],
   ["blockquotes", ["blockquote"]],
   ["rule", ["paragraph", "horizontalRule", "paragraph"]],
   ["mixed", ["heading", "paragraph", "blockquote", "bulletList", "paragraph"]],

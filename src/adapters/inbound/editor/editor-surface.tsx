@@ -49,9 +49,9 @@ export function EditorSurface({ starterMarkdown, openDocument }: { starterMarkdo
       return;
     }
     const { repository, document: initial, draft, checkpoint } = loaded.success;
-    let saved = initial;
     const unsaved = draft && draft.markdown !== initial.markdown ? draft : null;
-    let conflict = unsaved !== null && unsaved.revision !== saved.revision;
+    let conflict = unsaved !== null && unsaved.revision !== initial.revision;
+    let saved = conflict && unsaved ? unsaved : initial;
     editor.chain().setMeta("addToHistory", false).setContent(unsaved?.markdown ?? saved.markdown, { contentType: "markdown", emitUpdate: false }).run();
     updateTitle();
     setRevision(saved.revision);
@@ -60,7 +60,8 @@ export function EditorSurface({ starterMarkdown, openDocument }: { starterMarkdo
     const stash = (draft: Document | null) => {
       if (Result.isFailure(Effect.runSync(Effect.result(checkpoint(draft))))) setSaveState("unavailable");
     };
-    if (draft && (!unsaved || conflict)) stash(null);
+    const stashDraft = () => stash({ ...saved, markdown: canonicalMarkdown(editor.state.doc, manager) });
+    if (draft && !unsaved) stash(null);
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     let dirty = unsaved !== null;
@@ -80,8 +81,8 @@ export function EditorSurface({ starterMarkdown, openDocument }: { starterMarkdo
         if (Result.isFailure(result)) {
           conflict = result.failure._tag === "RevisionConflict";
           dirty = true;
-          if (conflict) stash(null);
           setSaveState(conflict ? "conflict" : "unavailable");
+          stashDraft();
           break;
         }
         saved = result.success;
@@ -95,14 +96,14 @@ export function EditorSurface({ starterMarkdown, openDocument }: { starterMarkdo
     }
     const changed = () => {
       updateTitle();
-      if (conflict) return;
       dirty = true;
+      if (conflict) return;
       setSaveState("saving");
       clearTimeout(timer);
       timer = setTimeout(flush, saveDelay);
     };
     const leaving = () => {
-      if (!conflict && (dirty || writing)) stash({ ...saved, markdown: canonicalMarkdown(editor.state.doc, manager) });
+      if (dirty || writing) stashDraft();
       void flush();
     };
     if (dirty && !conflict) void flush();
