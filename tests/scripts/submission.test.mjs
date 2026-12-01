@@ -165,6 +165,30 @@ test('file sources reject links, linked ancestors, credentials and the archive i
   }
 });
 
+test('a folder reached through a linked ancestor is not collected', () => {
+  put(join(root, 'shared/nested/file'), 'safe');
+  symlinkSync(join(root, 'shared'), join(root, 'alias'));
+  sources('~/alias/nested');
+  expect(collect().code).toBe(1);
+  expect(existsSync(join(session(), 'nested'))).toBe(false);
+});
+
+test('a missing child of a credential-shaped folder does not disclose the parent name', () => {
+  const name = keyName + '=' + value;
+  mkdirSync(join(root, name));
+  sources('~/' + name + '/missing');
+  const result = collect();
+  expect(result.code).toBe(1);
+  expect(result.output).not.toContain(value);
+});
+
+test('a file source cannot turn the masking audit into a directory', () => {
+  put(join(root, 'MASKED.md/log'), 'safe');
+  sources('~/MASKED.md/log');
+  expect(collect().code).toBe(1);
+  expect(existsSync(join(session(), 'MASKED.md'))).toBe(false);
+});
+
 test('a copied secret fails collection; masking changes only its value and matching checksum', () => {
   sources('~/lane');
   const message = v => JSON.stringify({ text: JSON.stringify({ [keyName]: v }) + '\n' + 'Authorization' + ': Bearer ' + v });

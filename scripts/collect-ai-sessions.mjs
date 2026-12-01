@@ -3,6 +3,16 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { archive, atomicWrite, files, regular, scan, sha256 } from './secret-scan.mjs';
 
+const metadata = ['README.md', 'SOURCES.md', 'CHECKSUMS.txt', 'MASKED.md'];
+
+// Check each ancestor before an error about a missing child could expose its name.
+function checkParents(path) {
+  const parent = dirname(path);
+  if (parent === path) return;
+  checkParents(parent);
+  regular(parent, true);
+}
+
 async function collect() {
   regular(archive, true);
   const sources = join(archive, 'SOURCES.md');
@@ -18,12 +28,13 @@ async function collect() {
     const matches = absolute.includes('*') ? globSync(absolute) : [absolute];
     if (!matches.length) throw new Error('No sources match a SOURCES.md pattern');
     for (const path of matches) {
+      checkParents(path);
       const directory = regular(path, 'either').isDirectory();
       const source = realpathSync(path);
-      if (!directory && path !== source) throw new Error('File source passes through a symbolic link');
+      if (path !== source) throw new Error('Source passes through a symbolic link');
       const root = directory ? source : dirname(source), name = basename(root);
       if (!name || source === output || source.startsWith(output + sep) || output.startsWith(source + sep)) throw new Error('Source overlaps destination');
-      if (!directory) regular(root, true);
+      if (metadata.some(file => file.toLowerCase() === name.toLowerCase())) throw new Error('Source folder name conflicts with archive metadata');
       const folder = folders.get(name) ?? { root, selected: new Set() };
       if (root !== folder.root || (directory && !folder.selected)) throw new Error(`Duplicate source folder name: ${name}`);
       if (directory) folder.selected = null; // Collect the whole folder rather than individual files.
@@ -59,7 +70,7 @@ async function collect() {
   const sums = join(archive, 'CHECKSUMS.txt');
   for (const file of files(archive)) {
     const path = relative(archive, file);
-    if (!manifest.has(path) && !['README.md', 'SOURCES.md', 'CHECKSUMS.txt', 'MASKED.md'].includes(path)) {
+    if (!manifest.has(path) && !metadata.includes(path)) {
       throw new Error(`Archived file has no source: ${path}; nothing was deleted`);
     }
   }
