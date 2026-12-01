@@ -594,6 +594,13 @@ Final verification, run by the project lead:
 - Folded in from the final validation: `reveal()` also brings the last line of a pending change above the bar when the whole change fits, proven by one browser scenario; the README names the demo’s sentence-level selection and what text copied from a rendered page loses.
 - Guardrails: what the button says and shows only; a later design ticket owns the look. The shortcut handler, prompt bar, session and stale rule are unchanged.
 
+### ENG-H6 · Code in numbered steps keeps its bytes, and four more Markdown shapes
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes)
+- Acceptance: code in numbered steps (`1.`, `1)`, nested, indented, tabs) reads as written on paste and keeps stored bytes and revision over three reloads; code sits innermost inside a link, bold, italic or strikethrough on paste, load, accept and rich paste; a paste after a code span's end is Markdown; image addresses stay text, also in lists, quotes and badge lines; part of a text table copies with line ends; opening a document never writes. Gate and secret scan pass without weakening tests.
+- Guardrails: Markdown parse and render hooks, the paste and copy handlers and the opening baseline only; no dependency, no patch to Tiptap, no change to the write barrier or tab-conflict logic.
+
 ---
 
 ## Card 3 — Later: multiple documents (in progress)

@@ -390,3 +390,82 @@ test("a VS Code language takes priority over styling-only HTML", async ({ page }
   await paste(editor, "const n = 2", '<span style="color:navy">const n = 2</span>', JSON.stringify({ mode: "typescript" }));
   await expect(editor.locator("pre code.language-typescript")).toHaveText("const n = 2");
 });
+
+test("Markdown with code inside a link, a list and a quote pastes as blocks and reloads unchanged", async ({ page }) => {
+  const editor = await start(page, "Replace me");
+  await editor.press("ControlOrMeta+a");
+  const text = "# Getting started\n\nInstall the package and call [`createEditor`](https://example.com/api#createEditor) once.\n\n1. Run `npm install`.\n2. Open the page.\n\n> Tip: keep the dev server running.\n\n```sh\nnpm run dev\n```";
+  await paste(editor, text);
+  await expect(editor.locator("h1")).toHaveText("Getting started");
+  await expect(editor.locator("a")).toHaveAttribute("href", "https://example.com/api#createEditor");
+  await expect(editor.locator("a code")).toHaveText("createEditor");
+  await expect(editor.locator("ol li code")).toHaveText("npm install");
+  await expect(editor.locator("blockquote")).toHaveText("Tip: keep the dev server running.");
+  await expect(editor.locator("pre code")).toHaveText("npm run dev");
+  await unchangedOnReload(page, editor, text);
+});
+
+for (const [markdown, selector, stored] of [
+  ["Run **`npm run dev`** first.", "strong code", "Run **`npm run dev`** first."],
+  ["Set *`strict`* on.", "em code", "Set *`strict`* on."],
+  ["Drop ~~`flag`~~ now.", "s code", "Drop ~~`flag`~~ now."],
+  ["Run **npm `run` dev** first.", "strong code", "Run **npm `run` dev** first."],
+  ["Call [`api`][a] once.\n\n[a]: https://example.com/api", "a code", "Call [`api`](https://example.com/api) once."],
+] as const) test(`code inside another mark pastes and reloads unchanged: ${markdown.split("\n")[0]}`, async ({ page }) => {
+  const editor = await start(page, "Replace me");
+  await editor.press("ControlOrMeta+a");
+  await paste(editor, markdown);
+  await expect(editor.locator(selector)).toHaveCount(1);
+  await unchangedOnReload(page, editor, stored);
+});
+
+test("typing inside code that shares its text with a link or bold keeps both marks", async ({ page }) => {
+  const editor = await start(page, "See [`useEditor`](https://example.com/api) and **`npm ci`**.");
+  for (const [word, at] of [["useEditor", 3], ["npm ci", 4]] as const) {
+    await editor.evaluate((el, [word, at]) => {
+      const e = (el as TiptapEditorHTMLElement).editor!;
+      e.state.doc.descendants((node, pos) => { if (node.text === word) e.commands.focus(pos + at); });
+    }, [word, at] as const);
+    await page.keyboard.insertText("X");
+  }
+  await expect(editor.locator("a code")).toHaveText("useXEditor");
+  await expect(editor.locator("strong code")).toHaveText("npm Xci");
+  await unchangedOnReload(page, editor, "See [`useXEditor`](https://example.com/api) and **`npm Xci`**.");
+});
+
+test("an accepted reply with code inside italics is stored as shown and reloads unchanged", async ({ page }) => {
+  const editor = await start(page, "We utilize maps.");
+  await propose(page, editor, "We use *`maps`* here.");
+  await page.getByTestId("accept").click();
+  await expect(editor).toHaveAttribute("data-session-state", "idle");
+  await expect(editor.locator("em code")).toHaveText("maps");
+  await unchangedOnReload(page, editor, "We use *`maps`* here.");
+  await expect(editor.locator("em code")).toHaveText("maps");
+});
+
+test("rich HTML with a code-formatted link keeps the address", async ({ page }) => {
+  const editor = await start(page, "");
+  await paste(editor, "Call createEditor once.", '<p>Call <a href="https://example.com/api"><code>createEditor</code></a> once.</p>');
+  await expect(editor.locator("a")).toHaveAttribute("href", "https://example.com/api");
+  await expect(editor.locator("a code")).toHaveText("createEditor");
+  await unchangedOnReload(page, editor, "Call [`createEditor`](https://example.com/api) once.");
+});
+
+for (const key of ["at the line end", "Enter"] as const) test(`a paste after inline code at the end of a line is Markdown (${key})`, async ({ page }) => {
+  const editor = await start(page, "Install with `npm ci`");
+  await editor.evaluate(el => (el as TiptapEditorHTMLElement).editor!.commands.focus("end"));
+  if (key === "Enter") await editor.press("Enter");
+  await paste(editor, "# Next\n\n- a");
+  await expect(editor.locator("h1")).toHaveText("Next");
+  await expect(editor.locator("li")).toHaveText("a");
+  await unchangedOnReload(page, editor, "Install with `npm ci`\n\n# Next\n\n- a");
+});
+
+test("copying part of a table kept as text copies its text with line ends", async ({ page }) => {
+  const table = "| a | b |\n|---|---|\n| 1 | 2 |";
+  const editor = await start(page, table);
+  await editor.evaluate((el, [from, to]) => (el as TiptapEditorHTMLElement).editor!.commands.setTextSelection({ from, to }), [1 + table.indexOf("b"), 2 + table.indexOf("1")] as const);
+  expect((await clipboard(editor)).plain).toBe("b |\n|---|---|\n| 1");
+  await editor.press("ControlOrMeta+a");
+  expect((await clipboard(editor)).plain).toBe(table);
+});

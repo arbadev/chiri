@@ -57,8 +57,10 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     editor.view.setProps({
       handlePaste(view, event) {
         const data = event.clipboardData, text = data?.getData("text/plain");
-        const fence = editor.isActive("codeBlock");
-        if (text && (fence || editor.isActive("code"))) {
+        const fence = editor.isActive("codeBlock"), { empty, $from } = view.state.selection;
+        // At a code span's edge, or on the line after one, code is only the mark that typing would continue.
+        const coded = (node: Node | null) => !!node && !!editor.schema.marks.code!.isInSet(node.marks);
+        if (text && (fence || (empty ? coded($from.nodeBefore) && coded($from.nodeAfter) : editor.isActive("code")))) {
           view.dispatch(view.state.tr.insertText(text.replace(/\r\n?|\n/g, fence ? "\n" : " ")).setMeta("preventAutolink", true).scrollIntoView());
           return true;
         }
@@ -94,7 +96,10 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
           const block = $from.parent, start = $from.parentOffset, end = $to.parentOffset;
           if (block.type.spec.code) return block.textBetween(start, end);
           if (start > 0 || end < block.content.size) {
-            return manager.renderNodeToMarkdown({ type: "paragraph", content: block.content.cut(start, end).toJSON() });
+            const content = block.content.cut(start, end), only = content.childCount === 1 ? content.firstChild! : null;
+            // Part of a table kept as text copies as that text, with its line ends.
+            if (only?.isText && !only.marks.length && only.text!.includes("\n")) return only.text!;
+            return manager.renderNodeToMarkdown({ type: "paragraph", content: content.toJSON() });
           }
         }
         // Set numbering on the intact tree: an open slice may omit a list item's required first paragraph.
@@ -135,8 +140,9 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     editor.chain().setMeta("addToHistory", false).setContent(unsaved?.markdown ?? saved.markdown, { contentType: "markdown", emitUpdate: false })
       .command(({ tr }) => { tr.setSelection(Selection.atStart(tr.doc)); return true; }).run();
     updateTitle();
-    // Reopening adjacent Markdown lists can join them; requests must use these bytes at a committed revision.
-    let dirty = unsaved !== null || canonicalMarkdown(editor.state.doc, manager) !== saved.markdown;
+    let dirty = unsaved !== null;
+    // Opening never writes: what the editor would save is the stored revision's baseline until the first edit saves it.
+    if (!dirty) saved = { ...saved, markdown: canonicalMarkdown(editor.state.doc, manager) };
     setRevision(saved.revision);
     setSaveState(memory ? "memory" : conflict ? "conflict" : dirty ? "saving" : "saved");
     setRecovered(loaded.success.recovered);

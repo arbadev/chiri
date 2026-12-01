@@ -1,4 +1,5 @@
-import { Extension, type JSONContent, type MarkdownToken } from "@tiptap/core";
+import { Extension, type JSONContent } from "@tiptap/core";
+import { Code } from "@tiptap/extension-code";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Heading } from "@tiptap/extension-heading";
 import { isAllowedUri, Link } from "@tiptap/extension-link";
@@ -8,20 +9,17 @@ import { Markdown, MarkdownManager } from "@tiptap/markdown";
 import { isHistoryTransaction } from "@tiptap/pm/history";
 import StarterKit from "@tiptap/starter-kit";
 
-import { escapeBlockStarts, listItemToken, proseInline, proseToken, unmodeledHtml } from "./prose";
+import { bareAddress, escapeBlockStarts, fencesPastItemText, listIndent, listItemToken, proseInline, proseToken, unmodeledHtml, withoutAutolinks } from "./prose";
 
 // Only neighbours affect the bullet, never the index of an unrelated paragraph elsewhere in the document.
 const bulletMarkers = new WeakMap<JSONContent, string>();
 const tableLexer = new MarkdownManager().instance;
-
-const bareAddress = /:\/\/|www\.|@/i;
-function withoutAutolinks(token: MarkdownToken): MarkdownToken {
-  if (token.type === "link" && !token.raw!.startsWith("[") && !token.raw!.startsWith("<")) return { type: "text", text: token.raw!.replace(/\\([\\`*_[\]~])/g, "$1") };
-  return token.tokens ? { ...token, tokens: token.tokens.map(withoutAutolinks) } : token;
-}
+const orderedTokenizer = OrderedList.config.markdownTokenizer!;
 
 export const extensions = [
-  StarterKit.configure({ trailingNode: false, bulletList: false, orderedList: false, listItem: false, codeBlock: false, paragraph: false, heading: false, link: false }),
+  StarterKit.configure({ trailingNode: false, bulletList: false, orderedList: false, listItem: false, code: false, codeBlock: false, paragraph: false, heading: false, link: false }),
+  // After the starter kit's marks, code is innermost and can share its text with bold, italic, strikethrough or a link.
+  Code.extend({ excludes: "" }),
   ...["table", "image"].map(name => Extension.create({
     name: `literal_${name}`, markdownTokenName: name,
     parseMarkdown(token, h) {
@@ -85,6 +83,15 @@ export const extensions = [
     },
   }),
   OrderedList.extend({
+    markdownTokenizer: {
+      ...orderedTokenizer,
+      tokenize(src, tokens, lexer) {
+        // Find the list's lines without lexing them, then tokenize those lines with the item indentation corrected.
+        const raw = orderedTokenizer.tokenize(src, tokens, { inlineTokens: () => [], blockTokens: () => [] })?.raw;
+        const list = raw && orderedTokenizer.tokenize(listIndent(raw) + src.slice(raw.length), tokens, lexer);
+        return list ? { ...fencesPastItemText(list), raw } : undefined;
+      },
+    },
     renderMarkdown(node, h, ctx) {
       // An unused Markdown reference definition separates ordered lists without adding a visible block.
       return (ctx.previousNode?.type === this.name ? "[//]: #\n\n" : "") + this.parent!(node, h, ctx);

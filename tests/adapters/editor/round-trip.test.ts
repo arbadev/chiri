@@ -129,3 +129,116 @@ test("cursor at the end, empty paragraph, and nested list boundaries", () => {
   const empty = schema.topNodeType.createAndFill()!;
   expect(blockRange(markdownBlocks(empty, manager), { from: 1, to: 1 })).toBeNull();
 });
+
+const reload = (markdown: string) => canonicalMarkdown(schema.nodeFromJSON(manager.parse(markdown)), manager);
+const codeBlocks = (markdown: string) => {
+  const code: string[] = [];
+  schema.nodeFromJSON(manager.parse(markdown)).descendants(node => { if (node.type.name === "codeBlock") code.push(node.textContent); });
+  return code;
+};
+
+test.each([
+  ["a numbered step", "# Setup\n\n1. Install:\n\n   ```sh\n   npm ci\n   ```\n\n2. Run it.", "npm ci"],
+  ["a step with a ) marker", "1) Install:\n\n   ```sh\n   npm ci\n   ```\n\n2) Run it.", "npm ci"],
+  ["a lettered step", "a. Install:\n\n   ```sh\n   npm ci\n   ```\n\nb. Run it.", "npm ci"],
+  ["a two-digit step", "10. Install:\n\n    ```sh\n    npm ci\n    ```", "npm ci"],
+  ["a nested numbered step", "1. Outer\n   1. Install:\n\n      ```sh\n      npm ci\n      ```\n\n   2. Run", "npm ci"],
+  ["a step whose code is indented", "1. Define:\n\n   ```py\n   def f():\n       return 1\n   ```", "def f():\n    return 1"],
+  ["a step whose first code line is deeper than its fence", "1. Define:\n\n   ```py\n       first\n   second\n   ```", "    first\nsecond"],
+  ["a step whose code holds tabs", "1. Build:\n\n   ```make\n   all:\n   \techo hi\n   ```", "all:\n\techo hi"],
+  ["a step indented with tabs", "1.\tInstall:\n\n\t```sh\n\tnpm ci\n\t```", "npm ci"],
+  ["a step indented four spaces", "1. Install:\n\n    ```sh\n    npm ci\n    ```", "npm ci"],
+  ["a step whose fence follows its text directly", "1. Install:\n   ```sh\n   npm ci\n   ```\n2. Run it.", "npm ci"],
+  ["a step with code after a paragraph", "1. Define:\n\n   Then:\n\n   ```py\n   def f():\n       return 1\n   ```", "def f():\n    return 1"],
+  ["a numbered step in a bullet", "- Parent\n\n  1. Install:\n\n     ```sh\n     npm ci\n     ```", "npm ci"],
+  ["a numbered step in a quote", "> 1. Install:\n>\n>    ```sh\n>    npm ci\n>    ```", "npm ci"],
+] as const)("code in %s keeps its bytes over three reloads", (_shape, source, code) => {
+  expect(codeBlocks(source)).toEqual([code]);
+  const stored = reload(source);
+  let markdown = stored;
+  for (let i = 0; i < 3; i++) markdown = reload(markdown);
+  expect(markdown).toBe(stored);
+  expect(codeBlocks(stored)).toEqual([code]);
+});
+
+test.each([
+  ["a table", "1. Step:\n\n   | a | b |\n   |---|---|\n   | 1 | 2 |"],
+  ["a table after a paragraph", "1. Step:\n\n   Before:\n\n   | a | b |\n   |---|---|\n   | 1 | 2 |"],
+  ["literal HTML after a paragraph", "1. Step:\n\n   Before:\n\n   <div>\n   line two\n   </div>"],
+] as const)("%s in a numbered step reloads unchanged and never turns into code", (_shape, source) => {
+  const stored = reload(source);
+  let markdown = stored;
+  for (let i = 0; i < 4; i++) markdown = reload(markdown);
+  expect(markdown).toBe(stored);
+  expect(codeBlocks(markdown)).toEqual([]);
+});
+
+test.each([
+  ["a bullet", "- Install:\n\n  ```sh\n  npm ci\n  ```", "npm ci"],
+  ["a quote", "> ```sh\n> npm ci\n> ```", "npm ci"],
+  ["indented code", "    indented code\n      more", "indented code\n  more"],
+  ["a fence closed further in", "```\n  code\n  ```", "  code"],
+] as const)("code in %s outside a numbered list is read as before", (_shape, source, code) => {
+  expect(codeBlocks(source)).toEqual([code]);
+  expect(codeBlocks(reload(source))).toEqual([code]);
+});
+
+test("a target holding a numbered step with a code block maps to exactly its stored bytes", () => {
+  const doc = schema.nodeFromJSON(manager.parse("# Setup\n\n1. Install:\n\n   ```sh\n   npm ci\n   ```\n\n2. Run it.\n\nDone."));
+  const blocks = markdownBlocks(doc, manager), markdown = canonicalMarkdown(doc, manager);
+  let inCode = 0;
+  doc.descendants((node, pos) => { if (node.type.name === "codeBlock") inCode = pos + 2; });
+  const target = blockRange(blocks, { from: inCode, to: inCode });
+  expect(target).toEqual({ from: blocks[1]!.from, to: blocks[1]!.to });
+  const original = markdown.slice(target!.from, target!.to);
+  expect(original).toBe("1. Install:\n   ```sh\n   npm ci\n   ```\n2. Run it.");
+  expect(schema.nodeFromJSON(manager.parse(original)).firstChild!.eq(doc.child(1))).toBe(true);
+});
+
+test.each([
+  "Run **`npm run dev`** first.", "Set *`strict`* on.", "Drop ~~`flag`~~ now.", "Run **npm `run` dev** first.",
+  "See [`useEditor`](https://example.com/api) for details.", "Read [**`setup`**](https://example.com/setup) first.",
+  "Keep **where the owner keeps `.env.local`** private.",
+] as const)("code inside another mark passes the paste check, innermost, with the same bytes: %s", source => {
+  const doc = schema.nodeFromJSON(manager.parse(source));
+  expect(() => doc.check()).not.toThrow();
+  doc.descendants(node => { if (node.marks.some(mark => mark.type.name === "code")) expect(node.marks.at(-1)!.type.name).toBe("code"); });
+  expect(canonicalMarkdown(doc, manager)).toBe(source);
+  expect(reload(source)).toBe(source);
+});
+
+test("a reference link whose text is code keeps its address", () => {
+  const doc = schema.nodeFromJSON(manager.parse("Call [`createEditor`][api] once.\n\n[api]: https://example.com/api"));
+  expect(() => doc.check()).not.toThrow();
+  expect(canonicalMarkdown(doc, manager)).toBe("Call [`createEditor`](https://example.com/api) once.");
+});
+
+test("this repository's live-check runbook parses into blocks and reloads unchanged", () => {
+  const doc = schema.nodeFromJSON(manager.parse(readFileSync("docs/live-checks.md", "utf8")));
+  expect(() => doc.check()).not.toThrow();
+  expect(doc.firstChild!.type.name).toBe("heading");
+  const stored = canonicalMarkdown(doc, manager);
+  expect(reload(stored)).toBe(stored);
+});
+
+test.each([
+  ["an image line", "![diagram](https://example.com/d.png)", "!\\[diagram\\](https://example.com/d.png)"],
+  ["an image in a list item", "- ![diagram](https://example.com/d.png)", "- !\\[diagram\\](https://example.com/d.png)"],
+  ["an image in a quote", "> ![diagram](https://example.com/d.png)", "> !\\[diagram\\](https://example.com/d.png)"],
+  ["two badges on a line", "![build](https://img.shields.io/b.svg) ![npm](https://img.shields.io/n.svg)", "!\\[build\\](https://img.shields.io/b.svg) !\\[npm\\](https://img.shields.io/n.svg)"],
+  ["an image with a title in a sentence", "See ![d](https://example.com/d.png \"Diagram\") here.", "See !\\[d\\](https://example.com/d.png \"Diagram\") here."],
+] as const)("%s stays visible text without a link over reloads", (_shape, source, stored) => {
+  const doc = schema.nodeFromJSON(manager.parse(source));
+  doc.descendants(node => { expect(node.marks).toHaveLength(0); });
+  expect(canonicalMarkdown(doc, manager)).toBe(stored);
+  expect(schema.nodeFromJSON(manager.parse(stored)).eq(doc)).toBe(true);
+  expect(reload(stored)).toBe(stored);
+});
+
+test("a written link beside a literal image keeps its address", () => {
+  const stored = reload("![d](https://example.com/d.png) and [the docs](https://example.com/docs)");
+  expect(stored).toBe("!\\[d\\](https://example.com/d.png) and [the docs](https://example.com/docs)");
+  const links: string[] = [];
+  schema.nodeFromJSON(manager.parse(stored)).descendants(node => { for (const mark of node.marks) links.push(`${node.text}->${mark.attrs.href}`); });
+  expect(links).toEqual(["the docs->https://example.com/docs"]);
+});

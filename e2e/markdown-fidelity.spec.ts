@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { JSONContent, TiptapEditorHTMLElement } from "@tiptap/react";
 
@@ -145,4 +146,93 @@ test("literal paragraph prefixes do not become Markdown blocks on reload", async
   await el.evaluate((e, content) => (e as TiptapEditorHTMLElement).editor!.commands.setContent({ type: "doc", content }), paragraphs);
   expect((await shape(el)).content).toEqual(paragraphs);
   await unchangedOnReload(page, el);
+});
+
+for (const [shape, source, code] of [
+  ["a numbered step", "# Setup\n\n1. Install:\n\n   ```sh\n   npm ci\n   ```\n\n2. Run it.", "npm ci"],
+  ["a step with a ) marker", "# Setup\n\n1) Install:\n\n   ```sh\n   npm ci\n   ```\n\n2) Run it.", "npm ci"],
+  ["a nested numbered step", "# Setup\n\n1. Prepare:\n   1. Install:\n\n      ```sh\n      npm ci\n      ```\n\n   2. Build.", "npm ci"],
+  ["a step whose code is indented", "# Setup\n\n1. Define:\n\n   ```py\n   def f():\n       return 1\n   ```\n\n2. Call it.", "def f():\n    return 1"],
+] as const) {
+  test(`code in ${shape} keeps its bytes after the paste and three reloads`, async ({ page }) => {
+    const el = await open(page);
+    await paste(el, source);
+    await expect(el.locator("h1")).toHaveText("Setup");
+    await expect(el.locator("ol pre code")).toHaveJSProperty("textContent", code);
+    for (let i = 0; i < 3; i++) await unchangedOnReload(page, el);
+    await expect(el.locator("ol pre code")).toHaveJSProperty("textContent", code);
+  });
+}
+
+for (const [shape, source] of [
+  ["an image line", "# Docs\n\n![diagram](https://example.com/d.png)"],
+  ["an image in a list item", "# Docs\n\n- ![diagram](https://example.com/d.png)\n- Next step"],
+  ["an image in a quote", "# Docs\n\n> ![diagram](https://example.com/d.png)"],
+  ["two badges on a line", "# Docs\n\n![build](https://img.shields.io/b.svg) ![npm](https://img.shields.io/n.svg)"],
+] as const) {
+  test(`${shape} stays text without a link after the paste and three reloads`, async ({ page }) => {
+    const el = await open(page);
+    await paste(el, source);
+    await expect(el).toContainText("![");
+    await expect(el.locator("a")).toHaveCount(0);
+    for (let i = 0; i < 3; i++) await unchangedOnReload(page, el);
+    await expect(el.locator("a")).toHaveCount(0);
+  });
+}
+
+test("this repository's live-check runbook pasted as plain text builds its blocks and reloads unchanged", async ({ page }) => {
+  const el = await open(page);
+  await paste(el, readFileSync("docs/live-checks.md", "utf8"));
+  await expect(el.locator(":scope > h1")).toHaveText("Live provider checks");
+  await expect(el.locator("strong code")).toHaveText(".env.local");
+  await expect(el.locator(":scope > p").filter({ hasText: /^# / })).toHaveCount(0);
+  await unchangedOnReload(page, el);
+});
+
+const seeded = { id: "6f1c2a8e-3d4b-4c5a-9e7f-0a1b2c3d4e5f", revision: 3, markdown: "Setup\n=====\n\n* one\n* two" };
+async function seedNonCanonical(page: Page) {
+  await page.context().addInitScript(record => {
+    if (!localStorage.getItem("chiri:current-document")) {
+      localStorage.setItem("chiri:current-document", record.id);
+      localStorage.setItem(`chiri:document:${record.id}`, JSON.stringify(record));
+    }
+    const write = Storage.prototype.setItem, writes = window as unknown as { documentWrites: number };
+    writes.documentWrites = 0;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key.startsWith("chiri:document:")) writes.documentWrites++;
+      write.call(this, key, value);
+    };
+  }, seeded);
+}
+const documentWrites = (page: Page) => page.evaluate(() => (window as unknown as { documentWrites: number }).documentWrites);
+
+test("opening a record that is not in canonical form writes nothing in two tabs until the writer types", async ({ page, context }) => {
+  await seedNonCanonical(page);
+  const first = await open(page), other = await context.newPage(), second = await open(other);
+  for (const el of [first, second]) await expect(el).toHaveAttribute("data-revision", "3");
+  await expect(second.locator("h1")).toHaveText("Setup");
+  expect([await documentWrites(page), await documentWrites(other)]).toEqual([0, 0]);
+  expect(await record(other)).toEqual(seeded);
+  await first.locator("li").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText("!");
+  await expect(first).toHaveAttribute("data-revision", "4");
+  await expect(first).toHaveAttribute("data-save-state", "saved");
+  expect(await record(page)).toEqual({ ...seeded, revision: 4, markdown: "# Setup\n\n- one!\n- two" });
+  expect(await documentWrites(other)).toBe(0);
+});
+
+test("leaving a document nobody edited does not save it", async ({ page, context }) => {
+  await seedNonCanonical(page);
+  await open(page);
+  const prompts: string[] = [];
+  page.on("dialog", dialog => { prompts.push(dialog.type()); void dialog.accept(); });
+  const closed = page.waitForEvent("close");
+  await page.close({ runBeforeUnload: true });
+  await closed;
+  expect(prompts).toEqual([]);
+  const next = await context.newPage();
+  await open(next);
+  expect(await record(next)).toEqual(seeded);
+  expect(await documentWrites(next)).toBe(0);
 });
