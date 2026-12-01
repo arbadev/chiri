@@ -6,8 +6,8 @@ export const extensions = [
     trailingNode: false,
     link: {
       markdownLinks: true, openOnClick: false,
-      shouldAutoLink: text => /^(?:(?:https?|ftp):\/\/|mailto:)/i.test(text)
-        || text.startsWith("www.") || /^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$/.test(text),
+      shouldAutoLink: text => /^(?:https?|ftp):\/\/[a-z\d-]/i.test(text) || /^www\.[A-Za-z\d-]/.test(text)
+        || /^(?:mailto:)?[\w.+-]+@[\w-]+(?:\.[\w-]*[a-z\d])+$/i.test(text),
     },
   }),
   Markdown,

@@ -41,7 +41,7 @@ test("Ask floats only for a selection; the shortcut also works at the cursor", a
 for (const action of ["type", "paste"] as const) {
   test(`${action}: save only intentional links, including existing and explicit Markdown links`, async ({ page }) => {
     const existing = "[Read me](https://example.com/docs)";
-    const text = " writing here.In order to see http://one.com https://two.com ftp://three.com www.four.com a@five.com and [notes](https://six.com) today.";
+    const text = " writing here.In order. Keep www.école.fr and mailto:local plain. See http://one.com https://two.com ftp://three.com www.four.com a@five.com and [notes](https://six.com) today.";
     const editor = await openDocument(page, `${existing}\n\nStart${text}\n\nStart`);
     const links = editor.locator("a");
     const parsed = ["http://one.com", "https://two.com", "ftp://three.com", "www.four.com", "a@five.com", "notes"];
@@ -55,7 +55,7 @@ for (const action of ["type", "paste"] as const) {
       clipboardData.setData("text/plain", text);
       el.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
     }, text);
-    const canonical = "Start writing here.In order to see [http://one.com](http://one.com) [https://two.com](https://two.com) [ftp://three.com](ftp://three.com) [www.four.com](http://www.four.com) [a@five.com](mailto:a@five.com) and [notes](https://six.com) today.";
+    const canonical = "Start writing here.In order. Keep www.école.fr and mailto:local plain. See [http://one.com](http://one.com) [https://two.com](https://two.com) [ftp://three.com](ftp://three.com) [www.four.com](http://www.four.com) [a@five.com](mailto:a@five.com) and [notes](https://six.com) today.";
     const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem(`chiri:document:${localStorage.getItem("chiri:current-document")}`)!));
     await expect(links).toHaveText(["Read me", ...parsed, ...parsed]);
     await expect.poll(stored).toMatchObject({ markdown: `${existing}\n\n${canonical}\n\n${canonical}` });
