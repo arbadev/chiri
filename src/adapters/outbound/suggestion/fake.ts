@@ -21,8 +21,14 @@ const closingPhrase = /(?:(?<=\bkitchen door) this spring|(?<=\bbeans and peas) 
 const filler = /\b(?:(?:it is (?:important|worth) (?:to note|noting) that|in fact|basically|actually|really|very|rather|quite|just|in my opinion|as (?:you|we) (?:already )?know),? +)+([a-z]?)/gi;
 const keepCase = (before: string, after: string) => /^[A-Z]/.test(before) ? after.charAt(0).toUpperCase() + after.slice(1) : after;
 
-// shortcut: labels are opaque; for complex labels, destinations or titles, skip the rest of the block instead of guessing the end of a link.
-const inlineMarkup = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\\[^\r\n]|\[(?:(?:\\.|[^\[\]\\`<])*\]|[\s\S]*)|(?<=\])\((?:[^()<>\\\s"']*\)|[\s\S]*)|<[^>\r\n]+>|https?:\/\/[^\s<>]+/g;
+// shortcut: labels are opaque; for unfamiliar links or reference definitions, skip the rest of the paragraph rather than guess the end.
+const inlineMarkup = new RegExp([
+  /(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|`+|\\[^\r\n]/.source,
+  /\[(?:(?:\\.|[^\[\]\\`<])*\](?::[\s\S]*)?|[\s\S]*)/.source,
+  /(?<=\])\((?:[^()<>\\\s"']*(?:\s+"(?:\\.|[^"\\])*"|\s+'(?:\\.|[^'\\])*')?\s*\)|[\s\S]*)/.source,
+  /<[^>\r\n]+>|https?:\/\/[^\s<>]+/.source,
+].join("|"), "g");
+const hide = (span: string) => "\0".repeat(span.length);
 const noSuggestion = "Demo mode has no suggestion for this text; an API key enables real suggestions.";
 const repeatedFocus = "That text appears more than once here. Select a few more words, or say which one in your instruction.";
 
@@ -93,22 +99,18 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
   const shorten = /\b(?:short(?:er|en)?|concise|brief)\b/i.test(instruction);
   const formal = /\b(?:fix tone|more formal)\b/i.test(instruction);
   const actions = new Set<string>();
+  // A list-looking line can continue an inline code span or link title. Mask across lines before splitting blocks, preserving offsets.
+  const continuations = context.replace(/[^\r\n]+(?:(?:\r\n?|\n)[^\r\n]+)+/g, chunk =>
+    chunk.replace(inlineMarkup, item => /[\r\n]/.test(item) ? hide(item) : item));
   function paragraph(block: string, from: number, to: number) {
     const text = block.slice(from, to);
     if (!text || text.includes("\0")) return text;
     const protectedText: string[] = [];
     const restore = (s: string) => s.replace(/\0(\d+)\0/g, (_, index: string) => protectedText[Number(index)]!);
-    const protect = (span: string) => `\0${protectedText.push(span) - 1}\0`;
-    let masked = "";
-    let cursor = from;
-    for (const span of block.matchAll(inlineMarkup)) {
-      const left = Math.max(from, span.index);
-      const right = Math.min(to, span.index + span[0].length);
-      if (left >= right) continue;
-      masked += block.slice(cursor, left) + protect(block.slice(left, right));
-      cursor = right;
-    }
-    masked += block.slice(cursor, to);
+    const at = offset + from;
+    const masked = block.replace(inlineMarkup, hide).slice(from, to)
+      .replace(/[^\0]+/g, (prose, i: number) => continuations.slice(at + i, at + i + prose.length))
+      .replace(/\0+/g, (literal, i: number) => `\0${protectedText.push(text.slice(i, i + literal.length)) - 1}\0`);
     // shortcut: the demo can split at St. or join a lowercase-starting sentence to the previous one; use a real provider for linguistic judgment.
     const stop = shorten && /[.!?](?=\s+\p{Lu})/u.exec(masked);
     let retained = masked;

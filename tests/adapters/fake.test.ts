@@ -136,7 +136,8 @@ test.each([
 ])("%s touches prose, not the same words inside a link, code span or fence", (instruction, expected, action) => {
   const words = "Take a handful to start a row of your own.";
   const opaque = [`\`${words}\``, `[${words}](seed "${words}")`, `[${words}][seed]`, `~~~md\n${words}\n~~~`,
-    `[agenda](/workshop "1) ${words} Share the seeds.")`, `[agenda](<path) ${words} Share the seeds.>)`];
+    `[agenda](/workshop "1) ${words} Share the seeds.")`, `[agenda](<path) ${words} Share the seeds.>)`,
+    "Use \\``" + words + "` now.", `[guide](/seed "Agenda:\n2. ${words}")`, `[seed]: /guide "Agenda:\n2. ${words}"`];
   const literal = opaque.join("\n\n");
   expect(draft(`${literal}\n\n${words}`, instruction)).toEqual({ replacement: `${literal}\n\n${expected}`, rationale: `Demo mode: ${action}.` });
   for (const markdown of opaque) {
@@ -146,6 +147,12 @@ test.each([
     expect(result.replacement).toBe(words);
     expect(result.rationale).toContain("no suggestion for this text");
   }
+});
+
+test("a closed link title does not hide editable prose later on the same line", () => {
+  const link = '[seeds](/guide "Part 1) sowing")';
+  expect(draft(`See ${link} and take a handful to start a row.`, "Fix tone").replacement)
+    .toBe(`See ${link} and collect a handful to start a row.`);
 });
 
 test.each(["This may take a handful of minutes.", "She will stand by the kitchen door.", "They have left beans and peas behind."])(
