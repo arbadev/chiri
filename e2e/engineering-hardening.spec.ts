@@ -18,7 +18,7 @@ test("Accept does not autolink the preview behind the writer's back", async ({ p
   await page.route("**/api/suggestions", async route => {
     const { suggestion } = await (await route.fetch()).json();
     await route.fulfill({ json: { suggestion: { ...suggestion, replacement: "We use **amy**@example.com\n\nThanks." } } });
-  });
+  }, { times: 1 });
   await el.evaluate(element => (element as TiptapEditorHTMLElement).editor!.commands.selectAll());
   await el.press("ControlOrMeta+k");
   await page.getByTestId("quick-improve").click();
@@ -31,6 +31,7 @@ test("Accept does not autolink the preview behind the writer's back", async ({ p
   await el.press("ControlOrMeta+k");
   await page.getByTestId("quick-improve").click();
   expect((await next).postDataJSON().markdown).toBe(accepted);
+  await expect(el).toHaveAttribute("data-session-state", "failed");
 });
 
 test("a request that settles after delete and undo draws the restored word diff", async ({ page }) => {
