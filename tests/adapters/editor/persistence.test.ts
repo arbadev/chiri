@@ -239,20 +239,51 @@ const storageFrom = (entries: Record<string, string>) => {
   return storage;
 };
 
-test("main's single document lists with the same id, revision and text, and the page still opens and saves it as before", async () => {
+// Runs at a fixed time on the test clock.
+const at = (millis: number, repository: Layer.Layer<DocumentRepository>) => <A, E>(program: Effect.Effect<A, E, DocumentRepository>) =>
+  Effect.runPromise(TestClock.setTime(millis).pipe(Effect.andThen(program), Effect.provide(repository), Effect.provide(TestClock.layer())));
+
+test("main's single document lists with the same id, revision and text; the page opens it as before, and its next save gives it a time", async () => {
   const storage = storageFrom(main.single);
   const id = DocumentId.make(storage.getItem("chiri:current-document")!), key = `chiri:document:${id}`;
   const record = JSON.parse(storage.getItem(key)!);
-  const run = within(await Effect.runPromise(openDocumentLibrary(() => storage)));
-  expect(await run(listDocuments())).toEqual([{ id, title: "A shelf for spare seeds", savedAt: null }]);
-  expect(await run(openDocument(id))).toEqual(record);
+  const { repository } = await Effect.runPromise(openDocumentLibrary(() => storage));
+  expect(await at(1000, repository)(listDocuments())).toEqual([{ id, title: "A shelf for spare seeds", savedAt: null }]);
+  expect(await at(1000, repository)(openDocument(id))).toEqual(record);
   const page = await Effect.runPromise(openCurrentDocument("starter", () => storage, freshStorage));
   expect(page).toMatchObject({ document: record, draft: null, recovered: false, unavailable: false });
-  const edited = await Effect.runPromise(recordEdit(page.document, `${record.markdown}\n\nWritten after the upgrade.`).pipe(Effect.provide(page.repository)));
+  const edited = await at(5000, page.repository)(recordEdit(page.document, `${record.markdown}\n\nWritten after the upgrade.`));
   expect(JSON.parse(storage.getItem(key)!)).toEqual(edited);
-  const created = await run(createDocument());
-  expect(await run(listDocuments())).toEqual([{ id: created.id, title: null, savedAt: expect.any(Number) }, { id, title: "A shelf for spare seeds", savedAt: null }]);
+  const created = await at(6000, repository)(createDocument());
+  expect(await at(6000, repository)(listDocuments())).toEqual([{ id: created.id, title: null, savedAt: 6000 }, { id, title: "A shelf for spare seeds", savedAt: 5000 }]);
+  await at(7000, page.repository)(recordEdit(edited, `${edited.markdown} Again.`));
+  expect((await at(7000, repository)(listDocuments())).map(entry => entry.savedAt)).toEqual([7000, 6000]);
   expect(storage.getItem("chiri:current-document")).toBe(id);
+});
+
+test("a document a tab on main saved again lists with a time once this version saves it", async () => {
+  const storage = freshStorage();
+  const { repository } = await Effect.runPromise(openDocumentLibrary(() => storage));
+  const created = await at(1000, repository)(createDocument("# Shared"));
+  const fromMain = { ...created, markdown: "# Shared, saved on main", revision: Revision.make(1) };
+  storage.setItem(`chiri:document:${created.id}`, JSON.stringify(fromMain));
+  expect(await at(2000, repository)(listDocuments())).toEqual([{ id: created.id, title: "Shared, saved on main", savedAt: null }]);
+  await at(3000, repository)(recordEdit(fromMain, "# Shared, saved here"));
+  expect(await at(3000, repository)(listDocuments())).toEqual([{ id: created.id, title: "Shared, saved here", savedAt: 3000 }]);
+});
+
+test("opening a damaged record again keeps one backup of it", async () => {
+  const storage = storageFrom(main.misfiled), damaged = DocumentId.make("2f0d9d4e-0b8c-4c1e-9a43-6f4d1c2b7a10");
+  storage.setItem(`chiri:document:${otherId}`, "not JSON");
+  const run = within(await Effect.runPromise(openDocumentLibrary(() => storage)));
+  for (let i = 0; i < 3; i++) {
+    for (const id of [damaged, otherId]) expect((await run(Effect.flip(openDocument(id))))._tag).toBe("RepositoryError");
+  }
+  const backups = Object.entries(contents(storage)).filter(([key]) => key.includes(":backup:"));
+  expect(backups.map(([key, value]) => [key.slice(0, key.indexOf(":backup:")), value])).toEqual([
+    [`chiri:document:${damaged}`, main.misfiled[`chiri:document:${damaged}`]],
+    [`chiri:document:${otherId}`, "not JSON"],
+  ]);
 });
 
 test("records main backed up or misfiled are left alone, and only documents that open are listed", async () => {
