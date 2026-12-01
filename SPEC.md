@@ -418,12 +418,14 @@ Exact versions are pinned at scaffold; `package.json` is the source of truth aft
 |---|---|
 | Next.js (App Router) | 16.4 |
 | React | 19.3 |
-| TypeScript, strict | 7.0 |
+| TypeScript, strict | 6.0 |
 | Effect | 4.1 |
 | Tiptap | 3.35 |
 | Anthropic TypeScript SDK | 1.15 |
 | Vitest | 5.1 |
 | Playwright | 1.65 |
+
+TypeScript 6.0 is the newest release the lint toolchain supports (typescript-eslint requires a version below 6.1).
 
 TypeScript runs with `strict`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. The package manager is npm.
 

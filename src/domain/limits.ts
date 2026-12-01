@@ -1,0 +1,5 @@
+export const MAX_MARKDOWN_LENGTH = 100_000;
+export const MAX_TARGET_LENGTH = 20_000;
+export const MIN_INSTRUCTION_LENGTH = 1;
+export const MAX_INSTRUCTION_LENGTH = 500;
+export const MAX_HISTORY_TURNS = 5;

@@ -156,7 +156,7 @@ Changes outside owned paths: none, or the list with reasons
 
 ### ENG-2 · Domain, use cases, ports, fakes
 
-- Status: To do
+- Status: Done
 - Area: Tech · Thinking: max · Council: engineer, skeptic
 - Depends on: ENG-1 · Estimate: 35 m
 - Read first: SPEC §3.3, §4.1 to §4.4, §4.7, §5.6
