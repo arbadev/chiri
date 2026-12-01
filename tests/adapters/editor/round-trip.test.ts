@@ -20,9 +20,10 @@ const fixtures = [
   ["mixed", ["heading", "paragraph", "blockquote", "bulletList", "paragraph"]],
 ] as const;
 
+const readFixture = (name: string) => readFileSync(name === "starter" ? "src/content/starter.md" : `tests/fixtures/markdown/${name}.md`, "utf8");
+
 test.each(fixtures)("%s: Markdown survives one normalization pass", (name, types) => {
-  const source = readFileSync(`tests/fixtures/markdown/${name}.md`, "utf8");
-  const parsed = manager.parse(source);
+  const parsed = manager.parse(readFixture(name));
   const normalized = manager.serialize(parsed);
   const again = manager.parse(normalized);
   expect(parsed.content?.map(node => node.type)).toEqual(types);
@@ -31,7 +32,7 @@ test.each(fixtures)("%s: Markdown survives one normalization pass", (name, types
 });
 
 test.each(fixtures)("%s: every contiguous block range addresses its exact canonical Markdown", (name) => {
-  const parsed = manager.parse(readFileSync(`tests/fixtures/markdown/${name}.md`, "utf8"));
+  const parsed = manager.parse(readFixture(name));
   const doc = schema.nodeFromJSON(parsed);
   const markdown = canonicalMarkdown(doc, manager);
   const blocks = markdownBlocks(doc, manager);
