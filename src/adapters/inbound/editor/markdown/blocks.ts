@@ -13,14 +13,11 @@ const separator = "\n\n";
 
 export function markdownBlocks(doc: Node, manager: MarkdownManager): MarkdownBlock[] {
   const blocks: MarkdownBlock[] = [];
+  const parent = doc.toJSON();
   let from = 0;
-  doc.forEach((node, editorFrom) => {
-    let markdown = manager.serialize(node.toJSON());
-    // Different bullets keep intentionally separate lists separate when Markdown is reopened.
-    const previous = blocks.at(-1);
-    if (node.type.name === "bulletList" && previous?.node.type === node.type && previous.markdown.startsWith("-")) {
-      markdown = markdown.replace(/^-(?= |$)/gm, "*");
-    }
+  doc.forEach((node, editorFrom, index) => {
+    const json = parent.content[index];
+    const markdown = node.type.name === "bulletList" ? manager.renderNodeToMarkdown(json, parent, index) : manager.serialize(json);
     const to = from + markdown.length;
     blocks.push({ markdown, from, to, editorFrom, editorTo: editorFrom + node.nodeSize, node });
     from = to + separator.length;

@@ -1,12 +1,21 @@
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { isAllowedUri, Link } from "@tiptap/extension-link";
+import { BulletList } from "@tiptap/extension-list";
 import { Paragraph } from "@tiptap/extension-paragraph";
 import { Markdown } from "@tiptap/markdown";
 import { isHistoryTransaction } from "@tiptap/pm/history";
 import StarterKit from "@tiptap/starter-kit";
 
 export const extensions = [
-  StarterKit.configure({ trailingNode: false, codeBlock: false, paragraph: false, link: false }),
+  StarterKit.configure({ trailingNode: false, bulletList: false, codeBlock: false, paragraph: false, link: false }),
+  BulletList.extend({
+    renderMarkdown(node, h, ctx) {
+      if (ctx.previousNode?.type !== this.name) return this.parent!(node, h, ctx);
+      // Distinct markers keep adjacent lists separate on reload, including inside a list or quote.
+      const marker = ctx.index % 2 ? "*" : "+";
+      return (node.content ?? []).map((item, i) => h.renderChild!(item, i).replace(/^-/, marker)).join("\n");
+    },
+  }),
   CodeBlock.extend({
     parseMarkdown(token, h) {
       return this.parent!(token.raw ? { ...token, raw: token.raw.trimStart() } : token, h);

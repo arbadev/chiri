@@ -61,7 +61,7 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
         try { parsed = editor.schema.nodeFromJSON(manager.parse(text)); parsed.check(); }
         catch { return false; } // Plain-text paste still works for content outside the schema.
         const inline = parsed.childCount === 1 && parsed.firstChild!.type === editor.schema.nodes.paragraph;
-        if (inline && parsed.textContent === text) return false; // Preserve ordinary text/URL paste over a selection.
+        if (inline && !text.includes("\n") && parsed.textContent === text) return false; // Preserve ordinary text/URL paste over a selection.
         const slice = inline ? Slice.maxOpen(parsed.content) : new Slice(parsed.content, 0, 0);
         // Already parsed: Tiptap's external paste rules would interpret escaped markup a second time.
         view.dispatch(view.state.tr.replaceSelection(slice).setMeta("paste", true).scrollIntoView());

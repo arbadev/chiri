@@ -41,6 +41,23 @@ test("plain-text paste builds Markdown blocks and reloads without rewriting them
   await unchangedOnReload(page, editor, sample);
 });
 
+test("different nested list markers keep separate lists after pasting and reloading", async ({ page }) => {
+  const editor = await start(page, "Replace me");
+  await editor.press("ControlOrMeta+a");
+  await paste(editor, "- Parent\n  - A\n  * B\n  - C");
+  await expect(editor.locator("li > ul")).toHaveCount(3);
+  await unchangedOnReload(page, editor, "- Parent\n  - A\n  + B\n  * C");
+});
+
+test("pasting soft-wrapped Markdown alone keeps a single paragraph", async ({ page }) => {
+  const editor = await start(page, "Replace me");
+  await editor.press("ControlOrMeta+a");
+  const paragraph = "line one\nline two\nline three";
+  await paste(editor, paragraph);
+  await expect(editor.locator(":scope > p")).toHaveCount(1);
+  await unchangedOnReload(page, editor, paragraph);
+});
+
 test("inline Markdown stays in its line, unsafe destinations stay out, and rich paste uses HTML", async ({ page }) => {
   const editor = await start(page, "Before after");
   await editor.evaluate(el => (el as TiptapEditorHTMLElement).editor!.commands.setTextSelection(7));
