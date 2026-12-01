@@ -29,6 +29,20 @@ test("closing immediately after typing keeps the last characters in a newly open
   await expect(reopened).toContainText(" kept on close");
 });
 
+test("a successful exit save never reopens as a conflict after the next writer saves", async ({ page: a, context }) => {
+  const first = await open(a);
+  await first.locator("p").first().click();
+  await a.keyboard.insertText("saved before leaving");
+  await a.goto("about:blank");
+  const b = await context.newPage(), next = await open(b);
+  await expect(next).toContainText("saved before leaving");
+  await next.locator("p").first().click();
+  await b.keyboard.insertText("next writer");
+  await expect(next).toHaveAttribute("data-save-state", "saved");
+  const reopened = await open(a);
+  await expect(reopened).toContainText("next writer");
+});
+
 test("a losing tab preserves its text, cannot Ask, and never replaces the winning revision", async ({ page: a, context }) => {
   const first = await open(a), b = await context.newPage(), second = await open(b);
   await first.locator("p").first().click();

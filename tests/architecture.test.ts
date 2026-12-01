@@ -14,9 +14,11 @@ const layerOf = (file: string) => relative(src, file).split(sep)[0]!;
 const roots = [join(src, "composition/server.ts"), join(src, "composition/browser.ts")];
 const destination = (file: string, name: string) => name.startsWith("@/") ? resolve(src, name.slice(2))
   : name.startsWith(".") || isAbsolute(name) ? resolve(dirname(file), name) : null;
-// Same-group helpers are fine; a sibling cannot select an implementation wired by a root.
-const wired = new Set(roots.flatMap(file => ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest).statements
+// Same-group helpers are fine; a sibling cannot select a concrete implementation.
+const implementations = new Set(roots.flatMap(file => ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest).statements
   .flatMap(node => ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) ? [destination(file, node.moduleSpecifier.text)] : [])));
+
+implementations.add(join(src, "adapters/outbound/document/in-memory")); // Repository used by the shared contract suite, not a production root.
 
 function forbiddenImports(file: string, text: string) {
   const layer = layerOf(file);
@@ -33,7 +35,7 @@ function forbiddenImports(file: string, text: string) {
         const [kind, side, group] = relative(src, target).split(sep);
         const selectsAdapter = kind === "adapters" && (
           layer === "composition" ? !roots.includes(file)
-          : side === "outbound" && (wired.has(target.replace(/\.[cm]?[jt]sx?$/, "")) || !file.startsWith(join(src, "adapters", side, group ?? "") + sep)));
+          : side === "outbound" && (implementations.has(target.replace(/\.[cm]?[jt]sx?$/, "")) || !file.startsWith(join(src, "adapters", side, group ?? "") + sep)));
         if (!selectsAdapter) return;
       }
     }
@@ -87,6 +89,7 @@ test.each([
   ["adapters/inbound/http/handler.ts", "../../outbound/suggestion/fake"],
   ["adapters/inbound/editor/editor-surface.tsx", "../../outbound/document/local-storage"],
   ["adapters/outbound/suggestion/openrouter.ts", "./fake"],
+  ["adapters/outbound/document/local-storage.ts", "./in-memory"],
 ])("%s cannot choose %s", (name, specifier) => {
   const file = resolve(src, name!);
   expect(forbiddenImports(file, `import * as Selected from "${specifier}";`)).toEqual([`${file}: ${specifier}`]);

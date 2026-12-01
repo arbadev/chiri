@@ -143,6 +143,7 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
       }
       saved = next; dirty = false; release();
       setRevision(saved.revision); setSaveState("saved");
+      if (!writing) stash(null); // Committed bytes must not reopen as an unsaved conflict.
       return true;
     }
     finishBeforeClose = () => !writing && finish();
