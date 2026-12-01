@@ -186,7 +186,7 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
       <span className={`caption ${styles.title}`}>{title}</span>
       <span className={`caption ${styles.provider}`}>{provider === "fake" ? copy["demo.badge"] : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`] : copy["provider.unconfigured"]}</span>
       <span className={`state-name ${styles.save}`} data-save={displaySaveState} role={displaySaveState === "conflict" || displaySaveState === "unavailable" ? "alert" : "status"}>{displaySaveState !== "opening" && copy[`save.${displaySaveState}`]}</span>
-      {suggestions.notice === "error.invalidRequest" && <span className="caption" style={{ gridColumn: "1 / -1" }} role="status">{copy["error.invalidRequest"]}</span>}
+      {suggestions.notice === "error.invalidRequest" && <span className="caption" style={{ gridColumn: "1 / -1", contain: "inline-size" }} role="status">{copy["error.invalidRequest"]}</span>}
     </header>
     <main className={styles.sheet}>
       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}

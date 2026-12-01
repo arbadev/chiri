@@ -99,9 +99,12 @@ test("asking on an empty last paragraph explains why without losing the caret on
   await editor.locator("p").last().click();
   await editor.press("End");
   await editor.press("Enter");
+  const badge = page.getByRole("banner").getByText("Demo mode");
+  const badgeHeight = await badge.evaluate(el => el.getBoundingClientRect().height);
   await editor.press("ControlOrMeta+k");
   const notice = page.getByRole("status").filter({ hasText: "That selection can't be sent. Try a smaller one." });
   await expect(notice).toBeInViewport({ ratio: 1 });
+  expect(await badge.evaluate(el => el.getBoundingClientRect().height)).toBe(badgeHeight);
   await expect(editor.locator("p").last()).toBeInViewport();
   await expect(editor).toBeFocused();
   expect(sent).toEqual([]);
