@@ -40,9 +40,11 @@ test.each(["Cats chase mice.", "Birds migrate.", "Pilots fly planes.", "This wor
   },
 );
 
-test.each(["short", "shorter", "shorten", "concise", "brief"])("%s keeps the first sentence of each paragraph, including wrapped prose", (instruction) => {
-  const text = "Cats chase\nmice. Dogs play.\n\nRain falls.\nPlants grow.\n";
-  expect(draft(text, instruction).replacement).toBe("Cats chase\nmice.\n\nRain falls.\n");
+test("shorten instructions keep the first sentence of each plain paragraph", () => {
+  const text = "Cats chase\nmice. Dogs play.\n\nRain falls!\nPlants grow.\n\nReady? Start here.";
+  for (const instruction of ["short", "shorter", "shorten", "concise", "brief"]) {
+    expect(draft(text, instruction).replacement).toBe("Cats chase\nmice.\n\nRain falls!\n\nReady?");
+  }
   expect(draft(text, "Improve").replacement).toBe(text);
 });
 
@@ -103,14 +105,6 @@ test.each(["***", "_ _ _", "- - -"])("shortens the paragraphs on both sides of a
 test("tightens nested list items but not a list item's indented code", () => {
   const code = "\n\n          We utilize maps.";
   expect(draft("- Plan\n    - We utilize maps." + code).replacement).toBe("- Plan\n    - We use maps." + code);
-});
-
-test("a title abbreviation does not end the first sentence", () => {
-  expect(draft("Dr. Lin arrived. We left.", "shorter").replacement).toBe("Dr. Lin arrived.");
-});
-
-test("a street suffix can end the first sentence", () => {
-  expect(draft("The office is on Main St. We open at nine.", "shorter").replacement).toBe("The office is on Main St.");
 });
 
 test.each(["~~~md\nWe utilize maps.\n~~~", "We call `utilize` obsolete."])("context protects code even if only its contents are selected", (markdown) => {

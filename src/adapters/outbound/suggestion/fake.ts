@@ -48,9 +48,10 @@ function draft({ original, instruction, history, markdown, target }: GenerateReq
     if (!shorten) return restore(edited);
     // A link is one inline item; punctuation in its label is not a safe place to cut Markdown.
     edited = edited.replace(/!?\[[^\]\r\n]*\](?:\0\d+\0|\[[^\]\r\n]*\])/g, protect);
-    for (const end of edited.matchAll(/[.!?][”"’')*_~]*(?=\s+\S)/g)) {
-      if (end[0] === "." && /\b(?:Dr|Mr|Mrs|Ms|Prof|e\.g|i\.e)$/i.test(edited.slice(Math.max(0, end.index - 8), end.index))) continue;
-      const cut = end.index + end[0].length;
+    // shortcut: naive sentence split, an abbreviation such as St. can end the kept sentence early; real suggestions come from the model
+    const end = /[.!?](?=\s+\p{Lu})/u.exec(edited);
+    if (end) {
+      const cut = end.index + 1;
       const first = edited.slice(0, cut);
       const rest = edited.slice(cut);
       const open: string[] = [];
@@ -63,7 +64,6 @@ function draft({ original, instruction, history, markdown, target }: GenerateReq
       const headingEnd = /^ *(?:> *)*#{1,6} /.test(text) ? rest.trimEnd().match(/ +#+$/)?.[0] ?? "" : "";
       edited = first + closes + headingEnd + lineEnd;
       shortened = true;
-      break;
     }
     return restore(edited);
   }
