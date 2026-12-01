@@ -69,7 +69,8 @@ export function openSessionDocument(starter: string, getStorage = () => window.l
 }
 
 // Where createDocument, listDocuments and openDocument run: this browser's storage, or, when it cannot store,
-// memory that lasts as long as the returned value, so keep one per page.
+// memory that lasts as long as the returned value, so keep one per page. That memory is not openSessionDocument's:
+// an editor opened by id must load through this repository to see the library's documents.
 export function openDocumentLibrary(getStorage = () => window.localStorage) {
   return withStorageLock("chiri:documents", storageIO(getStorage)).pipe(
     Effect.map(storage => ({ repository: Layer.succeed(DocumentRepository, makeLocalStorageRepository(storage)), unavailable: false })),
