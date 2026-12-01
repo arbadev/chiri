@@ -91,6 +91,27 @@ test("moving the first of 300 paragraphs to the end highlights only the moved pa
   expect(diff.map(d => d.spec.kind).sort()).toEqual(["delete-block", "insert"]);
 });
 
+test("a moved repeated note does not mark 130 unchanged headings as replacements", () => {
+  const rows = Array.from({ length: 130 }, (_, i) => [`# Task ${i}`, "Notes"]).flat();
+  const doc = parse(rows.join("\n\n")), next = parse([rows.at(-1), ...rows.slice(0, -1)].join("\n\n"));
+  const edits = diffDecorations(doc, { from: 0, to: doc.content.size }, next.content).find();
+  expect(edits.map(d => d.spec.kind).sort()).toEqual(["delete-block", "insert"]);
+  expect(edits.map(d => d.spec.content?.textBetween(0, d.spec.content.size) ?? doc.textBetween(d.from, d.to))).toEqual(["Notes", "Notes"]);
+});
+
+test("moving one unique heading past a repeated section still marks only the heading", () => {
+  const notes = Array(300).fill("Notes"), doc = parse(["# Heading", ...notes].join("\n\n"));
+  const edits = diffDecorations(doc, { from: 0, to: doc.content.size }, parse([...notes, "# Heading"].join("\n\n")).content).find();
+  expect(edits.map(d => d.spec.kind).sort()).toEqual(["delete-block", "insert"]);
+});
+
+test("inserting a repeated paragraph between changed endpoints leaves every task intact", () => {
+  const rows = Array.from({ length: 150 }, (_, i) => [`Task ${i}`, "Notes"]).flat();
+  const doc = parse(["Start", ...rows, "End"].join("\n\n")), next = parse(["# Start", "Notes", ...rows, "# End"].join("\n\n"));
+  const edits = diffDecorations(doc, { from: 0, to: doc.content.size }, next.content).find();
+  expect(edits.map(d => d.spec.kind).sort()).toEqual(["delete-block", "delete-block", "insert", "insert", "insert"]);
+});
+
 test("a long structural diff keeps its unchanged middle without comparing every pair of paragraphs", () => {
   const count = 1000, middle = Math.floor(count / 2);
   const original = Array.from({ length: count }, (_, i) => `Line ${i}`);

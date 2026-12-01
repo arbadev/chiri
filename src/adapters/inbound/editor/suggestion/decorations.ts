@@ -35,7 +35,7 @@ function insideGrapheme(doc: Node, at: number, end: boolean) {
   return part.index === pos.textOffset ? 0 : end ? part.index + part.segment.length - pos.textOffset : pos.textOffset - part.index;
 }
 
-function* equalSiblings(a: readonly Node[], b: readonly Node[]): Generator<[number, number]> {
+function* equalSiblings(a: readonly Node[], b: readonly Node[], preferUnique = true): Generator<[number, number]> {
   // Large runs keep ordered equal anchors without allocating a quadratic LCS table.
   if (a.length * b.length > 65_536) {
     const positions = new Map<string, number[]>();
@@ -43,11 +43,17 @@ function* equalSiblings(a: readonly Node[], b: readonly Node[]): Generator<[numb
       const key = JSON.stringify(b[j]!.toJSON()), list = positions.get(key);
       if (list) list.push(j); else positions.set(key, [j]);
     }
-    // Pair equal occurrences, then take their longest increasing run (patience sorting).
+    // Anchor unique blocks first: an extra refrain must not mark every unchanged verse as an edit.
+    const keys = a.map(node => JSON.stringify(node.toJSON()));
+    const seen = new Set<string>(), repeated = new Set<string>();
+    for (const key of keys) { if (seen.has(key)) repeated.add(key); else seen.add(key); }
+    const unique = preferUnique && (repeated.size > 0 || positions.size < b.length) && keys.some(key => !repeated.has(key) && positions.get(key)?.length === 1);
     type Anchor = { i: number; j: number; previous: Anchor | undefined };
     const tails: Anchor[] = [];
     for (let i = 0; i < a.length; i++) {
-      const j = positions.get(JSON.stringify(a[i]!.toJSON()))?.pop();
+      const key = keys[i]!, matches = positions.get(key);
+      if (unique && (repeated.has(key) || matches?.length !== 1)) continue;
+      const j = matches?.pop();
       if (j === undefined) continue;
       let lo = 0, hi = tails.length;
       while (lo < hi) {
@@ -58,8 +64,22 @@ function* equalSiblings(a: readonly Node[], b: readonly Node[]): Generator<[numb
     }
     const pairs: [number, number][] = [];
     for (let end = tails.at(-1); end; end = end.previous) pairs.push([end.i, end.j]);
-    yield* pairs.reverse();
-    yield [a.length, b.length];
+    pairs.reverse().push([a.length, b.length]);
+    if (!unique) { yield* pairs; return; }
+    const anchored: [number, number][] = [];
+    let startA = 0, startB = 0;
+    for (const [i, j] of pairs) {
+      if (startA < i && startB < j) {
+        for (const [x, y] of equalSiblings(a.slice(startA, i), b.slice(startB, j), false)) {
+          if (startA + x < i) anchored.push([startA + x, startB + y]);
+        }
+      }
+      anchored.push([i, j]);
+      startA = i + 1; startB = j + 1;
+    }
+    // Moving a unique block across a long repetition favors the occurrence alignment instead.
+    const byOccurrence = Array.from(equalSiblings(a, b, false));
+    yield* anchored.length >= byOccurrence.length ? anchored : byOccurrence;
     return;
   }
   const lengths = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));

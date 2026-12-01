@@ -35,7 +35,7 @@ function forbiddenImports(file: string, text: string) {
         const [kind, side, group] = relative(src, target).split(sep);
         const selectsAdapter = kind === "adapters" && (
           layer === "composition" ? !roots.includes(file)
-          : side === "outbound" && (implementations.has(target.replace(/\.[cm]?[jt]sx?$/, "")) || !file.startsWith(join(src, "adapters", side, group ?? "") + sep)));
+          : implementations.has(target.replace(/\.[cm]?[jt]sx?$/, "")) || (side === "outbound" && !file.startsWith(join(src, "adapters", side, group ?? "") + sep)));
         if (!selectsAdapter) return;
       }
     }
@@ -90,6 +90,8 @@ test.each([
   ["adapters/inbound/editor/editor-surface.tsx", "../../outbound/document/local-storage"],
   ["adapters/outbound/suggestion/openrouter.ts", "./fake"],
   ["adapters/outbound/document/local-storage.ts", "./in-memory"],
+  ["adapters/outbound/document/local-storage.ts", "../../inbound/http/handler"],
+  ["adapters/inbound/editor/editor-surface.tsx", "@/adapters/inbound/http/handler"],
 ])("%s cannot choose %s", (name, specifier) => {
   const file = resolve(src, name!);
   expect(forbiddenImports(file, `import * as Selected from "${specifier}";`)).toEqual([`${file}: ${specifier}`]);

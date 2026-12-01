@@ -42,13 +42,17 @@ export const rememberCurrentId = (storage: Storage, id: DocumentId) => storageIO
 // A denied lock or checkpoint must not hide the persisted text behind the starter, or write without a lock.
 export const lastReadable = (storage: Storage, getTab: () => Storage) => storageIO(() => {
   const id = Option.getOrThrow(decodeId(storage.getItem(currentKey)));
+  let draft: Document | null = null;
   try {
-    const draft = decodeRecord(getTab().getItem(pendingKey(id)));
-    if (Option.isSome(draft) && draft.value.id === id) return draft.value;
+    const tab = decodeRecord(getTab().getItem(pendingKey(id)));
+    if (Option.isSome(tab) && tab.value.id === id) draft = tab.value;
   } catch { /* Session storage itself may be denied. */ }
-  const doc = Option.getOrThrow(decodeRecord(storage.getItem(documentKey(id))));
-  if (doc.id !== id) throw new RepositoryError();
-  return doc;
+  try {
+    const doc = decodeRecord(storage.getItem(documentKey(id)));
+    if (Option.isSome(doc) && doc.value.id === id && (!draft || draft.markdown === doc.value.markdown)) return { document: doc.value, draft: null };
+  } catch { /* The tab checkpoint may be the only readable copy. */ }
+  if (draft) return { document: draft, draft };
+  throw new RepositoryError();
 });
 
 // Page teardown may interrupt a Web Lock request. Keep the uncommitted bytes in this tab until saved.

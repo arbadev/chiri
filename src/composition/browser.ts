@@ -31,8 +31,8 @@ export function openCurrentDocument(starter: string, getStorage = () => window.l
       return { ...loaded, draft: rotated ? null : draft, checkpoint: tabCheckpoint(scratch, loaded.document.id).write,
         saveOnLeave: saveRecord.bind(null, storage), repository, unavailable: false };
     })).pipe(Effect.catchTag("RepositoryError", error => Effect.gen(function*() {
-      const document = yield* lastReadable(storage, getTab);
-      return { document, draft: null, recovered: false, unavailable: true, repository, checkpoint: () => Effect.fail(error) };
+      const readable = yield* lastReadable(storage, getTab);
+      return { ...readable, recovered: false, unavailable: true, repository, checkpoint: () => Effect.fail(error) };
     })));
   });
 }

@@ -43,6 +43,42 @@ test("a successful exit save never reopens as a conflict after the next writer s
   await expect(reopened).toContainText("next writer");
 });
 
+test("a queued save committed on navigation never conflicts with a later writer", async ({ page: a, context }) => {
+  const first = await open(a), b = await context.newPage(), second = await open(b);
+  await b.evaluate(() => {
+    const key = `chiri:document:${localStorage.getItem("chiri:current-document")}`;
+    void navigator.locks.request(key, () => new Promise<void>(resolve => window.addEventListener("release-test-lock", () => resolve(), { once: true })));
+  });
+  await first.locator("p").first().click();
+  await a.keyboard.insertText("queued until exit");
+  await expect.poll(() => b.evaluate(async () => (await navigator.locks.query()).pending?.length)).toBe(1);
+  a.once("dialog", dialog => dialog.accept());
+  await a.goto("about:blank");
+  await b.evaluate(() => window.dispatchEvent(new Event("release-test-lock")));
+  await b.reload();
+  await expect(second).toContainText("queued until exit");
+  await second.locator("p").first().click();
+  await b.keyboard.insertText("subsequent edit");
+  await expect(second).toHaveAttribute("data-save-state", "saved");
+  await a.goto("/");
+  await expect(first).toHaveAttribute("data-save-state", "saved");
+  await expect(first).toContainText("subsequent edit");
+});
+
+test("a tab-only draft warns on leaving even without another edit when locks are denied", async ({ page }) => {
+  const editor = await open(page);
+  await page.evaluate(() => {
+    const id = localStorage.getItem("chiri:current-document"), doc = JSON.parse(localStorage.getItem(`chiri:document:${id}`)!);
+    sessionStorage.setItem(`chiri:pending:${id}`, JSON.stringify({ ...doc, markdown: "only in this tab" }));
+  });
+  await page.addInitScript(() => Object.defineProperty(navigator, "locks", { value: undefined }));
+  await page.reload();
+  await expect(editor).toContainText("only in this tab");
+  await expect(editor).toHaveAttribute("data-save-state", "unavailable");
+  await editor.click();
+  expect(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })))).toBe(true);
+});
+
 test("a losing tab preserves its text, cannot Ask, and never replaces the winning revision", async ({ page: a, context }) => {
   const first = await open(a), b = await context.newPage(), second = await open(b);
   await first.locator("p").first().click();

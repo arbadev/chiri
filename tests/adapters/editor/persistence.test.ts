@@ -130,6 +130,17 @@ test.each(["lock denied", "backup full"])("%s still opens this tab's copyable dr
   } finally { vi.unstubAllGlobals(); }
 });
 
+test("an unavailable but already committed checkpoint is not reported as a tab-only draft", async () => {
+  const storage = freshStorage(), tab = freshStorage();
+  storage.setItem("chiri:current-document", document.id);
+  storage.setItem(`chiri:document:${document.id}`, JSON.stringify(document));
+  tab.setItem(`chiri:pending:${document.id}`, JSON.stringify(document));
+  vi.stubGlobal("navigator", {});
+  try {
+    expect(await Effect.runPromise(openCurrentDocument("starter", () => storage, () => tab))).toMatchObject({ document, draft: null, unavailable: true });
+  } finally { vi.unstubAllGlobals(); }
+});
+
 test("backup failure leaves the pointer and original untouched", async () => {
   const storage = freshStorage();
   const key = `chiri:document:${document.id}`;

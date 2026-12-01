@@ -59,6 +59,7 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
       if (Result.isSuccess(loaded)) {
         editor.chain().setMeta("addToHistory", false).setContent(loaded.success.document.markdown, { contentType: "markdown", emitUpdate: false }).run();
         setRevision(loaded.success.document.revision);
+        if (loaded.success.draft) protect();
       }
       setSaveState("unavailable");
       updateTitle();
@@ -86,10 +87,11 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     if (draft && !unsaved) stash(null);
 
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let writing: Promise<boolean> | null = null;
+    let writing: Promise<boolean> | null = null, exited = false;
     function commit(operation: ReturnType<typeof recordEdit> | ReturnType<typeof acceptSuggestion>) {
       protect();
       writing = Effect.runPromise(operation.pipe(Effect.provide(repository), Effect.result)).then(result => {
+        if (exited) return true;
         if (Result.isFailure(result)) {
           conflict = result.failure._tag === "RevisionConflict";
           dirty = true;
@@ -140,16 +142,16 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
           setSaveState(conflict ? "conflict" : "unavailable");
           return false;
         }
-      }
+      } else if (writing) return false; // No confirmed write superseded the queued one.
       saved = next; dirty = false; release();
       setRevision(saved.revision); setSaveState("saved");
-      if (!writing) stash(null); // Committed bytes must not reopen as an unsaved conflict.
+      stash(null); // These bytes were committed even if an obsolete lock request is still queued.
       return true;
     }
     finishBeforeClose = () => !writing && finish();
     const leaving = (event?: PageTransitionEvent) => {
-      if (!dirty && !writing) return;
-      if (event?.persisted === false && finish()) return;
+      if (exited || (!dirty && !writing)) return;
+      if (event?.persisted === false && finish()) { exited = true; return; }
       stashDraft();
       void flush();
     };
