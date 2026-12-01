@@ -74,12 +74,11 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
   const source = history.at(-1)?.replacement ?? original;
   const span = focus === undefined ? { from: 0, to: source.length } : focusedSentences(original, focus, source);
   if (!span) {
-    const quote = focus?.trim();
-    // Count visible prose, not link destinations, block prefixes, mark delimiters or entity spellings.
-    const prose = original.replace(inlineMarkup, "\0").replace(/^[ \t]*(?:(?:#{1,6}|>|[-+*]|\d+[.)])[ \t]+)+/gm, "")
-      .replace(/[*_~\[\]]/g, "")
-      .replaceAll("&nbsp;", "\0").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
-    return { replacement: original, rationale: quote && prose.indexOf(quote) !== prose.lastIndexOf(quote) ? repeatedFocus : noSuggestion };
+    // shortcut: a repeat inside formatted text gets the generic demo reason; a real provider gives its own.
+    const plain = !/[\r\n\t\\`*_~#[\]<>&|@]|:\/\/|\bwww\./i.test(original)
+      && !/^(?: {4}| *[-+=]| *\d+[.)](?: |$))/.test(original);
+    const repeated = plain && focus?.trim() && original.indexOf(focus) !== original.lastIndexOf(focus);
+    return { replacement: original, rationale: repeated ? repeatedFocus : noSuggestion };
   }
   const start = target.from + span.from, end = target.from + span.to;
   // Parse the surrounding Markdown too: a selection can start in the middle of a code span or fence.

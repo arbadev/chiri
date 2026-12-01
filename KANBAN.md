@@ -547,7 +547,7 @@ Final verification, run by the project lead:
 
 - Status: Done
 - Area: Tech · Council: engineer, experience, skeptic (two passes)
-- Acceptance: VS Code Markdown/plaintext and styled text (only `div`, `span`, `br` in the HTML body) paste as Markdown. Code modes and structured HTML keep their rich path, and malformed metadata does not throw. Part of one block copies as inline Markdown, whole or multiple blocks as canonical Markdown, and text selected inside code as literal code. Empty targets and repeated demo selections explain what to do next.
+- Acceptance: VS Code Markdown/plaintext and styled text (only `div`, `span`, `br` in the HTML body) paste as Markdown. Code modes and structured HTML keep their rich path, and malformed metadata does not throw. Part of one block copies as inline Markdown, whole or multiple blocks as canonical Markdown, and text selected inside code as literal code. Empty targets and repeated demo selections in plain prose explain what to do next. Formatted targets keep the generic demo reason.
 - Guardrails: keep the HTML clipboard format, real request failures, model path, session and stale rules unchanged. Browser and unit regressions, gate and secret scan; no new dependency.
 
 ---

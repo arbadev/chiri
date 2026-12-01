@@ -31,25 +31,24 @@ test("the demo never guesses at repeated or missing text or drifts when refining
   expect(fake(source, "Use a pen.", [{ instruction: "Expand", replacement: previous }])).toBe("We utilize ink. We use a pen. We utilize paper.");
 });
 
-test("the demo explains a repeated selection without claiming every missing focus is repeated", () => {
+test("the demo explains an exact repeat only in plain prose and leaves the text alone", () => {
   const original = "I utilize ink. They utilize chalk.";
   const generate = (original: string, focus: string) => Effect.runSync(fakeSuggestionGenerator.generate({
     original, markdown: original, target: { from: 0, to: original.length }, instruction: "Improve", focus, history: [],
   }));
   const rationale = "That text appears more than once here. Select a few more words, or say which one in your instruction.";
   expect(generate(original, "utilize")).toEqual({ replacement: original, rationale });
-  expect(generate(original, "missing").rationale).not.toBe(rationale);
-  const heading = "# Alpha and # Alpha";
-  const oneVisible = generate(heading, "# Alpha");
-  expect(oneVisible.replacement).toBe(heading);
-  expect(oneVisible.rationale).not.toBe(rationale);
-  expect(generate(`${heading} and # Alpha`, "# Alpha").rationale).toBe(rationale);
-  expect(generate("# Dial # to start", "#").rationale).not.toBe(rationale);
-  expect(generate("> 1. Dial 1. for help.", "1.").rationale).not.toBe(rationale);
-  expect(generate("Read [one](https://one.test) and [two](https://two.test) for \\[.", "[").rationale).not.toBe(rationale);
-  expect(generate("Use an amp &amp; a speaker.", "amp").rationale).not.toBe(rationale);
-  expect(generate("We uti**liz**e paper. We utilize ink.", "utilize").rationale).toBe(rationale);
-  expect(generate("We utilize [ink](https://example.org/utilize).", "utilize").rationale).not.toBe(rationale);
+  const generic = "Demo mode has no suggestion for this text; an API key enables real suggestions.";
+  for (const [text, focus] of [
+    ["# # Alpha and # Alpha", "# Alpha"], ["> X &gt;\n>\n> Y", ">"],
+    [original, "missing"], ["I utilize ink. They utilize.", "utilize "],
+    ["# Alpha and # Alpha", "# Alpha"], ["# Alpha and # Alpha and # Alpha", "# Alpha"],
+    ["# Dial # to start", "#"], ["> 1. Dial 1. for help.", "1."],
+    ["3. I utilize ink. They utilize chalk.", "utilize"],
+    ["Read [one](https://one.test) and [two](https://two.test) for \\[.", "["],
+    ["Use an amp &amp; a speaker.", "amp"], ["We uti**liz**e paper. We utilize ink.", "utilize"],
+    ["We utilize [ink](https://example.org/utilize).", "utilize"],
+  ] as const) expect(generate(text, focus)).toEqual({ replacement: text, rationale: generic });
 });
 
 test("a selected hard break cannot point the demo at a different list item", () => {
