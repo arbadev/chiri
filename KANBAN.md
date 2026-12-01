@@ -359,7 +359,7 @@ Changes outside owned paths: none, or the list with reasons
 
 ### QA-1 · Core-flow e2e on the fake
 
-- Status: To do
+- Status: Done
 - Area: QA · Thinking: high · Council: skeptic, engineer
 - Depends on: ENG-5 · Estimate: 25 m
 - Read first: SPEC §2.3, §3.3, §7

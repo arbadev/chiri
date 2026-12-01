@@ -6,7 +6,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("E2E_PORT must be an integer between 1 and 65535");
 }
 process.env.E2E_PORT = String(port);
-const baseURL = `http://127.0.0.1:${port}`;
+const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: "./e2e",
