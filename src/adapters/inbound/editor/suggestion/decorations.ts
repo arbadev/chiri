@@ -35,8 +35,24 @@ function insideGrapheme(doc: Node, at: number, end: boolean) {
   return part.index === pos.textOffset ? 0 : end ? part.index + part.segment.length - pos.textOffset : pos.textOffset - part.index;
 }
 
-// shortcut: sibling LCS is quadratic within the changed run; use linear-space LCS if large list targets stall.
 function* equalSiblings(a: readonly Node[], b: readonly Node[]): Generator<[number, number]> {
+  // Large runs keep ordered equal anchors without allocating a quadratic LCS table.
+  if (a.length * b.length > 65_536) {
+    const positions = new Map<string, number[]>();
+    for (let j = b.length - 1; j >= 0; j--) {
+      const key = JSON.stringify(b[j]!.toJSON()), list = positions.get(key);
+      if (list) list.push(j); else positions.set(key, [j]);
+    }
+    let last = -1;
+    for (let i = 0; i < a.length; i++) {
+      const list = positions.get(JSON.stringify(a[i]!.toJSON()));
+      while (list?.length && list.at(-1)! <= last) list.pop();
+      const match = list?.pop();
+      if (match !== undefined) { last = match; yield [i, match]; }
+    }
+    yield [a.length, b.length];
+    return;
+  }
   const lengths = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
   for (let i = a.length - 1; i >= 0; i--) {
     const row = lengths[i]!, next = lengths[i + 1]!;

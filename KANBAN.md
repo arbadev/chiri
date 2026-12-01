@@ -483,6 +483,18 @@ Final verification, run by the project lead:
 
 ---
 
+## Quality round
+
+### ENG-H1 · Engineering hardening
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic · Depends on: submission gate
+- Definition: audit and fix correctness, durability, performance and layer boundaries in the non-AI, non-presentation editor and HTTP path. No new features.
+- Acceptance: file/line/case, severity and disposition for each finding; red/green regressions for each must/should fix; fixtures for fence and literal-heading reloads; record any contract changes and `src/`/`tests/` line counts. Gate and secret scan pass without skipping, deleting or weakening tests.
+- Guardrails: ENG-H1 owns engineering source/tests, new browser specs and the Claude source-list line only; measure before optimizing. Shared evaluation sequence and definition of done apply.
+
+---
+
 ## Card 3 — Later: multiple documents (blocked)
 
 - **Depends on:** the submission gate.

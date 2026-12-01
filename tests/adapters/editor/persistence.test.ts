@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { documentRepositoryContract } from "../../contract/document-repository";
 import { document, otherId } from "../../fixtures/eng-2";
 import { recordEdit } from "../../../src/application/documents";
@@ -86,6 +86,34 @@ test("a hidden-tab checkpoint survives immediate refresh without changing the co
   expect((await open(freshStorage())).draft).toBeNull();
   Effect.runSync(first.checkpoint(null));
   expect((await open()).draft).toBeNull();
+});
+
+test.each(["no locks", "denied tab store"])("%s shows the last committed text without pretending it is safe to save", async failure => {
+  const storage = freshStorage();
+  const first = await Effect.runPromise(openCurrentDocument("existing work", () => storage, freshStorage));
+  const set = vi.spyOn(storage, "setItem");
+  if (failure === "no locks") vi.stubGlobal("navigator", {});
+  try {
+    const opened = await Effect.runPromise(openCurrentDocument("starter", () => storage, () => {
+      if (failure === "denied tab store") throw Error("denied");
+      return freshStorage();
+    }));
+    expect(opened).toMatchObject({ document: first.document, unavailable: true });
+    expect(set).not.toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+test.each(["broken", null])("a valid tab draft survives a damaged or missing committed record (%s)", async raw => {
+  const storage = freshStorage(), tab = freshStorage();
+  storage.setItem("chiri:current-document", document.id);
+  if (raw) storage.setItem(`chiri:document:${document.id}`, raw);
+  tab.setItem(`chiri:pending:${document.id}`, JSON.stringify({ ...document, markdown: "my last edits" }));
+  const open = () => Effect.runPromise(openCurrentDocument("starter", () => storage, () => tab));
+  const result = await open();
+  expect(result.document.markdown).toBe("my last edits");
+  expect((await open()).document).toEqual(result.document);
+  expect(tab.getItem(`chiri:pending:${document.id}`)).toBeNull();
+  if (raw) expect(Array.from({ length: storage.length }, (_, i) => storage.getItem(storage.key(i)!))).toContain(raw);
 });
 
 test("backup failure leaves the pointer and original untouched", async () => {

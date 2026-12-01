@@ -1,4 +1,5 @@
 import { MarkdownManager } from "@tiptap/markdown";
+import { Node } from "@tiptap/pm/model";
 import { Transform } from "@tiptap/pm/transform";
 import { getSchema } from "@tiptap/react";
 import { Effect } from "effect";
@@ -11,7 +12,7 @@ import { wireSession, type Attempt } from "../../../src/adapters/inbound/editor/
 import { applySuggestion } from "../../../src/domain/document";
 import { GeneratorRateLimited } from "../../../src/domain/errors";
 import type { Session } from "../../../src/domain/session";
-import { document, request, suggestion, target } from "../../fixtures/eng-2";
+import { document, otherId, request, suggestion, target } from "../../fixtures/eng-2";
 
 const schema = getSchema(extensions), manager = new MarkdownManager({ extensions });
 const parse = (md: string) => schema.nodeFromJSON(manager.parse(md));
@@ -76,6 +77,20 @@ test("two separated bullet insertions leave every unchanged item unmarked", () =
   expect(doc.textBetween(diff[0]!.to, diff[1]!.from)).toBe("Pencil");
 });
 
+test("a long structural diff keeps its unchanged middle without comparing every pair of paragraphs", () => {
+  const count = 1000, middle = Math.floor(count / 2);
+  const original = Array.from({ length: count }, (_, i) => `Line ${i}`);
+  const doc = parse(original.join("\n\n")), next = parse(original.map((s, i) => i === middle ? s : `# ${s}`).join("\n\n"));
+  const eq = Node.prototype.eq;
+  let comparisons = 0;
+  Node.prototype.eq = function (other) { comparisons++; return eq.call(this, other); };
+  try {
+    const diff = diffDecorations(doc, { from: 0, to: doc.content.size }, next.content).find();
+    expect(diff.filter(d => d.spec.kind === "delete-block")).toHaveLength(count - 1);
+    expect(comparisons).toBeLessThan(32 * count);
+  } finally { Node.prototype.eq = eq; }
+});
+
 test("target boundaries follow preceding insertions and never migrate to a neighbour after deletion", () => {
   const doc = parse("First\n\nSecond\n\nThird");
   const from = doc.firstChild!.nodeSize, to = from + doc.child(1).nodeSize;
@@ -111,6 +126,22 @@ test("the session starts one request per generating entry, aborts, ignores late 
 });
 
 afterEach(() => vi.unstubAllGlobals());
+
+test.each([{ documentId: otherId }, { baseRevision: 4 }, { target: { from: 0, to: suggestion.original.length } }])(
+  "client rejects a valid envelope stamped for a different request", async fields => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ suggestion: { ...suggestion, ...fields } })));
+    expect(await Effect.runPromise(Effect.result(postSuggestion(request, new AbortController().signal)))).toMatchObject({ failure: { _tag: "InvalidGeneratorOutput" } });
+  },
+);
+
+test("a lost response body is a transport failure, malformed JSON is invalid output", async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(new Response(new ReadableStream({ start(c) { c.error(new TypeError("disconnected")); } })))
+    .mockResolvedValueOnce(new Response("not JSON"));
+  vi.stubGlobal("fetch", fetcher);
+  for (const tag of ["GeneratorUnavailable", "InvalidGeneratorOutput"]) {
+    expect(await Effect.runPromise(Effect.flip(postSuggestion(request, new AbortController().signal)))).toMatchObject({ _tag: tag });
+  }
+});
 
 test("client sends the abort signal and decodes both envelopes without exposing raw network errors", async () => {
   const fetch = vi.fn().mockResolvedValueOnce(Response.json({ suggestion }))

@@ -4,6 +4,7 @@ One directory, file or glob per line. The `-Users-and3-src-firstmate` folder is 
 
 ```text
 ~/.claude/projects/-Users-and3-And3-working-chiri
+~/.claude/projects/-Users-and3--treehouse-chiri-8e776d-*-chiri
 ~/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-*-chiri--
 ~/.claude/projects/-Users-and3-src-firstmate/cf82c198-5317-444b-a43d-793ebadab64d.jsonl
 ~/.claude/projects/-Users-and3-src-firstmate/d3570354-5f2e-499d-bfa0-b4caf4cddbc8.jsonl

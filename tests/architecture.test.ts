@@ -1,18 +1,36 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { expect, test } from "vitest";
 
-function forbiddenImports(file: string, text: string, roots: string[]) {
+const src = resolve("src");
+const allowed: Record<string, readonly string[]> = {
+  domain: ["domain"], application: ["application", "domain"],
+  adapters: ["adapters", "application", "domain", "design"],
+  composition: ["composition", "adapters", "application", "domain"],
+  app: ["app", "composition", "application", "domain", "design", "content"], design: ["design"], content: ["content"],
+};
+const layerOf = (file: string) => relative(src, file).split(sep)[0]!;
+
+function forbiddenImports(file: string, text: string) {
+  const layer = layerOf(file);
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
   const violations: string[] = [];
 
   function check(spec: ts.Node) {
     const name = ts.isStringLiteralLike(spec) ? spec.text : undefined;
-    if (name === "effect" || name?.startsWith("effect/")) return;
-    if (name && /^\.{1,2}(\/|$)/.test(name)) {
-      const target = resolve(dirname(file), name);
-      if (roots.some((root) => target === root || target.startsWith(root + sep))) return;
+    if (name) {
+      const target = name.startsWith("@/") ? resolve(src, name.slice(2))
+        : name.startsWith(".") || isAbsolute(name) ? resolve(dirname(file), name) : null;
+      if (!target) {
+        if ((layer !== "domain" && layer !== "application") || name === "effect" || name.startsWith("effect/")) return;
+      } else if (allowed[layer]?.includes(layerOf(target))) {
+        const [kind, side, group] = relative(src, target).split(sep);
+        const selectsAdapter = kind === "adapters" && (
+          layer === "composition" ? ![join(src, "composition/server.ts"), join(src, "composition/browser.ts")].includes(file)
+          : side === "outbound" && !file.startsWith(join(src, "adapters", side, group ?? "") + sep));
+        if (!selectsAdapter) return;
+      }
     }
     violations.push(`${file}: ${name ?? spec.getText(source)}`);
   }
@@ -42,9 +60,21 @@ test("the dependency rule allows inward imports and rejects cross-layer imports"
   const text = `import "effect/Schema"; export * from "../domain/rules";
     import type { Adapter } from "../adapters/http"; type T = import("react").ReactNode;
     const lazy = () => import("next/server");`;
-  expect(forbiddenImports(file, text, [domain, application])).toEqual([
+  expect(forbiddenImports(file, text)).toEqual([
     `${file}: ../adapters/http`, `${file}: react`, `${file}: next/server`,
   ]);
+});
+
+test("every outer layer rejects outward imports and the shell cannot choose an adapter", () => {
+  const adapter = resolve("src/adapters/example.ts"), composition = resolve("src/composition/server.ts"), app = resolve("src/app/example.ts");
+  expect(forbiddenImports(adapter, 'import "./own"; import "@/domain/model"; import "react"; export * from "../app/page"; import("@/composition/server")')).toEqual([
+    `${adapter}: ../app/page`, `${adapter}: @/composition/server`,
+  ]);
+  expect(forbiddenImports(composition, 'export * from "@/adapters/outbound"; import "../app/page";')).toEqual([`${composition}: ../app/page`]);
+  expect(forbiddenImports(adapter, 'import "./outbound/document/local-storage";')).toEqual([`${adapter}: ./outbound/document/local-storage`]);
+  const extra = resolve("src/composition/extra.ts");
+  expect(forbiddenImports(extra, 'import "@/adapters/outbound/suggestion/fake";')).toEqual([`${extra}: @/adapters/outbound/suggestion/fake`]);
+  expect(forbiddenImports(app, 'import "@/composition/browser"; import type { X } from "@/adapters/inbound/http";')).toEqual([`${app}: @/adapters/inbound/http`]);
 });
 
 const sourceFile = /\.(?:[jt]sx?|[cm][jt]s)$/;
@@ -52,17 +82,17 @@ const sourceFile = /\.(?:[jt]sx?|[cm][jt]s)$/;
 test("JavaScript helpers cannot bypass the TypeScript layer boundary", () => {
   const file = join(domain, "helper.js");
   expect(sourceFile.test(file)).toBe(true);
-  expect(forbiddenImports(file, `const react = require("react");`, [domain])).toEqual([`${file}: react`]);
+  expect(forbiddenImports(file, `const react = require("react");`)).toEqual([`${file}: react`]);
 });
 
 test("domain and application depend only on Effect and their own layers", () => {
   const violations: string[] = [];
-  for (const root of [domain, application]) {
-    const roots = root === domain ? [domain] : [domain, application];
+  for (const layer of Object.keys(allowed)) {
+    const root = join(src, layer);
     for (const name of readdirSync(root, { recursive: true, encoding: "utf8" })) {
       if (!sourceFile.test(name)) continue;
       const file = join(root, name);
-      violations.push(...forbiddenImports(file, readFileSync(file, "utf8"), roots));
+      violations.push(...forbiddenImports(file, readFileSync(file, "utf8")));
     }
   }
   expect(violations).toEqual([]);

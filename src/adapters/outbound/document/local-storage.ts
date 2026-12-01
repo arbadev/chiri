@@ -38,6 +38,14 @@ export function readCurrentId(storage: Storage) {
 
 export const rememberCurrentId = (storage: Storage, id: DocumentId) => storageIO(() => storage.setItem(currentKey, id));
 
+// A denied lock or checkpoint must not hide the persisted text behind the starter, or write without a lock.
+export const lastCommitted = (storage: Storage) => storageIO(() => {
+  const id = Option.getOrThrow(decodeId(storage.getItem(currentKey)));
+  const doc = Option.getOrThrow(decodeRecord(storage.getItem(documentKey(id))));
+  if (doc.id !== id) throw new RepositoryError();
+  return doc;
+});
+
 // Page teardown may interrupt a Web Lock request. Keep the uncommitted bytes in this tab until saved.
 export function tabCheckpoint(storage: Storage, id: DocumentId) {
   const key = `chiri:pending:${id}`;

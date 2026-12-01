@@ -17,7 +17,7 @@ import { acceptedEdit, useSuggestionSession } from "./suggestion/flow";
 const saveDelay = 300;
 
 type OpenDocument = (starter: string) => Effect.Effect<{
-  document: Document; recovered: boolean; repository: Layer.Layer<DocumentRepository>;
+  document: Document; recovered: boolean; unavailable: boolean; repository: Layer.Layer<DocumentRepository>;
   draft: Document | null; checkpoint: (draft: Document | null) => Effect.Effect<void, { readonly _tag: string }>;
 }, { readonly _tag: string }>;
 type SaveState = "saved" | "saving" | "unavailable" | "conflict";
@@ -48,10 +48,18 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     const loaded = await Effect.runPromise(Effect.result(openDocument(canonicalMarkdown(editor.state.doc, manager))));
     if (editor.isDestroyed) return;
     editor.setEditable(true, false);
-    if (Result.isFailure(loaded)) {
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
+    const protect = () => window.addEventListener("beforeunload", warn);
+    const release = () => window.removeEventListener("beforeunload", warn);
+    editor.on("destroy", release);
+    if (Result.isFailure(loaded) || loaded.success.unavailable) {
+      if (Result.isSuccess(loaded)) {
+        editor.chain().setMeta("addToHistory", false).setContent(loaded.success.document.markdown, { contentType: "markdown", emitUpdate: false }).run();
+        setRevision(loaded.success.document.revision);
+      }
       setSaveState("unavailable");
       updateTitle();
-      editor.on("update", updateTitle);
+      editor.on("update", () => { updateTitle(); protect(); });
       return;
     }
     const { repository, document: initial, draft, checkpoint } = loaded.success;
@@ -65,7 +73,10 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     setRevision(saved.revision);
     setSaveState(conflict ? "conflict" : dirty ? "saving" : "saved");
     setRecovered(loaded.success.recovered);
+    if (dirty) protect();
+    let checkpointed = !!draft;
     const stash = (draft: Document | null) => {
+      checkpointed = draft !== null;
       if (Result.isFailure(Effect.runSync(Effect.result(checkpoint(draft)))) && !conflict) setSaveState("unavailable");
     };
     const stashDraft = () => stash({ ...saved, markdown: canonicalMarkdown(editor.state.doc, manager) });
@@ -74,6 +85,7 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     let timer: ReturnType<typeof setTimeout> | undefined;
     let writing: Promise<boolean> | null = null;
     function commit(operation: ReturnType<typeof recordEdit> | ReturnType<typeof acceptSuggestion>) {
+      protect();
       writing = Effect.runPromise(operation.pipe(Effect.provide(repository), Effect.result)).then(result => {
         if (Result.isFailure(result)) {
           conflict = result.failure._tag === "RevisionConflict";
@@ -85,9 +97,10 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
         saved = result.success;
         setRevision(saved.revision);
         if (!dirty) {
+          release();
           setSaveState("saved");
-          stash(null);
-        }
+          if (checkpointed) stash(null);
+        } else if (checkpointed) stashDraft();
         return true;
       }).finally(() => { writing = null; });
     }
@@ -105,6 +118,7 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     const changed = ({ transaction }: EditorEvents["update"]) => {
       updateTitle();
       if (transaction.getMeta(acceptedEdit)) return;
+      protect();
       dirty = true;
       if (conflict) return;
       setSaveState("saving");

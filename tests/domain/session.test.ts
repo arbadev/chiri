@@ -70,6 +70,11 @@ test("cancelling or dismissing a refinement after an edit never resurrects an ap
   expect(transition(transition(refineFailed, { _tag: "documentChanged" }), { _tag: "dismiss" })).toEqual(stale);
 });
 
+test("retry after a target edit drops old replacements but keeps the refinement instruction", () => {
+  const retry = transition(refineFailed, { _tag: "retry", requestId: "again", resetHistory: true });
+  expect(retry).toMatchObject({ _tag: "generating", attempt: { instruction: "Shorter", history: [] } });
+});
+
 test("refinement carries the five most recent instruction/replacement pairs", () => {
   const history = Array.from({ length: MAX_HISTORY_TURNS }, (_, i) => ({ ...turn, instruction: `edit ${i}` }));
   const next = transition({ ...pending, suggestion: { ...suggestion, history } }, { _tag: "refine", requestId: "again", instruction: "Again" });

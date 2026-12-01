@@ -6,6 +6,7 @@ import { DecorationSet } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
 import { Effect, Result } from "effect";
 import { useState } from "react";
+import { isStale } from "../../../../domain/document";
 import { InvalidGeneratorOutput, NoChangeSuggested } from "../../../../domain/errors";
 import type { Document, Suggestion, TextRange } from "../../../../domain/model";
 import type { Session } from "../../../../domain/session";
@@ -37,7 +38,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   bar.contentEditable = "false";
   const previews = new WeakMap<Suggestion, Fragment>();
   let askedDoc: Node | undefined;
-  let requestBase: Document;
+  let submitted: { base: Document; target: TextRange; range: TextRange };
   let mapping: Mapping | undefined;
   const parse = (markdown: string) => {
     const parsed = editor.schema.nodeFromJSON(editor.markdown!.parse(markdown));
@@ -58,13 +59,8 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     // Fence subsequent typing out of the accept undo step too.
     editor.view.dispatch(event._tag === "accept" ? closeHistory(tr) : tr);
     render(state);
-  }, async (attempt, signal, event) => {
-    const { range } = overlay();
-    if (!range) return;
-    const base = requestBase;
-    const { requestId, instruction, history } = attempt;
-    // Retry preserves refinement history in the domain. Its old Markdown offsets are not editor positions.
-    const target = event._tag === "retry" ? selectionTarget(editor, range)!.target : attempt.target;
+  }, async ({ requestId, instruction, history }, signal) => {
+    const { base, range, target } = submitted;
     const input = { documentId: base.id, baseRevision: base.revision, markdown: base.markdown, target, instruction, history };
     const source = editor.state.doc;
     const sinceRequest = mapping = new Mapping();
@@ -74,16 +70,17 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     if (Result.isFailure(result)) return session.dispatch({ _tag: "failure", requestId, error: result.failure });
     const raw = result.success;
     try {
-      if (raw.target.from !== target.from || raw.target.to !== target.to || raw.original !== base.markdown.slice(target.from, target.to)) {
-        return session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
-      }
       const parsed = parse(raw.replacement);
       const replacement = canonicalMarkdown(parsed, editor.markdown!);
       if (replacement === raw.original) return session.dispatch({ _tag: "failure", requestId, error: new NoChangeSuggested({ rationale: raw.rationale }) });
-      const diff = diffDecorations(source, range, parsed.content).map(sinceRequest, editor.state.doc);
+      const current = documents.current(), liveRange = overlay().range;
+      if (!liveRange) return targetGone();
+      const diff = sinceRequest.maps.length && isStale(raw, current)
+        ? diffDecorations(source, range, parsed.content).map(sinceRequest, editor.state.doc)
+        : diffDecorations(editor.state.doc, liveRange, parsed.content);
       const suggestion = { ...raw, replacement };
       previews.set(suggestion, parsed.content);
-      session.dispatch({ _tag: "received", requestId, suggestion, document: documents.current() }, { diff });
+      session.dispatch({ _tag: "received", requestId, suggestion, document: current }, { diff });
     } catch {
       session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
     }
@@ -107,9 +104,13 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   }
   async function request(action: "submit" | "refine" | "retry" | "regenerate", instruction = ""): Promise<void> {
     const before = session.current();
-    const base = await documents.flush();
-    if (!base || editor.isDestroyed || session.current() !== before) return;
-    if (base !== documents.current()) return request(action, instruction);
+    let base: Document | null, snapshot: Node;
+    do {
+      snapshot = editor.state.doc;
+      base = await documents.flush();
+      if (!base || editor.isDestroyed || session.current() !== before) return;
+    } while (snapshot !== editor.state.doc);
+    if (base !== documents.current()) return;
     const { range } = overlay();
     const live = range && selectionTarget(editor, range);
     if (!live) return targetGone();
@@ -118,15 +119,17 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       session.dispatch({ _tag: "ask", target: live.target }, { range: live.range });
     }
     const requestId = crypto.randomUUID();
-    requestBase = base;
-    session.dispatch({ _tag: action, requestId, target: live.target, instruction });
+    const resetHistory = (action === "retry" || action === "regenerate") &&
+      submitted.base.markdown.slice(submitted.target.from, submitted.target.to) !== base.markdown.slice(live.target.from, live.target.to);
+    submitted = { base, ...live };
+    session.dispatch({ _tag: action, requestId, target: live.target, instruction, resetHistory });
     editor.view.focus();
   }
   function accept() {
     const state = session.current(), { range } = overlay();
     if (state._tag !== "pending" || !range) return;
     // Reparsing canonical Markdown can join adjacent lists; commit the exact fragment the writer saw.
-    const tr = closeHistory(editor.state.tr.replaceWith(range.from, range.to, previews.get(state.suggestion)!));
+    const tr = closeHistory(editor.state.tr.replaceWith(range.from, range.to, previews.get(state.suggestion)!)).setMeta("preventAutolink", true);
     const { from, to } = editor.state.selection;
     if (from >= range.from && to <= range.to) tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(range.to)), -1));
     if (documents.accept(state.suggestion, tr.setMeta(acceptedEdit, true))) session.dispatch({ _tag: "accept" });
@@ -141,7 +144,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   editor.on("update", ({ transaction }) => {
     if (transaction.getMeta(acceptedEdit) || session.current()._tag === "idle") return;
     const { range } = overlay();
-    if (!range || !selectionTarget(editor, range)) targetGone();
+    const first = range && editor.state.doc.nodeAt(range.from);
+    // Multiple blocks always have a Markdown separator. Only a lone target can serialize to nothing.
+    if (!range || !first || (range.to - range.from === first.nodeSize && !editor.markdown!.serialize(first.toJSON()))) targetGone();
     else session.dispatch({ _tag: "documentChanged" });
   });
   editor.on("destroy", () => session.destroy());

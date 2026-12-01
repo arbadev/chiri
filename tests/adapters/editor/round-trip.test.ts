@@ -15,6 +15,9 @@ const fixtures = [
   ["emphasis", ["paragraph"]],
   ["links", ["paragraph"]],
   ["code-blocks", ["codeBlock"]],
+  ["nested-fence", ["codeBlock"]],
+  ["indented-fence", ["codeBlock", "paragraph"]],
+  ["literal-heading", ["paragraph", "blockquote"]],
   ["blockquotes", ["blockquote"]],
   ["rule", ["paragraph", "horizontalRule", "paragraph"]],
   ["mixed", ["heading", "paragraph", "blockquote", "bulletList", "paragraph"]],
@@ -49,6 +52,11 @@ test.each(fixtures)("%s: every contiguous block range addresses its exact canoni
       expect(range && markdown.slice(range.from, range.to)).toBe(strings.slice(i, j + 1).join("\n\n"));
     });
   });
+});
+
+test("unsupported link protocols leave their label, not a destination in saved Markdown", () => {
+  const doc = schema.nodeFromJSON(manager.parse("[Keep **this**](unlisted:note) and [our site](https://example.org)"));
+  expect(canonicalMarkdown(doc, manager)).toBe("Keep **this** and [our site](https://example.org)");
 });
 
 test("cursor at the end, empty paragraph, and nested list boundaries", () => {

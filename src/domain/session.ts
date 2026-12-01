@@ -20,9 +20,9 @@ export type Session =
 
 export type SessionEvent =
   | { readonly _tag: "ask"; readonly target: TextRange }
-  | { readonly _tag: "regenerate"; readonly target: TextRange; readonly requestId: string }
+  | { readonly _tag: "regenerate"; readonly target: TextRange; readonly requestId: string; readonly resetHistory?: boolean }
   | { readonly _tag: "submit" | "refine"; readonly instruction: string; readonly requestId: string }
-  | { readonly _tag: "retry"; readonly requestId: string }
+  | { readonly _tag: "retry"; readonly requestId: string; readonly resetHistory?: boolean }
   | { readonly _tag: "received"; readonly requestId: string; readonly suggestion: Suggestion; readonly document: Document }
   | { readonly _tag: "failure"; readonly requestId: string; readonly error: SuggestionRequestError }
   | { readonly _tag: "accept" | "reject" | "documentChanged" | "cancel" | "dismiss" };
@@ -59,11 +59,11 @@ export function transition(state: Session, event: SessionEvent): Session {
     case "stale":
       if (event._tag === "dismiss") return idle;
       if (event._tag === "regenerate") return { _tag: "generating", attempt: {
-        requestId: event.requestId, target: event.target, instruction: state.suggestion.instruction, history: state.suggestion.history,
+        requestId: event.requestId, target: event.target, instruction: state.suggestion.instruction, history: event.resetHistory ? [] : state.suggestion.history,
       } };
       break;
     case "failed":
-      if (event._tag === "retry") return { _tag: "generating", attempt: { ...state.attempt, requestId: event.requestId } };
+      if (event._tag === "retry") return { _tag: "generating", attempt: { ...state.attempt, requestId: event.requestId, history: event.resetHistory ? [] : state.attempt.history } };
       if (event._tag === "dismiss") return state.attempt.previous ?? idle;
       break;
   }

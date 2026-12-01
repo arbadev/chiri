@@ -50,6 +50,31 @@ test.each([
   expect(error.message).not.toContain(original);
 });
 
+test("the wire limit counts actual bytes, including chunked padding, before generation", async () => {
+  const chunk = new TextEncoder().encode(" ".repeat(1024 * 1024));
+  let remaining = 6, cancelled = false;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (remaining-- > 0) controller.enqueue(chunk);
+      else { controller.enqueue(new TextEncoder().encode(JSON.stringify(request))); controller.close(); }
+    },
+    cancel() { cancelled = true; },
+  });
+  const init = { method: "POST", body: stream, duplex: "half", headers: { "Content-Type": "application/json" } };
+  const response = await POST(new Request("http://localhost/api/suggestions", init));
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({ error: { _tag: "InvalidRequest", message: "Invalid body." } });
+  expect(cancelled).toBe(true);
+});
+
+test.each([{ "Content-Type": "application/xml" }, { "Content-Type": "text/plain", Origin: "https://other.example" }])(
+  "rejects unsupported or cross-origin browser submissions without using the generator", async headers => {
+    const response = await POST(new Request("http://localhost/api/suggestions", { method: "POST", body: JSON.stringify(request), headers }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: { _tag: "InvalidRequest", message: "Invalid body." } });
+  },
+);
+
 test("invalid input still names the first failing field when no provider is registered", async () => {
   vi.stubEnv("SUGGESTION_PROVIDER", "unregistered");
   const response = await send({ ...request, documentId: undefined });
