@@ -135,7 +135,8 @@ test.each([
   ["more formal", "Collect a handful to start a row of your own.", "used more formal wording"],
 ])("%s touches prose, not the same words inside a link, code span or fence", (instruction, expected, action) => {
   const words = "Take a handful to start a row of your own.";
-  const opaque = [`\`${words}\``, `[${words}](seed "${words}")`, `[${words}][seed]`, `~~~md\n${words}\n~~~`];
+  const opaque = [`\`${words}\``, `[${words}](seed "${words}")`, `[${words}][seed]`, `~~~md\n${words}\n~~~`,
+    `[agenda](/workshop "1) ${words} Share the seeds.")`, `[agenda](<path) ${words} Share the seeds.>)`];
   const literal = opaque.join("\n\n");
   expect(draft(`${literal}\n\n${words}`, instruction)).toEqual({ replacement: `${literal}\n\n${expected}`, rationale: `Demo mode: ${action}.` });
   for (const markdown of opaque) {
@@ -146,6 +147,12 @@ test.each([
     expect(result.rationale).toContain("no suggestion for this text");
   }
 });
+
+test.each(["This may take a handful of minutes.", "She will stand by the kitchen door.", "They have left beans and peas behind."])(
+  "Fix tone leaves ambiguous uses outside its seed-shelf phrases alone: %s", (text) => {
+    expect(draft(text, "Fix tone").replacement).toBe(text);
+  },
+);
 
 test("Shorten does not claim to have tightened words that were discarded", () => {
   expect(draft("We wait. We utilize maps.", "Shorten")).toEqual({ replacement: "We wait.", rationale: "Demo mode: kept the first sentence of each paragraph." });

@@ -13,15 +13,16 @@ const phrases: ReadonlyArray<readonly [RegExp, string]> = [
 ];
 // shortcut: tone and sentence trims use listed English phrases, not judgments about arbitrary prose; use a real provider for those.
 const formalPhrases: typeof phrases = [
-  [/\bby the kitchen door\b/gi, "adjacent to the kitchen door"], [/\bhave left beans and peas\b/gi, "have contributed beans and peas"],
-  [/\btake a handful\b/gi, "collect a handful"],
+  [/\bseed shelf by the kitchen door\b/gi, "seed shelf adjacent to the kitchen door"],
+  [/\bneighbors have left beans and peas(?=(?: in small paper bags)?[.!?])/gi, "neighbors have contributed beans and peas"],
+  [/\btake a handful(?= (?:in order to|to) start a row\b)/gi, "collect a handful"],
 ];
 const closingPhrase = /(?:(?<=\bkitchen door) this spring|(?<=\bbeans and peas) in small paper bags|(?<=\ba row) of your own)(?=[.!?])/gi;
 const filler = /\b(?:(?:it is (?:important|worth) (?:to note|noting) that|in fact|basically|actually|really|very|rather|quite|just|in my opinion|as (?:you|we) (?:already )?know),? +)+([a-z]?)/gi;
 const keepCase = (before: string, after: string) => /^[A-Z]/.test(before) ? after.charAt(0).toUpperCase() + after.slice(1) : after;
 
-// shortcut: bracketed labels are opaque; unfamiliar/nested link syntax masks the rest of the block rather than guessing where prose resumes.
-const inlineMarkup = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\\[^\r\n]|\[(?:(?:\\.|[^\[\]\\`<])*\]|[\s\S]*)|(?<=\])\((?:(?:\\.|[^()\\\r\n]|\([^()\r\n]*\))*\)|[\s\S]*)|<[^>\r\n]+>|https?:\/\/[^\s<>]+/g;
+// shortcut: labels are opaque; for complex labels, destinations or titles, skip the rest of the block instead of guessing the end of a link.
+const inlineMarkup = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\\[^\r\n]|\[(?:(?:\\.|[^\[\]\\`<])*\]|[\s\S]*)|(?<=\])\((?:[^()<>\\\s"']*\)|[\s\S]*)|<[^>\r\n]+>|https?:\/\/[^\s<>]+/g;
 const noSuggestion = "Demo mode has no suggestion for this text; an API key enables real suggestions.";
 const repeatedFocus = "That text appears more than once here. Select a few more words, or say which one in your instruction.";
 
