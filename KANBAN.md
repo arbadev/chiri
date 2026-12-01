@@ -338,7 +338,7 @@ Changes outside owned paths: none, or the list with reasons
 
 ### PRD-1 · Starter document and first-run check
 
-- Status: To do
+- Status: Done
 - Area: Product · Thinking: medium · Council: experience, skeptic
 - Depends on: ENG-5 · Estimate: 10 m
 - Read first: SPEC §1.2, §2.3

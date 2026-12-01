@@ -9,6 +9,7 @@ import { extensions } from "../../../src/adapters/inbound/editor/markdown/extens
 const schema = getSchema(extensions);
 const manager = new MarkdownManager({ extensions });
 const fixtures = [
+  ["starter", ["heading", "paragraph", "paragraph", "bulletList"]],
   ["headings", ["heading", "heading", "heading"]],
   ["nested-lists", ["bulletList", "orderedList"]],
   ["emphasis", ["paragraph"]],
