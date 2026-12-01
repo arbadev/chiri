@@ -461,6 +461,7 @@ Final verification, run by the project lead:
 ### QA-3 · Submission tooling
 
 - Status: Done
+- Follow-up (QA-3d): Done — collect selected files from shared session folders.
 - Area: QA · Thinking: medium · Council: skeptic, engineer
 - Depends on: — · Estimate: 25 m
 - Read first: SPEC §1.3, §6, §10.5

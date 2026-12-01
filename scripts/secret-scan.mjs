@@ -24,7 +24,9 @@ export function regular(path, directory = false) {
     throw new Error('Refusing protected or unsupported filename');
   }
   const stat = lstatSync(path);
+  if (directory === 'either') directory = stat.isDirectory();
   if (directory ? !stat.isDirectory() : !stat.isFile()) throw new Error(`Not a regular ${directory ? 'directory' : 'file'}: ${path}`);
+  return stat;
 }
 
 export function* files(dir, exclude) {

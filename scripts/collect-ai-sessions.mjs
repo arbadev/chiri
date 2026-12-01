@@ -15,24 +15,30 @@ async function collect() {
   const output = realpathSync(archive);
   for (const pattern of patterns) {
     const absolute = resolve(pattern.startsWith('~/') ? join(homedir(), pattern.slice(2)) : pattern);
-    const matches = absolute.includes('*') ? globSync(absolute) : [absolute];
+    const matches = /[*?\[{]/.test(absolute) ? globSync(absolute) : [absolute];
     if (!matches.length) throw new Error(`No sources match ${pattern}`);
     for (const path of matches) {
-      regular(path, true);
-      const root = realpathSync(path), name = basename(root);
-      if (!name || root === output || root.startsWith(output + sep) || output.startsWith(root + sep)) throw new Error('Source overlaps destination');
-      if (folders.has(name)) throw new Error(`Duplicate source folder name: ${name}`);
-      folders.set(name, root);
+      const directory = regular(path, 'either').isDirectory();
+      const source = realpathSync(path);
+      if (!directory && path !== source) throw new Error('File source passes through a symbolic link');
+      const root = directory ? source : dirname(source), name = basename(root);
+      if (!name || source === output || source.startsWith(output + sep) || output.startsWith(source + sep)) throw new Error('Source overlaps destination');
+      if (!directory) regular(root, true);
+      const folder = folders.get(name) ?? { root, selected: new Set() };
+      if (root !== folder.root || (directory && !folder.selected)) throw new Error(`Duplicate source folder name: ${name}`);
+      if (directory) folder.selected = null; // Collect the whole folder rather than individual files.
+      else folder.selected?.add(source);
+      folders.set(name, folder);
     }
   }
   const manifest = new Map();
   const lead = join(realpathSync(homedir()), '.claude/projects/-Users-and3-And3-working-chiri');
-  for (const [name, root] of folders) {
+  for (const [name, { root, selected }] of folders) {
     const dest = join(archive, name);
     // Check each existing directory component before creating anything below it.
     mkdirSync(dest, { recursive: true });
     regular(dest, true);
-    for (const file of files(root, root === lead ? join(root, 'memory') : undefined)) {
+    for (const file of selected ?? files(root, root === lead ? join(root, 'memory') : undefined)) {
       const target = join(dest, relative(root, file));
       let dir = dest;
       for (const part of relative(dest, dirname(target)).split(sep).filter(Boolean)) {

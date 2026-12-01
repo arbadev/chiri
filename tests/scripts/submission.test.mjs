@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
@@ -25,7 +25,7 @@ const session = () => join(repo, 'ai-sessions');
 const sources = (...paths) => put(join(session(), 'SOURCES.md'), ['```text', ...paths, '```', ''].join('\n'));
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'qa3-'));
+  root = mkdtempSync(join(realpathSync(tmpdir()), 'qa3-'));
   repo = join(root, 'repo');
   mkdirSync(session(), { recursive: true });
   execFileSync('git', ['init', '-q', repo]);
@@ -118,6 +118,42 @@ test('collection expands both sources, preserves hidden and nested bytes, verifi
   expect(collect().code).toBe(1);
   expect(readFileSync(join(session(), 'team-17/.hidden'))).toEqual(bytes);
   expect(times()).toEqual(before);
+});
+
+test('file sources select only named and matching files, checksum once, and repeat without writes', () => {
+  sources('~/shared/one', '~/shared/two', '~/shared/t*');
+  const names = ['one', 'three', 'two'];
+  for (const name of [...names, 'other']) put(join(root, 'shared', name), name);
+  symlinkSync(join(root, 'absent'), join(root, 'shared/unrelated-link'));
+  expect(collect().code).toBe(0);
+  expect(existsSync(join(session(), 'shared/other'))).toBe(false);
+  const sums = join(session(), 'CHECKSUMS.txt');
+  const expected = names.map(name => `${createHash('sha256').update(name).digest('hex')}  shared/${name}\n`).join('');
+  expect(readFileSync(sums, 'utf8')).toBe(expected);
+  const copies = names.map(name => join(session(), 'shared', name));
+  expect(copies.map(path => readFileSync(path, 'utf8'))).toEqual(names);
+  const times = () => [sums, ...copies].map(path => statSync(path).mtimeMs);
+  const before = times();
+  expect(collect().code).toBe(0);
+  expect(times()).toEqual(before);
+  put(join(root, 'shared/one'), 'changed');
+  expect(collect().code).toBe(1);
+  expect(readFileSync(copies[0], 'utf8')).toBe('one');
+});
+
+test('file sources reject links, linked ancestors, credentials and the archive itself', () => {
+  put(join(root, 'shared/file'), 'safe');
+  symlinkSync(join(root, 'shared/file'), join(root, 'link'));
+  symlinkSync(join(root, 'shared'), join(root, 'alias'));
+  const protectedName = sk + 'x'.repeat(48);
+  put(join(root, 'shared', protectedName), 'safe');
+  for (const path of ['~/link', '~/alias/file', '~/shared/' + protectedName, 'ai-sessions/SOURCES.md']) {
+    sources(path);
+    const result = collect();
+    expect(result.code).toBe(1);
+    expect(result.output).not.toContain(protectedName);
+    expect(existsSync(join(session(), 'CHECKSUMS.txt'))).toBe(false);
+  }
 });
 
 test('a copied secret fails collection; masking changes only its value and matching checksum', () => {

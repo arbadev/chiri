@@ -1,6 +1,6 @@
 # Raw AI sessions
 
-At submission, each named source directory from [SOURCES.md](SOURCES.md) has a subfolder here with the same name and file layout. These are the files the tools saved, not a reconstructed log. They are raw and unedited except for masking actual secrets.
+At submission, each named source directory from [SOURCES.md](SOURCES.md) has a subfolder here with the same name and file layout. Individually listed files are archived under their parent folder's name without collecting siblings. These are the files the tools saved, not a reconstructed log. They are raw and unedited except for masking actual secrets.
 
 **Project lead, after every session has ended:** run `npm run collect-sessions` from the repository root. It expands `~` and `*`, copies files including nested transcripts, compares the SHA-256 of each copy with its source, writes `CHECKSUMS.txt`, then runs `npm run secret-scan`. It never deletes sources or overwrites a differing copy. A missing source, unreadable or protected file, unsupported link, or differing copy is an error, not a successful collection.
 
