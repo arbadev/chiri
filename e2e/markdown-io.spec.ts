@@ -8,9 +8,11 @@ async function start(page: Page, markdown: string) {
   const editor = page.getByTestId("editor");
   await expect(editor).toHaveAttribute("data-save-state", "saved");
   await editor.evaluate((el, md) => (el as TiptapEditorHTMLElement).editor!.commands.setContent(md, { contentType: "markdown" }), markdown);
+  await expectStored(page, markdown);
   return editor;
 }
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem(`chiri:document:${localStorage.getItem("chiri:current-document")}`)!));
+const expectStored = (page: Page, markdown: string) => expect.poll(() => stored(page)).toMatchObject({ markdown });
 const shape = (editor: Locator) => editor.evaluate(el => (el as TiptapEditorHTMLElement).editor!.getJSON());
 const paste = (editor: Locator, plain: string, html?: string) => editor.evaluate((el, { plain, html }) => {
   const data = new DataTransfer();
@@ -21,8 +23,8 @@ const paste = (editor: Locator, plain: string, html?: string) => editor.evaluate
 
 async function unchangedOnReload(page: Page, editor: Locator, markdown: string) {
   await expect(editor).toHaveAttribute("data-save-state", "saved");
+  await expectStored(page, markdown);
   const record = await stored(page), doc = await shape(editor);
-  expect(record.markdown).toBe(markdown);
   await page.reload();
   await expect(editor).toHaveAttribute("data-save-state", "saved");
   expect(await shape(editor)).toEqual(doc);
@@ -115,7 +117,7 @@ test("unsupported table cells and image syntax survive as text alongside support
   await expect(editor).toContainText("![Map](map.png)");
   await expect(editor.locator("table,img")).toHaveCount(0);
   await expect(editor).toHaveAttribute("data-save-state", "saved");
-  await unchangedOnReload(page, editor, (await stored(page)).markdown);
+  await unchangedOnReload(page, editor, "# Notes\n\n| A | B |\n|---|---|\n| one | two |\n\n!\\[Map\\](map.png)");
 });
 
 test("copy supplies canonical Markdown and rich HTML for whole and partial selections", async ({ page }) => {
@@ -239,7 +241,7 @@ test("removing the paragraph between two lists joins them in the same undo step"
   await page.getByTestId("accept").click();
   await expect(editor.locator(":scope > ul")).toHaveCount(1);
   await expect(editor).toHaveAttribute("data-save-state", "saved");
-  expect((await stored(page)).markdown).toBe("- Left\n- Right");
+  await expectStored(page, "- Left\n- Right");
   await editor.press("ControlOrMeta+z");
   expect(await shape(editor)).toEqual(original);
 });
