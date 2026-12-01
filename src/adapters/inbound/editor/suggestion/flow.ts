@@ -12,7 +12,7 @@ import type { Document, Suggestion, TextRange } from "../../../../domain/model";
 import type { Session } from "../../../../domain/session";
 import { blockRange, canonicalMarkdown, markdownBlocks } from "../markdown/blocks";
 import { postSuggestion } from "./client";
-import { diffDecorations, emptyOverlay, overlayKey, overlayPlugin } from "./decorations";
+import { diffDecorations, emptyOverlay, listJoins, overlayKey, overlayPlugin } from "./decorations";
 import { focusKey, focusPlugin, selectionFocus } from "./focus";
 import { wireSession } from "./session";
 
@@ -44,11 +44,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   let requestNumber = 0;
   let submitted: { base: Document; target: TextRange; range: TextRange };
   let mapping: Mapping | undefined;
-  const parse = (markdown: string) => {
-    const parsed = editor.schema.nodeFromJSON(editor.markdown!.parse(markdown));
-    // An empty replacement still occupies a block between the two surrounding Markdown separators.
-    return parsed.childCount ? parsed : editor.schema.topNodeType.createAndFill()!;
-  };
+  const parse = (markdown: string) => editor.schema.nodeFromJSON(editor.markdown!.parse(markdown));
   const session = wireSession((state, event, drawing) => {
     const { range = overlay().range, diff = overlay().diff } = drawing ?? {};
     const attempting = state._tag === "generating" || state._tag === "failed";
@@ -78,7 +74,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     try {
       const parsed = parse(raw.replacement);
       const replacement = canonicalMarkdown(parsed, editor.markdown!);
-      if (replacement === raw.original) return session.dispatch({ _tag: "failure", requestId, error: new NoChangeSuggested({ rationale: raw.rationale }) });
+      if (replacement === raw.original || parsed.content.eq(source.slice(range.from, range.to).content)) return session.dispatch({ _tag: "failure", requestId, error: new NoChangeSuggested({ rationale: raw.rationale }) });
       const current = documents.current(), liveRange = overlay().range;
       if (!liveRange) return targetGone();
       const diff = sinceRequest.maps.length && isStale(raw, current)
@@ -141,16 +137,11 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const current = documents.current();
     if (isStale(suggestion, current)) return session.dispatch({ _tag: "documentChanged" });
     const tr = closeHistory(editor.state.tr).setMeta("preventAutolink", true);
-    if (suggestion.replacement) tr.replaceWith(range.from, range.to, previews.get(suggestion)!);
-    else tr.delete(range.from, range.to);
-    // Join only the outer seams; lists deliberately separated inside the proposal stay separate.
-    for (const edge of [range.to, range.from]) {
-      const old = editor.state.doc.resolve(edge);
-      if (suggestion.replacement && old.nodeBefore?.type === old.nodeAfter?.type) continue;
-      const pos = tr.doc.resolve(tr.mapping.map(edge));
-      const left = pos.nodeBefore, right = pos.nodeAfter;
-      if (!pos.depth && left && left.type === right?.type && left.type.isInGroup("list")) tr.join(pos.pos);
-    }
+    const replacement = previews.get(suggestion)!;
+    const joins = listJoins(tr.doc, range, replacement);
+    tr.replaceWith(range.from, range.to, replacement);
+    if (joins.right) tr.join(tr.mapping.map(range.to));
+    if (joins.left && replacement.size) tr.join(tr.mapping.map(range.from));
     const accepted = canonicalMarkdown(tr.doc, editor.markdown!);
     const { markdown } = current;
     // Include only the separators/list numbering that the scoped transaction also changed.

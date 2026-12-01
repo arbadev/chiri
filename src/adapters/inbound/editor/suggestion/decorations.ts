@@ -96,10 +96,30 @@ function* equalSiblings(a: readonly Node[], b: readonly Node[], preferUnique = t
   yield [a.length, b.length];
 }
 
+// Only newly exposed seams join. Existing boundaries, including those inside the proposal, survive.
+export function listJoins(doc: Node, range: TextRange, replacement: Fragment) {
+  const start = doc.resolve(range.from), end = doc.resolve(range.to), left = start.nodeBefore, right = end.nodeAfter;
+  const joins = (a: Node | null, b: Node | null) => a && b?.type === a.type && a.type.isInGroup("list") && a.attrs.type === b.attrs.type;
+  return {
+    left: (replacement.size ? left?.type !== start.nodeAfter?.type && joins(left, replacement.firstChild) : joins(left, right)) ? left : null,
+    right: (replacement.size ? right?.type !== end.nodeBefore?.type && joins(right, replacement.lastChild) : joins(left, right)) ? right : null,
+  };
+}
+
 export function diffDecorations(doc: Node, range: TextRange, replacement: Fragment): DecorationSet {
+  const { left, right } = listJoins(doc, range, replacement), first = replacement.firstChild;
+  if (left?.type.name === "orderedList" && first) {
+    replacement = replacement.replaceChild(0, first.type.create({ ...left.attrs, start: left.attrs.start + left.childCount }, first.content));
+  }
   const proposed = new Transform(doc).replaceWith(range.from, range.to, replacement);
   const changes = ChangeSet.create(doc, undefined, tokens).addSteps(proposed.doc, proposed.mapping.maps, null);
   const decorations: Decoration[] = [];
+  if (right?.type.name === "orderedList") {
+    const preceding = replacement.lastChild ?? left!;
+    // Set the first item's value; overwriting the list's own start would erase it on Reject.
+    const at = range.to + 1;
+    decorations.push(Decoration.node(at, at + right.firstChild!.nodeSize, { value: String(preceding.attrs.start + preceding.childCount) }));
+  }
   function words(before: Node, after: Node, offset: number, edits: readonly Change[]) {
     const ranges: { fromA: number; toA: number; fromB: number; toB: number }[] = [];
     const shared = (a: number, b: number) => before.slice(a, a + 1).eq(after.slice(b, b + 1)) ? before.textBetween(a, a + 1) : "";
@@ -115,7 +135,11 @@ export function diffDecorations(doc: Node, range: TextRange, replacement: Fragme
         for (let d = 0; d < limit; d++) {
           const char = shared(fromA + d, fromB + d);
           if (!char || /\s/.test(char)) break;
-          if (/\p{Sentence_Terminal}/u.test(char)) { const n = d + 1; fromA += n; toA += n; fromB += n; toB += n; break; }
+          if (/\p{Sentence_Terminal}/u.test(char)) {
+            let n = d + 1;
+            while (n < limit && /[\p{Sentence_Terminal}\p{Pe}\p{Pf}"']/u.test(shared(fromA + n, fromB + n))) n++;
+            fromA += n; toA += n; fromB += n; toB += n; break;
+          }
         }
       }
       // Changeset compares UTF-16 units. Draw whole graphemes, including shared emoji/combining prefixes.

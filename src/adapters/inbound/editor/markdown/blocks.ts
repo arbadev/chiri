@@ -17,7 +17,7 @@ export function markdownBlocks(doc: Node, manager: MarkdownManager): MarkdownBlo
   let from = 0;
   doc.forEach((node, editorFrom, index) => {
     const json = parent.content[index];
-    const markdown = node.type.name === "bulletList" ? manager.renderNodeToMarkdown(json, parent, index) : manager.serialize(json);
+    const markdown = node.type.isInGroup("list") ? manager.renderNodeToMarkdown(json, parent, index) : manager.serialize(json);
     const to = from + markdown.length;
     blocks.push({ markdown, from, to, editorFrom, editorTo: editorFrom + node.nodeSize, node });
     from = to + separator.length;

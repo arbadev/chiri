@@ -2,6 +2,7 @@
 
 import { Slice, type Node } from "@tiptap/pm/model";
 import { Selection } from "@tiptap/pm/state";
+import { Transform } from "@tiptap/pm/transform";
 import { type Editor, type EditorEvents, EditorContent, useEditor } from "@tiptap/react";
 import { Effect, type Layer, Result } from "effect";
 import { useEffect, useState } from "react";
@@ -56,18 +57,32 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     editor.view.setProps({
       handlePaste(view, event) {
         const data = event.clipboardData, text = data?.getData("text/plain");
-        if (!text || data?.getData("text/html") || editor.isActive("codeBlock") || editor.isActive("code")) return false;
+        if (!text) return false;
+        if (editor.isActive("codeBlock") || editor.isActive("code")) {
+          view.dispatch(view.state.tr.insertText(text.replace(/\r\n?/g, "\n")).setMeta("preventAutolink", true).scrollIntoView());
+          return true;
+        }
+        if (data?.getData("text/html")) return false;
         let parsed: Node;
         try { parsed = editor.schema.nodeFromJSON(manager.parse(text)); parsed.check(); }
         catch { return false; } // Plain-text paste still works for content outside the schema.
         const inline = parsed.childCount === 1 && parsed.firstChild!.type === editor.schema.nodes.paragraph;
-        if (inline && !text.includes("\n") && parsed.textContent === text) return false; // Preserve ordinary text/URL paste over a selection.
+        const only = inline && parsed.firstChild!.childCount === 1 ? parsed.firstChild!.firstChild : null;
+        if (!view.state.selection.empty && only?.text === text && only.marks.some(mark => mark.type.name === "link")) return false;
         const slice = inline ? Slice.maxOpen(parsed.content) : new Slice(parsed.content, 0, 0);
         // Already parsed: Tiptap's external paste rules would interpret escaped markup a second time.
-        view.dispatch(view.state.tr.replaceSelection(slice).setMeta("paste", true).scrollIntoView());
+        view.dispatch(view.state.tr.replaceSelection(slice).setMeta("paste", true).setMeta("preventAutolink", true).scrollIntoView());
         return true;
       },
-      clipboardTextSerializer: slice => canonicalMarkdown(editor.schema.topNodeType.create(null, slice.content), manager),
+      clipboardTextSerializer(slice, view) {
+        const copy = new Transform(editor.schema.topNodeType.create(null, slice.content));
+        const { $from } = view.state.selection;
+        for (let depth = 1; depth <= slice.openStart; depth++) {
+          const node = $from.node(depth);
+          if (node.type.name === "orderedList") copy.setNodeAttribute(depth - 1, "start", node.attrs.start + $from.index(depth));
+        }
+        return canonicalMarkdown(copy.doc, manager);
+      },
     });
     const updateTitle = () => {
       const first = editor.state.doc.firstChild;

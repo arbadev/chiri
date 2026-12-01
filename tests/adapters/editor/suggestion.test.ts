@@ -75,6 +75,7 @@ test.each([
   ["We are able to make use of the seed shelf by the kitchen door this spring. A number of neighbors have left beans and peas in small paper bags. Take a handful in order to start a row of your own.",
     "We can use the seed shelf by the kitchen door this spring.", " A number of neighbors have left beans and peas in small paper bags. Take a handful in order to start a row of your own.", "can use"],
   ["We utilize local maps. Bring a compass.", "We use local maps.", " Bring a compass.", "use"],
+  ["She said, “We utilize local maps.” Then she added, “Bring a compass.”", "She said, “We use local maps.”", " Then she added, “Bring a compass.”", "use"],
 ])("diff marks leave the shared word space and the kept sentence's full stop alone: %s → %s", (original, replacement, deletion, insertion) => {
   const doc = parse(original);
   const diff = diffDecorations(doc, { from: 0, to: doc.content.size }, parse(replacement).content).find();

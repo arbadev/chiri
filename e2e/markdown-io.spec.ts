@@ -46,7 +46,7 @@ test("different nested list markers keep separate lists after pasting and reload
   await editor.press("ControlOrMeta+a");
   await paste(editor, "- Parent\n  - A\n  * B\n  - C");
   await expect(editor.locator("li > ul")).toHaveCount(3);
-  await unchangedOnReload(page, editor, "- Parent\n  - A\n  + B\n  * C");
+  await unchangedOnReload(page, editor, "- Parent\n  - A\n  * B\n  - C");
 });
 
 test("pasting soft-wrapped Markdown alone keeps a single paragraph", async ({ page }) => {
@@ -82,6 +82,34 @@ test("standalone blocks keep their structure and pasted Markdown is interpreted 
   await unchangedOnReload(page, editor, "3. **One**\n4. \\*\\*literal\\*\\*");
 });
 
+test("plain prose and code paste are not reinterpreted by external paste rules", async ({ page }) => {
+  const editor = await start(page, "Replace me");
+  await editor.press("ControlOrMeta+a");
+  await paste(editor, "Score = * 5 * 7");
+  await expect(editor.locator("p")).toHaveText("Score = * 5 * 7");
+  await editor.press("ControlOrMeta+a");
+  await paste(editor, "We use **amy**@example.com\n\nThanks.");
+  await expect(editor.locator("a")).toHaveCount(0);
+  await editor.press("ControlOrMeta+a");
+  await paste(editor, "```ts\nbeforeafter\n```");
+  await editor.evaluate(el => (el as TiptapEditorHTMLElement).editor!.commands.setTextSelection(7));
+  await paste(editor, "1. Alpha\n2. Beta");
+  await expect(editor.locator("ol")).toHaveCount(0);
+  await unchangedOnReload(page, editor, "```ts\nbefore1. Alpha\n2. Betaafter\n```");
+});
+
+test("unsupported table cells and image syntax survive as text alongside supported blocks", async ({ page }) => {
+  const editor = await start(page, "Replace me");
+  await editor.press("ControlOrMeta+a");
+  await paste(editor, "# Notes\n\n| A | B |\n|---|---|\n| one | two |\n\n![Map](map.png)");
+  await expect(editor.locator("h1")).toHaveText("Notes");
+  await expect(editor).toContainText("| one | two |");
+  await expect(editor).toContainText("![Map](map.png)");
+  await expect(editor.locator("table,img")).toHaveCount(0);
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  await unchangedOnReload(page, editor, (await stored(page)).markdown);
+});
+
 test("copy supplies canonical Markdown and rich HTML for whole and partial selections", async ({ page }) => {
   const editor = await start(page, sample);
   const copy = () => editor.evaluate(el => {
@@ -103,7 +131,19 @@ test("copy supplies canonical Markdown and rich HTML for whole and partial selec
   expect(part.html).toContain("<strong>two</strong>");
 });
 
-async function propose(page: Page, editor: Locator, replacement: string) {
+test("copying part of a numbered list keeps the selected item numbers", async ({ page }) => {
+  const editor = await start(page, "3. Three\n4. Four\n5. Five");
+  const plain = await editor.evaluate(el => {
+    const e = (el as TiptapEditorHTMLElement).editor!, list = e.state.doc.firstChild!;
+    e.commands.setTextSelection({ from: list.firstChild!.nodeSize + 3, to: e.state.doc.content.size - 3 });
+    const data = new DataTransfer();
+    el.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
+    return data.getData("text/plain");
+  });
+  expect(plain).toBe("4. Four\n5. Five");
+});
+
+async function propose(page: Page, editor: Locator, replacement: string, expected = "pending") {
   await page.route("**/api/suggestions", async route => {
     const { suggestion } = await (await route.fetch()).json();
     await route.fulfill({ json: { suggestion: { ...suggestion, replacement } } });
@@ -111,25 +151,49 @@ async function propose(page: Page, editor: Locator, replacement: string) {
   await editor.getByText("We utilize maps.").click();
   await editor.press("ControlOrMeta+k");
   await page.getByTestId("quick-improve").click();
-  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await expect(editor).toHaveAttribute("data-session-state", expected);
 }
+
+test("a context-only list reply is no change and does not move the revision", async ({ page }) => {
+  const editor = await start(page, "- A\n\n* We utilize maps.");
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  const record = await stored(page);
+  await propose(page, editor, "- We utilize maps.", "failed");
+  await expect(page.getByTestId("failure-message")).toContainText("No change");
+  await expect(page.getByTestId("accept")).toHaveCount(0);
+  expect(await stored(page)).toEqual(record);
+});
 
 for (const [caseName, source, replacement, accepted] of [
   ["empty replacement", "Before\n\nWe utilize maps.\n\nAfter", "", "Before\n\nAfter"],
   ["joining both list edges", "3. Start\n\nWe utilize maps.\n\n1. End", "1. Middle", "3. Start\n4. Middle\n5. End"],
+  ["untouched list suffix", "We utilize maps.\n\nKeep\n\n- A\n\n* B", "", "Keep\n\n- A\n\n* B"],
+  ["distinct ordered lists", "We utilize maps.", "1. Start\n\n[split]: /notes\n\n7. End", "1. Start\n\n[//]: #\n\n7. End"],
   ["intentionally separate lists", "We utilize maps.", "- Paper\n\n* Pencil", "- Paper\n\n* Pencil"],
   ["editing one already separate list", "- We utilize maps.\n\n* Pencil", "- Paper", "- Paper\n\n* Pencil"],
 ] as const) test(`${caseName}: accept has the stored shape before and after reload`, async ({ page }) => {
   const editor = await start(page, source);
   await propose(page, editor, replacement);
+  if (caseName === "joining both list edges") {
+    await expect(editor.locator("ins ol")).toHaveAttribute("start", "4");
+    await expect(editor.locator(":scope > ol").last().locator("li").first()).toHaveAttribute("value", "5");
+  }
   const revision = Number(await editor.getAttribute("data-revision"));
   await page.getByTestId("accept").click();
   await expect(editor).toHaveAttribute("data-session-state", "idle");
   await expect(editor).toHaveAttribute("data-revision", String(revision + 1));
-  if (!replacement) await expect(editor.locator(":scope > p")).toHaveText(["Before", "After"]);
-  if (replacement.startsWith("1.")) await expect(editor.locator(":scope > ol")).toHaveCount(1);
+  if (caseName === "empty replacement") await expect(editor.locator(":scope > p")).toHaveText(["Before", "After"]);
+  if (caseName === "joining both list edges") await expect(editor.locator(":scope > ol")).toHaveCount(1);
+  if (caseName === "distinct ordered lists") await expect(editor.locator(":scope > ol")).toHaveCount(2);
   if (replacement.startsWith("-")) await expect(editor.locator(":scope > ul")).toHaveText(["Paper", "Pencil"]);
   await unchangedOnReload(page, editor, accepted);
+});
+
+test("rejecting a list continuation restores the original numbering", async ({ page }) => {
+  const editor = await start(page, "3. Start\n\nWe utilize maps.\n\n7. End");
+  await propose(page, editor, "1. Middle");
+  await page.getByTestId("reject").click();
+  await expect(editor.locator(":scope > ol").last()).toHaveAttribute("start", "7");
 });
 
 test("removing the paragraph between two lists joins them in the same undo step", async ({ page }) => {
