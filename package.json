@@ -13,7 +13,9 @@
     "e2e": "playwright test",
     "ai:check": "node scripts/ai-check.ts",
     "check": "npm run typecheck && npm run lint && npm test",
-    "gate": "npm run check && npm run e2e"
+    "gate": "npm run check && npm run e2e",
+    "secret-scan": "node scripts/secret-scan.mjs",
+    "collect-sessions": "node scripts/collect-ai-sessions.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.15.0",
