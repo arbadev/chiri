@@ -102,7 +102,7 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
     if (!shorten) return restore(edited);
     // A link is one inline item; punctuation in its label is not a safe place to cut Markdown.
     edited = edited.replace(/!?\[[^\]\r\n]*\](?:\0\d+\0|\[[^\]\r\n]*\])/g, protect);
-    // shortcut: naive sentence split, an abbreviation such as St. can end the kept sentence early; real suggestions come from the model
+    // shortcut: the demo can split at St. or join a lowercase-starting sentence to the previous one; use a real provider for linguistic judgment.
     const end = /[.!?](?=\s+\p{Lu})/u.exec(edited);
     if (end) {
       const cut = end.index + 1;
