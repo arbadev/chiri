@@ -202,6 +202,57 @@ for (const width of [360, 1000]) {
   });
 }
 
+test("a whole-document edit keeps the first change and its decisions together, then docks below the last block", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const editor = await openDocument(page, `# Field report\n\n${Array(30).fill("We utilize very clear words. ".repeat(8).trim()).join("\n\n")}`);
+  await editor.locator("h1").click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByTestId("prompt")).toBeFocused();
+  await expect(editor.locator("h1")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("quick-improve")).toBeInViewport({ ratio: 1 });
+  await page.getByTestId("quick-improve").click();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  const first = editor.locator("ins, del").first(), bar = editor.locator(".action-bar");
+  await expect(first).toBeInViewport({ ratio: 1 });
+  for (const control of [bar.locator("#suggestion-reason"), page.getByTestId("accept"), page.getByTestId("reject")]) {
+    await expect(control).toBeInViewport({ ratio: 1 });
+    expect(await control.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    })).toBe(true);
+  }
+  const change = (await first.boundingBox())!;
+  expect(change.y).toBeGreaterThanOrEqual((await page.getByRole("banner").boundingBox())!.height);
+  expect(change.y + change.height).toBeLessThan((await bar.boundingBox())!.y);
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  const last = (await editor.locator(":scope > p").last().boundingBox())!;
+  expect((await bar.boundingBox())!.y - (last.y + last.height)).toBeCloseTo(24, 0);
+  const refine = page.getByTestId("refine");
+  await expect(refine).toHaveCSS("user-select", "none");
+  await refine.focus();
+  await expect(refine).toHaveCSS("user-select", "text");
+  await refine.fill("Please keep the first sentence and shorten the last one.");
+  expect(await refine.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test.describe("coarse pointer", () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 740 } });
+  test("the decision keys share a row without their printed shortcuts", async ({ page }) => {
+    const editor = await openDocument(page, "We utilize very clear words.");
+    await editor.press("ControlOrMeta+k");
+    await page.getByTestId("quick-improve").click();
+    const accept = page.getByRole("button", { name: "Accept", exact: true });
+    const reject = page.getByRole("button", { name: "Reject", exact: true });
+    await expect(accept).toHaveAttribute("aria-keyshortcuts", "Control+Enter Meta+Enter");
+    await expect(reject).toHaveAttribute("aria-keyshortcuts", "Escape");
+    await expect(accept.locator("kbd")).toBeHidden();
+    await expect(reject.locator("kbd")).toBeHidden();
+    expect((await accept.boundingBox())!.y).toBe((await reject.boundingBox())!.y);
+  });
+});
+
 for (const action of ["type", "paste"] as const) {
   test(`${action}: save only intentional links, including existing and explicit Markdown links`, async ({ page }) => {
     const existing = "[Read me](https://example.com/docs)";

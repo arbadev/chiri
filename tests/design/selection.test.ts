@@ -8,10 +8,13 @@ it("selecting proof never replaces its ink, including unchanged words during ref
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    await page.setContent(`<style>${css}</style><article class="writing" data-session-state="generating"><p class="stale"><mark>keep <del>old</del></mark><ins>new</ins></p></article>`);
+    await page.setContent(`<style>${css}</style>
+      <article class="writing" data-session-state="generating"><p class="stale"><mark>keep <del>old</del></mark><ins>new</ins></p></article>
+      <article class="writing" data-session-state="pending"><p><del>old</del><ins><strong>new</strong></ins></p></article>
+      <span id="proof-wash" style="color: color-mix(in srgb, var(--selection-wash) 20%, transparent)"></span>`);
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
-      const inks = await page.evaluate(() => [...document.querySelectorAll("mark, ins, del")].map(el => {
+      const inks = await page.evaluate(() => [...document.querySelectorAll(".stale :is(mark, ins, del)")].map(el => {
         const selected = getComputedStyle(el, "::selection");
         return [getComputedStyle(el).color, selected.color, selected.backgroundColor];
       }));
@@ -19,6 +22,11 @@ it("selecting proof never replaces its ink, including unchanged words during ref
         expect(selected).toBe(normal);
         expect(wash).toMatch(/^rgba\(.+, 0\.\d+\)$/);
       }
+      const tracking = await page.evaluate(() => [...document.querySelectorAll('[data-session-state="pending"] :is(ins, del, strong)')].map(el => {
+        const selection = getComputedStyle(el, "::selection");
+        return selection.backgroundColor === getComputedStyle(document.querySelector("#proof-wash")!).color && selection.color === getComputedStyle(el).color;
+      }));
+      expect(tracking).toEqual([true, true, true]);
     }
   } finally { await browser.close(); }
 });

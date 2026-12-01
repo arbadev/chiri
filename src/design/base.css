@@ -41,8 +41,9 @@ h3 { font-size: var(--text-size-h3); }
 p + p { margin-top: var(--space-4); }
 code, kbd, pre { font: var(--text-size-small)/var(--line-height-code) var(--font-mono); }
 ins, del, mark { box-decoration-break: clone; }
+ins, del { --proof-wash: color-mix(in srgb, var(--selection-wash) 20%, transparent); }
 ins {
-  background: linear-gradient(to top, var(--diff-insert-bg) 46%, transparent 46%) no-repeat 0 100% / 100% 100%;
+  background: var(--diff-insert-bg);
   --proof-ink: var(--diff-insert-text);
   color: var(--proof-ink);
   text-decoration: underline;
@@ -53,7 +54,8 @@ del { --proof-ink: var(--diff-delete-text); background: var(--diff-delete-bg); c
 mark { --proof-ink: var(--text); background: var(--diff-target-bg); color: var(--proof-ink); border-bottom: 1px dotted var(--accent); }
 [data-selection-focus] { border-bottom: 2px solid var(--accent); }
 .stale, [data-session-state]:has(.stale) :is(ins, del), .stale :is(ins, del) {
-  --proof-ink: var(--diff-stale-text); color: var(--proof-ink); background: transparent; text-decoration-style: dotted;
+  --proof-ink: var(--diff-stale-text); --proof-wash: var(--selection-wash);
+  color: var(--proof-ink); background: transparent; text-decoration-style: dotted;
 }
 
 button, input, .action-bar, .caption, .state-name {
@@ -93,7 +95,9 @@ button:disabled, input:disabled {
   user-select: none;
 }
 .action-bar input { flex: 1 1 16ch; user-select: text; }
+.action-bar input:placeholder-shown:not(:focus) { user-select: none; }
 .action-bar kbd { margin-inline-start: var(--space-2); pointer-events: none; }
+@media (pointer: coarse) { .action-bar kbd { display: none; } }
 [data-session-state="generating"] .action-bar [role="status"]::after {
   content: ""; display: block; width: var(--space-6); height: 2px;
   background: var(--accent); transform-origin: left;
@@ -105,7 +109,7 @@ button:disabled, input:disabled {
   .action-bar { animation: note-in var(--duration-fast) var(--easing-standard); }
   ins, del, mark { animation: ink-in var(--duration-fast) var(--easing-standard); }
   @keyframes note-in { from { translate: 0 2px; } }
-  @keyframes ink-in { from { background-color: var(--surface); background-size: 0% 100%; } }
+  @keyframes ink-in { from { background-color: var(--surface); } }
 }
 
 /* Specimen layout only. The writing controls above are shared with the editor. */

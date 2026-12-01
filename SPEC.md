@@ -143,7 +143,7 @@ Transitions:
 - The diff is word-level and sits where the change would apply; surrounding text moves as little as possible.
 - Deletions are struck through on a clay wash. Insertions are underlined with a low green wash. A pen-blue bracket connects the active passage to its action bar. Never colour alone.
 - Formatting is shown formatted: a bolded insertion is bold, a new list item looks like a list item.
-- Whole insertions get a double margin line and deletions a single one, without shifting bullets or their spacing. A translucent selection preserves the underlying text ink, diff tints and change shapes in every state. Fresh ranges remain visible; action-bar labels cannot be selected. A refinement keeps its continuous target wash.
+- Whole insertions get a double margin line and deletions a single one, without shifting bullets or their spacing. Selection keeps the text ink, strike and underline; its blue wash is lighter on live changes so their green and clay tints remain distinct from selected prose. Fresh ranges remain visible; action-bar labels cannot be selected. A refinement keeps its continuous target wash.
 - The rationale is one italic sentence in the action bar, never part of the manuscript.
 - A stale diff is dimmed and its actions change; it stays until the writer decides.
 

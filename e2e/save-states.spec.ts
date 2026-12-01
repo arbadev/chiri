@@ -16,6 +16,24 @@ async function noAsk(page: Page) {
   await expect(editor).toHaveAttribute("data-session-state", "idle");
 }
 
+async function expectPhoneWarning(page: Page) {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const header = page.getByRole("banner");
+  const badge = await header.getByText("Demo mode").boundingBox();
+  expect(badge!.width).toBeGreaterThan(badge!.height);
+  expect((await header.boundingBox())!.height).toBeLessThanOrEqual(120);
+  const lines = await header.getByRole("alert").evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return [...range.getClientRects()].map(({ left, right }) => ({ left, right }));
+  });
+  expect(lines.length).toBeGreaterThan(1);
+  for (const line of lines) {
+    expect(line.left).toBeGreaterThanOrEqual(0);
+    expect(line.right).toBeLessThanOrEqual(360);
+  }
+}
+
 test("closing immediately after typing keeps the last characters in a newly opened tab", async ({ page, context }) => {
   const editor = await open(page);
   await editor.locator("p").first().click();
@@ -93,6 +111,7 @@ test("a losing tab preserves its text, cannot Ask, and never replaces the winnin
   await b.keyboard.insertText("losing words");
   await expect(second).toHaveAttribute("data-save-state", "conflict");
   await expect(b.getByText("Another tab saved a newer version. Copy your edits before closing this tab.")).toBeVisible();
+  await expectPhoneWarning(b);
   await noAsk(b);
   b.once("dialog", dialog => dialog.accept());
   await b.reload();
@@ -122,6 +141,7 @@ test("a failed save closes the prompt without a request and leaves the writer's 
   await expect(editor).toHaveAttribute("data-session-state", "idle");
   await expect(editor).toContainText("copy me");
   await expect(page.getByText("Can't save in this browser. Copy your text before leaving.")).toBeVisible();
+  await expectPhoneWarning(page);
   await noAsk(page);
   expect(sent).toEqual([]);
 });

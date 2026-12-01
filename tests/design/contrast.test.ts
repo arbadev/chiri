@@ -4,7 +4,8 @@ import { expect, it } from "vitest";
 const css = readFileSync(new URL("../../src/design/tokens.css", import.meta.url), "utf8");
 const pairs = [
   ["text", "surface", 4.5], ["text-muted", "surface", 4.5],
-  ["diff-insert-text", "diff-insert-bg", 4.5], ["diff-delete-text", "diff-delete-bg", 4.5],
+  ["diff-insert-text", "diff-insert-bg", 7], ["diff-delete-text", "diff-delete-bg", 7],
+  ["diff-insert-bg", "surface", 1.2], ["diff-delete-bg", "surface", 1.2],
   ["text", "diff-target-bg", 4.5], ["diff-stale-text", "surface", 4.5],
   ["accent-contrast", "accent", 4.5], ["focus-ring", "surface", 3],
   ["focus-ring", "surface-raised", 3], ["control-border", "surface-raised", 3],
@@ -51,13 +52,19 @@ for (const theme of ["light", "dark"]) {
     const rows = [];
     for (const [ink, ground, minimum] of pairs) rows.push({ ink, ground, minimum, ratio: ratio(token(ink), token(ground)) });
     const wash = token("selection-wash", 8), alpha = parseInt(wash.slice(6), 16) / 255;
+    const select = (base: string, opacity: number) => [0, 2, 4].map(i => {
+      const top = parseInt(wash.slice(i, i + 2), 16), bottom = parseInt(base.slice(i, i + 2), 16);
+      return Math.round(top * opacity + bottom * (1 - opacity)).toString(16).padStart(2, "0");
+    }).join("");
     for (const ground of ["surface", "surface-raised", "diff-target-bg", "diff-insert-bg", "diff-delete-bg"]) {
-      const base = token(ground);
-      const blended = [0, 2, 4].map(i => {
-        const top = parseInt(wash.slice(i, i + 2), 16), bottom = parseInt(base.slice(i, i + 2), 16);
-        return Math.round(top * alpha + bottom * (1 - alpha)).toString(16).padStart(2, "0");
-      }).join("");
-      rows.push({ ink: "selected range", ground, minimum: 3, ratio: ratio(blended, base) });
+      const base = token(ground), proof = ground === "diff-insert-bg" || ground === "diff-delete-bg";
+      const blended = select(base, proof ? alpha * 0.2 : alpha);
+      if (proof) {
+        // Within a selected passage the tracked change must stand apart from the selected paper.
+        rows.push({ ink: `selected ${ground}`, ground: "selected paper", minimum: 1.2, ratio: ratio(blended, select(token("surface"), alpha)) });
+        rows.push({ ink: `selected ${ground}`, ground: "paper", minimum: 1.2, ratio: ratio(blended, token("surface")) });
+        rows.push({ ink: "proof ink", ground: `selected ${ground}`, minimum: 7, ratio: ratio(token(ground.replace("-bg", "-text")), blended) });
+      } else rows.push({ ink: "selected range", ground, minimum: 3, ratio: ratio(blended, base) });
       for (const ink of ["text", "diff-insert-text", "diff-delete-text", "diff-stale-text", "accent-hover"]) {
         rows.push({ ink, ground: `wash over ${ground}`, minimum: 4.5, ratio: ratio(token(ink), blended) });
       }

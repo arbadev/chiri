@@ -1,3 +1,4 @@
+/* Hallmark · genre: editorial · shape: app screen · theme: custom (the proof desk) · posture: restrained */
 .ask { display: inline-flex; align-items: center; gap: var(--space-2); box-shadow: var(--shadow-raised); }
 .ask::before { content: ""; width: 0.52em; height: 0.52em; border: solid currentColor; border-width: 2px 2px 0 0; transform: translateY(0.16em) rotate(-45deg); }
 .promptLine { display: flex; flex-basis: 100%; gap: var(--space-2); }

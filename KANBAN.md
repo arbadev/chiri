@@ -565,6 +565,13 @@ Final verification, run by the project lead:
 - Acceptance: VS Code Markdown/plaintext and styled text (only `div`, `span`, `br` in the HTML body) paste as Markdown. Code modes and structured HTML keep their rich path, and malformed metadata does not throw. Part of one block copies as inline Markdown, whole or multiple blocks as canonical Markdown, and text selected inside code as literal code. Empty targets and repeated demo selections in plain prose explain what to do next. Formatted targets keep the generic demo reason.
 - Guardrails: keep the HTML clipboard format, real request failures, model path, session and stale rules unchanged. Browser and unit regressions, gate and secret scan; no new dependency.
 
+### DSN-P2 · Keep the proof and the decision in view
+
+- Status: Done
+- Area: design · Council: experience, skeptic (two passes)
+- Acceptance: (1) compact, fully readable phone save warnings; (2) a reachable desktop bar from the first change of a 31-block target to its end; (3) visible selected and unselected proof in both themes (tint ≥1.2:1, ink ≥7:1, ordinary selection ≥3:1); (4) full-height bracketed block insertions; (5) ≥50 visible Refine characters at 1280px; (6) ≤24px movement between prompt, working and pending; (7) coarse-pointer decisions on one row without key hints; (8) the Refine placeholder stays unselected; (9) paired captures, Hallmark app audit, gate and secret scan.
+- Guardrails: presentation and regression tests only. Preserve the phone dock, keyboard order, motion preference, copy and stale rule; no new dependencies or image in the repository.
+
 ---
 
 ## Card 3 — Later: multiple documents (blocked)

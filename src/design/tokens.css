@@ -14,9 +14,9 @@
   --focus-ring: #246998;
   --selection: #496b7f;
   --selection-wash: #144b6a99;
-  --diff-insert-bg: #e4f2e4;
+  --diff-insert-bg: #d1e6d1;
   --diff-insert-text: #002413;
-  --diff-delete-bg: #f5e9e2;
+  --diff-delete-bg: #f3dbd1;
   --diff-delete-text: #361206;
   --diff-target-bg: #e3ecf0;
   --diff-stale-text: #201f19;
@@ -73,9 +73,9 @@
     --focus-ring: #95cdef;
     --selection: #8db1c4;
     --selection-wash: #afd2e870;
-    --diff-insert-bg: #082812;
+    --diff-insert-bg: #254533;
     --diff-insert-text: #e8f8e5;
-    --diff-delete-bg: #331714;
+    --diff-delete-bg: #59382f;
     --diff-delete-text: #fff0e6;
     --diff-target-bg: #102633;
     --diff-stale-text: #edf7e9;
