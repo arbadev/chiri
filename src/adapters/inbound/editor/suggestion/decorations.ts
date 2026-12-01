@@ -146,10 +146,14 @@ export function diffDecorations(doc: Node, range: TextRange, replacement: Fragme
           const a = head(d), b = tail(d);
           return a.char && a.char === b.char && a.node!.sameMarkup(b.node!) ? a.char : "";
         };
+        // Test one UTF-16 unit at a time: complex graphemes keep their original placement.
+        const plain = /^[\p{L}\p{Nd}\p{White_Space}\p{P}]$/u, word = /[\p{L}\p{Nd}_]/u;
         const boundary = (read: typeof head, d: number) => {
           const a = read(d - 1).char, b = read(d).char;
-          return !a || !b || !/[\uDC00-\uDFFF\p{M}]/u.test(b) &&
-            (!/[\p{L}\p{N}\p{M}_]$/u.test(read(d - 2).char + a) || !/^[\p{L}\p{N}\p{M}_]/u.test(b + read(d + 1).char));
+          if ((a && !plain.test(a)) || (b && !plain.test(b))) return false;
+          return !(word.test(a) && word.test(b) ||
+            word.test(a) && /['’]/.test(b) && word.test(read(d + 1).char) ||
+            word.test(b) && /['’]/.test(a) && word.test(read(d - 2).char));
         };
         const whole = (d: number) => boundary(head, d) && boundary(tail, d);
         const next = simplified[i + 1], prev = ranges.at(-1);
@@ -166,9 +170,9 @@ export function diffDecorations(doc: Node, range: TextRange, replacement: Fragme
           }
         }
         if (!shift && !whole(0)) {
-          for (let d = 1; d <= limit && equal(d - 1); d++) if (whole(d)) { shift = d; break; }
+          for (let d = 1; d <= limit && plain.test(equal(d - 1)); d++) if (whole(d)) { shift = d; break; }
           const left = Math.min(fromA - (prev?.toA ?? 0), fromB - (prev?.toB ?? 0));
-          for (let d = -1; !shift && -d <= left && equal(d); d--) if (whole(d)) { shift = d; break; }
+          for (let d = -1; !shift && -d <= left && plain.test(equal(d)); d--) if (whole(d)) { shift = d; break; }
         }
         fromA += shift; toA += shift; fromB += shift; toB += shift;
       }

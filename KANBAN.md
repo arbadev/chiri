@@ -577,7 +577,7 @@ Final verification, run by the project lead:
 - Status: Done
 - Area: Tech · Council: engineer, skeptic (two passes)
 - Acceptance: slide equivalent pure insertions and deletions to whole-word edges, keeping sentence endings first and graphemes intact. Cover the seed-shelf selection → Improve → shorter in the editor and both shift directions in unit tests; no change to Accept, stored Markdown, revisions or requests. Diff 1,300 list items in under 500 ms; gate and secret scan pass without weakening existing tests.
-- Guardrails: presentation only, inside `words()`; inspect only the equal text at the edges. Keep `simplifyChanges`, with no new dependency.
+- Guardrails: presentation only, inside `words()`; inspect only the equal text at the edges. Word slides cross only basic-plane letters, digits, whitespace and punctuation; complex graphemes keep their existing placement. Keep `simplifyChanges`, with no new dependency.
 
 ---
 

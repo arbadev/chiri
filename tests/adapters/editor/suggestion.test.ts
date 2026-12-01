@@ -92,14 +92,33 @@ test.each([
   ["A steel shelf", "A small steel shelf", "insert", ["small "]],
   ["A s**mall s**teel shelf", "A steel shelf", "delete", ["mall s"]],
   ["colour", "color", "delete", ["u"]],
-  ["A🫛small steel shelf", "A🫛steel shelf", "delete", ["small "]],
-  ["A écho élan.", "A élan.", "delete", ["écho "]],
+  ["We can't can peas.", "We can peas.", "delete", ["can't "]],
+  ["We can peas.", "We can’t can peas.", "insert", ["can’t "]],
   ["甲豆乙豆丙。", "甲豆丙。", "delete", ["乙豆"]],
 ] as const)("%s → %s draws the %s at word boundaries when possible", (original, proposal, kind, expected) => {
   const doc = parse(original);
   const diff = diffDecorations(doc, { from: 0, to: doc.content.size }, parse(proposal).content).find();
   expect(diff.filter(d => d.spec.kind === kind).map(d => kind === "delete"
     ? doc.textBetween(d.from, d.to) : d.spec.content.textBetween(0, d.spec.content.size))).toEqual(expected);
+});
+
+// These are the existing grapheme-safe marks, including their exact endpoints in the document.
+test.each([
+  ["", "🇺🇸🇨🇦", "🇺🇨🇦", ""],
+  ["", "🇺🇸🇨🇦", "🇨🇦", ""],
+  ["A é", "cho é", "", "lan."],
+  ["A🫛s", "mall s", "", "teel shelf"],
+])("preserves graphemes around %s[%s → %s]%s", (prefix, removed, inserted, suffix) => {
+  const doc = parse(prefix + removed + suffix), next = parse(prefix + inserted + suffix);
+  const marks = diffDecorations(doc, { from: 0, to: doc.content.size }, next.content).find();
+  const from = 1 + prefix.length, to = from + removed.length;
+  expect(marks.map(d => [d.from, d.to, d.spec.kind === "delete" ? doc.textBetween(d.from, d.to) : d.spec.content.textBetween(0, d.spec.content.size)])).toEqual(
+    inserted ? [[from, to, removed], [to, to, inserted]] : [[from, to, removed]],
+  );
+  for (const run of [removed, inserted]) {
+    const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(prefix + run + suffix);
+    for (const at of [prefix.length, prefix.length + run.length]) expect(segments.containing(at)?.index ?? at).toBe(at);
+  }
 });
 
 test("appending a list item does not cross out or repeat the existing list", () => {
