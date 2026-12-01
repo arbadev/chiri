@@ -123,8 +123,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       session.dispatch({ _tag: "ask", target: live.target }, { range: live.range });
     }
     const requestId = crypto.randomUUID();
-    const resetHistory = (action === "retry" || action === "regenerate") &&
-      submitted.base.markdown.slice(submitted.target.from, submitted.target.to) !== base.markdown.slice(live.target.from, live.target.to);
+    const original = before._tag === "stale" ? before.suggestion.original : before._tag === "failed"
+      ? submitted.base.markdown.slice(submitted.target.from, submitted.target.to) : undefined;
+    const resetHistory = original !== undefined && original !== base.markdown.slice(live.target.from, live.target.to);
     submitted = { base, ...live };
     session.dispatch({ _tag: action, requestId, target: live.target, instruction, resetHistory });
     editor.view.focus();

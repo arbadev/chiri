@@ -2,6 +2,7 @@ import { CodeBlock } from "@tiptap/extension-code-block";
 import { isAllowedUri, Link } from "@tiptap/extension-link";
 import { Paragraph } from "@tiptap/extension-paragraph";
 import { Markdown } from "@tiptap/markdown";
+import { isHistoryTransaction } from "@tiptap/pm/history";
 import StarterKit from "@tiptap/starter-kit";
 
 export const extensions = [
@@ -15,7 +16,7 @@ export const extensions = [
       const tilde = language.includes("`");
       let fence = tilde ? "~~~" : "```";
       for (const [run] of code.matchAll(tilde ? /~{3,}/g : /`{3,}/g)) if (run.length >= fence.length) fence = run + run[0];
-      return `${fence}${language}\n${code}\n${fence}`;
+      return `${fence}${tilde && language.startsWith("~") ? " " : ""}${language}\n${code}\n${fence}`;
     },
   }),
   Paragraph.extend({
@@ -24,6 +25,11 @@ export const extensions = [
     },
   }),
   Link.extend({
+    dispatchTransaction({ transaction, next }) {
+      // Restoring stored Markdown or replaying history isn't new typing.
+      if (isHistoryTransaction(transaction) || transaction.getMeta("addToHistory") === false) transaction.setMeta("preventAutolink", true);
+      next(transaction);
+    },
     parseMarkdown(token, h) {
       return isAllowedUri(token.href) ? this.parent!(token, h) : h.parseInline(token.tokens ?? []);
     },

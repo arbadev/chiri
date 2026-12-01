@@ -43,13 +43,22 @@ function* equalSiblings(a: readonly Node[], b: readonly Node[]): Generator<[numb
       const key = JSON.stringify(b[j]!.toJSON()), list = positions.get(key);
       if (list) list.push(j); else positions.set(key, [j]);
     }
-    let last = -1;
+    // Pair equal occurrences, then take their longest increasing run (patience sorting).
+    type Anchor = { i: number; j: number; previous: Anchor | undefined };
+    const tails: Anchor[] = [];
     for (let i = 0; i < a.length; i++) {
-      const list = positions.get(JSON.stringify(a[i]!.toJSON()));
-      while (list?.length && list.at(-1)! <= last) list.pop();
-      const match = list?.pop();
-      if (match !== undefined) { last = match; yield [i, match]; }
+      const j = positions.get(JSON.stringify(a[i]!.toJSON()))?.pop();
+      if (j === undefined) continue;
+      let lo = 0, hi = tails.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (tails[mid]!.j < j) lo = mid + 1; else hi = mid;
+      }
+      tails[lo] = { i, j, previous: tails[lo - 1] };
     }
+    const pairs: [number, number][] = [];
+    for (let end = tails.at(-1); end; end = end.previous) pairs.push([end.i, end.j]);
+    yield* pairs.reverse();
     yield [a.length, b.length];
     return;
   }

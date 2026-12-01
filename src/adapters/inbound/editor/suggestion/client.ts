@@ -24,9 +24,10 @@ export function postSuggestion(input: SuggestionRequest, signal: AbortSignal) {
       catch: () => new GeneratorUnavailable(),
     });
     const text = yield* Effect.tryPromise({ try: () => response.text(), catch: () => new GeneratorUnavailable() });
-    const json = yield* Effect.try({ try: (): unknown => JSON.parse(text), catch: invalid });
+    const badEnvelope = () => response.status === 429 ? new GeneratorRateLimited() : response.status >= 500 ? new GeneratorUnavailable() : invalid();
+    const json = yield* Effect.try({ try: (): unknown => JSON.parse(text), catch: badEnvelope });
     if (!response.ok) {
-      const { error } = yield* Schema.decodeUnknownEffect(FailureResponse)(json).pipe(Effect.mapError(invalid));
+      const { error } = yield* Schema.decodeUnknownEffect(FailureResponse)(json).pipe(Effect.mapError(badEnvelope));
       return yield* Effect.fail(requestError(error));
     }
     const { suggestion } = yield* Schema.decodeUnknownEffect(SuggestionResponse)(json).pipe(Effect.mapError(invalid));

@@ -16,7 +16,7 @@ const fixtures = [
   ["links", ["paragraph"]],
   ["code-blocks", ["codeBlock"]],
   ["nested-fence", ["codeBlock"]],
-  ["indented-fence", ["codeBlock", "paragraph"]],
+  ["indented-fence", ["codeBlock", "paragraph", "codeBlock", "paragraph"]],
   ["literal-heading", ["paragraph", "blockquote"]],
   ["blockquotes", ["blockquote"]],
   ["rule", ["paragraph", "horizontalRule", "paragraph"]],

@@ -4,3 +4,9 @@
   ~~~~
 
 After
+
+~~~ ~language`tag
+literal
+~~~
+
+Still outside

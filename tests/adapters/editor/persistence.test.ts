@@ -116,6 +116,20 @@ test.each(["broken", null])("a valid tab draft survives a damaged or missing com
   if (raw) expect(Array.from({ length: storage.length }, (_, i) => storage.getItem(storage.key(i)!))).toContain(raw);
 });
 
+test.each(["lock denied", "backup full"])("%s still opens this tab's copyable draft without changing either store", async mode => {
+  const storage = freshStorage(), tab = freshStorage(), draft = { ...document, markdown: "newer tab text" };
+  storage.setItem("chiri:current-document", document.id);
+  storage.setItem(`chiri:document:${document.id}`, mode === "backup full" ? "broken" : JSON.stringify(document));
+  tab.setItem(`chiri:pending:${document.id}`, JSON.stringify(draft));
+  storage.setItem = () => { throw Error("quota"); };
+  if (mode === "lock denied") vi.stubGlobal("navigator", {});
+  try {
+    expect(await Effect.runPromise(openCurrentDocument("starter", () => storage, () => tab))).toMatchObject({ document: draft, unavailable: true });
+    expect(storage.length).toBe(2);
+    expect(tab.getItem(`chiri:pending:${document.id}`)).toBe(JSON.stringify(draft));
+  } finally { vi.unstubAllGlobals(); }
+});
+
 test("backup failure leaves the pointer and original untouched", async () => {
   const storage = freshStorage();
   const key = `chiri:document:${document.id}`;

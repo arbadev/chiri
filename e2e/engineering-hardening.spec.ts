@@ -26,7 +26,18 @@ test("Accept does not autolink the preview behind the writer's back", async ({ p
   await expect(el).toHaveAttribute("data-save-state", "saved");
   await expect(el.locator("a")).toHaveCount(0);
   const accepted = "We use **amy**@example.com\n\nThanks.";
-  expect(await el.evaluate(element => (element as TiptapEditorHTMLElement).editor!.getMarkdown())).toBe(accepted);
+  const visible = () => el.evaluate(element => (element as TiptapEditorHTMLElement).editor!.getMarkdown());
+  expect(await visible()).toBe(accepted);
+  await el.press("ControlOrMeta+z");
+  await expect(el).toContainText("We utilize maps.");
+  await el.press("ControlOrMeta+Shift+z");
+  expect(await visible()).toBe(accepted);
+  await expect(el).toHaveAttribute("data-save-state", "saved");
+  const revision = await el.getAttribute("data-revision");
+  await page.reload();
+  await expect(el).toHaveAttribute("data-save-state", "saved");
+  expect(await visible()).toBe(accepted);
+  await expect(el).toHaveAttribute("data-revision", revision!);
   const next = page.waitForRequest(req => req.url().endsWith("/api/suggestions"));
   await el.press("ControlOrMeta+k");
   await page.getByTestId("quick-improve").click();
@@ -65,6 +76,28 @@ test("regenerating after an edit inside a refined target starts from the writer'
     const editor = (element as TiptapEditorHTMLElement).editor!;
     editor.view.dispatch(editor.state.tr.insertText("printed ", 12));
   });
+  const sent = page.waitForRequest(req => req.url().endsWith("/api/suggestions"));
+  await page.getByTestId("regenerate").click();
+  expect((await sent).postDataJSON().history).toEqual([]);
+  await page.getByTestId("accept").click();
+  await expect(el).toContainText("printed maps");
+});
+
+test("dismissing a failed retry never restores discarded refinement text on regenerate", async ({ page }) => {
+  const el = await seed(page, "We utilize maps. Bring a compass.");
+  await el.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  for (const instruction of ["Shorter", "fail:GeneratorUnavailable"]) {
+    await page.getByTestId("refine").fill(instruction);
+    await page.getByTestId("refine").press("Enter");
+  }
+  await expect(el).toHaveAttribute("data-session-state", "failed");
+  await el.evaluate(element => {
+    const editor = (element as TiptapEditorHTMLElement).editor!;
+    editor.view.dispatch(editor.state.tr.insertText("printed ", 12));
+  });
+  await page.getByTestId("retry").click();
+  await page.getByTestId("dismiss").click();
   const sent = page.waitForRequest(req => req.url().endsWith("/api/suggestions"));
   await page.getByTestId("regenerate").click();
   expect((await sent).postDataJSON().history).toEqual([]);

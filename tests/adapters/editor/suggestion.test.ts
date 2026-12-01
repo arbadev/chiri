@@ -77,6 +77,13 @@ test("two separated bullet insertions leave every unchanged item unmarked", () =
   expect(doc.textBetween(diff[0]!.to, diff[1]!.from)).toBe("Pencil");
 });
 
+test("moving the first of 300 paragraphs to the end highlights only the moved paragraph", () => {
+  const rows = Array.from({ length: 300 }, (_, i) => `Section ${i}`);
+  const doc = parse(rows.join("\n\n")), next = parse([...rows.slice(1), rows[0]].join("\n\n"));
+  const diff = diffDecorations(doc, { from: 0, to: doc.content.size }, next.content).find();
+  expect(diff.map(d => d.spec.kind).sort()).toEqual(["delete-block", "insert"]);
+});
+
 test("a long structural diff keeps its unchanged middle without comparing every pair of paragraphs", () => {
   const count = 1000, middle = Math.floor(count / 2);
   const original = Array.from({ length: count }, (_, i) => `Line ${i}`);
@@ -137,6 +144,11 @@ test.each([{ documentId: otherId }, { baseRevision: 4 }, { target: { from: 0, to
 test.each(["markdown", "instruction", "target"])("the client preserves the rejected %s field", async field => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: { _tag: "InvalidRequest", message: `Invalid ${field}.` } }, { status: 400 })));
   expect(await Effect.runPromise(Effect.flip(postSuggestion(request, new AbortController().signal)))).toMatchObject({ _tag: "InvalidRequest", field });
+});
+
+test.each([[429, "GeneratorRateLimited"], [503, "GeneratorUnavailable"]] as const)("upstream HTTP %s without an envelope remains a transport failure", async (status, tag) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("upstream response", { status })));
+  expect(await Effect.runPromise(Effect.flip(postSuggestion(request, new AbortController().signal)))).toMatchObject({ _tag: tag });
 });
 
 test("a lost response body is a transport failure, malformed JSON is invalid output", async () => {

@@ -5,6 +5,7 @@ import { Document, DocumentId } from "../../../domain/model";
 
 const currentKey = "chiri:current-document";
 const documentKey = (id: DocumentId) => `chiri:document:${id}`;
+const pendingKey = (id: DocumentId) => `chiri:pending:${id}`;
 const decodeRecord = Schema.decodeUnknownOption(Schema.fromJsonString(Document));
 const decodeId = Schema.decodeUnknownOption(DocumentId);
 export class BackedUpRecord extends RepositoryError {}
@@ -39,8 +40,12 @@ export function readCurrentId(storage: Storage) {
 export const rememberCurrentId = (storage: Storage, id: DocumentId) => storageIO(() => storage.setItem(currentKey, id));
 
 // A denied lock or checkpoint must not hide the persisted text behind the starter, or write without a lock.
-export const lastCommitted = (storage: Storage) => storageIO(() => {
+export const lastReadable = (storage: Storage, getTab: () => Storage) => storageIO(() => {
   const id = Option.getOrThrow(decodeId(storage.getItem(currentKey)));
+  try {
+    const draft = decodeRecord(getTab().getItem(pendingKey(id)));
+    if (Option.isSome(draft) && draft.value.id === id) return draft.value;
+  } catch { /* Session storage itself may be denied. */ }
   const doc = Option.getOrThrow(decodeRecord(storage.getItem(documentKey(id))));
   if (doc.id !== id) throw new RepositoryError();
   return doc;
@@ -48,7 +53,7 @@ export const lastCommitted = (storage: Storage) => storageIO(() => {
 
 // Page teardown may interrupt a Web Lock request. Keep the uncommitted bytes in this tab until saved.
 export function tabCheckpoint(storage: Storage, id: DocumentId) {
-  const key = `chiri:pending:${id}`;
+  const key = pendingKey(id);
   return {
     read: storageIO(() => {
       const raw = storage.getItem(key);
