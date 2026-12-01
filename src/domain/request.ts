@@ -1,14 +1,14 @@
 import { Effect, Schema, SchemaIssue } from "effect";
 import { InvalidRequest } from "./errors";
-import { MAX_HISTORY_TURNS, MAX_INSTRUCTION_LENGTH, MAX_MARKDOWN_LENGTH, MAX_TARGET_LENGTH, MIN_INSTRUCTION_LENGTH } from "./limits";
-import { DocumentId, Revision, TextRange, Turn } from "./model";
+import { MAX_HISTORY_TURNS, MAX_MARKDOWN_LENGTH, MAX_TARGET_LENGTH } from "./limits";
+import { DocumentId, Instruction, Revision, TextRange, Turn } from "./model";
 
 export const SuggestionRequest = Schema.Struct({
   documentId: DocumentId,
   baseRevision: Revision,
   markdown: Schema.String.check(Schema.isMaxLength(MAX_MARKDOWN_LENGTH)),
   target: TextRange,
-  instruction: Schema.String.check(Schema.isBetweenLength(MIN_INSTRUCTION_LENGTH, MAX_INSTRUCTION_LENGTH)),
+  instruction: Instruction,
   history: Schema.Array(Turn).check(Schema.isMaxLength(MAX_HISTORY_TURNS)),
 }).check(Schema.makeFilter(({ markdown, target: { from, to } }) =>
   to <= markdown.length && to - from <= MAX_TARGET_LENGTH ||

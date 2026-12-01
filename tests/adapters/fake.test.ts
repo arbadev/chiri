@@ -28,6 +28,17 @@ test("ordinary prose loses filler, gains a substantive word, and is deterministi
   expect(draft(original, "noop").replacement).toBe(original);
 });
 
+test.each([["Birds migrate.", "A bird migrates."], ["Pilots fly planes.", "A pilot flies planes."]])(
+  "rewrites unpadded prose rather than just prefixing %j", (original, expected) => {
+    expect(draft(original).replacement).toBe(expected);
+  },
+);
+
+test("keeps Markdown hard breaks on a rewritten line", () => {
+  const hardBreak = "  \r\nnext line";
+  expect(draft(original + hardBreak).replacement).toBe("Deadlines are key." + hardBreak);
+});
+
 test("instruction and previous draft visibly affect the proposal, including a repeated refinement", () => {
   const first = draft(original);
   const formal = draft(original, "Fix tone");

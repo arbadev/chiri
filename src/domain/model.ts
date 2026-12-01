@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { MAX_INSTRUCTION_LENGTH, MAX_MARKDOWN_LENGTH, MIN_INSTRUCTION_LENGTH } from "./limits";
 
 export const DocumentId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("DocumentId"));
 export type DocumentId = typeof DocumentId.Type;
@@ -18,7 +19,8 @@ export const TextRange = Schema.Struct({ from: Offset, to: Offset }).check(
 );
 export type TextRange = typeof TextRange.Type;
 
-export const Turn = Schema.Struct({ instruction: Schema.String, replacement: Schema.String });
+export const Instruction = Schema.String.check(Schema.isBetweenLength(MIN_INSTRUCTION_LENGTH, MAX_INSTRUCTION_LENGTH));
+export const Turn = Schema.Struct({ instruction: Instruction, replacement: Schema.String.check(Schema.isMaxLength(MAX_MARKDOWN_LENGTH)) });
 export type Turn = typeof Turn.Type;
 
 export const Suggestion = Schema.Struct({

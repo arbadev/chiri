@@ -26,6 +26,8 @@ test.each([
   ["instruction", { ...request, instruction: "" }], ["instruction", { ...request, instruction: "x".repeat(MAX_INSTRUCTION_LENGTH + 1) }],
   ["history", { ...request, history: Array.from({ length: MAX_HISTORY_TURNS + 1 }, () => turn) }],
   ["history", { ...request, history: [{ instruction: sentinel, replacement: 1 }] }],
+  ["history", { ...request, history: [{ ...turn, instruction: "x".repeat(MAX_INSTRUCTION_LENGTH + 1) }] }],
+  ["history", { ...request, history: [{ ...turn, replacement: "x".repeat(MAX_MARKDOWN_LENGTH + 1) }] }],
 ] as const)("InvalidRequest names only the rejected field %s", (field, input) => {
   const failure = Effect.runSync(Effect.flip(decodeSuggestionRequest(input)));
   expect(failure).toMatchObject({ _tag: "InvalidRequest", field, message: `Invalid ${field}.` });

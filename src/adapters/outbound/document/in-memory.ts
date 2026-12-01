@@ -18,7 +18,7 @@ export function makeInMemoryRepository(): typeof DocumentRepository.Service {
     save: (document, expectedRevision) => Effect.suspend((): ReturnType<typeof DocumentRepository.Service.save> => {
       const current = documents.get(document.id);
       if (!current) return Effect.fail(new DocumentNotFound());
-      if (current.revision !== expectedRevision) return Effect.fail(new RevisionConflict());
+      if (current.revision !== expectedRevision || document.revision <= expectedRevision) return Effect.fail(new RevisionConflict());
       documents.set(document.id, { ...document });
       return Effect.succeed(document);
     }),

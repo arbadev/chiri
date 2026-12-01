@@ -17,10 +17,20 @@ const phrases: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bimportant\b/gi, "key"], [/\bdiscuss\b/gi, "review"], [/\bquick\b/gi, "swift"],
   [/\bare able to\b/gi, "can"], [/\bhas the ability to\b/gi, "can"],
   [/\bthis is\b/gi, "here’s"], [/\bwe are\b/gi, "we’re"], [/\bwe will\b/gi, "we’ll"],
+  [/\bI am\b/gi, "I’m"], [/\bcannot\b/gi, "can’t"], [/\bin the event that\b/gi, "if"],
   [/\b(?:in my opinion|as (?:you|we) (?:already )?know),? +/gi, ""],
   [/, (?:as (?:you|we) (?:already )?know|which goes without saying)(?=[.!?]|$)/gi, ""],
 ];
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+// A terse plural statement can use one representative subject: “Birds migrate.” → “A bird migrates.”
+function singularExample(line: string) {
+  return line.replace(/^([A-Za-z]+)s ([a-z]+)(?=[.!? ]|$)/, (whole: string, noun: string, verb: string) => {
+    if (/s$|ie$|ve$|(?:sh|ch|x|z)e$/i.test(noun) || /^(?:are|have|do|can|could|may|might|must|should|would|will|never|often|sometimes)$|ed$|^.{2,}ly$/.test(verb)) return whole;
+    const singular = /[^aeiou]y$/.test(verb) ? verb.slice(0, -1) + "ies" : verb + (/(?:s|sh|ch|x|z|o)$/.test(verb) ? "es" : "s");
+    return `${/^[aeiou]/i.test(noun) ? "An" : "A"} ${noun.toLowerCase()} ${singular}`;
+  });
+}
 
 function draft({ original, instruction, history }: GenerateRequest) {
   const short = /short|concise|brief/i.test(instruction);
@@ -35,9 +45,9 @@ function draft({ original, instruction, history }: GenerateRequest) {
   let separator = ":\n\n";
   let label = previous === undefined ? lead : followUp;
   if (match?.[2]) {
-    const line = match[2];
+    const line = match[2].trimEnd();
     prefix = match[1] ?? "";
-    suffix = original.slice(match[0].length);
+    suffix = original.slice(prefix.length + line.length);
     separator = ": ";
     body = line;
     for (const [pattern, word] of phrases) body = body.replace(pattern, word);
@@ -50,6 +60,10 @@ function draft({ original, instruction, history }: GenerateRequest) {
       // Headline style: prefer trimming an article or turning a first-person plan into an action.
       const gist = firstSentence.replace(/^(?:The|A|An) +/i, "").replace(/^We (?=[a-z]+\b)(?!can|could|may|might|must|should|would|have|had|do|did)/, "");
       body = gist || body;
+      if (body === line) {
+        body = singularExample(body);
+        if (body !== line && !short && !formal && previous === undefined) label = "";
+      }
     }
   }
   const compose = (heading: string) => prefix + (heading ? heading + separator : "") + body + suffix;

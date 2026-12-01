@@ -25,6 +25,15 @@ export function documentRepositoryContract(name: string, make: () => typeof Docu
       expect((await Effect.runPromise(Effect.flip(repo.save({ ...winner, markdown: "late" }, document.revision))))._tag).toBe("RevisionConflict");
       expect(await Effect.runPromise(repo.get(document.id))).toEqual(winner);
     });
+    test("a save cannot reuse or roll back a revision", async () => {
+      const repo = make();
+      await Effect.runPromise(repo.create(document));
+      for (const revision of [document.revision, Revision.make(document.revision - 1)]) {
+        const next = { ...document, revision, markdown: "unversioned change" };
+        expect((await Effect.runPromise(Effect.flip(repo.save(next, document.revision))))._tag).toBe("RevisionConflict");
+      }
+      expect(await Effect.runPromise(repo.get(document.id))).toEqual(document);
+    });
     test("get and save of a missing document fail without creating it", async () => {
       const repo = make();
       expect((await Effect.runPromise(Effect.flip(repo.get(document.id))))._tag).toBe("DocumentNotFound");
