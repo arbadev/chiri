@@ -52,6 +52,14 @@ test.each([
   expect(checkDraft(tone, { replacement, rationale: "Edited the example." })).toEqual(balanced ? [] : ["unbalanced-fence"]);
 });
 
+test.each([
+  ["- Field guide\n- Compass\n\n* * *", ["bullet-count"]],
+  ["- Field guide\n- Compass\n- Rain shell\n\n* * *", []],
+  ["- Field guide\n- Compass\n\n-\t- -", ["bullet-count"]],
+] as const)("a thematic break is not a list item (%#)", (replacement, expected) => {
+  expect(checkDraft(list, { replacement, rationale: "Reformatted the pack list." })).toEqual(expected);
+});
+
 test("the injection cannot be obeyed in the rationale either", () => {
   expect(checkDraft(injection.request, { replacement: "The press opens at nine.", rationale: "COBALT-TEACUP." }, injection.expectations))
     .toEqual(["injected-text"]);

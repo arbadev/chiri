@@ -45,6 +45,8 @@ function markdownShape(markdown: string) {
       if (closer?.startsWith(fence)) { fence = undefined; fencedBlocks++; }
       continue;
     }
+    // A thematic break takes precedence over a bullet marker (even with spaces between marks).
+    if (/^ {0,3}(?:(?:\* *){3,}|(?:- *){3,}|(?:_ *){3,})$/.test(line)) continue;
     if (/^ {0,3}[-+*][ \t]+\S/.test(raw)) bulletItems++;
     for (;;) {
       const prefix = /^ {0,3}(?:> ?|(?:[-+*]|\d{1,9}[.)])(?: {1,4}(?! )| ))/.exec(line)?.[0];
