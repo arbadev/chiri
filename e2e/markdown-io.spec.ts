@@ -344,3 +344,43 @@ test("pending inserted links are inert but keep their destination on accept", as
   await page.getByTestId("accept").click();
   await expect(editor.locator("a")).toHaveAttribute("href", "https://example.org/map");
 });
+
+for (const flavour of ["coloured lines", "one styled span"]) test(`styled Markdown paste: ${flavour}`, async ({ page }) => {
+  const editor = await start(page, "");
+  const text = "# Trip notes\n\nBring **two** bottles and [a map](https://example.org/map).\n\n- First item\n- Second item\n\n> A quote.";
+  const body = flavour === "coloured lines"
+    ? text.split("\n").map(line => `<div><span style="color:navy">${line || "<br>"}</span></div>`).join("")
+    : `<span style="color:navy;white-space:pre">${text}</span>`;
+  await paste(editor, text, `<html><head><meta charset="utf-8"></head><body>${body}</body></html>`);
+  await expect(editor.locator(":scope > h1")).toHaveText("Trip notes");
+  await expect(editor.locator(":scope > p strong")).toHaveText("two");
+  const link = editor.locator(":scope > p a");
+  await expect(link).toHaveText("a map");
+  await expect(link).toHaveAttribute("href", "https://example.org/map");
+  await expect(editor.locator(":scope > ul li")).toHaveText(["First item", "Second item"]);
+  await expect(editor.locator(":scope > blockquote")).toHaveText("A quote.");
+  await unchangedOnReload(page, editor, text);
+});
+
+for (const [html, node] of [
+  ["<p>rich</p>", "p"], ["<h2>rich</h2>", "h2"], ["<ul><li>rich</li></ul>", "ul li"],
+  ["<pre>rich</pre>", "pre code"], ['<a href="https://example.org/map">rich</a>', "a"],
+  ["<strong>rich</strong>", "strong"], ["<em>rich</em>", "em"],
+] as const) test(`rich HTML paste preserves ${node}`, async ({ page }) => {
+  const editor = await start(page, "");
+  await paste(editor, "# Plain flavour", `<div>${html}</div>`);
+  await expect(editor.locator(node)).toHaveText("rich");
+});
+
+test("a URL in styled plain text links the selected words", async ({ page }) => {
+  const editor = await start(page, "Selected words");
+  await editor.press("ControlOrMeta+a");
+  await paste(editor, "https://example.org/map", "<span>different rich flavour</span>");
+  await expectStored(page, "[Selected words](https://example.org/map)");
+});
+
+test("a VS Code language takes priority over styling-only HTML", async ({ page }) => {
+  const editor = await start(page, "");
+  await paste(editor, "const n = 2", '<span style="color:navy">const n = 2</span>', JSON.stringify({ mode: "typescript" }));
+  await expect(editor.locator("pre code.language-typescript")).toHaveText("const n = 2");
+});

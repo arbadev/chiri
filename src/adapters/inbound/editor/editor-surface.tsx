@@ -68,10 +68,15 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
           try { mode = JSON.parse(vscode)?.mode; } catch { /* Treat malformed metadata like a missing mode. */ }
         }
         const invalidMode = !!vscode && typeof mode !== "string", prose = mode === "markdown" || mode === "plaintext";
-        // The code-block plugin parses metadata unchecked. Delegate fallbacks without that metadata.
-        if (html && !prose) return invalidMode ? view.pasteHTML(html) : false;
+        if (html && !prose) {
+          if (typeof mode === "string" && mode) return false; // Let CodeBlock keep the source language.
+          const doc = document.implementation.createHTMLDocument();
+          doc.documentElement.innerHTML = html;
+          // Only styling wrappers? Use the source text. Never pass malformed metadata to CodeBlock.
+          if (!text || doc.body.querySelector(":not(div, span, br)")) return invalidMode ? view.pasteHTML(html) : false;
+        }
         if (!text) return invalidMode;
-        const plainFallback = () => invalidMode || prose ? view.pasteText(text) : false;
+        const plainFallback = () => html || invalidMode || prose ? view.pasteText(text) : false;
         let parsed: Node;
         try { parsed = editor.schema.nodeFromJSON(manager.parse(text)); parsed.check(); }
         catch { return plainFallback(); }
