@@ -202,6 +202,28 @@ for (const width of [360, 1000]) {
   });
 }
 
+async function settledBar(page: Page) {
+  const bar = page.locator(".action-bar");
+  await bar.evaluate(async el => { await Promise.all(el.getAnimations().map(animation => animation.finished)); });
+  return bar;
+}
+
+async function expectFirstChangeReadable(page: Page) {
+  await settledBar(page);
+  const line = await page.getByRole("banner").evaluate(banner => {
+    const change = document.querySelector('[data-testid="editor"] :is(del, ins)')!;
+    const { top, bottom } = change.getBoundingClientRect(), firstLine = change.getClientRects()[0]!;
+    return {
+      top, bottom, headerBottom: banner.getBoundingClientRect().bottom,
+      barTop: document.querySelector(".action-bar")!.getBoundingClientRect().top,
+      hit: change.contains(document.elementFromPoint(firstLine.x + firstLine.width / 2, firstLine.y + firstLine.height / 2)),
+    };
+  });
+  expect(line.top).toBeGreaterThanOrEqual(line.headerBottom);
+  expect(line.bottom).toBeLessThan(line.barTop);
+  expect(line.hit).toBe(true);
+}
+
 test("a whole-document edit keeps the first change and its decisions together, then docks below the last block", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const editor = await openDocument(page, `# Field report\n\n${Array(30).fill("We utilize very clear words. ".repeat(8).trim()).join("\n\n")}`);
@@ -216,6 +238,7 @@ test("a whole-document edit keeps the first change and its decisions together, t
   await expect(editor).toHaveAttribute("data-session-state", "pending");
   const first = editor.locator("ins, del").first(), bar = editor.locator(".action-bar");
   await expect(first).toBeInViewport({ ratio: 1 });
+  await expectFirstChangeReadable(page);
   for (const control of [bar.locator("#suggestion-reason"), page.getByTestId("accept"), page.getByTestId("reject")]) {
     await expect(control).toBeInViewport({ ratio: 1 });
     expect(await control.evaluate(el => {
@@ -223,12 +246,10 @@ test("a whole-document edit keeps the first change and its decisions together, t
       return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
     })).toBe(true);
   }
-  const change = (await first.boundingBox())!;
-  expect(change.y).toBeGreaterThanOrEqual((await page.getByRole("banner").boundingBox())!.height);
-  expect(change.y + change.height).toBeLessThan((await bar.boundingBox())!.y);
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
-  const last = (await editor.locator(":scope > p").last().boundingBox())!;
-  expect((await bar.boundingBox())!.y - (last.y + last.height)).toBeCloseTo(24, 0);
+  const gap = await editor.locator(":scope > p").last().evaluate(last =>
+    document.querySelector(".action-bar")!.getBoundingClientRect().top - last.getBoundingClientRect().bottom);
+  expect(gap).toBeCloseTo(24, 0);
   const refine = page.getByTestId("refine");
   await expect(refine).toHaveCSS("user-select", "none");
   await refine.focus();
@@ -247,14 +268,7 @@ test("the first changed line clears the sticky bar after four unchanged paragrap
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByTestId("quick-improve").click();
   await expect(editor).toHaveAttribute("data-session-state", "pending");
-  const line = await editor.locator("del, ins").first().evaluate(el => {
-    const { top, bottom, left, width } = el.getClientRects()[0]!;
-    return { top, bottom, hit: el.contains(document.elementFromPoint(left + width / 2, (top + bottom) / 2)) };
-  });
-  const header = (await page.getByRole("banner").boundingBox())!;
-  expect(line.top).toBeGreaterThanOrEqual(header.y + header.height);
-  expect(line.bottom).toBeLessThanOrEqual((await editor.locator(".action-bar").boundingBox())!.y);
-  expect(line.hit).toBe(true);
+  await expectFirstChangeReadable(page);
 });
 
 test.describe("coarse pointer", () => {
@@ -269,7 +283,10 @@ test.describe("coarse pointer", () => {
     await expect(reject).toHaveAttribute("aria-keyshortcuts", "Escape");
     await expect(accept.locator("kbd")).toBeHidden();
     await expect(reject.locator("kbd")).toBeHidden();
-    expect((await accept.boundingBox())!.y).toBe((await reject.boundingBox())!.y);
+    const bar = await settledBar(page);
+    const rowOffset = await bar.evaluate(el => Math.abs(
+      el.querySelector('[data-testid="accept"]')!.getBoundingClientRect().top - el.querySelector('[data-testid="reject"]')!.getBoundingClientRect().top));
+    expect(rowOffset).toBeLessThan(0.5);
   });
 });
 

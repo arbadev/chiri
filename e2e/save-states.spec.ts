@@ -19,14 +19,16 @@ async function noAsk(page: Page) {
 async function expectPhoneWarning(page: Page) {
   await page.setViewportSize({ width: 360, height: 740 });
   const header = page.getByRole("banner");
-  const badge = await header.getByText("Demo mode").boundingBox();
-  expect(badge!.width).toBeGreaterThan(badge!.height);
-  expect((await header.boundingBox())!.height).toBeLessThanOrEqual(120);
-  const lines = await header.getByRole("alert").evaluate(el => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    return [...range.getClientRects()].map(({ left, right }) => ({ left, right }));
+  await expect(header.getByText("Demo mode", { exact: true })).toBeVisible();
+  const { width, height, headerHeight, lines } = await header.getByRole("alert").evaluate(warning => {
+    const banner = warning.closest("header")!, range = document.createRange();
+    const badge = [...banner.children].find(el => el.textContent === "Demo mode")!;
+    range.selectNodeContents(warning);
+    const { width, height } = badge.getBoundingClientRect();
+    return { width, height, headerHeight: banner.getBoundingClientRect().height, lines: [...range.getClientRects()].map(({ left, right }) => ({ left, right })) };
   });
+  expect(width).toBeGreaterThan(height);
+  expect(headerHeight).toBeLessThanOrEqual(120);
   expect(lines.length).toBeGreaterThan(1);
   for (const line of lines) {
     expect(line.left).toBeGreaterThanOrEqual(0);
