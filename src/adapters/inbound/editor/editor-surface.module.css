@@ -1,0 +1,16 @@
+.writing {
+  min-height: var(--space-8);
+}
+
+.writing > * + * { margin-block-start: var(--space-4); }
+.writing a { color: var(--accent); }
+.writing pre { overflow-x: auto; }
+
+.header { gap: var(--space-3); }
+.title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notice { margin-block-end: var(--space-4); }

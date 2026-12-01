@@ -246,7 +246,7 @@ Changes outside owned paths: none, or the list with reasons
 
 ### ENG-4 · Editor surface and Markdown round trip
 
-- Status: To do
+- Status: Done
 - Area: Tech · Thinking: max · Council: engineer, skeptic
 - Depends on: ENG-2, DSN-1 · Estimate: 35 m
 - Read first: SPEC §2.3, §3.2, §4.3, §4.9

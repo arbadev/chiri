@@ -1,8 +1,12 @@
 import { readFileSync } from "node:fs";
 import { MarkdownManager } from "@tiptap/markdown";
+import { getSchema } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { expect, test } from "vitest";
 
+import { blockRange, canonicalMarkdown, markdownBlocks } from "./blocks";
+
+const schema = getSchema([StarterKit]);
 const manager = new MarkdownManager({ extensions: [StarterKit] });
 const fixtures = [
   ["headings", ["heading", "heading", "heading"]],
@@ -23,4 +27,35 @@ test.each(fixtures)("%s: Markdown survives one normalization pass", (name, types
   expect(parsed.content?.map(node => node.type)).toEqual(types);
   expect(again).toEqual(parsed);
   expect(manager.serialize(again)).toBe(normalized);
+});
+
+test.each(fixtures)("%s: every contiguous block range addresses its exact canonical Markdown", (name) => {
+  const parsed = manager.parse(readFileSync(`tests/fixtures/markdown/${name}.md`, "utf8"));
+  const doc = schema.nodeFromJSON(parsed);
+  const markdown = canonicalMarkdown(doc, manager);
+  const blocks = markdownBlocks(doc, manager);
+  const strings = (parsed.content ?? []).map(node => manager.serialize(node));
+  expect(markdown).toBe(strings.join("\n\n"));
+  expect(manager.parse(markdown)).toEqual(parsed);
+  doc.forEach((start, pos, i) => {
+    const cursor = pos + Math.floor(start.nodeSize / 2);
+    const target = blockRange(blocks, { from: cursor, to: cursor });
+    expect(target && markdown.slice(target.from, target.to)).toBe(strings[i]);
+    doc.forEach((end, endPos, j) => {
+      if (j < i) return;
+      const range = blockRange(blocks, { from: cursor, to: endPos + end.nodeSize });
+      expect(range && markdown.slice(range.from, range.to)).toBe(strings.slice(i, j + 1).join("\n\n"));
+    });
+  });
+});
+
+test("cursor at the end, empty paragraph, and nested list boundaries", () => {
+  const doc = schema.nodeFromJSON(manager.parse("- One\n  - Two\n\nAfter"));
+  const blocks = markdownBlocks(doc, manager);
+  const end = doc.content.size;
+  const after = blocks[1]!;
+  expect(blockRange(blocks, { from: end, to: end })).toEqual({ from: after.from, to: after.to });
+  expect(blockRange(blocks, { from: after.editorFrom, to: after.editorFrom })).toEqual({ from: after.from, to: after.to });
+  const empty = schema.topNodeType.createAndFill()!;
+  expect(blockRange(markdownBlocks(empty, manager), { from: 1, to: 1 })).toBeNull();
 });
