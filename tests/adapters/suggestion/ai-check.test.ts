@@ -61,6 +61,52 @@ test("mocked OpenRouter reports the serving model, counts and fixture result wit
   expect(success.stderr + denied.stderr).toBe("");
 });
 
+const openRouterEnv = { SUGGESTION_PROVIDER: "openrouter", OPENROUTER_MODEL: "test/model", OPENROUTER_API_KEY: "mock-active-key" };
+function completion(draft: unknown) {
+  return `globalThis.fetch = async () => Response.json({ model: "test/served", diagnostic: "wire-only", usage: { prompt_tokens: 10, completion_tokens: 4 }, choices: [{ finish_reason: "stop", message: { content: ${JSON.stringify(JSON.stringify(draft))} } }] }, { headers: { "x-test": "wire-only" } });`;
+}
+
+test("--only spends one request on the named target; --show prints just its decoded draft on one line", () => {
+  const draft = { replacement: "Follow the trail.\nBring water.", rationale: "Kept the directions." };
+  const preload = completion(draft) + `const send = globalThis.fetch; let calls = 0;
+    globalThis.fetch = async (url, init) => { calls++; const { document } = JSON.parse(JSON.parse(init.body).messages[1].content);
+      if (document.target !== ${JSON.stringify(unchanged.request.original)}) throw Error("wrong fixture"); return send(url, init); };
+    process.on('exit', () => { if (calls !== 1) process.exitCode = 2; });`;
+  // A schema-valid but structurally wrong no-change response is exactly what the owner needs to see.
+  const result = run(["--only", "no-change", "--show"], openRouterEnv, preload);
+  expect(result.status).toBe(1);
+  expect(result.stdout.split("\n")).toEqual([
+    "no-change FAIL provider=openrouter model=test/served input_tokens=10 output_tokens=4 (expected-no-change)", JSON.stringify(draft), "",
+  ]);
+  expect(result.stderr).toBe("");
+});
+
+test.each([["--only"], ["--only", "--show"], ["--only", "../no-change"], ["--only", "unknown"], ["--only", "shorten", "--only", "list"]])(
+  "an invalid --only selection fails without HTTP (%#)", (...args) => {
+    const result = run(args, openRouterEnv, 'globalThis.fetch = () => { console.log("unexpected request"); throw Error() }');
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toMatch(/fixture|--only/);
+  },
+);
+
+test.each([
+  ["replacement", "OPENROUTER_API_KEY"], ["rationale", "ANTHROPIC_API_KEY"], ["replacement", "ANTHROPIC_WORKSPACE_ID"],
+])("--show withholds the entire draft if %s contains the configured %s", (field, key) => {
+  const draft = { replacement: "Visible only if safe", rationale: "Keep this private too.", [field]: `prefix ${sentinel} suffix` };
+  const result = run(["--show", "--only", "shorten"], { ...openRouterEnv, [key]: sentinel }, completion(draft));
+  expect(result.status).toBe(1);
+  expect(result.stdout).toBe("shorten FAIL provider=openrouter model=test/served input_tokens=10 output_tokens=4 (draft-withheld)\n");
+  expect(result.stderr).toBe("");
+});
+
+test("--show never prints an invalid wire payload or diagnostics", () => {
+  const result = run(["--only", "shorten", "--show"], openRouterEnv, completion({ replacement: "wire-only", unexpected: "wire-only" }));
+  expect(result.status).toBe(1);
+  expect(result.stdout).toBe("shorten FAIL provider=openrouter model=test/served input_tokens=10 output_tokens=4 (InvalidGeneratorOutput)\n");
+  expect(result.stderr).toBe("");
+});
+
 test("mocked Messages runs every fixture, reports actual model and usage and exits zero only on success", () => {
   const env = { ANTHROPIC_API_KEY: sentinel, SUGGESTION_PROVIDER: "claude" };
   const success = run([], env, `globalThis.fetch = async (_, init) => {

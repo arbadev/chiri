@@ -1,6 +1,6 @@
 # Live provider checks
 
-Run these by hand from the project root **where the owner keeps `.env.local`**. No server is needed. The live commands send one paid request per fixture; check the provider budget before running or retrying. They are not part of `npm run gate`.
+Run these by hand from the project root **where the owner keeps `.env.local`**. No server is needed. Each selected fixture sends one paid request. Start with one fixture and check the budget before running more or retrying. They are not part of `npm run gate`.
 
 1. **Check key presence without making a request:**
 
@@ -15,12 +15,14 @@ Run these by hand from the project root **where the owner keeps `.env.local`**. 
 2. **Run the chosen provider** (POSIX shell). For OpenRouter, also set `OPENROUTER_MODEL` in `.env.local` to a model slug supporting strict JSON-schema output; `.env.example` gives an example. Claude uses `CLAUDE_MODEL` if set, otherwise its configured default. These overrides select a provider for one command without changing source or the running app:
 
    ```sh
-   SUGGESTION_PROVIDER=claude npm run ai:check
+   SUGGESTION_PROVIDER=claude npm run ai:check -- --only shorten --show
    ```
 
    ```sh
-   SUGGESTION_PROVIDER=openrouter npm run ai:check
+   SUGGESTION_PROVIDER=openrouter npm run ai:check -- --only shorten --show
    ```
+
+   `--only` takes one fixture filename without `.json` (from `tests/fixtures/ai/`). An unknown or repeated selection is rejected before HTTP; omit `--only` to run the entire set. With `--show`, each schema-valid decoded draft is printed as a JSON line, even on a structural failure so you can judge the edit. Check scope, voice, language, Markdown and the one-sentence reason. If either field contains a configured credential, the whole draft is withheld and the check fails. Invalid or truncated responses are never printed.
 
 3. **Record the result.** Every fixture must say `PASS`, and the command must exit 0. Keep the fixture lines: they show the provider, model and actual input/output token counts. Example format (illustrative numbers, not a live result):
 
@@ -28,7 +30,7 @@ Run these by hand from the project root **where the owner keeps `.env.local`**. 
    shorten PASS provider=openrouter model=anthropic/claude-sonnet-5.5 input_tokens=210 output_tokens=32
    ```
 
-   `model=unavailable` or `tokens=n/a` means metadata was missing or not safe to print. A structural `PASS` alone is not evidence of the serving model or usage. The check's output is safe to paste: it does not include keys, headers, document text, or raw provider diagnostics. Do not attach `.env.local`, environment dumps or HTTP traces.
+   `model=unavailable` or `tokens=n/a` means metadata was missing or not safe to print. A structural `PASS` alone is not evidence of the serving model or usage. Without `--show`, the report contains no document text. With `--show`, review the decoded fixture text before sharing; neither mode prints headers or raw provider diagnostics. Do not attach `.env.local`, environment dumps or HTTP traces.
 
 | Failure on a fixture line | What to do |
 |---|---|
@@ -37,6 +39,7 @@ Run these by hand from the project root **where the owner keeps `.env.local`**. 
 | `GeneratorUnavailable` | Check connectivity and provider status. Retry after the outage or timeout clears. |
 | `GeneratorRefused` | The model declined the fixture. Record its name and model; review the instruction before retrying. |
 | `InvalidGeneratorOutput` | The reply was truncated, unreadable or did not match the draft schema. Confirm structured-output support and report the fixture if it repeats. |
+| `draft-withheld` | The decoded draft contained a configured credential value. Do not share it or retry automatically. |
 | Structural codes such as `not-shorter`, `expected-change` or `bullet-count` | A draft arrived but did not satisfy that fixture. Record the fixture and codes; do not count the run as a pass. |
 
 **Back to demo:** unset `SUGGESTION_PROVIDER` or set it to `fake` in the app's configuration, then restart the app. `npm run e2e` starts the app on the fake. To preview the fixture report without sending any requests, run `SUGGESTION_PROVIDER=fake npm run ai:check -- --allow-fake`. The fake reports zero tokens and can legitimately fail structural fixtures it does not implement; this preview is not a live check.
