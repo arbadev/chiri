@@ -108,12 +108,18 @@ test.each([
   ["", "🇺🇸🇨🇦", "🇨🇦", ""],
   ["A é", "cho é", "", "lan."],
   ["A🫛s", "mall s", "", "teel shelf"],
+  ["Great!", " Great!", "", "👍"],
+  ["Great!", "", " Great!", "👍"],
+  ["", "가 개", "개", ""],
+  ["", "개", "가 개", ""],
+  ["가", "b 가", "", "c"],
+  ["가", "", "b 가", "c"],
 ])("preserves graphemes around %s[%s → %s]%s", (prefix, removed, inserted, suffix) => {
   const doc = parse(prefix + removed + suffix), next = parse(prefix + inserted + suffix);
   const marks = diffDecorations(doc, { from: 0, to: doc.content.size }, next.content).find();
   const from = 1 + prefix.length, to = from + removed.length;
   expect(marks.map(d => [d.from, d.to, d.spec.kind === "delete" ? doc.textBetween(d.from, d.to) : d.spec.content.textBetween(0, d.spec.content.size)])).toEqual(
-    inserted ? [[from, to, removed], [to, to, inserted]] : [[from, to, removed]],
+    [...(removed ? [[from, to, removed]] : []), ...(inserted ? [[to, to, inserted]] : [])],
   );
   for (const run of [removed, inserted]) {
     const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(prefix + run + suffix);

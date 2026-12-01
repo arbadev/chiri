@@ -146,11 +146,14 @@ export function diffDecorations(doc: Node, range: TextRange, replacement: Fragme
           const a = head(d), b = tail(d);
           return a.char && a.char === b.char && a.node!.sameMarkup(b.node!) ? a.char : "";
         };
-        // Test one UTF-16 unit at a time: complex graphemes keep their original placement.
-        const plain = /^[\p{L}\p{Nd}\p{White_Space}\p{P}]$/u, word = /[\p{L}\p{Nd}_]/u;
+        const plain = /^[\p{L}\p{Nd}\p{White_Space}\p{P}]?$/u, word = /[\p{L}\p{Nd}_]/u;
+        // Stop at the first unsafe seam: even two BMP letters can form one grapheme (Hangul).
+        const safe = (d: number) => [head, tail].every(read => {
+          const a = read(d - 1).char, b = read(d).char;
+          return plain.test(a) && plain.test(b) && (!a || !b || graphemes.segment(a + b).containing(1)?.index === 1);
+        });
         const boundary = (read: typeof head, d: number) => {
           const a = read(d - 1).char, b = read(d).char;
-          if ((a && !plain.test(a)) || (b && !plain.test(b))) return false;
           return !(word.test(a) && word.test(b) ||
             word.test(a) && /['’]/.test(b) && word.test(read(d + 1).char) ||
             word.test(b) && /['’]/.test(a) && word.test(read(d - 2).char));
@@ -169,10 +172,10 @@ export function diffDecorations(doc: Node, range: TextRange, replacement: Fragme
             break;
           }
         }
-        if (!shift && !whole(0)) {
-          for (let d = 1; d <= limit && plain.test(equal(d - 1)); d++) if (whole(d)) { shift = d; break; }
+        if (!shift && !whole(0) && safe(0)) {
+          for (let d = 1; d <= limit && equal(d - 1) && safe(d); d++) if (whole(d)) { shift = d; break; }
           const left = Math.min(fromA - (prev?.toA ?? 0), fromB - (prev?.toB ?? 0));
-          for (let d = -1; !shift && -d <= left && plain.test(equal(d)); d--) if (whole(d)) { shift = d; break; }
+          for (let d = -1; !shift && -d <= left && equal(d) && safe(d); d--) if (whole(d)) { shift = d; break; }
         }
         fromA += shift; toA += shift; fromB += shift; toB += shift;
       }
