@@ -1,6 +1,6 @@
 # Chiri
 
-I built a Markdown editor where a co-author suggests a change to the passage I’m writing. I can read the old and new wording together and ask for another draft before changing a word.
+I built a Markdown editor where an AI co-author suggests a change to the passage I’m writing. I can read the old and new wording together and ask for another draft before changing a word.
 
 ![A pending suggestion in demo mode, with the original wording struck through, its replacement underlined and a reason beside the actions.](docs/suggestion.png)
 
@@ -49,6 +49,8 @@ I’d fix those Markdown round trips first, then let suggestions survive edits o
 
 ## How I used AI
 
-I wrote [SPEC.md](SPEC.md) first and split the work in [KANBAN.md](KANBAN.md). Each ticket had one contract: scope, acceptance evidence, guardrails and checks. Agent teams worked in parallel by area with skills matched to the work. I required documentation at the pinned version before writing library code. Each team ran the gate, checked for regressions and got a fresh review. I required two passes by a council of read-only advisors before a ticket could merge. Design tickets also required an accessibility and visual audit. The project lead agent reran the checks on the exact commit in a clean copy before merging.
+I set the requirements, four-card roadmap and architecture: hexagonal from the first slice, three ports, Effect at the boundaries. I set the working rules: one contract per area ticket, a skill per team, council review, docs before library code and no keys shown to agents. Claude Code compared editors, proposed Tiptap and drafted [SPEC.md](SPEC.md) and [KANBAN.md](KANBAN.md). I approved the plan before code and decided escalations.
+
+Claude Code wrote the ticket briefs. Pi teams on GPT-6.2 Astra worked in parallel: engineers used ponytail, designers hallmark. Each ran checks, compared test counts and got fresh-context review and two read-only council passes. Design tickets added an accessibility and visual audit. Claude Code reran checks on the exact commit in a clean copy, walked visible changes in a browser and merged.
 
 [ai-sessions/](ai-sessions/) is the submission archive for raw session files, unedited except to mask secrets. After the sessions end, the lead runs `npm run collect-sessions` and `npm run secret-scan`.
