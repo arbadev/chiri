@@ -152,24 +152,59 @@ test('armored PGP private keys are reported and only the matching block is maske
   expect(readFileSync(file, 'utf8') === row(mask)).toBe(true);
 });
 
-test('private armor split across JSON fields or records is refused without changing the file, audit or manifest', () => {
+test('private armor stops at its JSON string, plain body boundary or EOF; subsequent hits and checksums are preserved', () => {
   const label = 'PGP PRIVATE KEY BLOCK';
   const begin = `-----BEGIN ${label}-----`, end = `-----END ${label}-----`;
-  const file = join(session(), 'armor.jsonl'), sums = join(session(), 'CHECKSUMS.txt');
-  const splitFields = JSON.stringify({ first: begin, nested: { last: end } });
-  for (const input of [splitFields, JSON.stringify({ text: splitFields }),
-    [begin, 'keep this event', end].map(text => JSON.stringify({ text })).join('\r\n'),
-  ]) {
-    const manifest = `${createHash('sha256').update(input).digest('hex')}  armor.jsonl\n`;
-    put(file, input);
-    put(sums, manifest);
-    for (const result of [scan(), scan('--mask', 'ai-sessions')]) {
-      expect(result.code).toBe(1);
-      expect(result.output === 'ai-sessions/armor.jsonl:1: private key block\nAmbiguous private key block in JSON: ai-sessions/armor.jsonl:1\n').toBe(true);
-    }
-    expect(readFileSync(file, 'utf8') === input && readFileSync(sums, 'utf8') === manifest).toBe(true);
-    expect(existsSync(join(session(), 'MASKED.md'))).toBe(false);
+  const nl = '\r\n', note = 'the scan looks for ', tail = ' at the "start" of a block.';
+  const data = ['one', 'two', 'three'].map(s => Buffer.from('not a credential: ' + s).toString('base64'));
+  const block = [begin, 'Version: example', '', ...data].join(nl);
+  const row = text => JSON.stringify({ text, keep: '☃' });
+  const around = text => [row('before'), text, row('after')].join(nl);
+  const fields = first => JSON.stringify({ first, nested: { last: end } });
+  const fixtures = [
+    ['mention.jsonl', around(row(note + begin + tail)), around(row(note + mask)), [2]],
+    ['mention.txt', around(note + begin + tail), around(note + mask + tail), [2]],
+    ['truncated.jsonl', around(row(block)), around(row(mask)), [2]],
+    ['truncated.txt', [block, 'Not body!', 'after'].join(nl), [mask, 'Not body!', 'after'].join(nl), [1]],
+    ['eof.txt', block, mask, [1]],
+    ['complete.jsonl', row(block + nl + end + tail), row(mask + tail), [1]],
+    ['complete.txt', block + nl + end + tail, mask + tail, [1]],
+    ['twice.jsonl', [row(begin), row(begin)].join(nl), [row(mask), row(mask)].join(nl), [1, 2]],
+    ['fields.jsonl', fields(begin), fields(mask), [1]],
+    ['nested.jsonl', row(fields(begin)), row(fields(mask)), [1]],
+    ['records.jsonl', [row(begin), row('keep'), row(end)].join(nl), [row(mask), row('keep'), row(end)].join(nl), [1]],
+    ['siblings.jsonl', JSON.stringify([begin, begin]), JSON.stringify([mask, mask]), [1, 1]],
+  ];
+  const manifest = column => fixtures.map(f => `${createHash('sha256').update(f[column]).digest('hex')}  ${f[0]}\n`).join('');
+  for (const [name, input] of fixtures) put(join(session(), name), input);
+  put(join(session(), 'CHECKSUMS.txt'), manifest(1));
+  const hits = fixtures.flatMap(([name, , , numbers]) => numbers.map(n => `ai-sessions/${name}:${n}: private key block`)).sort();
+  for (const masking of [false, true]) {
+    const result = masking ? scan('--mask', 'ai-sessions') : scan();
+    expect(result.code).toBe(masking ? 0 : 1);
+    const lines = result.output.trimEnd().split('\n');
+    expect(lines.pop() === `Secret scan: ${hits.length} hit(s)${masking ? ' masked' : ''}.`).toBe(true);
+    expect(lines.sort().join('\n') === hits.join('\n')).toBe(true);
   }
+  for (const [name, , expected] of fixtures) expect(readFileSync(join(session(), name)).equals(Buffer.from(expected)), name).toBe(true);
+  expect(readFileSync(join(session(), 'CHECKSUMS.txt'), 'utf8') === manifest(2)).toBe(true);
+  expect(readFileSync(join(session(), 'MASKED.md'), 'utf8').trimEnd().split('\n').sort()).toEqual(fixtures.map(([name]) => `ai-sessions/${name}: private key block`).sort());
+  expect(scan().code).toBe(0);
+});
+
+test('an incomplete PEM block does not hide another token later in the record or prose line', () => {
+  const begin = '-----BEGIN ' + 'RSA PRIVATE KEY-----', token = sk + 'x'.repeat(40);
+  const json = (text, key) => `{ "note" : ${JSON.stringify(text)}, "keep" : "\\u2603", "next" : "${key}" }`;
+  const plain = (text, key) => `☃ ${text} in a sentence: ${key}`;
+  const file = join(session(), 'notes');
+  put(file, json(begin + ' mentions a "quote" and a backslash \\', token) + '\r\n' + plain(begin, token));
+  const hits = [1, 2].flatMap(n => ['private key block', 'sk token'].map(kind => `ai-sessions/notes:${n}: ${kind}`));
+  for (const masking of [false, true]) {
+    const result = masking ? scan('--mask', 'ai-sessions') : scan();
+    expect(result.code).toBe(masking ? 0 : 1);
+    expect(result.output === [...hits, `Secret scan: 4 hit(s)${masking ? ' masked' : ''}.`, ''].join('\n')).toBe(true);
+  }
+  expect(readFileSync(file, 'utf8') === json(mask, mask) + '\r\n' + plain(mask, mask)).toBe(true);
 });
 
 test('masking preserves every surrounding byte, stream boundaries, CRLF and missing final newline', () => {

@@ -67,9 +67,10 @@ export async function atomicWrite(path, data) {
 }
 
 // Latin-1 maps each input byte to exactly one code unit, even for invalid UTF-8.
-async function* lines(path) {
+async function* lines(path, start = 0, firstLine = '') {
+  if (firstLine) yield firstLine;
   let tail = '';
-  for await (const chunk of createReadStream(path, { encoding: 'latin1' })) {
+  for await (const chunk of createReadStream(path, { start, encoding: 'latin1' })) {
     const parts = chunk.split('\n');
     if (parts.length === 1) { tail += chunk; continue; }
     parts[0] = tail + parts[0];
@@ -102,34 +103,66 @@ function isJson(line) {
   try { JSON.parse(line); return true; } catch { return false; }
 }
 
+function jsonStringEnd(record, at) {
+  for (const m of record.matchAll(/"(?:\\.|[^"\\])*"/g)) {
+    const end = m.index + m[0].length - 1;
+    if (at >= end) continue;
+    const value = JSON.parse(m[0]);
+    if (!isJson(value)) return end;
+    // A nested JSON string has its own boundary. Map that offset back without rewriting any escape.
+    const inner = JSON.parse(record.slice(m.index, at) + '"').length;
+    const limit = jsonStringEnd(value, inner);
+    for (let i = inner; i < limit; i++) at += record[at] !== '\\' ? 1 : record[at + 1] === 'u' ? 6 : 2;
+    return at;
+  }
+  return record.length;
+}
+
+const armorBody = /^(?:[A-Za-z0-9+/]+={0,2}|=[A-Za-z0-9+/]{4}|[A-Za-z0-9-]+: [^\r\n]*)?[ \t]*$/;
+
+async function plainArmorEnd(path, start, suffix, footer) {
+  let offset = start, bodyEnd = start, inBody = true;
+  // A matching footer still completes a noncanonical block. Remember only the fallback offset, not the file.
+  for await (const line of lines(path, start + suffix.length, suffix)) {
+    if (offset !== start && line.includes('"') && isJson(line)) return bodyEnd;
+    const next = beginPem.exec(line)?.index ?? line.length;
+    const end = line.indexOf(footer);
+    if (end >= 0 && end < next) return offset + end + footer.length;
+    if (next < line.length) return bodyEnd;
+    const text = line.replace(/\r?\n$/, '');
+    if (inBody && armorBody.test(text)) bodyEnd = offset + text.length;
+    else if (offset === start) return start;
+    else inBody = false;
+    offset += line.length;
+  }
+  return inBody ? offset : bodyEnd;
+}
+
 async function* inspect(path, report) {
-  let closing = '', number = 0;
-  for await (let line of lines(path)) {
-    const record = line;
+  let offset = 0, skipTo = 0, number = 0;
+  for await (const record of lines(path)) {
     number++;
     const hit = name => report(number, name);
-    let result = '';
-    while (line) {
-      if (closing) {
-        const i = line.indexOf(closing);
-        // Never join fields or records (including nested JSON) to manufacture one armored block.
-        const quote = line.indexOf('"');
-        if (quote >= 0 && (i < 0 || quote < i) && isJson(record)) throw new Error(`Ambiguous private key block in JSON: ${path}:${number}`);
-        if (i < 0) break;
-        line = line.slice(i + closing.length);
-        closing = '';
+    let at = Math.max(0, skipTo - offset), result = '', json;
+    while (at < record.length) {
+      const line = record.slice(at), pem = beginPem.exec(line);
+      if (!pem) { result += redact(line, hit); break; }
+      result += redact(line.slice(0, pem.index), hit) + marker;
+      hit('private key block');
+      at += pem.index;
+      const footer = `-----END ${pem[1]}-----`, start = at + pem[0].length;
+      json ??= record.includes('"') && isJson(record);
+      if (json) {
+        const limit = jsonStringEnd(record, at), end = record.indexOf(footer, start);
+        at = end >= 0 && end + footer.length <= limit ? end + footer.length : limit;
       } else {
-        const pem = beginPem.exec(line);
-        if (!pem) { result += redact(line, hit); break; }
-        result += redact(line.slice(0, pem.index), hit) + marker;
-        hit('private key block');
-        closing = `-----END ${pem[1]}-----`;
-        line = line.slice(pem.index + pem[0].length);
+        skipTo = await plainArmorEnd(path, offset + start, record.slice(start), footer);
+        at = skipTo - offset;
       }
     }
+    offset += record.length;
     yield Buffer.from(result, 'latin1');
   }
-  if (closing) throw new Error(`Unterminated private key block: ${path}`);
 }
 
 export async function scan(mask = false) {
