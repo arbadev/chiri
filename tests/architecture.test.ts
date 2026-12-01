@@ -47,12 +47,20 @@ test("the dependency rule allows inward imports and rejects cross-layer imports"
   ]);
 });
 
+const sourceFile = /\.(?:[jt]sx?|[cm][jt]s)$/;
+
+test("JavaScript helpers cannot bypass the TypeScript layer boundary", () => {
+  const file = join(domain, "helper.js");
+  expect(sourceFile.test(file)).toBe(true);
+  expect(forbiddenImports(file, `const react = require("react");`, [domain])).toEqual([`${file}: react`]);
+});
+
 test("domain and application depend only on Effect and their own layers", () => {
   const violations: string[] = [];
   for (const root of [domain, application]) {
     const roots = root === domain ? [domain] : [domain, application];
     for (const name of readdirSync(root, { recursive: true, encoding: "utf8" })) {
-      if (!/\.(?:tsx?|mts|cts)$/.test(name)) continue;
+      if (!sourceFile.test(name)) continue;
       const file = join(root, name);
       violations.push(...forbiddenImports(file, readFileSync(file, "utf8"), roots));
     }
