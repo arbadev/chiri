@@ -131,7 +131,7 @@ Changes outside owned paths: none, or the list with reasons
 
 ### ENG-1 · Scaffold, gate and guardrails
 
-- Status: To do
+- Status: Done
 - Area: Tech · Thinking: high · Council: Pi's built-in advisors (the project's own are created by this ticket)
 - Depends on: — · Estimate: 30 m
 - Read first: SPEC §4.1, §4.8, §4.10, §6, §7

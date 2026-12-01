@@ -1,4 +1,6 @@
 # Secrets: never commit any env file except the example.
+*.env
+.env*
 .env
 .env.*
 !.env.example
