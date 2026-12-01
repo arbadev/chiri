@@ -1,0 +1,2 @@
+.rationale { flex-basis: 100%; }
+.block { display: block; padding-inline-start: var(--space-2); border-inline-start: 2px solid currentColor; }

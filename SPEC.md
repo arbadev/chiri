@@ -361,12 +361,13 @@ The handler is written against the Web `Request` and `Response`; the Next.js rou
 | Failure | Raised by | HTTP | Meaning |
 |---|---|---|---|
 | `InvalidRequest` | Route decoding, use case | 400 | Body or ranges invalid. The message names the field and never echoes document text. |
-| `NoChangeSuggested` | Use case | 422 | The model returned the original. |
+| `NoChangeSuggested` | Use case | 422 | The model returned the original. The body carries the generator's rationale. |
 | `GeneratorRefused` | Adapter | 422 | The model declined. |
 | `GeneratorRateLimited` | Adapter | 429 | Provider rate limit. |
 | `GeneratorUnavailable` | Adapter | 502 | Network error, timeout or provider 5xx. |
 | `InvalidGeneratorOutput` | Adapter | 502 | Output missing, truncated or not matching the schema. |
 | `GeneratorMisconfigured` | Adapter, composition | 503 | Missing or rejected key, unknown provider or model. Never contains key material. |
+| `UnexpectedFailure` | Route | 500 | Anything unexpected; a fixed generic message, nothing from the request or the environment. |
 | `DocumentMismatch`, `StaleSuggestion` | Domain | — | Apply refused, in the browser. |
 | `RevisionConflict`, `DocumentNotFound`, `DocumentAlreadyExists`, `RepositoryError` | Repository | — until card 3 | Storage outcomes. |
 

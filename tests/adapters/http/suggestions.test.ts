@@ -44,7 +44,9 @@ test.each([
   expect(response.status).toBe(status);
   const body: unknown = await response.json();
   const { error } = decodeError(body);
-  expect(body).toEqual({ error: { _tag: tag, message: expect.any(String) } });
+  expect(body).toEqual({ error: { _tag: tag, message: expect.any(String),
+    ...(tag === "NoChangeSuggested" ? { rationale: "Demo mode: the original is unchanged." } : {}),
+  } });
   expect(error.message).not.toContain(original);
 });
 

@@ -7,8 +7,8 @@ import { FailureResponse, failureStatus, SuggestionResponse } from "./contract";
 
 type HttpError = typeof FailureResponse.Type.error;
 
-function failure({ _tag, message }: HttpError) {
-  return Response.json({ error: { _tag, message } }, { status: failureStatus[_tag] });
+function failure({ _tag, message, rationale }: HttpError) {
+  return Response.json({ error: { _tag, message, ...(_tag === "NoChangeSuggested" ? { rationale } : {}) } }, { status: failureStatus[_tag] });
 }
 
 const encodeSuggestion = Schema.encodeSync(SuggestionResponse);

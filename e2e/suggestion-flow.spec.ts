@@ -1,0 +1,179 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import type { TiptapEditorHTMLElement } from "@tiptap/react";
+import { Effect, Schema } from "effect";
+import { SuggestionResponse } from "../src/adapters/inbound/http/contract";
+import { applySuggestion } from "../src/domain/document";
+import { copy } from "../src/adapters/inbound/editor/copy";
+import { SuggestionRequest } from "../src/domain/request";
+
+const source = "# Notes\n\nWe utilize very clear words. A second sentence stays.\n\nUnrelated ending.";
+async function setup(page: Page) {
+  await page.goto("/");
+  const editor = page.getByTestId("editor");
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  await editor.evaluate((el, md) => (el as TiptapEditorHTMLElement).editor!.commands.setContent(md, { contentType: "markdown" }), source);
+  await editor.getByText("We utilize very clear words.", { exact: false }).click();
+  return editor;
+}
+const markdown = (editor: Locator) => editor.evaluate(el => {
+  const editor = (el as TiptapEditorHTMLElement).editor!;
+  return editor.state.doc.content.content.map(node => editor.markdown!.serialize(node.toJSON())).join("\n\n");
+});
+const prefix = (editor: Locator, text: string) => editor.evaluate((el, insert) => {
+  const editor = (el as TiptapEditorHTMLElement).editor!;
+  editor.view.dispatch(editor.state.tr.insertText(insert, 1));
+}, text);
+const state = (editor: Locator, name: string) => expect(editor).toHaveAttribute("data-session-state", name);
+const request = (page: Page) => page.waitForRequest(req => req.url().endsWith("/api/suggestions"));
+
+test("a scoped diff overlays byte-identical Markdown; Accept commits exactly the domain result and one undo restores it", async ({ page }) => {
+  const editor = await setup(page);
+  expect(await markdown(editor)).toBe(source);
+  await expect(page.getByText("Demo mode", { exact: true })).toBeVisible();
+  await page.getByTestId("ask").click();
+  await expect(page.getByTestId("prompt")).toBeFocused();
+  const req = request(page);
+  await page.getByTestId("quick-improve").click();
+  const sent = await req;
+  const input = Schema.decodeUnknownSync(SuggestionRequest)(sent.postDataJSON());
+  const { suggestion } = Schema.decodeUnknownSync(SuggestionResponse)(await (await sent.response())!.json());
+  expect(input.markdown).toBe(source);
+  expect(input.markdown.slice(input.target.from, input.target.to)).toBe("We utilize very clear words. A second sentence stays.");
+  await state(editor, "pending");
+  await expect(editor.locator("del").first()).toBeVisible();
+  await expect(editor.locator("ins").first()).toBeVisible();
+  await expect(editor.getByText(suggestion.rationale)).toBeVisible();
+  expect(await markdown(editor)).toBe(source);
+  await expect(editor).toHaveAttribute("data-revision", String(input.baseRevision));
+  const applied = Effect.runSync(applySuggestion({ id: input.documentId, revision: input.baseRevision, markdown: source }, suggestion));
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("refine")).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await state(editor, "idle");
+  await expect(editor).toHaveAttribute("data-revision", String(input.baseRevision + 1));
+  expect(await markdown(editor)).toBe(applied.markdown);
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await markdown(editor)).toBe(source);
+  await expect(editor).toHaveAttribute("data-revision", String(input.baseRevision + 2));
+});
+
+test("refine sends the previous draft, reject writes nothing, and no change shows the demo rationale", async ({ page }) => {
+  const editor = await setup(page);
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await state(editor, "pending");
+  const revision = await editor.getAttribute("data-revision");
+  const req = request(page);
+  await page.getByTestId("refine").fill("Shorter");
+  await page.getByTestId("refine").press("Enter");
+  const input = Schema.decodeUnknownSync(SuggestionRequest)((await req).postDataJSON());
+  expect(input.history).toEqual([{ instruction: "Improve", replacement: "We use clear words. A second sentence stays." }]);
+  expect(String(input.baseRevision)).toBe(revision);
+  await state(editor, "pending");
+  await page.getByTestId("reject").click();
+  await state(editor, "idle");
+  expect(await markdown(editor)).toBe(source);
+  expect(await editor.getAttribute("data-revision")).toBe(revision);
+  await editor.getByText("Unrelated ending.").click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await state(editor, "failed");
+  await expect(page.getByTestId("failure-message")).toHaveText("No change suggested.");
+  await expect(editor.getByText(/an API key enables real suggestions/)).toBeVisible();
+  await expect(editor.getByRole("alert")).toHaveCount(0);
+  await page.getByTestId("dismiss").click();
+  await state(editor, "idle");
+});
+
+test("parser-equivalent replacements are information, and formatted replacements match the preview on Accept", async ({ page }) => {
+  const editor = await setup(page);
+  let equivalent = true;
+  await page.route("**/api/suggestions", async route => {
+    const response = await route.fetch();
+    const { suggestion } = Schema.decodeUnknownSync(SuggestionResponse)(await response.json());
+    const replacement = equivalent ? `${suggestion.original}\n` : "A __better__ draft.";
+    await route.fulfill({ json: { suggestion: { ...suggestion, replacement } } });
+  });
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(page.getByTestId("failure-message")).toHaveText(copy.noChange);
+  expect(await markdown(editor)).toBe(source);
+  equivalent = false;
+  await page.getByTestId("retry").click();
+  await state(editor, "pending");
+  await expect(editor.locator("ins strong")).toHaveText("better");
+  await page.getByTestId("accept").click();
+  await state(editor, "idle");
+  expect(await markdown(editor)).toBe("# Notes\n\nA **better** draft.\n\nUnrelated ending.");
+});
+
+test("edits while prompting, in flight and pending use mapped blocks, never the old offsets or revision", async ({ page }) => {
+  const editor = await setup(page);
+  await page.keyboard.press("ControlOrMeta+k");
+  await prefix(editor, "Longer ");
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/suggestions", async route => { await hold; await route.continue(); }, { times: 1 });
+  const first = request(page);
+  await page.getByTestId("quick-improve").click();
+  const sent = Schema.decodeUnknownSync(SuggestionRequest)((await first).postDataJSON());
+  const original = "We utilize very clear words. A second sentence stays.";
+  expect(sent.markdown).toBe(source.replace("# Notes", "# Longer Notes"));
+  expect(sent.markdown.slice(sent.target.from, sent.target.to)).toBe(original);
+  await state(editor, "generating");
+  await expect(editor.locator("mark").first()).toBeVisible();
+  await prefix(editor, "Again ");
+  release();
+  await state(editor, "stale");
+  await expect(page.getByTestId("accept")).toBeDisabled();
+  await expect(page.getByTestId("stale-notice")).toBeVisible();
+  const regenerated = request(page);
+  await page.getByTestId("regenerate").click();
+  const next = Schema.decodeUnknownSync(SuggestionRequest)((await regenerated).postDataJSON());
+  expect(next.target.from).toBe(sent.target.from + "Again ".length);
+  expect(next.markdown.slice(next.target.from, next.target.to)).toBe(original);
+  expect(next.baseRevision).toBe(sent.baseRevision + 1);
+  await state(editor, "pending");
+  await prefix(editor, "Third ");
+  await state(editor, "stale");
+  await expect(editor).toHaveAttribute("data-save-state", "saving");
+  await editor.evaluate(el => {
+    const editor = (el as TiptapEditorHTMLElement).editor!, doc = editor.state.doc;
+    const start = doc.firstChild!.nodeSize;
+    editor.view.dispatch(editor.state.tr.delete(start, start + doc.child(1).nodeSize));
+  });
+  await state(editor, "idle");
+  await expect(page.getByText(copy["stale.notice"])).toBeVisible();
+  await expect(page.getByTestId("regenerate")).toHaveCount(0);
+});
+
+test("retry after an edit sends current text and revision; every fake failure is actionable", async ({ page }) => {
+  const editor = await setup(page);
+  for (const [tag, message] of [
+    ["GeneratorRateLimited", copy["error.rateLimited"]], ["GeneratorUnavailable", copy["error.unavailable"]],
+    ["GeneratorRefused", copy["error.refused"]], ["InvalidGeneratorOutput", copy["error.invalidOutput"]],
+    ["GeneratorMisconfigured", copy["error.misconfigured"]], ["noop", copy.noChange],
+  ]) {
+    await page.keyboard.press("ControlOrMeta+k");
+    const field = page.getByTestId("prompt");
+    await field.fill(tag === "noop" ? tag : `fail:${tag}`);
+    const first = request(page);
+    await field.press("Enter");
+    const sent = Schema.decodeUnknownSync(SuggestionRequest)((await first).postDataJSON());
+    await state(editor, "failed");
+    await expect(page.getByTestId("failure-message")).toHaveText(message!);
+    await expect(page.getByTestId("retry")).toBeEnabled();
+    if (tag === "GeneratorRateLimited") {
+      await prefix(editor, "Shift ");
+      const retry = request(page);
+      await page.getByTestId("retry").click();
+      const next = Schema.decodeUnknownSync(SuggestionRequest)((await retry).postDataJSON());
+      expect(next.target.from).toBe(sent.target.from + "Shift ".length);
+      expect(next.markdown.slice(next.target.from, next.target.to)).toBe(sent.markdown.slice(sent.target.from, sent.target.to));
+      expect(next.baseRevision).toBe(sent.baseRevision + 1);
+      await state(editor, "failed");
+    }
+    await page.getByTestId("dismiss").press("Escape");
+    await state(editor, "idle");
+  }
+});

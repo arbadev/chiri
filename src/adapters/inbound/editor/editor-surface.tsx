@@ -1,15 +1,18 @@
 "use client";
 
-import { type Editor, EditorContent, useEditor } from "@tiptap/react";
+import { type Editor, type EditorEvents, EditorContent, useEditor } from "@tiptap/react";
 import { Effect, type Layer, Result } from "effect";
 import { useState } from "react";
-import { recordEdit } from "../../../application/documents";
+import { acceptSuggestion, recordEdit } from "../../../application/documents";
+import { applySuggestion, editDocument } from "../../../domain/document";
 import type { DocumentRepository } from "../../../application/ports/document-repository";
 import type { Document } from "../../../domain/model";
 import { copy } from "./copy";
 import styles from "./editor-surface.module.css";
 import { canonicalMarkdown } from "./markdown/blocks";
 import { extensions } from "./markdown/extensions";
+import { SuggestionControls, shortcut } from "./suggestion/controls";
+import { acceptedEdit, useSuggestionSession } from "./suggestion/flow";
 
 const saveDelay = 300;
 
@@ -19,7 +22,8 @@ type OpenDocument = (starter: string) => Effect.Effect<{
 }, { readonly _tag: string }>;
 type SaveState = "saved" | "saving" | "unavailable" | "conflict";
 
-export function EditorSurface({ starterMarkdown, openDocument }: { starterMarkdown: string; openDocument: OpenDocument }) {
+export function EditorSurface({ starterMarkdown, openDocument, provider }: { starterMarkdown: string; openDocument: OpenDocument; provider: string | null }) {
+  const suggestions = useSuggestionSession();
   const [saveState, setSaveState] = useState<SaveState>("saving");
   const [revision, setRevision] = useState<number | null>(null);
   const [title, setTitle] = useState<string>(copy["document.untitled"]);
@@ -30,6 +34,7 @@ export function EditorSurface({ starterMarkdown, openDocument }: { starterMarkdo
     editorProps: { attributes: {
       class: styles.writing!, role: "textbox", "aria-multiline": "true", "aria-label": copy["document.label"],
       "data-testid": "editor", "data-revision": revision?.toString() ?? "", "data-save-state": saveState,
+      "data-session-state": suggestions.session._tag,
     } },
   });
 
@@ -65,37 +70,39 @@ export function EditorSurface({ starterMarkdown, openDocument }: { starterMarkdo
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     let dirty = unsaved !== null;
-    let pending: string | null = null;
-    let writing = false;
-    async function flush() {
-      clearTimeout(timer);
-      if (!dirty || conflict) return;
-      pending = canonicalMarkdown(editor.state.doc, manager);
-      dirty = false;
-      if (writing) return;
-      writing = true;
-      while (pending !== null) {
-        const markdown = pending;
-        pending = null;
-        const result = await Effect.runPromise(recordEdit(saved, markdown).pipe(Effect.provide(repository), Effect.result));
+    let writing: Promise<boolean> | null = null;
+    function commit(operation: ReturnType<typeof recordEdit> | ReturnType<typeof acceptSuggestion>) {
+      writing = Effect.runPromise(operation.pipe(Effect.provide(repository), Effect.result)).then(result => {
         if (Result.isFailure(result)) {
           conflict = result.failure._tag === "RevisionConflict";
           dirty = true;
           setSaveState(conflict ? "conflict" : "unavailable");
           stashDraft();
-          break;
+          return false;
         }
         saved = result.success;
         setRevision(saved.revision);
-        if (!dirty && pending === null) {
+        if (!dirty) {
           setSaveState("saved");
           stash(null);
         }
-      }
-      writing = false;
+        return true;
+      }).finally(() => { writing = null; });
     }
-    const changed = () => {
+    async function flush(): Promise<Document | null> {
+      clearTimeout(timer);
+      for (;;) {
+        if (writing) { if (!await writing) return null; continue; }
+        if (conflict) return null;
+        if (!dirty) return saved;
+        dirty = false;
+        commit(recordEdit(saved, canonicalMarkdown(editor.state.doc, manager)));
+      }
+    }
+    const current = () => editDocument(saved, canonicalMarkdown(editor.state.doc, manager));
+    const changed = ({ transaction }: EditorEvents["update"]) => {
       updateTitle();
+      if (transaction.getMeta(acceptedEdit)) return;
       dirty = true;
       if (conflict) return;
       setSaveState("saving");
@@ -109,6 +116,15 @@ export function EditorSurface({ starterMarkdown, openDocument }: { starterMarkdo
     if (dirty && !conflict) void flush();
     const onVisibility = () => { if (document.visibilityState === "hidden") leaving(); };
     editor.on("update", changed);
+    suggestions.connect(editor, { current, flush, accept(suggestion, tr) {
+      if (dirty || writing || conflict) return false;
+      const applied = Effect.runSync(Effect.result(applySuggestion(current(), suggestion)));
+      if (Result.isFailure(applied) || canonicalMarkdown(tr.doc, manager) !== applied.success.markdown) return false;
+      setSaveState("saving");
+      commit(acceptSuggestion(saved, suggestion));
+      editor.view.dispatch(tr);
+      return true;
+    } });
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", leaving);
     editor.on("destroy", () => {
@@ -122,11 +138,14 @@ export function EditorSurface({ starterMarkdown, openDocument }: { starterMarkdo
     <header className={styles.header}>
       <h1>{copy.wordmark}</h1>
       <span className={`caption ${styles.title}`}>{title}</span>
+      <span className="caption">{provider === "fake" ? copy["demo.badge"] : provider ?? copy["error.misconfigured"]}</span>
       <span className="state-name" role="status">{copy[`save.${saveState}`]}</span>
     </header>
-    <main>
+    <main onKeyDownCapture={event => shortcut(event, suggestions.flow)}>
       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
+      {suggestions.targetGone && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.notice"]}</p>}
       <EditorContent editor={editor} />
+      {editor && suggestions.flow && <SuggestionControls editor={editor} flow={suggestions.flow} session={suggestions.session} />}
     </main>
   </>;
 }

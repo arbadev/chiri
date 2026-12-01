@@ -290,7 +290,7 @@ Changes outside owned paths: none, or the list with reasons
 
 ### ENG-5 · Suggestion flow in the editor
 
-- Status: To do
+- Status: Done
 - Area: Tech · Thinking: max · Council: engineer, experience, skeptic
 - Depends on: ENG-3, ENG-4 · Estimate: 45 m
 - Read first: SPEC §2.3, §3.3, §3.4, §3.6, §3.7, §4.2, §4.9

@@ -26,6 +26,6 @@ export function openCurrentDocument(starter: string, getStorage = () => window.l
   }));
 }
 
-export function BrowserEditor({ starterMarkdown }: { starterMarkdown: string }) {
-  return createElement(EditorSurface, { starterMarkdown, openDocument: openCurrentDocument });
+export function BrowserEditor(props: { starterMarkdown: string; provider: string | null }) {
+  return createElement(EditorSurface, { ...props, openDocument: openCurrentDocument });
 }

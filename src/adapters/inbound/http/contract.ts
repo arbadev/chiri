@@ -16,5 +16,5 @@ export const failureStatus = {
 } satisfies Record<SuggestionRequestError["_tag"] | "UnexpectedFailure", number>;
 
 export const FailureResponse = Schema.Struct({
-  error: Schema.Struct({ _tag: Schema.Literals(Struct.keys(failureStatus)), message: Schema.String }),
+  error: Schema.Struct({ _tag: Schema.Literals(Struct.keys(failureStatus)), message: Schema.String, rationale: Schema.optionalKey(Schema.String) }),
 });

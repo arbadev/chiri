@@ -1,0 +1,96 @@
+import { MarkdownManager } from "@tiptap/markdown";
+import { Transform } from "@tiptap/pm/transform";
+import { getSchema } from "@tiptap/react";
+import { Effect } from "effect";
+import { afterEach, expect, test, vi } from "vitest";
+import { canonicalMarkdown } from "../../../src/adapters/inbound/editor/markdown/blocks";
+import { extensions } from "../../../src/adapters/inbound/editor/markdown/extensions";
+import { postSuggestion } from "../../../src/adapters/inbound/editor/suggestion/client";
+import { diffDecorations, mapTarget } from "../../../src/adapters/inbound/editor/suggestion/decorations";
+import { wireSession, type Attempt } from "../../../src/adapters/inbound/editor/suggestion/session";
+import { applySuggestion } from "../../../src/domain/document";
+import { GeneratorRateLimited } from "../../../src/domain/errors";
+import type { Session } from "../../../src/domain/session";
+import { document, request, suggestion, target } from "../../fixtures/eng-2";
+
+const schema = getSchema(extensions), manager = new MarkdownManager({ extensions });
+const parse = (md: string) => schema.nodeFromJSON(manager.parse(md));
+
+test("a proposed transform decorates words and formatted insertions, not document content", () => {
+  const doc = parse(document.markdown);
+  const range = { from: doc.firstChild!.nodeSize, to: doc.firstChild!.nodeSize + doc.child(1).nodeSize };
+  const replacement = parse("Deadlines are __essential__.");
+  const normalized = canonicalMarkdown(replacement, manager);
+  const diff = diffDecorations(doc, range, replacement.content).find();
+  expect(diff.filter(d => d.spec.kind === "delete").map(d => doc.textBetween(d.from, d.to)).join("")).toBe("very important");
+  const inserted = diff.filter(d => d.spec.kind === "insert");
+  expect(inserted).toHaveLength(1);
+  expect(inserted[0]!.spec.content.firstChild.toJSON()).toMatchObject({ type: "text", text: "essential", marks: [{ type: "bold" }] });
+  expect(canonicalMarkdown(doc, manager)).toBe(document.markdown);
+  const accepted = new Transform(doc).replaceWith(range.from, range.to, replacement.content);
+  const domain = Effect.runSync(applySuggestion(document, { ...suggestion, replacement: normalized }));
+  expect(accepted.steps).toHaveLength(1);
+  expect(canonicalMarkdown(accepted.doc, manager)).toBe(domain.markdown);
+  expect(domain.revision).toBe(document.revision + 1);
+});
+
+test.each([["Hello", "**Hello**", "insert"], ["# Hello", "## Hello", "delete-block"], ["Title", "Title\n\n- Added", "insert"]])(
+  "format-only and structural changes are visible: %s → %s", (original, proposal, kind) => {
+    const doc = parse(original), content = parse(proposal).content;
+    const diff = diffDecorations(doc, { from: 0, to: doc.content.size }, content);
+    expect(diff.find().map(d => d.spec.kind)).toContain(kind);
+    const insert = diff.find().find(d => d.spec.kind === "insert")!;
+    if (proposal.includes("- Added")) expect(insert.spec.content.firstChild.type.name).toBe("bulletList");
+    expect(canonicalMarkdown(doc, manager)).toBe(original);
+  },
+);
+
+test("target boundaries follow preceding insertions and never migrate to a neighbour after deletion", () => {
+  const doc = parse("First\n\nSecond\n\nThird");
+  const from = doc.firstChild!.nodeSize, to = from + doc.child(1).nodeSize;
+  const tr = new Transform(doc).insert(from, parse("Before").content);
+  const range = mapTarget({ from, to }, tr.mapping, tr.doc)!;
+  expect(tr.doc.textBetween(range.from, range.to)).toBe("Second");
+  const gone = new Transform(tr.doc).delete(range.from, range.to);
+  expect(mapTarget(range, gone.mapping, gone.doc)).toBeNull();
+  const overwritten = new Transform(tr.doc).replaceWith(range.from, range.to, parse("Unrelated").content);
+  expect(mapTarget(range, overwritten.mapping, overwritten.doc)).toBeNull();
+});
+
+test("the session starts one request per generating entry, aborts, ignores late answers and preserves refine history", () => {
+  const states: Session[] = [];
+  const calls: { attempt: Attempt; signal: AbortSignal }[] = [];
+  const { dispatch, current } = wireSession(s => states.push(s), (attempt, signal) => calls.push({ attempt, signal }));
+  dispatch({ _tag: "ask", target });
+  dispatch({ _tag: "submit", instruction: "Improve", requestId: "a" });
+  dispatch({ _tag: "cancel" });
+  dispatch({ _tag: "ask", target });
+  dispatch({ _tag: "submit", instruction: "Improve", requestId: "b" });
+  dispatch({ _tag: "received", requestId: "a", document, suggestion });
+  expect(current()._tag).toBe("generating");
+  expect(calls[0]?.signal.aborted).toBe(true);
+  dispatch({ _tag: "received", requestId: "b", document, suggestion });
+  dispatch({ _tag: "refine", instruction: "shorter", requestId: "c" });
+  dispatch({ _tag: "documentChanged" });
+  expect(calls).toHaveLength(3);
+  expect(calls[2]?.attempt).toMatchObject({ target, history: [{ instruction: suggestion.instruction, replacement: suggestion.replacement }] });
+  dispatch({ _tag: "failure", requestId: "c", error: new GeneratorRateLimited() });
+  dispatch({ _tag: "dismiss" });
+  expect(states.at(-1)).toEqual({ _tag: "stale", suggestion });
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+test("client sends the abort signal and decodes both envelopes without exposing raw network errors", async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json({ suggestion }))
+    .mockResolvedValueOnce(Response.json({ error: { _tag: "NoChangeSuggested", message: "unchanged", rationale: "why" } }, { status: 422 }))
+    .mockResolvedValueOnce(Response.json({ suggestion: false })).mockRejectedValueOnce(new Error("private details"));
+  vi.stubGlobal("fetch", fetch);
+  const signal = new AbortController().signal;
+  const send = () => Effect.runPromise(Effect.result(postSuggestion(request, signal)));
+  expect(await send()).toMatchObject({ success: suggestion });
+  expect(fetch.mock.calls[0]).toEqual(["/api/suggestions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), signal }]);
+  expect(await send()).toMatchObject({ failure: { _tag: "NoChangeSuggested", rationale: "why" } });
+  expect(await send()).toMatchObject({ failure: { _tag: "InvalidGeneratorOutput" } });
+  expect(await send()).toMatchObject({ failure: { _tag: "GeneratorUnavailable" } });
+});
