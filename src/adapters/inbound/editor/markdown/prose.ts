@@ -2,15 +2,16 @@ import { encodeHtmlEntities, type MarkdownToken } from "@tiptap/core";
 import { detectMarkerType, ORDERED_LIST_MARKER_PATTERN } from "@tiptap/extension-list";
 
 // These tags have nodes or marks in the editor's StarterKit schema.
-const modeledTag = /^<\/?(?:a|b|blockquote|br|code|del|em|h[1-6]|hr|i|li|ol|p|pre|s|strike|strong|u|ul)(?=[\s/>])/i;
+const modeledTag = /^<\/?(?:a|b|blockquote|br|code|del|em|h[1-6]|hr|i|li|ol|p|pre|s|span|strike|strong|u|ul)(?=[\s/>])/i;
 export const unmodeledHtml = (raw: string) => !modeledTag.test(raw.trimStart());
 
 // Work with lexed tokens: br and code already have their own types; neither is a soft wrap.
 export function proseToken(token: MarkdownToken): MarkdownToken {
   if (token.type === "checkbox") return { type: "text", text: token.raw! };
-  if (token.type === "html" && unmodeledHtml(token.raw!)) {
+  if (token.type === "html" && !token.block && unmodeledHtml(token.raw!)) {
     // A surrounding modeled tag may collect its children's raw HTML for DOM parsing.
-    return { type: "escape", text: token.raw!, raw: encodeHtmlEntities(token.raw!) };
+    const text = token.raw!.replace(/[ \t]*\n[ \t]*/g, " ");
+    return { type: "escape", text, raw: encodeHtmlEntities(text) };
   }
   if (token.tokens) return { ...token, tokens: token.tokens.map(proseToken) };
   if (token.type === "text" && token.text?.includes("\n")) return { ...token, text: token.text.replace(/[ \t]*\n[ \t]*/g, " ") };

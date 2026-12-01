@@ -1,4 +1,4 @@
-import { decodeHtmlEntities, Extension, type JSONContent } from "@tiptap/core";
+import { decodeHtmlEntities, encodeHtmlEntities, Extension, type JSONContent } from "@tiptap/core";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Heading } from "@tiptap/extension-heading";
 import { isAllowedUri, Link } from "@tiptap/extension-link";
@@ -26,11 +26,15 @@ export const extensions = [
     name: "literalHtml", markdownTokenName: "html",
     parseMarkdown(token, h) {
       const raw = token.raw!.replace(/\n+$/, "");
-      if (!unmodeledHtml(raw)) return [];
-      const lines = raw.split("\n");
-      return h.createNode("paragraph", {}, lines.flatMap((line, i) => [
-        ...(i ? [h.createNode("hardBreak")] : []), ...(line ? [h.createTextNode(line)] : []),
-      ]));
+      if (!unmodeledHtml(raw)) {
+        // Preserve literal tags inside a modeled block without losing its own formatting.
+        const escaped = h.tokenizeInline!(raw).map(t => proseToken(t).raw).join("");
+        return escaped === raw ? [] : h.parseChildren([{ ...token, raw: escaped, text: escaped }]);
+      }
+      return raw.split("\n\n").map(paragraph => h.createNode("paragraph", {}, paragraph.split("\n").flatMap((line, i) => {
+        const literal = encodeHtmlEntities(line).replace(/([\\`*_[\]~])/g, "\\$1");
+        return [...(i ? [h.createNode("hardBreak")] : []), ...h.parseInline(h.tokenizeInline!(literal))];
+      })));
     },
   }),
   Extension.create({
@@ -40,7 +44,7 @@ export const extensions = [
       tokenize(source) {
         // Read an escaped tag as a unit so a URL in its attributes doesn't become a link on reload.
         const raw = /^&lt;(?:!--[^\n]*?--&gt;|\/?[a-z][\w:-]*(?=[\s/&]|$)(?:"[^"\n]*"|'[^'\n]*'|(?!&gt;)[^'"\n])*?&gt;)/i.exec(source)?.[0];
-        if (raw) return { type: "escapedHtml", raw };
+        if (raw && /:\/\/|www\.|@/i.test(raw) && !/[`*_[\]~]/.test(raw.replace(/\\./g, ""))) return { type: "escapedHtml", raw };
       },
     },
     parseMarkdown(token, h) {

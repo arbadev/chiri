@@ -64,6 +64,25 @@ test.each([
   expect(schema.nodeFromJSON(manager.parse(stored)).eq(doc)).toBe(true);
 });
 
+test.each([
+  ["- <img src=\"https://example.org/image.png\">", "<img src=\"https://example.org/image.png\">"],
+  ["<!-- first\n\nlast -->", "<!-- firstlast -->"],
+  ["<details>\nVisit https://example.org/ for directions.\n</details>", "<details>Visit https://example.org/ for directions.</details>"],
+  ["Use <kbd\ntitle=\"hint\">K</kbd>.", "Use <kbd title=\"hint\">K</kbd>."],
+] as const)("literal HTML in a list, block or wrapped attribute is stable: %j", (source, text) => {
+  const doc = schema.nodeFromJSON(manager.parse(source));
+  doc.check();
+  expect(doc.textContent).toBe(text);
+  expect(schema.nodeFromJSON(manager.parse(canonicalMarkdown(doc, manager))).eq(doc)).toBe(true);
+});
+
+test("formatting inside escaped tag-shaped text is still Markdown", () => {
+  const source = 'Use &lt;kbd title="**Esc**"&gt;';
+  const doc = schema.nodeFromJSON(manager.parse(source));
+  expect(doc.firstChild!.child(1).marks[0]?.type.name).toBe("bold");
+  expect(canonicalMarkdown(doc, manager)).toBe(source);
+});
+
 test("an indented paragraph after a list stays a sibling rather than another item", () => {
   const list = manager.parse("- First").content![0]!;
   const doc = schema.nodeFromJSON({ type: "doc", content: [list, { type: "paragraph", content: [{ type: "text", text: "  - still literal" }] }] });

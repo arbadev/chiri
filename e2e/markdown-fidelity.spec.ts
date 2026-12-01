@@ -73,6 +73,15 @@ test("unsupported HTML in Markdown remains visible, inert text after a reload", 
   await unchangedOnReload(page, el);
 });
 
+test("literal HTML inside modeled HTML keeps both the tags and the original formatting", async ({ page }) => {
+  const el = await open(page);
+  await paste(el, '<p>Press <strong><kbd>K</kbd></strong> to <span style="font-style: italic">continue</span>.</p>');
+  await expect(el.locator("p")).toHaveText("Press <kbd>K</kbd> to continue.");
+  await expect(el.locator("strong")).toHaveText("<kbd>K</kbd>");
+  await expect(el.locator("em")).toHaveText("continue");
+  await unchangedOnReload(page, el);
+});
+
 test("literal paragraph prefixes do not become Markdown blocks on reload", async ({ page }) => {
   const el = await open(page);
   const examples = ["- First item", "+ item", "* item", "> quote", "1. item", "1) item", "AA. alpha", "iii) roman", "1234567890. long", "# heading", "```ts", "~~~", "---", "***", "- - -", "Title\n===", "Title\n---", "    indented", "\tindented", "[a]: b"];
