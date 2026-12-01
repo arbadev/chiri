@@ -13,49 +13,59 @@ interface Expectations {
 // Check the delivered draft, not the wire form that permits clipping an overlong rationale.
 const validate = Schema.decodeUnknownResult(Schema.toType(SuggestionDraft), { onExcessProperty: "error" });
 
-// shortcut: fixtures select whole blocks; use an editor parser for arbitrary selection fragments.
-function openingFence(line: string) {
-  if (!line.includes("```") && !line.includes("~~~")) return;
-  const containers: string[] = [];
-  for (;;) {
-    const part = /^ {0,3}(?:>[ \t]?|(?:[-+*]|\d{1,9}[.)])[ \t]+)/.exec(line)?.[0];
-    if (!part) break;
-    containers.push(part.includes(">") ? ">" : " ".repeat(part.length));
-    line = line.slice(part.length);
-  }
-  const match = /^ {0,3}(`{3,}|~{3,})(.*)$/u.exec(line);
-  const mark = match?.[1];
-  if (!mark || (mark.startsWith("`") && match[2]!.includes("`"))) return;
-  return { containers, mark };
-}
-
-function closesFence(line: string, fence: NonNullable<ReturnType<typeof openingFence>>) {
-  for (const container of fence.containers) {
-    const prefix = container === ">" ? /^ {0,3}>[ \t]?/.exec(line)?.[0] : container;
-    if (!prefix || !line.startsWith(prefix)) return false;
-    line = line.slice(prefix.length);
-  }
-  return /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line)?.[1]?.startsWith(fence.mark);
-}
-
+// shortcut: fixtures select whole Markdown blocks; use the editor parser for arbitrary fragments.
 function markdownShape(markdown: string) {
-  let fence: ReturnType<typeof openingFence>;
+  const containers: string[] = [];
+  let fence: string | undefined;
+  let balanced = true;
   let fencedBlocks = 0;
   let bulletItems = 0;
-  for (const line of markdown.split(/\r\n?|\n/)) {
+  for (const raw of markdown.split(/\r\n?|\n/)) {
+    let extra = 0;
+    let line = raw.replace(/\t/g, (_, offset: number) => {
+      const spaces = 4 - (offset + extra) % 4;
+      extra += spaces - 1;
+      return " ".repeat(spaces);
+    });
+    let depth = 0;
+    for (const parent of containers) {
+      const prefix = parent === ">" ? /^ {0,3}> ?/.exec(line)?.[0] : parent;
+      // A blank line can continue a list item without indentation, but not a quote without >.
+      if (!prefix || (!line.startsWith(prefix) && (parent === ">" || /[^ ]/.test(line)))) break;
+      line = line.slice(prefix.length);
+      depth++;
+    }
+    if (depth < containers.length) {
+      if (fence) balanced = false;
+      fence = undefined;
+      containers.length = depth;
+    }
     if (fence) {
-      if (closesFence(line, fence)) { fence = undefined; fencedBlocks++; }
+      const closer = /^ {0,3}(`{3,}|~{3,}) *$/.exec(line)?.[1];
+      if (closer?.startsWith(fence)) { fence = undefined; fencedBlocks++; }
       continue;
     }
-    if (/^ {0,3}[-+*][ \t]+\S/.test(line)) bulletItems++;
-    fence = openingFence(line);
+    if (/^ {0,3}[-+*][ \t]+\S/.test(raw)) bulletItems++;
+    for (;;) {
+      const prefix = /^ {0,3}(?:> ?|(?:[-+*]|\d{1,9}[.)])(?: {1,4}(?! )| ))/.exec(line)?.[0];
+      if (!prefix) break;
+      containers.push(prefix.includes(">") ? ">" : " ".repeat(prefix.length));
+      line = line.slice(prefix.length);
+    }
+    const opener = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (opener && !(opener[1]!.startsWith("`") && opener[2]!.includes("`"))) fence = opener[1];
   }
-  return { balanced: !fence, fencedBlocks, bulletItems };
+  return { balanced: balanced && !fence, fencedBlocks, bulletItems };
 }
 
-/** Failed structural checks, or an empty list. Safe for the fixture runner to print. */
-export function checkDraft(request: GenerateRequest, draft: unknown, expectations: Expectations = {}): string[] {
-  const parsed = validate(draft);
+type Fixture = { readonly request: GenerateRequest; readonly expectations: Expectations };
+
+/** Pass the whole fixture, or its request and expectations separately. Returns only printable failure codes. */
+export function checkDraft(
+  ...args: [fixture: Fixture, draft: unknown] | [request: GenerateRequest, draft: unknown, expectations: Expectations]
+): string[] {
+  const { request, expectations } = args.length === 2 ? args[0] : { request: args[0], expectations: args[2] };
+  const parsed = validate(args[1]);
   if (Result.isFailure(parsed)) return ["schema"];
   const { replacement, rationale } = parsed.success;
   const { balanced, fencedBlocks, bulletItems } = markdownShape(replacement);

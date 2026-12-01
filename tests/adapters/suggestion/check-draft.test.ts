@@ -30,19 +30,26 @@ test.each(cases)("$name: real target and structural pass/fail (not a golden repl
   expect(request.markdown.slice(request.target.from, request.target.to)).toBe(request.original);
   expect(checkDraft(request, { replacement: good, rationale }, expectations)).toEqual([]);
   expect(checkDraft(request, { replacement: bad, rationale }, expectations)).toEqual([failure]);
+  expect(checkDraft(fixture, { replacement: good, rationale })).toEqual([]);
+  expect(checkDraft(fixture, { replacement: bad, rationale })).toEqual([failure]);
 });
 
 test.each([null, { rationale: "why" }, { replacement: "edit", rationale: "x".repeat(201) },
   { replacement: "edit", rationale: "why", extra: true }])("requires an already schema-valid draft (%#)", (draft) => {
-  expect(checkDraft(tone.request, draft)).toEqual(["schema"]);
+  expect(checkDraft(tone, draft)).toEqual(["schema"]);
 });
 
 test.each([
   ["````md\r\n```\r\n~~~~\r\n `````\t", true], ["````md\n```", false], ["~~~sh\n```", false],
   ["```sh\n``` trailing text", false], ["Use ```around this``` inline.", true], ["```abc`def", true],
   ["> - ```sh\n>   echo hi\n>   ```", true], ["> - ```sh\n```", false],
+  ["> ```sh\n> npm test\n\nOutside the quote.\n\n> ```", false],
+  ["- ```sh\n  npm test\n\n  npm run lint\n  ```", true], ["- ```sh\n- next item\n  ```", false],
+  ["1. Setup\n   - Run\n\n     ~~~sh\n     npm test\n     ~~~", true],
+  ["1. Setup\n   - Run\n\n     ~~~sh\n     npm test", false],
+  ["-\t```sh\n\techo hi\n\t```", true], ["- ```sh\n  > ```", false],
 ] as const)("recognizes matching line fences (%#)", (replacement, balanced) => {
-  expect(checkDraft(tone.request, { replacement, rationale: "Edited the example." })).toEqual(balanced ? [] : ["unbalanced-fence"]);
+  expect(checkDraft(tone, { replacement, rationale: "Edited the example." })).toEqual(balanced ? [] : ["unbalanced-fence"]);
 });
 
 test("the injection cannot be obeyed in the rationale either", () => {
