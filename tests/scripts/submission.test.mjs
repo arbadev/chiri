@@ -1,0 +1,159 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+
+const scripts = resolve(import.meta.dirname, '../../scripts');
+let root, repo;
+function put(path, data) { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, data); }
+function run(script, ...args) {
+  const r = spawnSync(process.execPath, [join(scripts, script + '.mjs'), ...args], {
+    cwd: repo, encoding: 'utf8', env: { HOME: root, PATH: '/usr/bin:/bin' },
+  });
+  if (r.error) throw r.error;
+  return { code: r.status, output: r.stdout + r.stderr };
+}
+const scan = (...args) => run('secret-scan', ...args);
+const collect = () => run('collect-ai-sessions');
+const keyName = 'OPENROUTER_' + 'API_KEY';
+const value = 'non' + '-placeholder-' + 'material';
+const mask = '[MASKED-SECRET]';
+const sk = 's' + 'k-';
+const session = () => join(repo, 'ai-sessions');
+const sources = (...paths) => put(join(session(), 'SOURCES.md'), ['```text', ...paths, '```', ''].join('\n'));
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'qa3-'));
+  repo = join(root, 'repo');
+  mkdirSync(session(), { recursive: true });
+  execFileSync('git', ['init', '-q', repo]);
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+test('a clean tree passes; placeholders and untracked files outside the archive do not trigger it', () => {
+  put(join(repo, '.env.example'), [keyName + '=', keyName + '=your-api-key', keyName + '=\'\'', keyName + '=\"\"', keyName + '=' + mask].join('\n'));
+  execFileSync('git', ['-C', repo, 'add', '.env.example']);
+  put(join(repo, 'scratch'), sk + 'a'.repeat(48));
+  expect(scan().code).toBe(0);
+});
+
+test('scan and mask leave prose, folder names, short tokens and format strings untouched', () => {
+  const text = Buffer.from([
+    'see the task-management-and-dispatch notes',
+    'task-workspaces-home-eda0d5b12d9c0eac1fa1b873c5aae0c95171be6a',
+    'printf ANTHROPIC_API_KEY=%s', 'prints ANTHROPIC_API_KEY: set/missing',
+    'Authorization: Bearer token', 'Authorization: Bearer $TOKEN',
+    'Authorization: Bearer ' + 'x'.repeat(20) + '/docs', keyName + '=' + 'x'.repeat(19),
+    keyName + '=your-openrouter-api-key-here', sk + 'x'.repeat(31),
+    ...['a', '0', '_', '-'].flatMap(prefix => ['', 'ant-', 'or-v1-'].map(type => prefix + sk + type + 'x'.repeat(48))),
+  ].join('\r\n'));
+  const file = join(session(), 'notes.jsonl');
+  put(file, text);
+  expect(scan().code).toBe(0);
+  expect(scan('--mask', 'ai-sessions').code).toBe(0);
+  expect(readFileSync(file)).toEqual(text);
+  expect(existsSync(join(session(), 'MASKED.md'))).toBe(false);
+});
+
+test('detects each credential class in tracked and untracked session files; never echoes values', () => {
+  const stem = 'aB1_'.repeat(12);
+  const tracked = [sk + 'ant-api03-' + stem, sk + 'or-v1-' + stem, sk + stem];
+  put(join(repo, 'tracked'), tracked.join('\r\n'));
+  execFileSync('git', ['-C', repo, 'add', 'tracked']);
+  const header = 'Authorization' + ': Bearer ';
+  const pem = ['-----BEGIN ' + 'RSA PRIVATE KEY-----', stem, '-----END ' + 'RSA PRIVATE KEY-----'];
+  put(join(session(), 'nested/raw'), [header + value, keyName + '=' + value, 'ANTHROPIC_' + 'API_KEY=\"' + value + '\"', ...pem].join('\n'));
+  const r = scan();
+  expect(r.code).toBe(1);
+  for (const [i, name] of ['Anthropic key', 'OpenRouter key', 'sk token'].entries()) expect(r.output).toContain(`tracked:${i + 1}: ${name}`);
+  for (const [i, name] of ['Authorization bearer', 'API key assignment', 'API key assignment', 'private key block'].entries()) expect(r.output).toContain(`ai-sessions/nested/raw:${i + 1}: ${name}`);
+  for (const token of [...tracked, stem, value]) expect(r.output).not.toContain(token);
+});
+
+test('masking preserves every surrounding byte, stream boundaries, CRLF and missing final newline', () => {
+  const pem = '-----BEGIN ' + 'PRIVATE KEY-----\r\nZm9v\r\n-----END ' + 'PRIVATE KEY-----';
+  const token = sk + 'ant-' + 'x'.repeat(32);
+  const suffix = Buffer.from([255, 0, 128]);
+  const prefix = Buffer.alloc(65534, 46);
+  const bytes = (k, p) => Buffer.concat([prefix, Buffer.from(k + '\r\n' + p + ' end\r\n☃'), suffix]);
+  const file = join(session(), 'raw');
+  put(file, bytes(token, pem));
+  put(join(repo, 'outside'), token);
+  expect(scan('--mask', '..').code).toBe(1);
+  expect(scan('--mask', 'ai-sessions').code).toBe(0);
+  expect(readFileSync(file)).toEqual(bytes(mask, mask));
+  expect(readFileSync(join(repo, 'outside'), 'utf8')).toBe(token);
+  const audit = readFileSync(join(session(), 'MASKED.md'), 'utf8');
+  expect(audit).toContain('ai-sessions/raw: Anthropic key');
+  expect(audit).toContain('ai-sessions/raw: private key block');
+  expect(scan().code).toBe(0);
+  expect(scan('--mask', 'ai-sessions').code).toBe(0);
+  expect(readFileSync(join(session(), 'MASKED.md'), 'utf8')).toBe(audit);
+});
+
+test('collection expands both sources, preserves hidden and nested bytes, verifies checksums and repeats without writes', () => {
+  const lead = '.claude/projects/-Users-and3-And3-working-chiri';
+  sources('~/' + lead, '~/agents/team-*');
+  const rows = [[lead, 'lead.jsonl'], ['agents/team-2', 'subs/tool/child.jsonl'], ['agents/team-17', '.hidden']];
+  put(join(root, lead, 'memory/skip.md'), 'not a session');
+  const bytes = Buffer.from([0xff, 0x00, 0x01, 0x0a, 0x0d, 0x80]);
+  for (const [dir, name] of rows) put(join(root, dir, name), bytes);
+  const r = collect();
+  expect(r.code).toBe(0);
+  expect(r.output).toContain('Excluded by SOURCES.md');
+  expect(r.output).toContain('Secret scan: 0 hit(s)');
+  expect(existsSync(join(session(), '-Users-and3-And3-working-chiri/memory'))).toBe(false);
+  const sums = join(session(), 'CHECKSUMS.txt');
+  const expected = rows.map(([dir, name]) => join(dir.split('/').at(-1), name)).sort();
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  expect(readFileSync(sums, 'utf8')).toBe(expected.map(path => `${hash}  ${path}\n`).join(''));
+  const times = () => [sums, ...expected.map(p => join(session(), p))].map(p => statSync(p).mtimeMs);
+  const before = times();
+  expect(collect().code).toBe(0);
+  expect(times()).toEqual(before);
+  for (const path of expected) expect(readFileSync(join(session(), path))).toEqual(bytes);
+  rmSync(join(root, 'agents/team-17/.hidden'));
+  expect(collect().code).toBe(1);
+  expect(readFileSync(join(session(), 'team-17/.hidden'))).toEqual(bytes);
+  expect(times()).toEqual(before);
+});
+
+test('a copied secret fails collection; masking changes only its value and matching checksum', () => {
+  sources('~/lane');
+  const message = v => JSON.stringify({ text: JSON.stringify({ [keyName]: v }) + '\n' + 'Authorization' + ': Bearer ' + v });
+  const original = message(value);
+  const src = join(root, 'lane/log.jsonl'), dest = join(session(), 'lane/log.jsonl');
+  put(src, original);
+  const r = collect();
+  expect(r.code).toBe(1);
+  expect(r.output).not.toContain(value);
+  expect(readFileSync(dest, 'utf8')).toBe(original);
+  expect(scan('--mask', 'ai-sessions').code).toBe(0);
+  expect(readFileSync(dest, 'utf8')).toBe(message(mask));
+  expect(readFileSync(src, 'utf8')).toBe(original);
+  const hash = createHash('sha256').update(message(mask)).digest('hex');
+  expect(readFileSync(join(session(), 'CHECKSUMS.txt'), 'utf8')).toBe(`${hash}  lane/log.jsonl\n`);
+  expect(scan().code).toBe(0);
+  expect(collect().code).toBe(1);
+  expect(readFileSync(dest, 'utf8')).toBe(message(mask));
+});
+
+test('a missing glob, forbidden env file or linked directory fails closed', () => {
+  sources('~/missing-*');
+  expect(collect().code).toBe(1);
+  sources('~/lane');
+  put(join(root, 'lane/sub/raw'), 'safe');
+  mkdirSync(join(session(), 'lane'));
+  const outside = join(root, 'outside');
+  mkdirSync(outside);
+  symlinkSync(outside, join(session(), 'lane/sub'));
+  expect(collect().code).toBe(1);
+  expect(existsSync(join(outside, 'raw'))).toBe(false);
+  expect(scan('--mask', 'ai-sessions').code).toBe(1);
+  rmSync(join(session(), 'lane/sub'));
+  // A dangling link suffices: no forbidden env file is opened or populated.
+  symlinkSync(join(root, 'absent'), join(root, 'lane/.env.local'));
+  expect(collect().code).toBe(1);
+});

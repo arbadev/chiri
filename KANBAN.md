@@ -127,7 +127,7 @@ Changes outside owned paths: none, or the list with reasons
 - **Estimate:** 5 h 00.
 - **Ships:** HTTP route, Tiptap editor, fake and Claude generators, in-memory and local-storage repositories.
 - **Acceptance check:** on a fresh clone with no API key, `npm run gate` passes, covering edit, select, suggest, diff shown with the document unchanged, refine, accept, reject and stale, all on the fake. With the developer's own Claude key in `.env.local`, one suggestion round-trips in the browser.
-- **Order:** ENG-1; then ENG-2 with DSN-1; then ENG-3 with AI-1 and ENG-4; then AI-2 with ENG-5; then DSN-2 with PRD-1; then QA-1, which proves the finished card. At most three teams at once.
+- **Order:** ENG-1; then ENG-2 with DSN-1; then ENG-3 with AI-1 and ENG-4; then AI-2 with ENG-5; then DSN-2, PRD-1, QA-1 and PRD-2 together. AI-3 and QA-3 run alongside from the moment their inputs exist. Teams run in parallel wherever their inputs are merged.
 
 ### ENG-1 · Scaffold, gate and guardrails
 
@@ -359,7 +359,7 @@ Changes outside owned paths: none, or the list with reasons
 
 - Status: To do
 - Area: QA · Thinking: high · Council: skeptic, engineer
-- Depends on: ENG-5, DSN-2, PRD-1 · Estimate: 25 m
+- Depends on: ENG-5 · Estimate: 25 m
 - Read first: SPEC §2.3, §3.3, §7
 - Owns: `e2e/**` except `e2e/smoke.spec.ts` and `e2e/first-run.spec.ts`, the Playwright configuration
 
@@ -388,7 +388,7 @@ Changes outside owned paths: none, or the list with reasons
 
 - Status: Done
 - Area: AI · Thinking: high · Council: engineer, skeptic
-- Depends on: card 1 · Estimate: 35 m
+- Depends on: ENG-2, ENG-3, AI-1 · Estimate: 35 m
 - Read first: SPEC §1.4 D9, §4.4, §4.7, §4.8, §5.4, §5.5
 - Owns: `src/adapters/outbound/suggestion/openrouter.ts`, its fixtures and tests, one registry line in `src/composition/server.ts`, the OpenRouter lines of `.env.example`
 
@@ -430,11 +430,18 @@ Changes outside owned paths: none, or the list with reasons
 
 Must pass before cards 3 and 4 start. Estimate: 45 m.
 
+Final verification, run by the project lead:
+
+- A fresh clone passes `npm ci` and `npm run gate` with no `.env.local`.
+- The README meets every item of the assessment's submission list.
+- `npm run collect-sessions` then `npm run secret-scan` are clean.
+- The repository is pushed.
+
 ### PRD-2 · README
 
 - Status: To do
 - Area: Product · Thinking: medium · Council: experience, skeptic
-- Depends on: card 2 · Estimate: 20 m
+- Depends on: ENG-5 · Estimate: 20 m
 - Read first: SPEC §1, §2, §4.8, §10
 - Owns: `README.md`
 
@@ -451,11 +458,11 @@ Must pass before cards 3 and 4 start. Estimate: 45 m.
 
 **Out of scope.** Marketing copy, screenshots beyond one.
 
-### QA-3 · Submission checks
+### QA-3 · Submission tooling
 
-- Status: To do
+- Status: Done
 - Area: QA · Thinking: medium · Council: skeptic, engineer
-- Depends on: PRD-2 · Estimate: 25 m
+- Depends on: — · Estimate: 25 m
 - Read first: SPEC §1.3, §6, §10.5
 - Owns: `scripts/secret-scan.*`, `scripts/collect-ai-sessions.*`, `ai-sessions/README.md`, `ai-sessions/SOURCES.md`
 
@@ -463,11 +470,11 @@ Must pass before cards 3 and 4 start. Estimate: 45 m.
 
 **Acceptance criteria**
 
-1. A fresh clone, `npm ci` and `npm run gate` pass with no `.env.local`.
-2. `npm run secret-scan` checks tracked files and `ai-sessions/` for key-shaped strings, exits non-zero on a hit, and is clean.
-3. `scripts/collect-ai-sessions` copies the raw session files listed in `ai-sessions/SOURCES.md` byte for byte and records a checksum for each. `ai-sessions/README.md` says what each file is.
-4. The README meets every item of the assessment's submission list.
-5. The report ends with the checklist of what remains for the project owner: create the remote, run the final session collection, push, send the link.
+1. `npm run secret-scan` streams tracked files and all session files; credentials and private keys fail the scan. Hits show only the path, line and pattern.
+2. Explicit `--mask ai-sessions` replaces only secret bytes inside the archive and records file and pattern names in `MASKED.md`.
+3. `npm run collect-sessions` expands the sources in `SOURCES.md`, copies recursively without changing the originals, verifies SHA-256, writes a deterministic manifest and runs the scan. Repeating it is safe.
+4. `ai-sessions/README.md` explains the raw archive, collection, checksum verification and the masking exception.
+5. Temporary-folder tests prove detection without disclosure, byte-preserving masking, wildcard and nested collection, checksums and repeatability.
 
 **Out of scope.** Creating the remote repository or pushing; both need the project owner's word.
 
