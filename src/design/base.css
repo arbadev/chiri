@@ -23,8 +23,8 @@ body > header {
   border-bottom: 1px solid var(--border);
 }
 body > header h1, .wordmark {
-  font: italic bold var(--text-size-h2)/1.2 var(--font-prose);
-  letter-spacing: -0.04em;
+  font: italic bold var(--text-size-h2)/var(--line-height-heading) var(--font-prose);
+  letter-spacing: var(--tracking-wordmark);
 }
 body > main {
   width: min(var(--measure), calc(100% - 2 * var(--space-5)));
@@ -33,12 +33,12 @@ body > main {
   overflow-wrap: break-word;
 }
 h1, h2, h3, p { margin: 0; }
-h1, h2, h3 { line-height: 1.2; text-wrap: balance; }
+h1, h2, h3 { line-height: var(--line-height-heading); text-wrap: balance; }
 h1 { font-size: var(--text-size-h1); }
 h2 { font-size: var(--text-size-h2); }
 h3 { font-size: var(--text-size-h3); }
 p + p { margin-top: var(--space-4); }
-code, kbd, pre, .token-label { font: var(--text-size-small)/1.5 var(--font-mono); }
+code, kbd, pre { font: var(--text-size-small)/var(--line-height-code) var(--font-mono); }
 ins { background: var(--diff-insert-bg); color: var(--diff-insert-text); text-decoration: underline; text-underline-offset: 0.16em; }
 del { background: var(--diff-delete-bg); color: var(--diff-delete-text); text-decoration: line-through; }
 mark { background: var(--diff-target-bg); color: var(--text); border-bottom: 1px dotted var(--accent); }
@@ -46,7 +46,7 @@ mark { background: var(--diff-target-bg); color: var(--text); border-bottom: 1px
 .stale ins, .stale del { text-decoration-style: dotted; }
 
 button, input, .action-bar, .caption, .state-name {
-  font: var(--text-size-ui)/1.4 var(--font-ui);
+  font: var(--text-size-ui)/var(--line-height-ui) var(--font-ui);
 }
 button, input {
   min-height: var(--control-height);

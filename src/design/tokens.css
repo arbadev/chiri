@@ -26,6 +26,10 @@
   --font-mono: ui-monospace, Menlo, Consolas, monospace;
   --text-size-body: 1.125rem;
   --line-height-body: 1.6;
+  --line-height-heading: 1.2;
+  --line-height-ui: 1.4;
+  --line-height-code: 1.5;
+  --tracking-wordmark: -0.04em;
   --text-size-small: 0.8125rem;
   --text-size-ui: 0.9375rem;
   --text-size-h1: 2rem;
