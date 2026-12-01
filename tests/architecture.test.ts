@@ -52,7 +52,7 @@ test("domain and application depend only on Effect and their own layers", () => 
   for (const root of [domain, application]) {
     const roots = root === domain ? [domain] : [domain, application];
     for (const name of readdirSync(root, { recursive: true, encoding: "utf8" })) {
-      if (!/\.tsx?$/.test(name)) continue;
+      if (!/\.(?:tsx?|mts|cts)$/.test(name)) continue;
       const file = join(root, name);
       violations.push(...forbiddenImports(file, readFileSync(file, "utf8"), roots));
     }
