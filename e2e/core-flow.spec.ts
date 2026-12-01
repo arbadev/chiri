@@ -99,7 +99,8 @@ test("a shorter second draft replaces the first proposal on the same paragraph",
 test("regenerate keeps what I typed while the first diff was pending", async ({ page }) => {
   await ask(page, "Improve");
   await pending(page);
-  await editor(page).getByRole("paragraph").filter({ hasText: "compass" }).click();
+  // Click the trailing edge, clear of the earlier double-click in the editor’s 500 ms multi-click window.
+  await editor(page).getByRole("paragraph").filter({ hasText: "compass" }).click({ position: { x: await editor(page).evaluate(el => el.clientWidth - 8), y: 8 } });
   await page.keyboard.press("End");
   const addition = " Pack water.";
   await page.keyboard.insertText(addition);
