@@ -221,7 +221,7 @@ Target: WCAG 2.2 AA.
 - The whole flow works from the keyboard; focus is always visible; controls are at least 24 × 24 CSS px.
 - An arriving suggestion is announced through a polite live region, with its rationale; failures use an alert.
 - Insertions and deletions are exposed as such to assistive technology (`<ins>` and `<del>`, or equivalent labelling).
-- After accept, reject or dismiss, focus returns to the editor at the place the writer was.
+- Focus returns to the editor with the selection unchanged after reject, dismiss or cancel; after accept, a selection inside the target collapses at the end of the accepted text, and a selection outside follows the editor's normal position mapping.
 - No information by colour alone; no motion under `prefers-reduced-motion`.
 
 ### 3.9 Later cards

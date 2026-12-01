@@ -1,8 +1,7 @@
-import { ChangeSet } from "@tiptap/pm/changeset";
 import { closeHistory } from "@tiptap/pm/history";
 import type { Fragment, Node } from "@tiptap/pm/model";
-import { TextSelection, type Transaction } from "@tiptap/pm/state";
-import { Mapping, StepMap } from "@tiptap/pm/transform";
+import { Selection, type Transaction } from "@tiptap/pm/state";
+import { Mapping } from "@tiptap/pm/transform";
 import { DecorationSet } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
 import { Effect, Result } from "effect";
@@ -128,28 +127,8 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     if (state._tag !== "pending" || !range) return;
     // Reparsing canonical Markdown can join adjacent lists; commit the exact fragment the writer saw.
     const tr = closeHistory(editor.state.tr.replaceWith(range.from, range.to, previews.get(state.suggestion)!));
-    // Keep the caret with its words, not at the far boundary of the replaced block.
-    const { changes } = ChangeSet.create(editor.state.doc).addSteps(tr.doc, tr.mapping.maps, null);
-    const positions = new StepMap(changes.flatMap(c => [c.fromA, c.toA - c.fromA, c.toB - c.fromB]));
-    const selection = editor.state.selection;
-    let next = selection.map(tr.doc, positions);
-    // Large diffs can merge distant edits; anchor a surviving caret by its adjacent prose.
-    const c = changes.find(c => c.fromA < selection.head && selection.head < c.toA);
-    if (selection instanceof TextSelection && selection.empty && c &&
-        selection.$head.sameParent(editor.state.doc.resolve(c.fromA)) && selection.$head.sameParent(editor.state.doc.resolve(c.toA)) &&
-        tr.doc.resolve(c.fromB).sameParent(tr.doc.resolve(c.toB)) && tr.doc.resolve(c.fromB).parent.isTextblock) {
-      const before = editor.state.doc.textBetween(c.fromA, c.toA, "", "\uFFFC");
-      const after = tr.doc.textBetween(c.fromB, c.toB, "", "\uFFFC");
-      const offset = selection.head - c.fromA;
-      for (const [start, end] of [[offset, offset + 32], [Math.max(0, offset - 32), offset]] as const) {
-        const snippet = before.slice(start, end), at = after.indexOf(snippet);
-        if (snippet && at >= 0 && at === after.lastIndexOf(snippet)) {
-          next = TextSelection.create(tr.doc, c.fromB + at + offset - start);
-          break;
-        }
-      }
-    }
-    tr.setSelection(next);
+    const { from, to } = editor.state.selection;
+    if (from >= range.from && to <= range.to) tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(range.to)), -1));
     if (documents.accept(state.suggestion, tr.setMeta(acceptedEdit, true))) session.dispatch({ _tag: "accept" });
     else session.dispatch({ _tag: "documentChanged" });
     editor.view.focus();

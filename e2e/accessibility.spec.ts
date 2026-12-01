@@ -14,7 +14,7 @@ test("a writer can hear a suggestion, review it and accept without leaving the k
   await page.keyboard.press("Enter");
   await page.keyboard.insertText("Next paragraph.");
   await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("End");
+  await page.keyboard.press("Home");
   await page.keyboard.press("ControlOrMeta+k");
   await expect(page.getByRole("textbox", { name: copy["ask.placeholder"] })).toBeFocused();
   await page.keyboard.insertText("Improve");
@@ -33,25 +33,4 @@ test("a writer can hear a suggestion, review it and accept without leaving the k
   await page.keyboard.insertText(" Still writing.");
   await expect(editor.locator(":scope > :first-child")).toHaveText("We use clear words. Still writing.");
   await expect(editor.locator(":scope > :last-child")).toHaveText("Next paragraph.");
-});
-
-test("accept keeps an interior caret between distant edits in a long paragraph", async ({ page }) => {
-  await page.goto("/");
-  const editor = page.getByRole("textbox", { name: copy["document.label"] });
-  await expect(editor).toHaveAttribute("data-save-state", "saved");
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("ControlOrMeta+a");
-  const notes = "notes ".repeat(450);
-  await page.keyboard.insertText(`We utilize maps carefully ${notes}in order to travel.`);
-  await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.press("ArrowLeft");
-  for (let i = 0; i < "We utilize m".length; i++) await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ControlOrMeta+k");
-  await page.keyboard.insertText("Improve");
-  await page.keyboard.press("Enter");
-  await expect(editor).toHaveAttribute("data-session-state", "pending");
-  await page.keyboard.press("ControlOrMeta+Enter");
-  await expect(editor).toBeFocused();
-  await page.keyboard.insertText("|");
-  await expect(editor).toHaveText(`We use m|aps carefully ${notes}to travel.`);
 });
