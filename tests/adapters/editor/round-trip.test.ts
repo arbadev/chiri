@@ -57,6 +57,7 @@ test.each(fixtures)("%s: every contiguous block range addresses its exact canoni
 test.each([
   ["a\nb", "a b"], ["a\nb\n===", "# a b"], ["> a\n> b", "> a b"], ["- a\n  b", "- a b"],
   ["a  \nb", "a  \nb"], ["a\\\nb", "a  \nb"], ["```md\na\nb\n```", "```md\na\nb\n```"],
+  ["- 1. first\n  continued", "- 1\\. first continued"], ["1. first  \n   continued", "1. first  \ncontinued"],
 ] as const)("prose wraps join, explicit breaks and code do not: %j", (source, expected) => {
   const doc = schema.nodeFromJSON(manager.parse(source));
   const stored = canonicalMarkdown(doc, manager);
@@ -67,13 +68,17 @@ test.each([
 test.each([
   ["- <img src=\"https://example.org/image.png\">", "<img src=\"https://example.org/image.png\">"],
   ["<!-- first\n\nlast -->", "<!-- firstlast -->"],
+  ["<!-- note\n\nhttps://example.org/\n-->", "<!-- notehttps://example.org/-->"],
   ["<details>\nVisit https://example.org/ for directions.\n</details>", "<details>Visit https://example.org/ for directions.</details>"],
   ["Use <kbd\ntitle=\"hint\">K</kbd>.", "Use <kbd title=\"hint\">K</kbd>."],
 ] as const)("literal HTML in a list, block or wrapped attribute is stable: %j", (source, text) => {
   const doc = schema.nodeFromJSON(manager.parse(source));
   doc.check();
   expect(doc.textContent).toBe(text);
-  expect(schema.nodeFromJSON(manager.parse(canonicalMarkdown(doc, manager))).eq(doc)).toBe(true);
+  doc.descendants(node => { expect(node.marks).toHaveLength(0); });
+  const stored = canonicalMarkdown(doc, manager), reloaded = schema.nodeFromJSON(manager.parse(stored));
+  expect(reloaded.eq(doc)).toBe(true);
+  expect(canonicalMarkdown(reloaded, manager)).toBe(stored);
 });
 
 test("formatting inside escaped tag-shaped text is still Markdown", () => {

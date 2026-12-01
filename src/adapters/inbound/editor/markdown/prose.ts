@@ -13,32 +13,41 @@ export function proseToken(token: MarkdownToken): MarkdownToken {
     const text = token.raw!.replace(/[ \t]*\n[ \t]*/g, " ");
     return { type: "escape", text, raw: encodeHtmlEntities(text) };
   }
-  if (token.tokens) return { ...token, tokens: token.tokens.map(proseToken) };
+  if (token.tokens) return { ...token, tokens: proseInline(token.tokens) };
   if (token.type === "text" && token.text?.includes("\n")) return { ...token, text: token.text.replace(/[ \t]*\n[ \t]*/g, " ") };
   return token;
 }
 
+export function proseInline(tokens: MarkdownToken[]): MarkdownToken[] {
+  return tokens.flatMap((t, i) => {
+    const token = proseToken(t);
+    if (tokens[i - 1]?.type !== "br" || token.type !== "text" || !/^[ \t]/.test(token.text!)) return token;
+    const text = token.text!.replace(/^[ \t]+/, "");
+    return text ? { ...token, text } : [];
+  });
+}
+
 export function listItemToken(token: MarkdownToken): MarkdownToken {
   const [marker, ...blocks] = token.tokens ?? [];
-  if (marker?.type !== "checkbox") return proseToken(token);
+  if (marker?.type !== "checkbox") return token;
   // Tight items carry a block-level checkbox before the text; loose items carry it inline.
   const inline = [marker];
   if (blocks[0]?.type === "text") {
     const text = blocks.shift()!;
     inline.push(...(text.tokens ?? [text]));
   }
-  return proseToken({ ...token, tokens: [{ type: "paragraph", tokens: inline }, ...blocks] });
+  return { ...token, tokens: [{ type: "paragraph", tokens: inline }, ...blocks] };
 }
 
-const orderedPrefix = new RegExp(`^( {0,3})(${ORDERED_LIST_MARKER_PATTERN})([.)])(?=[ \\t]|$)`, "gm");
+const orderedPrefix = new RegExp(`^([^\\S\\r\\n]*)(${ORDERED_LIST_MARKER_PATTERN})([.)])(?=\\s|$)`, "gm");
 
 export function escapeBlockStarts(markdown: string, afterList: boolean): string {
   // Inline *, [, `, ~ and > are already protected by the text renderer.
   return markdown
     .replace(/^[ \t]+/gm, (indent, offset) => {
-      if (indent.length < 4 && !indent.includes("\t") && !(offset === 0 && afterList && markdown[indent.length] !== "\n")) return indent;
+      if (offset === 0 && indent.length < 4 && !indent.includes("\t") && !afterList) return indent;
       return (indent[0] === " " ? "&#32;" : "&#9;") + indent.slice(1);
     })
     .replace(orderedPrefix, (full, indent, marker, delimiter) => /^\d+$/.test(marker) || detectMarkerType(marker) ? `${indent}${marker}\\${delimiter}` : full)
-    .replace(/^( {0,3})(?=#{1,6}(?:[ \t]|$)|[-+](?:[ \t]|$)|(?:-[ \t]*){3,}$|[=-]+[ \t]*$)/gm, "$1\\");
+    .replace(/^( {0,3})(?=#{1,6}(?:\s|$)|[-+](?:[ \t]|$)|(?:-[ \t]*){3,}$|(?:=+|-+)[ \t]*$)/gm, "$1\\");
 }

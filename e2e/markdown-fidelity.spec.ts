@@ -43,6 +43,14 @@ for (const [kind, separator] of [["tight", "\n"], ["loose", "\n\n"], ["nested", 
   });
 }
 
+test("a loose task item's comment stays a paragraph inside that item", async ({ page }) => {
+  const el = await open(page);
+  await paste(el, "# Plan\n\n- [x] Start\n\n  <!-- note -->\n\n- [ ] End");
+  await expect(el.locator("h1")).toHaveText("Plan");
+  await expect(el.locator("li > p")).toHaveText(["[x] Start", "<!-- note -->", "[ ] End"]);
+  await unchangedOnReload(page, el);
+});
+
 test("an 80-column paragraph flows on paste and typing changes only the typed character", async ({ page }) => {
   const el = await open(page);
   const lines = ["Our field notes record the path along the canal and the bridges we crossed while", "walking back to the cabin. We stopped at the old gate to check the map and mark", "where the trail meets the road."];
@@ -75,8 +83,10 @@ test("unsupported HTML in Markdown remains visible, inert text after a reload", 
 
 test("literal HTML inside modeled HTML keeps both the tags and the original formatting", async ({ page }) => {
   const el = await open(page);
-  await paste(el, '<p>Press <strong><kbd>K</kbd></strong> to <span style="font-style: italic">continue</span>.</p>');
-  await expect(el.locator("p")).toHaveText("Press <kbd>K</kbd> to continue.");
+  await paste(el, '<details>\n<summary>Note</summary>\n\n# Literal title\n</details>\n<p>Press <strong><kbd>K</kbd></strong> to <span style="font-style: italic">continue</span>.</p>');
+  await expect(el.locator("h1, details")).toHaveCount(0);
+  await expect(el).toContainText("# Literal title");
+  await expect(el.locator("p").last()).toHaveText("Press <kbd>K</kbd> to continue.");
   await expect(el.locator("strong")).toHaveText("<kbd>K</kbd>");
   await expect(el.locator("em")).toHaveText("continue");
   await unchangedOnReload(page, el);
@@ -84,7 +94,7 @@ test("literal HTML inside modeled HTML keeps both the tags and the original form
 
 test("literal paragraph prefixes do not become Markdown blocks on reload", async ({ page }) => {
   const el = await open(page);
-  const examples = ["- First item", "+ item", "* item", "> quote", "1. item", "1) item", "AA. alpha", "iii) roman", "1234567890. long", "# heading", "```ts", "~~~", "---", "***", "- - -", "Title\n===", "Title\n---", "    indented", "\tindented", "[a]: b"];
+  const examples = ["- First item", "+ item", "* item", "> quote", "1. item", "1) item", "AA. alpha", "iii) roman", "1234567890. long", "1.\u00a0item", "# heading", "#\u00a0Title", "```ts", "~~~", "---", "***", "- - -", "Title\n===", "Title\n---", "    indented", "\tindented", "[a]: b"];
   const paragraphs = examples.map(example => ({ type: "paragraph", content: example.split("\n").flatMap((text, i): JSONContent[] => [...(i ? [{ type: "hardBreak" }] : []), { type: "text", text }]) }));
   await el.evaluate((e, content) => (e as TiptapEditorHTMLElement).editor!.commands.setContent({ type: "doc", content }), paragraphs);
   expect((await shape(el)).content).toEqual(paragraphs);

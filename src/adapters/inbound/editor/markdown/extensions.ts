@@ -1,4 +1,4 @@
-import { decodeHtmlEntities, encodeHtmlEntities, Extension, type JSONContent } from "@tiptap/core";
+import { decodeHtmlEntities, Extension, type JSONContent, type MarkdownToken } from "@tiptap/core";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Heading } from "@tiptap/extension-heading";
 import { isAllowedUri, Link } from "@tiptap/extension-link";
@@ -8,10 +8,16 @@ import { Markdown } from "@tiptap/markdown";
 import { isHistoryTransaction } from "@tiptap/pm/history";
 import StarterKit from "@tiptap/starter-kit";
 
-import { escapeBlockStarts, listItemToken, proseToken, unmodeledHtml } from "./prose";
+import { escapeBlockStarts, listItemToken, proseInline, proseToken, unmodeledHtml } from "./prose";
 
 // Only neighbours affect the bullet, never the index of an unrelated paragraph elsewhere in the document.
 const bulletMarkers = new WeakMap<JSONContent, string>();
+
+const bareAddress = /:\/\/|www\.|@/i;
+function withoutAutolinks(token: MarkdownToken): MarkdownToken {
+  if (token.type === "link" && !token.raw!.startsWith("[") && !token.raw!.startsWith("<")) return { type: "text", text: token.raw!.replace(/\\([\\`*_[\]~])/g, "$1") };
+  return token.tokens ? { ...token, tokens: token.tokens.map(withoutAutolinks) } : token;
+}
 
 export const extensions = [
   StarterKit.configure({ trailingNode: false, bulletList: false, orderedList: false, listItem: false, codeBlock: false, paragraph: false, heading: false, link: false }),
@@ -24,17 +30,30 @@ export const extensions = [
   })),
   Extension.create({
     name: "literalHtml", markdownTokenName: "html",
+    markdownTokenizer: {
+      name: "literalDetails", level: "block", start: () => -1,
+      tokenize(source, _tokens, lexer) {
+        // Marked's ordinary HTML block ends on a blank line, not the closing details tag.
+        const raw = /^ {0,3}<details(?=[\s>])[\s\S]*?<\/details\s*>/i.exec(source)?.[0];
+        if (raw) return { type: "html", block: true, raw, text: raw };
+        const escaped = /^&lt;(?:!--[\s\S]*?--&gt;|details(?=[\s/&])[\s\S]*?&lt;\/details\s*&gt;)(?=[ \t]*(?:\n|$))/i.exec(source)?.[0];
+        if (escaped && bareAddress.test(escaped)) {
+          // Re-lex normally, including writer-applied marks, but not automatic links inside literal HTML.
+          return { type: "html", raw: escaped, escaped: true, tokens: lexer.blockTokens(escaped.replace("&lt;", "&#60;")) };
+        }
+      },
+    },
     parseMarkdown(token, h) {
+      if (token.escaped) return h.parseBlockChildren!(token.tokens!.map(withoutAutolinks));
       const raw = token.raw!.replace(/\n+$/, "");
       if (!unmodeledHtml(raw)) {
         // Preserve literal tags inside a modeled block without losing its own formatting.
         const escaped = h.tokenizeInline!(raw).map(t => proseToken(t).raw).join("");
         return escaped === raw ? [] : h.parseChildren([{ ...token, raw: escaped, text: escaped }]);
       }
-      return raw.split("\n\n").map(paragraph => h.createNode("paragraph", {}, paragraph.split("\n").flatMap((line, i) => {
-        const literal = encodeHtmlEntities(line).replace(/([\\`*_[\]~])/g, "\\$1");
-        return [...(i ? [h.createNode("hardBreak")] : []), ...h.parseInline(h.tokenizeInline!(literal))];
-      })));
+      return raw.split("\n\n").map(paragraph => h.createNode("paragraph", {}, paragraph.split("\n").flatMap((line, i) => [
+        ...(i ? [h.createNode("hardBreak")] : []), ...(line ? [h.createTextNode(line)] : []),
+      ])));
     },
   }),
   Extension.create({
@@ -44,7 +63,7 @@ export const extensions = [
       tokenize(source) {
         // Read an escaped tag as a unit so a URL in its attributes doesn't become a link on reload.
         const raw = /^&lt;(?:!--[^\n]*?--&gt;|\/?[a-z][\w:-]*(?=[\s/&]|$)(?:"[^"\n]*"|'[^'\n]*'|(?!&gt;)[^'"\n])*?&gt;)/i.exec(source)?.[0];
-        if (raw && /:\/\/|www\.|@/i.test(raw) && !/[`*_[\]~]/.test(raw.replace(/\\./g, ""))) return { type: "escapedHtml", raw };
+        if (raw && bareAddress.test(raw) && !/[`*_[\]~]/.test(raw.replace(/\\./g, ""))) return { type: "escapedHtml", raw };
       },
     },
     parseMarkdown(token, h) {
@@ -52,7 +71,7 @@ export const extensions = [
     },
   }),
   ListItem.extend({
-    parseMarkdown(token, h) { return this.parent!(listItemToken(token), h); },
+    parseMarkdown(token, h) { return this.parent!(listItemToken(token), { ...h, parseInline: tokens => h.parseInline(proseInline(tokens)) }); },
   }),
   Heading.extend({
     parseMarkdown(token, h) { return this.parent!(proseToken(token), h); },
