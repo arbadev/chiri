@@ -6,10 +6,13 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 
 export const archive = 'ai-sessions';
 const marker = '[MASKED-SECRET]';
+// Match JSON escapes and ANSI CSI sequences forward; capture only the key for masking.
+const skBoundary = /(?:(?<![A-Za-z0-9_-])|\\[bfnrt]|\\u[\da-fA-F]{4}|(?:\x1b|\\u001[bB])\[[0-?]*[ -/]*[@-~])/;
+const skPattern = body => new RegExp(`${skBoundary.source}(sk-${body.source})`, 'g');
 const patterns = [
-  ['Anthropic key', /(?<![A-Za-z0-9_-])sk-ant-[A-Za-z0-9_-]{16,}/g],
-  ['OpenRouter key', /(?<![A-Za-z0-9_-])sk-or-v1-[A-Za-z0-9_-]{16,}/g],
-  ['sk token', /(?<![A-Za-z0-9_-])sk-(?!ant-|or-v1-)[A-Za-z0-9_-]{32,}/g],
+  ['Anthropic key', skPattern(/ant-[A-Za-z0-9_-]{16,}/)],
+  ['OpenRouter key', skPattern(/or-v1-[A-Za-z0-9_-]{16,}/)],
+  ['sk token', skPattern(/(?!ant-|or-v1-)[A-Za-z0-9_-]{32,}/)],
   ['GitHub token', /gh[pousr]_[A-Za-z0-9]{36,}/g],
   ['GitHub fine-grained token', /github_pat_[A-Za-z0-9_]{22,}/g],
   ['AWS access key ID', /AKIA[0-9A-Z]{16}/g],

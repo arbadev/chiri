@@ -83,6 +83,48 @@ test('session scan detects common cloud, chat and source-control credentials wit
   expect(readFileSync(join(session(), 'session.jsonl'), 'utf8')).toBe(values.map(() => mask).join('\n'));
 });
 
+for (const [kind, token] of [
+  ['Anthropic key', sk + 'ant-' + 'x'.repeat(24)], ['OpenRouter key', sk + 'or-v1-' + 'x'.repeat(24)],
+  ['sk token', sk + 'x'.repeat(40)], ['GitHub token', 'ghp_' + 'x'.repeat(36)],
+  ['GitHub fine-grained token', 'github_pat_' + 'x'.repeat(22)], ['AWS access key ID', 'AKIA' + 'X'.repeat(16)],
+  ['Slack token', 'xoxb-' + 'x'.repeat(10)], ['Google API key', 'AIza' + 'x'.repeat(35)],
+]) {
+  test(`${kind}: scan and mask respect raw and serialized output boundaries`, () => {
+    const jsonRows = ['', '\\n', '\\r\\n', '\\t', 'NAME=', '\\u001b[32m', '\\u002D', '\\r', '\\b', '\\f',
+      '\\u001B[38;2;12;34;56m', '\\u001b[2K', '\\u001b[?25h',
+    ].map(prefix => v => `{ "text" : "${prefix}${v}", "keep" : "☃\\u0061" }`);
+    jsonRows.push(v => JSON.stringify({ text: JSON.stringify({ stdout: '\n' + v }) }));
+    const fixtures = [
+      ['output.jsonl', jsonRows],
+      ['output.txt', [v => v, v => '\x1b[32m' + v + '\x1b[0m']],
+      ['lookalikes.txt', ['u002D', '[32m', '\\u00xz', 'C:\\notes\\logn'].map(prefix => v => prefix + v), !token.startsWith(sk)],
+    ];
+    const hits = [];
+    for (const [name, rows, shouldHit = true] of fixtures) {
+      put(join(session(), name), rows.map(row => row(token)).join('\r\n'));
+      if (shouldHit) rows.forEach((_, i) => hits.push(`ai-sessions/${name}:${i + 1}: ${kind}`));
+    }
+    for (const masking of [false, true]) {
+      const result = masking ? scan('--mask', 'ai-sessions') : scan();
+      expect(result.code).toBe(masking ? 0 : 1);
+      const lines = result.output.trimEnd().split('\n');
+      const expected = [...hits, `Secret scan: ${hits.length} hit(s)${masking ? ' masked' : ''}.`];
+      // Compare only safe diagnostics and counts; never print the actual output on failure.
+      expect(expected.filter(line => !lines.includes(line))).toEqual([]);
+      expect(lines.length).toBe(expected.length);
+    }
+    for (const [name, rows, shouldHit = true] of fixtures) {
+      const bytes = readFileSync(join(session(), name));
+      const expected = rows.map(row => row(shouldHit ? mask : token)).join('\r\n');
+      expect(bytes.equals(Buffer.from(expected)), name).toBe(true);
+      if (rows === jsonRows) bytes.toString().split('\r\n').forEach((line, i) => {
+        const before = JSON.parse(rows[i](token));
+        expect(JSON.parse(line)).toEqual({ ...before, text: before.text.replace(token, mask) });
+      });
+    }
+  });
+}
+
 test('masking preserves every surrounding byte, stream boundaries, CRLF and missing final newline', () => {
   const pem = '-----BEGIN ' + 'PRIVATE KEY-----\r\nZm9v\r\n-----END ' + 'PRIVATE KEY-----';
   const token = sk + 'ant-' + 'x'.repeat(32);

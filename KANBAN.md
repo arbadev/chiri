@@ -483,6 +483,14 @@ Final verification, run by the project lead:
 
 **Out of scope.** Creating the remote repository or pushing; both need the project owner's word.
 
+### QA-3e · Keys after escaped output boundaries
+
+- Status: Done
+- Area: QA · Depends on: QA-3 · Council: skeptic, engineer (two passes)
+- Owns: `scripts/secret-scan.mjs`, `tests/scripts/submission.test.mjs` and this entry.
+- Acceptance: (1) test all eight token kinds in JSONL and plain output, including nested escapes; (2) mask only the key bytes, preserving valid JSON; (3) keep embedded `sk-` runs quiet; (4) leave the other five matchers unchanged; (5) keep streaming, within 2× baseline on 100 MB of long base64url lines; (6) gate and secret scan pass without weakening tests; (7) cover other command-output boundaries handled by the same rule.
+- Guardrails: synthetic data only; never inspect real sessions or print matched text. No dependencies, collection or application changes.
+
 ---
 
 ## Quality round
