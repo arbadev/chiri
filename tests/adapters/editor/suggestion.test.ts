@@ -83,6 +83,25 @@ test.each([
   expect(diff.filter(d => d.spec.kind === "insert").map(d => d.spec.content.firstChild.text)).toContain(insertion);
 });
 
+const bags = "A number of neighbors have left beans and peas in small paper bags.", peas = "Several neighbors have left beans and peas.";
+test.each([
+  [bags, peas, "delete", ["A number of", " in small paper bags"]],
+  [peas, bags, "insert", ["A number of", " in small paper bags"]],
+  ["We kept a number of items: peas. Take the the cat.", "We kept some items: peas. Take the cat.", "delete", ["a number of", " the"]],
+  ["A small steel shelf", "A steel shelf", "delete", ["small "]],
+  ["A steel shelf", "A small steel shelf", "insert", ["small "]],
+  ["A s**mall s**teel shelf", "A steel shelf", "delete", ["mall s"]],
+  ["colour", "color", "delete", ["u"]],
+  ["A🫛small steel shelf", "A🫛steel shelf", "delete", ["small "]],
+  ["A écho élan.", "A élan.", "delete", ["écho "]],
+  ["甲豆乙豆丙。", "甲豆丙。", "delete", ["乙豆"]],
+] as const)("%s → %s draws the %s at word boundaries when possible", (original, proposal, kind, expected) => {
+  const doc = parse(original);
+  const diff = diffDecorations(doc, { from: 0, to: doc.content.size }, parse(proposal).content).find();
+  expect(diff.filter(d => d.spec.kind === kind).map(d => kind === "delete"
+    ? doc.textBetween(d.from, d.to) : d.spec.content.textBetween(0, d.spec.content.size))).toEqual(expected);
+});
+
 test("appending a list item does not cross out or repeat the existing list", () => {
   const doc = parse("- Paper\n- A pencil"), next = parse("- Paper\n- A pencil\n- Eraser");
   const diff = diffDecorations(doc, { from: 0, to: doc.content.size }, next.content).find();

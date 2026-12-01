@@ -38,6 +38,7 @@ for (const route of ["selection and Ask", "cursor and shortcut"]) {
     await expect(editor).toHaveAttribute("data-session-state", "pending");
     const shortened = await preview();
     expect(shortened.length).toBeLessThan(improved.length);
+    if (selected) await expect(paragraph.getByRole("deletion")).toHaveText(["A number of", "in small paper bags"]);
 
     await refine.fill("more formal");
     await refine.press("Enter");

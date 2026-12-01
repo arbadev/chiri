@@ -572,6 +572,13 @@ Final verification, run by the project lead:
 - Acceptance: (1) compact, fully readable phone save warnings; (2) a reachable desktop bar from the first change of a 31-block target to its end; (3) visible selected and unselected proof in both themes (tint ≥1.2:1, ink ≥7:1, ordinary selection ≥3:1); (4) full-height bracketed block insertions; (5) ≥50 visible Refine characters at 1280px, with a short reason beside the decisions or a longer one above both; (6) ≤24px movement between prompt, working and pending on the starter’s short demo; (7) coarse-pointer decisions on one row without key hints; (8) the Refine placeholder stays unselected; (9) paired captures, Hallmark app audit, gate and secret scan.
 - Guardrails: presentation and regression tests, plus the lower reading edge in `suggestion/flow.ts` `reveal()` so the bar cannot cover the first change. Preserve the phone dock, keyboard order, motion preference, copy and stale rule; no new dependencies or image in the repository.
 
+### ENG-H5 · The diff marks whole words
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes)
+- Acceptance: slide equivalent pure insertions and deletions to whole-word edges, keeping sentence endings first and graphemes intact. Cover the seed-shelf selection → Improve → shorter in the editor and both shift directions in unit tests; no change to Accept, stored Markdown, revisions or requests. Diff 1,300 list items in under 500 ms; gate and secret scan pass without weakening existing tests.
+- Guardrails: presentation only, inside `words()`; inspect only the equal text at the edges. Keep `simplifyChanges`, with no new dependency.
+
 ---
 
 ## Card 3 — Later: multiple documents (blocked)

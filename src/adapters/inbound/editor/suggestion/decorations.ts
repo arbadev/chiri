@@ -128,19 +128,49 @@ export function diffDecorations(doc: Node, range: TextRange, replacement: Fragme
       let { fromA, toA, fromB, toB } = c;
       while (fromA < toA && fromB < toB && /\s/.test(shared(fromA, fromB))) { fromA++; fromB++; }
       while (fromA < toA && fromB < toB && /\s/.test(shared(toA - 1, toB - 1))) { toA--; toB--; }
-      // An equal suffix (e.g. the "s." of maps/compass) belongs to the first sentence that ends with it.
       if (fromA === toA || fromB === toB) {
-        const next = simplified[i + 1];
+        const added = fromA === toA, longer = added ? after : before;
+        // Walk the inline siblings from each edge, without rereading the block for each character.
+        const edge = (at: number) => {
+          const pos = longer.resolve(at), block = pos.parent;
+          let index = pos.index(), start = -pos.textOffset;
+          return (d: number) => {
+            while (d < start && index > 0) start -= block.child(--index).nodeSize;
+            let node = block.maybeChild(index);
+            while (node && d >= start + node.nodeSize) { start += node.nodeSize; node = block.maybeChild(++index); }
+            return { node, char: node?.text?.charAt(d - start) ?? "" };
+          };
+        };
+        const head = edge(added ? fromB : fromA), tail = edge(added ? toB : toA);
+        const equal = (d: number) => {
+          const a = head(d), b = tail(d);
+          return a.char && a.char === b.char && a.node!.sameMarkup(b.node!) ? a.char : "";
+        };
+        const boundary = (read: typeof head, d: number) => {
+          const a = read(d - 1).char, b = read(d).char;
+          return !a || !b || !/[\uDC00-\uDFFF\p{M}]/u.test(b) &&
+            (!/[\p{L}\p{N}\p{M}_]$/u.test(read(d - 2).char + a) || !/^[\p{L}\p{N}\p{M}_]/u.test(b + read(d + 1).char));
+        };
+        const whole = (d: number) => boundary(head, d) && boundary(tail, d);
+        const next = simplified[i + 1], prev = ranges.at(-1);
         const limit = Math.min((next?.fromA ?? before.content.size) - toA, (next?.fromB ?? after.content.size) - toB);
+        let shift = 0;
+        // An equal suffix (e.g. the "s." of maps/compass) belongs to the first sentence that ends with it.
         for (let d = 0; d < limit; d++) {
-          const char = shared(fromA + d, fromB + d);
+          const char = equal(d);
           if (!char || /\s/.test(char)) break;
           if (/\p{Sentence_Terminal}/u.test(char)) {
-            let n = d + 1;
-            while (n < limit && /[\p{Sentence_Terminal}\p{Pe}\p{Pf}"']/u.test(shared(fromA + n, fromB + n))) n++;
-            fromA += n; toA += n; fromB += n; toB += n; break;
+            shift = d + 1;
+            while (shift < limit && /[\p{Sentence_Terminal}\p{Pe}\p{Pf}"']/u.test(equal(shift))) shift++;
+            break;
           }
         }
+        if (!shift && !whole(0)) {
+          for (let d = 1; d <= limit && equal(d - 1); d++) if (whole(d)) { shift = d; break; }
+          const left = Math.min(fromA - (prev?.toA ?? 0), fromB - (prev?.toB ?? 0));
+          for (let d = -1; !shift && -d <= left && equal(d); d--) if (whole(d)) { shift = d; break; }
+        }
+        fromA += shift; toA += shift; fromB += shift; toB += shift;
       }
       // Changeset compares UTF-16 units. Draw whole graphemes, including shared emoji/combining prefixes.
       const left = Math.max(insideGrapheme(before, fromA, false), insideGrapheme(after, fromB, false));
