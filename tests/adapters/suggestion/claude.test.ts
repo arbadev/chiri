@@ -22,7 +22,7 @@ const pending: typeof fetch = (_, init) => new Promise<Response>((_, reject) => 
 
 beforeEach(() => {
   vi.stubEnv("ANTHROPIC_API_KEY", sentinel);
-  for (const name of ["CLAUDE_MODEL", "CLAUDE_EFFORT", "CLAUDE_REFUSAL_FALLBACK", "CLAUDE_TIMEOUT_MS"]) vi.stubEnv(name, undefined);
+  for (const name of ["ANTHROPIC_WORKSPACE_ID", "CLAUDE_MODEL", "CLAUDE_EFFORT", "CLAUDE_REFUSAL_FALLBACK", "CLAUDE_TIMEOUT_MS"]) vi.stubEnv(name, undefined);
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -52,6 +52,7 @@ test.each([undefined, "default", "off"])("Messages request has exact structured 
   const { system, user } = buildPrompt(input);
   expect(new URL(sent!.url).origin + new URL(sent!.url).pathname).toBe("https://api.anthropic.com/v1/messages");
   expect(sent!.method).toBe("POST");
+  expect(sent!.headers.has("anthropic-workspace-id")).toBe(false);
   expect(sent!.headers.get("authorization") === `Bearer ${sentinel}`).toBe(true);
   expect(sent!.headers.get("x-stainless-retry-count")).toBe("0");
   expect(sent!.headers.get("x-stainless-timeout")).toBe(fallback === "off" ? "11" : "60");
@@ -71,6 +72,16 @@ test.each([
 ])("incomplete or malformed responses fail even if part of the message looks usable: %#", async body => {
   const error = await Effect.runPromise(Effect.flip(makeClaudeGenerator(canned(body)).generate(input)));
   expect(error._tag).toBe("InvalidGeneratorOutput");
+});
+
+test.each([undefined, "off"])("workspace header reaches the transport with fallback %s", async fallback => {
+  vi.stubEnv("ANTHROPIC_WORKSPACE_ID", "wrkspc_test");
+  vi.stubEnv("CLAUDE_REFUSAL_FALLBACK", fallback);
+  const http: typeof fetch = async (url, init) => {
+    expect(new Request(url, init).headers.get("anthropic-workspace-id")).toBe("wrkspc_test");
+    return Response.json(message);
+  };
+  expect(await Effect.runPromise(makeClaudeGenerator(http).generate(input))).toEqual(expected);
 });
 
 test("unparseable HTTP JSON is a typed output error; an unknown model is misconfiguration", async () => {
@@ -126,7 +137,16 @@ test.each([undefined, "", "   "])("route rejects missing/empty Claude key before
   expect(fetch).not.toHaveBeenCalled();
 });
 
-test.each([["CLAUDE_EFFORT", "unknown"], ["CLAUDE_REFUSAL_FALLBACK", "yes"], ["CLAUDE_TIMEOUT_MS", "0"]])(
+test("a workspace-required 400 exposes only the fixed misconfiguration message", async () => {
+  vi.stubEnv("SUGGESTION_PROVIDER", "claude");
+  vi.stubGlobal("fetch", canned({ type: "error", error: { type: "invalid_request_error",
+    message: "This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header with the ID of the workspace to use." } }, 400));
+  const response = await post();
+  expect(response.status).toBe(503);
+  expect(await response.json()).toEqual({ error: { _tag: "GeneratorMisconfigured", message: "Check the suggestion provider, model and credentials." } });
+});
+
+test.each([["ANTHROPIC_WORKSPACE_ID", ""], ["ANTHROPIC_WORKSPACE_ID", "  "], ["ANTHROPIC_WORKSPACE_ID", "a\tb"], ["CLAUDE_EFFORT", "unknown"], ["CLAUDE_REFUSAL_FALLBACK", "yes"], ["CLAUDE_TIMEOUT_MS", "0"]])(
   "invalid %s is a configuration failure before HTTP", async (name, value) => {
     vi.stubEnv(name, value);
     const fetch = vi.fn(canned(message));

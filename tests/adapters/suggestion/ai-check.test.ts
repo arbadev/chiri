@@ -22,10 +22,10 @@ function run(args: string[], env: Record<string, string>, preload = 'globalThis.
   return result;
 }
 
-test("status prints only key presence, even with an unknown provider", () => {
-  const result = run(["--status"], { ANTHROPIC_API_KEY: sentinel, SUGGESTION_PROVIDER: sentinel });
+test.each([{}, { ANTHROPIC_WORKSPACE_ID: sentinel }])("status prints only setting presence, even with an unknown provider: %#", workspace => {
+  const result = run(["--status"], { ANTHROPIC_API_KEY: sentinel, SUGGESTION_PROVIDER: sentinel, ...workspace });
   expect(result.status).toBe(0);
-  expect(result.stdout).toBe("ANTHROPIC_API_KEY: set\nOPENROUTER_API_KEY: missing\n");
+  expect(result.stdout).toBe(`ANTHROPIC_API_KEY: set\nOPENROUTER_API_KEY: missing\nANTHROPIC_WORKSPACE_ID: ${workspace.ANTHROPIC_WORKSPACE_ID ? "set" : "missing"}\n`);
   expect(result.stderr).toBe("");
 });
 

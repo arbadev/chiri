@@ -10,6 +10,8 @@ Run these by hand from the project root **where the owner keeps `.env.local`**. 
 
    Look for `ANTHROPIC_API_KEY: set` before the Claude run or `OPENROUTER_API_KEY: set` before the OpenRouter run. `missing` for the other provider is fine. If the chosen key is missing, stop: the owner sets it privately in `.env.local`, never in a command, chat, or tracked file. `set` confirms presence, not validity.
 
+   If every Claude fixture says `GeneratorMisconfigured` even though the key is set, check its workspace scope. Anthropic returns HTTP 400 if an organization-scoped key is used without selecting a workspace. Set `ANTHROPIC_WORKSPACE_ID` privately in `.env.local` to a workspace the key can access, or switch to a key scoped to one workspace and leave the variable unset (not blank). `--status` shows only `set` or `missing`; neither the ID nor the provider's error text is printed.
+
 2. **Run the chosen provider** (POSIX shell). For OpenRouter, also set `OPENROUTER_MODEL` in `.env.local` to a model slug supporting strict JSON-schema output; `.env.example` gives an example. Claude uses `CLAUDE_MODEL` if set, otherwise its configured default. These overrides select a provider for one command without changing source or the running app:
 
    ```sh

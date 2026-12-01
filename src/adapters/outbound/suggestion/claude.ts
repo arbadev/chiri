@@ -37,6 +37,9 @@ const hasTokenCounts = Schema.is(Schema.Struct({ input_tokens: Schema.Natural, o
 /** Keep the serving model and usage even if the paid response refused or its draft was invalid. */
 export function callClaude(request: GenerateRequest, fetch: typeof globalThis.fetch = globalThis.fetch) {
   return Effect.gen(function*() {
+    // fromEnv treats an empty string as absent; workspace must distinguish those cases.
+    const workspace = process.env.ANTHROPIC_WORKSPACE_ID;
+    if (workspace !== undefined && !/^\S+$/.test(workspace)) return yield* Effect.fail(new GeneratorMisconfigured());
     const { key, model, effort, fallback, timeout } = yield* settings.parse(ConfigProvider.fromEnv()).pipe(
       Effect.mapError(() => new GeneratorMisconfigured()),
     );
@@ -46,6 +49,7 @@ export function callClaude(request: GenerateRequest, fetch: typeof globalThis.fe
       try: async (signal) => {
         const client = new Anthropic({
           apiKey: Redacted.value(key), baseURL: "https://api.anthropic.com", fetch, fetchOptions: { redirect: "error" },
+          defaultHeaders: workspace ? { "anthropic-workspace-id": workspace } : undefined,
           maxRetries: 0, timeout, logLevel: "off", openTelemetry: false,
         });
         const body = {

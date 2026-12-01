@@ -10,14 +10,14 @@ function modelLabel(provider: string, model: unknown) {
     /^claude-(?:[a-z]+-)?(?:preview|\d+(?:-\d+)*(?:-[a-z]+)?(?:-\d+)?)$/;
   if (typeof model !== "string" || model.length > 200 || !id.test(model)) return "unavailable";
   // Even a slug-shaped field must not echo a credential embedded by a broken provider.
-  return [process.env.ANTHROPIC_API_KEY, process.env.OPENROUTER_API_KEY].some(key => key && model.includes(key)) ? "unavailable" : model;
+  return [process.env.ANTHROPIC_API_KEY, process.env.OPENROUTER_API_KEY, process.env.ANTHROPIC_WORKSPACE_ID].some(key => key && model.includes(key)) ? "unavailable" : model;
 }
 
 async function main() {
   if (existsSync(".env.local")) loadEnvFile(".env.local");
   const args = process.argv.slice(2);
   if (args.includes("--status")) {
-    for (const key of ["ANTHROPIC_API_KEY", "OPENROUTER_API_KEY"]) {
+    for (const key of ["ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_WORKSPACE_ID"]) {
       console.log(`${key}: ${process.env[key]?.trim() ? "set" : "missing"}`);
     }
     return 0;
