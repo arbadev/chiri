@@ -1,0 +1,76 @@
+/* Hallmark · genre: editorial · shape: app screen · theme: custom (a quiet paper-like writing desk) · axes: light/roman-serif/cool · posture: restrained */
+/* Critique: let the revision marks, not the frame around the editor, carry the colour. */
+:root {
+  color-scheme: light;
+  --surface: #f8f6f0;
+  --surface-raised: #fffdf8;
+  --text: #252622;
+  --text-muted: #626158;
+  --border: #d4d0c4;
+  --control-border: #858276;
+  --accent: #254e74;
+  --accent-contrast: #ffffff;
+  --focus-ring: #226298;
+  --diff-insert-bg: #deecdd;
+  --diff-insert-text: #255436;
+  --diff-delete-bg: #f2e0dc;
+  --diff-delete-text: #834238;
+  --diff-target-bg: #dce6ef;
+  --diff-stale-text: #655f55;
+  --danger: #953c32;
+  --warning: #785600;
+  --shadow-raised: 0 2px 5px #382d1812;
+
+  --font-prose: Charter, "Bitstream Charter", Georgia, serif;
+  --font-ui: system-ui, sans-serif;
+  --font-mono: ui-monospace, Menlo, Consolas, monospace;
+  --text-size-body: 1.125rem;
+  --line-height-body: 1.6;
+  --text-size-small: 0.8125rem;
+  --text-size-ui: 0.9375rem;
+  --text-size-h1: 2rem;
+  --text-size-h2: 1.5rem;
+  --text-size-h3: 1.25rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+  --measure: 70ch;
+  --radius-s: 0.25rem;
+  --radius-m: 0.5rem;
+  --control-height: 2.75rem;
+  --duration-fast: 120ms;
+  --easing-standard: ease-out;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface: #20221f;
+    --surface-raised: #2a2c28;
+    --text: #edeae1;
+    --text-muted: #bbb8ad;
+    --border: #46483f;
+    --control-border: #898b7f;
+    --accent: #a7ccee;
+    --accent-contrast: #152536;
+    --focus-ring: #9cccf5;
+    --diff-insert-bg: #2b4335;
+    --diff-insert-text: #beebca;
+    --diff-delete-bg: #4a3430;
+    --diff-delete-text: #f2c3b9;
+    --diff-target-bg: #324557;
+    --diff-stale-text: #bcb5a9;
+    --danger: #ffb5a7;
+    --warning: #e8c981;
+    --shadow-raised: 0 2px 5px #00000030;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration-fast: 0ms; }
+}

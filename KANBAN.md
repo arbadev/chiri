@@ -181,7 +181,7 @@ Changes outside owned paths: none, or the list with reasons
 
 ### DSN-1 · Design system: tokens, type, writing surface
 
-- Status: To do
+- Status: Done
 - Area: Design · Thinking: high · Council: experience, skeptic
 - Depends on: ENG-1 · Estimate: 25 m
 - Read first: SPEC §3.1, §3.2, §3.4, §3.5, §3.8
