@@ -32,7 +32,7 @@ export function selectionTarget(editor: Editor, selection: TextRange = editor.st
   return { target, range: { from, to } };
 }
 
-type Notice = "stale.notice" | "error.invalidRequest" | null;
+type Notice = "stale.notice" | "ask.nothingToEdit" | null;
 
 export function connectSuggestion(editor: Editor, documents: Documents, render: (session: Session) => void, notice: (message: Notice) => void) {
   editor.registerPlugin(overlayPlugin);
@@ -90,9 +90,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   function ask() {
     const selection = selectionTarget(editor);
     if (session.current()._tag !== "idle") return;
-    if (!selection) return notice("error.invalidRequest");
+    if (!selection) return notice("ask.nothingToEdit");
     const focus = selectionFocus(editor.state.doc, editor.state.selection, selection.range);
-    if (focus === "") return notice("error.invalidRequest");
+    if (focus === "") return notice("ask.nothingToEdit");
     notice(null);
     session.dispatch({ _tag: "ask", target: selection.target, focus }, { range: selection.range });
   }
@@ -196,7 +196,7 @@ export function useSuggestionSession() {
   const [flow, setFlow] = useState<SuggestionFlow | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   function connect(editor: Editor, documents: Documents) {
-    editor.on("selectionUpdate", () => setNotice(message => message === "error.invalidRequest" ? null : message));
+    editor.on("selectionUpdate", () => setNotice(message => message === "ask.nothingToEdit" ? null : message));
     setFlow(connectSuggestion(editor, documents, setSession, setNotice));
   }
   return { session, flow, notice, connect };

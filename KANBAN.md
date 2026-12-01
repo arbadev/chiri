@@ -543,6 +543,13 @@ Final verification, run by the project lead:
 - Definition: keep the writing session usable and explain each action, from opening the page to retrying a scoped suggestion.
 - Acceptance: unobstructed phone controls and a persistent selection Ask in development; page-wide shortcuts; in-memory editing when storage cannot open; visible target and first change; start caret and truthful first paint; notices clear on edit; rephrase in place and omit inapplicable actions; normalized provider badges and accurate copy documentation. Browser and unit regressions, gate and secret scan; no new dependencies, design or stale-rule change.
 
+### ENG-H3 · Paste from an editor, copy the selection, and explain no change
+
+- Status: Done
+- Area: Tech · Council: engineer, experience, skeptic (two passes)
+- Acceptance: VS Code Markdown and plaintext paste as prose; code modes and ordinary rich HTML keep their structure, and malformed metadata does not throw. Part of one block copies as inline Markdown, whole or multiple blocks as canonical Markdown, and text selected inside code as literal code. Empty targets and repeated demo selections explain what to do next.
+- Guardrails: keep the HTML clipboard format, real request failures, model path, session and stale rules unchanged. Browser and unit regressions, gate and secret scan; no new dependency.
+
 ---
 
 ## Card 3 — Later: multiple documents (blocked)

@@ -204,6 +204,7 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | `error.misconfigured` | Suggestions aren't working with this setup. Check the provider name, the key, the model and the provider credit in .env.local, then restart. |
 | `error.documentTooLong` | This document is too long for suggestions. The limit is 100,000 characters. |
 | `error.invalidRequest` | That selection can't be sent. Try a smaller one. |
+| `ask.nothingToEdit` | Nothing to edit here. Put the cursor in some text, or select a few words. |
 | `retry` | Try again |
 | `demo.badge` | Demo mode |
 | `provider.claude` | Claude |

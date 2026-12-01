@@ -17,6 +17,7 @@ const keepCase = (before: string, after: string) => /^[A-Z]/.test(before) ? afte
 // Protect code spans (including longer delimiters), link destinations, escapes and inline HTML from prose rules.
 const inlineMarkup = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\\[^\r\n]|(?<=\])\((?:\\.|[^()\\\r\n]|\([^()\r\n]*\))*\)|<[^>\r\n]+>|https?:\/\/[^\s<>]+/g;
 const noSuggestion = "Demo mode has no suggestion for this text; an API key enables real suggestions.";
+const repeatedFocus = "That text appears more than once here. Select a few more words, or say which one in your instruction.";
 
 // Remember the container order: a quote inside a list is not a list inside a quote.
 function openingFence(body: string, quoteDepth: number, listIndent: number) {
@@ -72,7 +73,10 @@ function focusedSentences(original: string, focus: string, source: string) {
 function draft({ original, instruction, history, markdown, target, focus }: GenerateRequest) {
   const source = history.at(-1)?.replacement ?? original;
   const span = focus === undefined ? { from: 0, to: source.length } : focusedSentences(original, focus, source);
-  if (!span) return { replacement: original, rationale: noSuggestion };
+  if (!span) {
+    const quote = focus?.trim(), prose = original.replace(inlineMarkup, "\u0000");
+    return { replacement: original, rationale: quote && prose.indexOf(quote) !== prose.lastIndexOf(quote) ? repeatedFocus : noSuggestion };
+  }
   const start = target.from + span.from, end = target.from + span.to;
   // Parse the surrounding Markdown too: a selection can start in the middle of a code span or fence.
   const context = markdown.slice(0, target.from) + source + markdown.slice(target.to);

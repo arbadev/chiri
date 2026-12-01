@@ -85,9 +85,9 @@ test("asking on an empty document explains why without sending a request", async
   const sent: string[] = [];
   page.on("request", request => { if (request.url().endsWith("/api/suggestions")) sent.push(request.url()); });
   await editor.press("ControlOrMeta+k");
-  await expect(page.getByRole("status").filter({ hasText: "That selection can't be sent. Try a smaller one." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Nothing to edit here. Put the cursor in some text, or select a few words." })).toBeVisible();
   await editor.press("a");
-  await expect(page.getByText("That selection can't be sent. Try a smaller one.")).toBeHidden();
+  await expect(page.getByText("Nothing to edit here. Put the cursor in some text, or select a few words.")).toBeHidden();
   expect(sent).toEqual([]);
 });
 
@@ -102,7 +102,7 @@ test("asking on an empty last paragraph explains why without losing the caret on
   const badge = page.getByRole("banner").getByText("Demo mode");
   const badgeHeight = await badge.evaluate(el => el.getBoundingClientRect().height);
   await editor.press("ControlOrMeta+k");
-  const notice = page.getByRole("status").filter({ hasText: "That selection can't be sent. Try a smaller one." });
+  const notice = page.getByRole("status").filter({ hasText: "Nothing to edit here. Put the cursor in some text, or select a few words." });
   await expect(notice).toBeInViewport({ ratio: 1 });
   expect(await badge.evaluate(el => el.getBoundingClientRect().height)).toBe(badgeHeight);
   await expect(editor.locator("p").last()).toBeInViewport();

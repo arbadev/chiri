@@ -24,6 +24,7 @@ export const copy = {
   "error.misconfigured": "Suggestions aren't working with this setup. Check the provider name, the key, the model and the provider credit in .env.local, then restart.",
   "error.documentTooLong": `This document is too long for suggestions. The limit is ${MAX_MARKDOWN_LENGTH.toLocaleString("en-US")} characters.`,
   "error.invalidRequest": "That selection can't be sent. Try a smaller one.",
+  "ask.nothingToEdit": "Nothing to edit here. Put the cursor in some text, or select a few words.",
   retry: "Try again",
   "demo.badge": "Demo mode",
   "provider.claude": "Claude",

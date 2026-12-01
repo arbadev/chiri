@@ -57,27 +57,43 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     editor.view.setProps({
       handlePaste(view, event) {
         const data = event.clipboardData, text = data?.getData("text/plain");
-        if (!text) return false;
         const fence = editor.isActive("codeBlock");
-        if (fence || editor.isActive("code")) {
+        if (text && (fence || editor.isActive("code"))) {
           view.dispatch(view.state.tr.insertText(text.replace(/\r\n?|\n/g, fence ? "\n" : " ")).setMeta("preventAutolink", true).scrollIntoView());
           return true;
         }
-        if (data?.getData("text/html")) return false;
+        const html = data?.getData("text/html"), vscode = data?.getData("vscode-editor-data");
+        let mode: unknown;
+        if (vscode) {
+          try { mode = JSON.parse(vscode)?.mode; } catch { /* Treat malformed metadata like a missing mode. */ }
+        }
+        const invalidMode = !!vscode && typeof mode !== "string", prose = mode === "markdown" || mode === "plaintext";
+        // The code-block plugin parses metadata unchecked. Delegate fallbacks without that metadata.
+        if (html && !prose) return invalidMode ? view.pasteHTML(html) : false;
+        if (!text) return invalidMode;
+        const plainFallback = () => invalidMode || prose ? view.pasteText(text) : false;
         let parsed: Node;
         try { parsed = editor.schema.nodeFromJSON(manager.parse(text)); parsed.check(); }
-        catch { return false; } // Plain-text paste still works for content outside the schema.
+        catch { return plainFallback(); }
         const inline = parsed.childCount === 1 && parsed.firstChild!.type === editor.schema.nodes.paragraph;
         const only = inline && parsed.firstChild!.childCount === 1 ? parsed.firstChild!.firstChild : null;
-        if (!view.state.selection.empty && only?.text === text && only.marks.some(mark => mark.type.name === "link")) return false;
+        if (!view.state.selection.empty && only?.text === text && only.marks.some(mark => mark.type.name === "link")) return plainFallback();
         const slice = inline ? Slice.maxOpen(parsed.content) : new Slice(parsed.content, 0, 0);
         // Already parsed: Tiptap's external paste rules would interpret escaped markup a second time.
         view.dispatch(view.state.tr.replaceSelection(slice).setMeta("paste", true).setMeta("preventAutolink", true).scrollIntoView());
         return true;
       },
       clipboardTextSerializer(slice, view) {
+        const { $from, $to, to, empty } = view.state.selection;
+        if (!empty && $from.sameParent($to) && $from.parent.isTextblock) {
+          const block = $from.parent, start = $from.parentOffset, end = $to.parentOffset;
+          if (block.type.spec.code) return block.textBetween(start, end);
+          if (start > 0 || end < block.content.size) {
+            return manager.renderNodeToMarkdown({ type: "paragraph", content: block.content.cut(start, end).toJSON() });
+          }
+        }
         // Set numbering on the intact tree: an open slice may omit a list item's required first paragraph.
-        const copy = new Transform(view.state.doc), { $from, to } = view.state.selection;
+        const copy = new Transform(view.state.doc);
         let root = 0;
         for (let depth = 1; depth <= slice.openStart; depth++) {
           const node = $from.node(depth), index = $from.index(depth);
@@ -223,7 +239,7 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
       <span className={`caption ${styles.title}`}>{title}</span>
       <span className={`caption ${styles.provider}`}>{provider === "fake" ? copy["demo.badge"] : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`] : copy["provider.unconfigured"]}</span>
       <span className={`state-name ${styles.save}`} data-save={displaySaveState} role={displaySaveState === "conflict" || displaySaveState === "unavailable" ? "alert" : "status"}>{displaySaveState !== "opening" && copy[`save.${displaySaveState}`]}</span>
-      {suggestions.notice === "error.invalidRequest" && <span className="caption" style={{ gridColumn: "1 / -1", contain: "inline-size" }} role="status">{copy["error.invalidRequest"]}</span>}
+      {suggestions.notice === "ask.nothingToEdit" && <span className="caption" style={{ gridColumn: "1 / -1", contain: "inline-size" }} role="status">{copy["ask.nothingToEdit"]}</span>}
     </header>
     <main className={styles.sheet}>
       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}

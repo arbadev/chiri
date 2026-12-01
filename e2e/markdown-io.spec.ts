@@ -14,12 +14,13 @@ async function start(page: Page, markdown: string) {
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem(`chiri:document:${localStorage.getItem("chiri:current-document")}`)!));
 const expectStored = (page: Page, markdown: string) => expect.poll(() => stored(page)).toMatchObject({ markdown });
 const shape = (editor: Locator) => editor.evaluate(el => (el as TiptapEditorHTMLElement).editor!.getJSON());
-const paste = (editor: Locator, plain: string, html?: string) => editor.evaluate((el, { plain, html }) => {
+const paste = (editor: Locator, plain: string, html?: string, vscode?: string) => editor.evaluate((el, { plain, html, vscode }) => {
   const data = new DataTransfer();
   data.setData("text/plain", plain);
   if (html) data.setData("text/html", html);
+  if (vscode) data.setData("vscode-editor-data", vscode);
   el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
-}, { plain, html });
+}, { plain, html, vscode });
 
 async function unchangedOnReload(page: Page, editor: Locator, markdown: string) {
   await expect(editor).toHaveAttribute("data-save-state", "saved");
@@ -41,6 +42,53 @@ test("plain-text paste builds Markdown blocks and reloads without rewriting them
   }
   await expect(editor.locator("hr")).toHaveCount(1);
   await unchangedOnReload(page, editor, sample);
+});
+
+test("VS Code Markdown with syntax-coloured HTML pastes as editable blocks", async ({ page }) => {
+  const editor = await start(page, "");
+  await editor.press("ControlOrMeta+a");
+  const text = "# Pasted title\n- one\n- two\n> quoted";
+  await paste(editor, text, `<pre><span style="color:#800080">${text}</span></pre>`, JSON.stringify({ mode: "markdown" }));
+  await expect(editor.locator("h1")).toHaveText("Pasted title");
+  await expect(editor.locator("ul li")).toHaveText(["one", "two"]);
+  await expect(editor.locator("blockquote")).toHaveText("quoted");
+  await unchangedOnReload(page, editor, "# Pasted title\n\n- one\n- two\n\n> quoted");
+});
+
+test("VS Code plaintext pastes as prose", async ({ page }) => {
+  const editor = await start(page, "");
+  await paste(editor, "A prose paragraph.", "<pre>A prose paragraph.</pre>", JSON.stringify({ mode: "plaintext" }));
+  await expect(editor.locator(":scope > p")).toHaveText("A prose paragraph.");
+  await unchangedOnReload(page, editor, "A prose paragraph.");
+});
+
+test("VS Code TypeScript keeps its code block and language", async ({ page }) => {
+  const editor = await start(page, "");
+  await paste(editor, "const n = 2", "<pre>const n = 2</pre>", JSON.stringify({ mode: "typescript" }));
+  await expect(editor.locator("pre code.language-typescript")).toHaveText("const n = 2");
+});
+
+test("a VS Code Markdown URL pasted over words links them using the plain text", async ({ page }) => {
+  const editor = await start(page, "Selected words");
+  await editor.press("ControlOrMeta+a");
+  await paste(editor, "https://example.org/map", "<span>different rich flavour</span>", JSON.stringify({ mode: "markdown" }));
+  await expect(editor.locator("a")).toHaveText("Selected words");
+  await expectStored(page, "[Selected words](https://example.org/map)");
+});
+
+test("malformed VS Code metadata still pastes ordinary rich HTML without an error", async ({ page }) => {
+  const editor = await start(page, "");
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await paste(editor, "# Plain flavour", "<em>rich flavour</em>", "{");
+  await expect(editor.locator("em")).toHaveText("rich flavour");
+  await editor.press("ControlOrMeta+a");
+  await paste(editor, "", "<strong>HTML only</strong>", "{");
+  await expect(editor.locator("strong")).toHaveText("HTML only");
+  await editor.press("ControlOrMeta+a");
+  await paste(editor, "code?", "<em>rich text</em>", JSON.stringify({ mode: 42 }));
+  await expect(editor.locator("em")).toHaveText("rich text");
+  expect(errors).toEqual([]);
 });
 
 test("different nested list markers keep separate lists after pasting and reloading", async ({ page }) => {
@@ -166,6 +214,44 @@ test("copying a nested item does not include its unselected outer label", async 
   expect(copied).toBe("2. Inner");
 });
 
+const clipboard = (editor: Locator) => editor.evaluate(el => {
+  const data = new DataTransfer();
+  el.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
+  return { plain: data.getData("text/plain"), html: data.getData("text/html") };
+});
+
+test("part or all of a code block copies as literal code without fences", async ({ page }) => {
+  const editor = await start(page, "```sh\nnpm run gate\n```");
+  const code = editor.locator("pre code");
+  await code.click({ clickCount: 3 });
+  const whole = await clipboard(editor);
+  expect(whole.plain).toBe("npm run gate");
+  expect(whole.html).toContain('<code class="language-sh">npm run gate</code>');
+  await editor.evaluate(el => (el as TiptapEditorHTMLElement).editor!.commands.setTextSelection({ from: 5, to: 8 }));
+  expect((await clipboard(editor)).plain).toBe("run");
+  await editor.press("ControlOrMeta+a");
+  expect((await clipboard(editor)).plain).toBe("```sh\nnpm run gate\n```");
+});
+
+test("words copy with their marks, not their enclosing heading, list or quote", async ({ page }) => {
+  const editor = await start(page, "# Field notes\n\n- A pencil\n\n3. A **map** for [home](https://example.org/map)\n\n> Pale sky tonight");
+  await editor.locator("h1").click({ clickCount: 3 });
+  const heading = await clipboard(editor);
+  expect(heading.plain).toBe("# Field notes");
+  expect(heading.html).toContain("<h1");
+  for (const [selector, words, expected] of [
+    ["h1", "notes", "notes"], ["ul p", "pencil", "pencil"], ["blockquote p", "sky", "sky"],
+    ["ol strong", "map", "**map**"], ["ol a", "home", "[home](https://example.org/map)"],
+  ] as const) {
+    await editor.evaluate((el, [selector, words]) => {
+      const e = (el as TiptapEditorHTMLElement).editor!, node = el.querySelector(selector)!.firstChild!;
+      const from = e.view.posAtDOM(node, node.textContent!.indexOf(words));
+      e.commands.setTextSelection({ from, to: from + words.length });
+    }, [selector, words] as const);
+    expect((await clipboard(editor)).plain).toBe(expected);
+  }
+});
+
 async function propose(page: Page, editor: Locator, replacement: string, expected = "pending") {
   await page.route("**/api/suggestions", async route => {
     const { suggestion } = await (await route.fetch()).json();
@@ -216,7 +302,7 @@ for (const [caseName, source, replacement, accepted] of [
 
 test("an empty paragraph's storage marker cannot be sent to the co-author", async ({ page }) => {
   const editor = await start(page, "\n\n&nbsp;\n\n&nbsp;");
-  const notice = page.getByRole("status").filter({ hasText: "That selection can't be sent." });
+  const notice = page.getByRole("status").filter({ hasText: "Nothing to edit here. Put the cursor in some text, or select a few words." });
   await editor.locator("p").nth(1).click();
   await editor.press("ControlOrMeta+k");
   await expect(notice).toBeVisible();

@@ -40,6 +40,22 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
+test("the demo explains why it cannot edit the selected second occurrence", async ({ page }) => {
+  const text = "I utilize ink. They utilize chalk.";
+  const editor = await openDraft(page, text);
+  await editor.evaluate((el, from) => {
+    const e = (el as TiptapEditorHTMLElement).editor!;
+    e.commands.setTextSelection({ from, to: from + "utilize".length });
+    e.view.focus();
+  }, text.lastIndexOf("utilize") + 1);
+  await page.getByTestId("ask").click();
+  await page.getByTestId("quick-improve").click();
+  const bar = page.getByRole("status", { name: "No change suggested.", exact: true });
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveAccessibleDescription("That text appears more than once here. Select a few more words, or say which one in your instruction.");
+  await expect(editor.locator(":scope > p")).toHaveText(text);
+});
+
 test("overwriting a selected occurrence while asking does not send a different one for editing", async ({ page }) => {
   await page.goto("/");
   const editor = page.getByTestId("editor");
@@ -76,7 +92,22 @@ test("a partial selection containing only a horizontal rule never falls back to 
     tiptap.view.focus();
   });
   await page.keyboard.press("ControlOrMeta+k");
-  await expect(page.getByText("That selection can't be sent. Try a smaller one.")).toBeVisible();
+  await expect(page.getByText("Nothing to edit here. Put the cursor in some text, or select a few words.")).toBeVisible();
+  await expect(editor).toHaveAttribute("data-session-state", "idle");
+  expect(posts).toBe(0);
+});
+
+test("selecting only the break between two paragraphs gives nothing-to-edit guidance", async ({ page }) => {
+  const editor = await openDraft(page, "Left.\n\nRight.");
+  let posts = 0;
+  page.on("request", req => { if (req.url().endsWith("/api/suggestions")) posts++; });
+  await editor.evaluate(el => {
+    const e = (el as TiptapEditorHTMLElement).editor!, boundary = e.state.doc.firstChild!.nodeSize;
+    e.commands.setTextSelection({ from: boundary - 1, to: boundary + 1 });
+    e.view.focus();
+  });
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByText("Nothing to edit here. Put the cursor in some text, or select a few words.")).toBeVisible();
   await expect(editor).toHaveAttribute("data-session-state", "idle");
   expect(posts).toBe(0);
 });

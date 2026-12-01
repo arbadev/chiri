@@ -31,6 +31,17 @@ test("the demo never guesses at repeated or missing text or drifts when refining
   expect(fake(source, "Use a pen.", [{ instruction: "Expand", replacement: previous }])).toBe("We utilize ink. We use a pen. We utilize paper.");
 });
 
+test("the demo explains a repeated selection without claiming every missing focus is repeated", () => {
+  const original = "I utilize ink. They utilize chalk.";
+  const generate = (original: string, focus: string) => Effect.runSync(fakeSuggestionGenerator.generate({
+    original, markdown: original, target: { from: 0, to: original.length }, instruction: "Improve", focus, history: [],
+  }));
+  const rationale = "That text appears more than once here. Select a few more words, or say which one in your instruction.";
+  expect(generate(original, "utilize")).toEqual({ replacement: original, rationale });
+  expect(generate(original, "missing").rationale).not.toBe(rationale);
+  expect(generate("We utilize [ink](https://example.org/utilize).", "utilize").rationale).not.toBe(rationale);
+});
+
 test("a selected hard break cannot point the demo at a different list item", () => {
   const list = "- We utilize ink.\n- We utilize ink.  \n  More here.";
   expect(fake(list, "We utilize ink.\n")).toBe(list);
