@@ -12,3 +12,9 @@ span.rationale:not([role]) { font: italic var(--text-size-note)/var(--line-heigh
 .rationale p + p { margin-top: var(--space-1); }
 .block { display: block; padding-inline-start: var(--space-2); border-inline-start: 2px solid currentColor; }
 ins.block { border-inline-start-style: double; border-inline-start-width: 4px; }
+/* Changed list items keep the bullet and text on the same axes as their neighbours. */
+:is(ul, ol) > .block { position: relative; padding: 0; border: 0; }
+:is(ul, ol) > .block::before {
+  content: ""; position: absolute; inset: 0 auto 0 calc(-1 * var(--space-5)); border-inline-start: 2px solid currentColor;
+}
+:is(ul, ol) > ins.block::before { border-inline-start: 4px double currentColor; }

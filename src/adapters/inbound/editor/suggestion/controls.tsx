@@ -41,9 +41,15 @@ export function SuggestionControls({ editor, flow, session }: { editor: Editor; 
     const instruction = new FormData(e.currentTarget).get("instruction");
     if (typeof instruction === "string" && instruction.trim()) void flow.request(tag === "prompting" ? "submit" : "refine", instruction.trim());
   };
-  const button = (id: string, text: string, action: () => void, primary = false) =>
-    <button key={id} type="button" data-testid={id} className={primary ? "primary" : undefined} onClick={action}>{text}</button>;
-  const field = (id: string, label: string) => <input name="instruction" maxLength={MAX_INSTRUCTION_LENGTH} data-testid={id} aria-label={label} placeholder={label} autoFocus={id === "prompt"} />;
+  const button = (id: string, text: string, action: () => void, primary = false) => {
+    const accept = id === "accept", escape = id === "cancel" || id === "reject" || id === "dismiss";
+    return <button key={id} type="button" data-testid={id} className={primary ? "primary" : undefined} onClick={action}
+      aria-keyshortcuts={accept ? "Control+Enter Meta+Enter" : escape ? "Escape" : undefined} aria-describedby={accept ? "suggestion-reason" : undefined}>
+      {text}{(accept || escape) && <kbd aria-hidden="true">{copy[accept ? "key.accept" : "key.escape"]}</kbd>}
+    </button>;
+  };
+  const field = (id: string, label: string) => <input name="instruction" maxLength={MAX_INSTRUCTION_LENGTH} data-testid={id} aria-label={label}
+    aria-describedby={id === "refine" ? "suggestion-reason" : undefined} placeholder={label} autoFocus={id === "prompt"} />;
   let controls;
   switch (tag) {
     case "prompting": controls = <form className="action-bar" onSubmit={submit}>
@@ -59,13 +65,13 @@ export function SuggestionControls({ editor, flow, session }: { editor: Editor; 
       <span role="status" aria-label={copy.generating}>{copy.generating}</span>{button("cancel", copy["generating.cancel"], flow.close)}
     </div>; break;
     case "pending": controls = <form className="action-bar" onSubmit={submit}>
-      <span className={styles.rationale}>{session.suggestion.rationale}</span>
+      <span id="suggestion-reason" className={styles.rationale}>{session.suggestion.rationale}</span>
       {field("refine", copy["pending.refine.placeholder"])}
       {button("accept", copy["pending.accept"], flow.accept, true)}{button("reject", copy["pending.reject"], flow.close)}
     </form>; break;
     case "stale": controls = <div className="action-bar">
       <span data-testid="stale-notice" role="status" aria-label={copy["stale.notice"]} className={styles.rationale}>{copy["stale.notice"]}</span>
-      <button data-testid="accept" type="button" disabled>{copy["pending.accept"]}</button>
+      <button data-testid="accept" type="button" disabled>{copy["pending.accept"]}<kbd aria-hidden="true">{copy["key.accept"]}</kbd></button>
       {button("regenerate", copy["stale.regenerate"], () => void flow.request("regenerate"), true)}{button("dismiss", copy["stale.dismiss"], flow.close)}
     </div>; break;
     case "failed": controls = <div className="action-bar">
@@ -78,5 +84,6 @@ export function SuggestionControls({ editor, flow, session }: { editor: Editor; 
       {button("retry", copy.retry, () => void flow.request("retry"))}{button("dismiss", copy["stale.dismiss"], flow.close)}
     </div>; break;
   }
-  return createPortal(controls, flow.bar);
+  // Chromium otherwise flattens a noneditable group inside the document textbox.
+  return createPortal(<div role="group" aria-label={copy.wordmark} tabIndex={-1}>{controls}</div>, flow.bar);
 }

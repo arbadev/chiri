@@ -507,9 +507,9 @@ Final verification, run by the project lead:
 
 - Status: Done
 - Area: design · Thinking: maximum · Council: experience, skeptic (two passes)
-- Definition: make the writing surface and its tracked changes feel like one carefully typeset proof sheet. Presentation only; no new features, copy, data paths or runtime dependencies.
-- Acceptance: (1) paired idle/prompting/generating/pending/stale/failed/no-change captures at 1280px and idle/prompting/pending at 360px in both themes; (2) unchanged behaviour, copy and existing tests; (3) measured mark and text contrast plus non-colour cues; (4) visible control focus, ≥24px targets and keyboard flow; (5) short, non-looping motion and tested zero reduced motion; (6) app-scope Hallmark audit with only the recorded caret exception; (7) local assets; (8) title, favicon and no overflow at 360/1280/1920px; (9) design, tokens and SPEC §3 agree; (10) passing gate and secret scan with no loss of tests.
-- Approved exception to (2): position one paragraph click in the existing regenerate scenario away from its earlier double-click. The action, following `End` key and every assertion stay the same.
+- Definition: make the writing surface and its tracked changes feel like one carefully typeset proof sheet. Presentation only; no new features, data paths or runtime dependencies. The only new copy is the two keyboard hints in SPEC §3.7.
+- Acceptance: (1) paired idle/prompting/generating/pending/stale/failed/no-change captures at 1280px and idle/prompting/pending at 360px in both themes; (2) unchanged behaviour, copy and existing tests; (3) measured mark and text contrast plus non-colour cues; (4) visible control focus, ≥24px targets and keyboard flow; (5) short state transitions, only the live-request indicator repeats, and tested zero reduced motion; (6) app-scope Hallmark audit with only the recorded caret exception; (7) local assets; (8) title, favicon and no overflow at 360/1280/1920px; (9) design, tokens and SPEC §3 agree; (10) passing gate and secret scan with no loss of tests.
+- Approved exceptions to (2): two mono key hints; one positioned click in the regenerate scenario (the `End` key and every assertion stay); the smoke test now requires exact visible wordmark text and no heading in the banner, reserving H1 for the document. No other existing browser test changes.
 - Owns: `src/design/**`, editor styling and presentational markup, `src/app/layout.tsx` and icon, `tests/design/**`, `design.md`, SPEC §3 and this entry. Screenshots and review evidence stay outside the repository.
 
 ---

@@ -1,10 +1,11 @@
 .header {
+  position: sticky; top: 0; z-index: 2;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) fit-content(36ch) fit-content(46ch);
   gap: var(--space-4);
 }
-.header h1 { display: flex; align-items: center; gap: var(--space-2); text-wrap: balance; }
-.header h1::before { content: ""; width: var(--space-6); height: var(--space-6); background: url("/icon.svg") center / contain no-repeat; }
+.header :global(.wordmark) { display: flex; align-items: center; gap: var(--space-2); }
+.header :global(.wordmark)::before { content: ""; width: var(--space-6); height: var(--space-6); background: url("/icon.svg") center / contain no-repeat; }
 .title {
   padding-inline-start: var(--space-4);
   border-inline-start: 1px solid var(--border);
@@ -36,12 +37,18 @@ main.sheet {
   border-block-end: 1px solid var(--border);
 }
 .writing { min-height: 42svh; }
+/* Keep the range for Reject, but let the diff—not the selection highlight—paint it. */
+.writing:not([data-session-state="idle"]) {
+  &::selection, & :not(input)::selection { color: var(--proof-ink, currentColor); background: transparent; }
+}
+/* Insertion widgets are siblings of mark: let the target itself back the transparent dimmed diff. */
+.writing[data-session-state="generating"] > :global(.stale):not(:global(.ProseMirror-widget)) { background: var(--diff-target-bg); }
 .writing:focus { outline: none; } /* The caret marks focus in prose; controls keep their rings. */
 .writing > * + * { margin-block-start: var(--space-5); }
 .writing > * + :is(h1, h2, h3, h4, h5, h6) { margin-block-start: var(--space-7); }
 .writing h1 { font-weight: 500; text-wrap: balance; }
-.writing a { color: var(--accent); text-decoration: underline; text-underline-offset: 0.16em; }
-.writing :is(ins, del) a { color: inherit; }
+.writing a { --proof-ink: var(--accent); color: var(--proof-ink); text-decoration: underline; text-underline-offset: 0.16em; }
+.writing :is(ins, del) a { --proof-ink: inherit; color: inherit; }
 .writing blockquote {
   margin-inline: 0;
   padding-inline-start: var(--space-4);
@@ -62,7 +69,7 @@ main.sheet {
 }
 .writing :is(ol, ul) { padding-inline-start: var(--space-5); }
 .writing li::marker { color: var(--text-muted); }
-.writing li + li, .writing li > :is(ul, ol) { margin-block-start: var(--space-1); }
+.writing :is(ul, ol) > :is(li, ins, del) + :is(li, ins, del), .writing li > :is(ul, ol) { margin-block-start: var(--space-1); }
 .writing hr { margin-block: var(--space-6); border: 0; border-top: 1px solid var(--control-border); }
 /* A blank first line, not placeholder copy or document content. */
 .writing > p:only-child:has(> br:only-child) { max-width: 16ch; border-bottom: 1px dashed var(--control-border); }
@@ -83,6 +90,9 @@ main.sheet {
     background: var(--accent); z-index: 1;
   }
 }
+/* Keep a fence’s attachment inside its horizontal scrollport, even when the paint is transparent. */
+.writing > pre::before { inset: var(--space-1) auto var(--space-1) var(--space-1); }
+.writing > pre::after { top: auto; bottom: 0; }
 .writing > :is(:has(mark, ins, del), :has(+ :global(.ProseMirror-widget) :global(.action-bar)))::before,
 .writing > :has(+ :global(.ProseMirror-widget) :global(.action-bar))::after { opacity: 1; }
 
@@ -91,7 +101,7 @@ main.sheet {
 
 @media (max-width: 40rem) {
   .header { grid-template-columns: minmax(max-content, 1fr) auto auto; gap: var(--space-1) var(--space-3); padding: var(--space-3) var(--space-5); }
-  .header h1::before { width: var(--space-5); height: var(--space-5); }
+  .header :global(.wordmark)::before { width: var(--space-5); height: var(--space-5); }
   .title { grid-column: 1 / -1; grid-row: 2; border: 0; padding: 0; font-size: var(--text-size-small); }
   .save:is([data-save="conflict"], [data-save="unavailable"]) { grid-column: 1 / -1; }
   main.sheet { width: 100%; min-height: calc(100svh - var(--space-8)); margin: 0; padding-block: var(--space-6) var(--space-7); border: 0; }
@@ -112,5 +122,5 @@ main.sheet {
     justify-content: flex-end; column-gap: var(--space-1);
   }
   .writing [data-testid="refine"] { flex-basis: 100%; }
-  .writing button { padding-inline: var(--space-2); }
+  .writing button { padding-inline: var(--space-1); }
 }

@@ -9,7 +9,8 @@ test("the writing surface loads without browser errors", async ({ page }) => {
 
   const response = await page.goto("/");
   expect(response?.ok()).toBe(true);
-  await expect(page.getByRole("banner").getByRole("heading", { name: "Chiri", exact: true })).toBeVisible();
+  await expect(page.getByRole("banner").getByText("Chiri", { exact: true })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("heading")).toHaveCount(0);
   await expect(page.getByRole("main")).toBeVisible();
   expect(errors).toEqual([]);
 });

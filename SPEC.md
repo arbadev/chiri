@@ -112,8 +112,8 @@ The target is always the selected blocks, or the block holding the cursor. The A
 
 ### 3.2 Layout
 
-- One square-edged proof sheet on a quieter desk, with a centred 70ch writing column inside its margins. At 360 px the sheet is edge to edge, with 24 px margins.
-- A slim ruled header: the insertion mark and italic wordmark, document title, provider badge (provider name or "Demo mode") and save state. On a phone the title takes a second line.
+- One square-edged proof sheet on a quieter desk, with a centred column sized for 68–72 characters of running prose (57ch, not 70 digit widths) inside its margins. At 360 px the sheet is edge to edge, with 24 px margins.
+- A sticky ruled header: insertion mark and italic wordmark (not a heading), document title, provider badge (provider name or "Demo mode") and separate save state. The document owns the main heading. On a phone the title takes a second line.
 - No persistent sidebar or toolbar. The Ask control and the suggestion bar are anchored to the text they concern.
 - Usable from 360 px wide; on narrow screens the suggestion bar docks to the bottom edge.
 
@@ -143,7 +143,7 @@ Transitions:
 - The diff is word-level and sits where the change would apply; surrounding text moves as little as possible.
 - Deletions are struck through on a clay wash. Insertions are underlined with a low green wash. A pen-blue bracket connects the active passage to its action bar. Never colour alone.
 - Formatting is shown formatted: a bolded insertion is bold, a new list item looks like a list item.
-- Whole insertions get a double margin line and deletions a single one, as well as the inline styling.
+- Whole insertions get a double margin line and deletions a single one, without shifting bullets or their spacing. The native prose selection yields to the review paint, not the other way around; a refinement keeps its continuous wash.
 - The rationale is one italic sentence in the action bar, never part of the manuscript.
 - A stale diff is dimmed and its actions change; it stays until the writer decides.
 
@@ -159,7 +159,7 @@ Semantic tokens, defined once for light and dark (`prefers-color-scheme`), are t
 | Feedback | `--danger`, `--warning` |
 | Type | `--font-prose`, `--font-ui`, `--font-mono`; 18px body at 1.6, 38–52/28/22px heading scale, 16px fields, 14px controls, 13px metadata |
 | Space and shape | `--space-1` to `--space-8`, `--page-margin`, `--measure`, `--radius-s` (5px), `--radius-m` (10px), `--shadow-raised`, `--control-height` (34px; 44px on coarse pointers) |
-| Motion | `--duration-fast` (140ms), `--easing-standard` (ease-out). Passage bracket and slip edge fade on arrival and departure; reduced motion disables all motion. |
+| Motion | `--duration-fast` (140ms), `--easing-standard` (ease-out). Bracket and slip edge fade on arrival and departure. Only the working underline repeats (`--duration-working`, 1.4s); reduced motion disables all motion. |
 
 The design system is produced with the hallmark skill and locked in `design.md` at the repository root; `src/design/tokens.css` implements it. Hallmark is used for the system, the tokens and the audit; this is an app screen, not a marketing page.
 
@@ -188,6 +188,8 @@ Plain and short, no hype. One module holds every user-facing string.
 | `ask.tone` | Fix tone |
 | `generating` | Working on it… |
 | `generating.cancel` | Cancel |
+| `key.accept` | Ctrl/⌘ Enter |
+| `key.escape` | Esc |
 | `pending.accept` | Accept |
 | `pending.reject` | Reject |
 | `pending.refine.placeholder` | Refine: shorter, more formal… |
@@ -220,7 +222,7 @@ Target: WCAG 2.2 AA.
 
 - Text contrast at least 4.5:1 and non-text indicators at least 3:1, in both themes, measured.
 - The whole flow works from the keyboard. Controls have a 2px focus ring with a 3px offset and are at least 24 × 24 CSS px. In the writing area the text cursor is the focus indicator.
-- An arriving suggestion is announced through a polite live region, with its rationale; failures use an alert.
+- An arriving suggestion is announced politely; Accept and Refine in the named Chiri group also reference its rationale. Controls show their accept/escape keys in mono and expose active shortcuts to assistive technology. Request failures and unsaved conflict/unavailable states are alerts.
 - Insertions and deletions are exposed as such to assistive technology (`<ins>` and `<del>`, or equivalent labelling).
 - Focus returns to the editor with the selection unchanged after reject, dismiss or cancel; after accept, a selection inside the target collapses at the end of the accepted text, and a selection outside follows the editor's normal position mapping.
 - No information by colour alone; no motion under `prefers-reduced-motion`.

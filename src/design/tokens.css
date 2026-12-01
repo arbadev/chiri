@@ -12,7 +12,7 @@
   --accent-hover: #193d50;
   --accent-contrast: #fffef9;
   --focus-ring: #246998;
-  --selection: #ccdfeb;
+  --selection: #496b7f;
   --diff-insert-bg: #dcebdd;
   --diff-insert-text: #2f6144;
   --diff-delete-bg: #f2e2db;
@@ -47,11 +47,12 @@
   --space-7: 3rem;
   --space-8: 4rem;
   --page-margin: clamp(var(--space-5), 6vw, var(--space-8));
-  --measure: 70ch;
+  --measure: 57ch;
   --radius-s: 0.3125rem;
   --radius-m: 0.625rem;
   --control-height: 2.125rem;
   --duration-fast: 140ms;
+  --duration-working: 1.4s;
   --easing-standard: ease-out;
 }
 
@@ -69,7 +70,7 @@
     --accent-hover: #cee3ec;
     --accent-contrast: #192c34;
     --focus-ring: #95cdef;
-    --selection: #3e5765;
+    --selection: #8db1c4;
     --diff-insert-bg: #334b3a;
     --diff-insert-text: #bfdfbc;
     --diff-delete-bg: #503b35;

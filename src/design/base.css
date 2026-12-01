@@ -10,7 +10,7 @@ body {
   font: var(--text-size-body)/var(--line-height-body) var(--font-prose);
   caret-color: var(--accent);
 }
-::selection { color: var(--text); background: var(--selection); }
+::selection { color: var(--accent-contrast); background: var(--selection); }
 :focus-visible, [data-preview="focus"] {
   outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
@@ -23,7 +23,7 @@ body > header {
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
-body > header h1, .wordmark {
+.wordmark {
   font: italic bold var(--text-size-h2)/var(--line-height-heading) var(--font-prose);
   letter-spacing: var(--tracking-head);
 }
@@ -43,15 +43,16 @@ code, kbd, pre { font: var(--text-size-small)/var(--line-height-code) var(--font
 ins, del, mark { box-decoration-break: clone; }
 ins {
   background: linear-gradient(to top, var(--diff-insert-bg) 46%, transparent 46%) no-repeat 0 100% / 100% 100%;
-  color: var(--diff-insert-text);
+  --proof-ink: var(--diff-insert-text);
+  color: var(--proof-ink);
   text-decoration: underline;
   text-underline-offset: 0.14em;
   text-decoration-thickness: 0.09em;
 }
-del { background: var(--diff-delete-bg); color: var(--diff-delete-text); text-decoration: line-through; }
+del { --proof-ink: var(--diff-delete-text); background: var(--diff-delete-bg); color: var(--proof-ink); text-decoration: line-through; }
 mark { background: var(--diff-target-bg); color: var(--text); border-bottom: 1px dotted var(--accent); }
 .stale, [data-session-state]:has(.stale) :is(ins, del), .stale :is(ins, del) {
-  color: var(--diff-stale-text); background: var(--surface); text-decoration-style: dotted;
+  --proof-ink: var(--diff-stale-text); color: var(--proof-ink); background: transparent; text-decoration-style: dotted;
 }
 
 button, input, .action-bar, .caption, .state-name {
@@ -87,12 +88,19 @@ button:disabled, input:disabled {
   border-inline-start: 3px solid var(--accent);
   border-radius: var(--radius-m);
   background: var(--surface-raised);
-  box-shadow: var(--shadow-raised);
   color: var(--text);
+  user-select: none;
 }
-.action-bar input { flex: 1 1 16ch; }
+.action-bar input { flex: 1 1 16ch; user-select: text; }
+.action-bar kbd { margin-inline-start: var(--space-2); pointer-events: none; }
+[data-session-state="generating"] .action-bar [role="status"]::after {
+  content: ""; display: block; width: var(--space-6); height: 2px;
+  background: var(--accent); transform-origin: left;
+}
 
 @media (prefers-reduced-motion: no-preference) {
+  [data-session-state="generating"] .action-bar [role="status"]::after { animation: working var(--duration-working) ease-in-out infinite alternate; }
+  @keyframes working { from { transform: scaleX(0.25); } to { transform: scaleX(1); } }
   .action-bar { animation: note-in var(--duration-fast) var(--easing-standard); }
   ins, del, mark { animation: ink-in var(--duration-fast) var(--easing-standard); }
   @keyframes note-in { from { translate: 0 2px; } }

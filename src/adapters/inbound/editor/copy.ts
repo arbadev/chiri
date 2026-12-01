@@ -8,6 +8,8 @@ export const copy = {
   "ask.tone": "Fix tone",
   generating: "Working on it…",
   "generating.cancel": "Cancel",
+  "key.accept": "Ctrl/⌘ Enter",
+  "key.escape": "Esc",
   "pending.accept": "Accept",
   "pending.reject": "Reject",
   "pending.refine.placeholder": "Refine: shorter, more formal…",
