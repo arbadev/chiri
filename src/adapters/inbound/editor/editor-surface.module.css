@@ -67,6 +67,7 @@ main.sheet {
   border-inline-start: 2px solid var(--control-border);
   background: var(--surface-raised);
 }
+.writing :is(ins, del) :is(code, pre) { background: transparent; }
 .writing :is(ol, ul) { padding-inline-start: var(--space-5); }
 .writing li::marker { color: var(--text-muted); }
 .writing :is(ul, ol) > :is(li, ins, del) + :is(li, ins, del), .writing li > :is(ul, ol) { margin-block-start: var(--space-1); }

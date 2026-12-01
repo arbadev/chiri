@@ -10,7 +10,8 @@ it("selecting proof never replaces its ink, including unchanged words during ref
     const page = await browser.newPage();
     await page.setContent(`<style>${css}</style>
       <article class="writing" data-session-state="generating"><p class="stale"><mark>keep <del>old</del></mark><ins>new</ins></p></article>
-      <article class="writing" data-session-state="pending"><p><del>old</del><ins><strong>new</strong></ins></p></article>
+      <article class="writing" data-session-state="pending"><p><del>old</del><ins><strong>new</strong></ins></p>
+        <ins><pre><code>new fence</code></pre></ins><p><del><code>old term</code></del></p></article>
       <span id="proof-wash" style="color: color-mix(in srgb, var(--selection-wash) 20%, transparent)"></span>`);
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
@@ -26,7 +27,9 @@ it("selecting proof never replaces its ink, including unchanged words during ref
         const selection = getComputedStyle(el, "::selection");
         return selection.backgroundColor === getComputedStyle(document.querySelector("#proof-wash")!).color && selection.color === getComputedStyle(el).color;
       }));
-      expect(tracking).toEqual([true, true, true]);
+      expect(tracking).toEqual([true, true, true, true, true]);
+      const codeGrounds = await page.locator(".writing :is(ins, del) :is(code, pre)").evaluateAll(nodes => nodes.map(el => getComputedStyle(el).backgroundColor));
+      expect(codeGrounds).toEqual(Array(3).fill("rgba(0, 0, 0, 0)"));
     }
   } finally { await browser.close(); }
 });
