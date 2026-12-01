@@ -47,7 +47,7 @@ test('scan and mask leave prose, folder names, short tokens and format strings u
     'Authorization: Bearer token', 'Authorization: Bearer $TOKEN',
     'Authorization: Bearer ' + 'x'.repeat(20) + '/docs', keyName + '=' + 'x'.repeat(19),
     keyName + '=your-openrouter-api-key-here', sk + 'x'.repeat(31),
-    ...['a', '0', '_', '-'].flatMap(prefix => ['', 'ant-', 'or-v1-'].map(type => prefix + sk + type + 'x'.repeat(48))),
+    ...['a', '0', '_', '-'].map(prefix => prefix + sk + 'x'.repeat(48)),
   ].join('\r\n'));
   const file = join(session(), 'notes.jsonl');
   put(file, text);
@@ -84,7 +84,7 @@ test('session scan detects common cloud, chat and source-control credentials wit
 });
 
 for (const [kind, token] of [
-  ['Anthropic key', sk + 'ant-' + 'x'.repeat(24)], ['OpenRouter key', sk + 'or-v1-' + 'x'.repeat(24)],
+  ['Anthropic key', sk + 'ant-' + 'x'.repeat(48)], ['OpenRouter key', sk + 'or-v1-' + 'x'.repeat(48)],
   ['sk token', sk + 'x'.repeat(40)], ['GitHub token', 'ghp_' + 'x'.repeat(36)],
   ['GitHub fine-grained token', 'github_pat_' + 'x'.repeat(22)], ['AWS access key ID', 'AKIA' + 'X'.repeat(16)],
   ['Slack token', 'xoxb-' + 'x'.repeat(10)], ['Google API key', 'AIza' + 'x'.repeat(35)],
@@ -92,6 +92,7 @@ for (const [kind, token] of [
   test(`${kind}: scan and mask respect raw and serialized output boundaries`, () => {
     const jsonRows = ['', '\\n', '\\r\\n', '\\t', 'NAME=', '\\u001b[32m', '\\u002D', '\\r', '\\b', '\\f',
       '\\u001B[38;2;12;34;56m', '\\u001b[2K', '\\u001b[?25h', '\\u009b32m', '\u009b32m', '\\u0061',
+      'https://example.invalid/?q=%26token%3D', '\\\\x1b[32m', '\\\\033[32m', '\\\\33[32m', '\\\\e[32m',
     ].map(prefix => v => `{ "text" : "${prefix}${v}", "keep" : "☃\\u0061" }`);
     jsonRows.push(v => JSON.stringify({ text: JSON.stringify({ stdout: '\n' + v }) }));
     const fixtures = [
@@ -99,7 +100,7 @@ for (const [kind, token] of [
       ['output.txt', [v => v, v => '\x1b[32m' + v + '\x1b[0m']],
       ['c1.raw', [v => '\x9b32m' + v], true, 'latin1'],
       // Each non-ASCII lookalike ends in byte 0x9B in UTF-8, but none is a CSI.
-      ['lookalikes.txt', ['u002D', '[32m', '\\u00xz', 'C:\\notes\\logn', 'Û32m', '☛32m', '🚛32m'].map(prefix => v => prefix + v), !token.startsWith(sk)],
+      ['lookalikes.txt', ['a', '0', '_', '-', 'u002D', '[32m', '\\u00xz', '%3Z', 'C:\\notes\\logn', 'Û32m', '☛32m', '🚛32m'].map(prefix => v => prefix + v), kind !== 'sk token'],
     ];
     const hits = [];
     for (const [name, rows, shouldHit = true, encoding] of fixtures) {
@@ -126,6 +127,20 @@ for (const [kind, token] of [
     }
   });
 }
+
+test('armored PGP private keys are reported and only the matching block is masked', () => {
+  const label = 'PGP PRIVATE KEY BLOCK';
+  const block = `-----BEGIN ${label}-----\r\nnot a private key\r\n-----END ${label}-----`;
+  const file = join(session(), 'armor.asc');
+  const wrap = text => `before\r\n${text} after\r\n`;
+  put(file, wrap(block));
+  for (const masking of [false, true]) {
+    const result = masking ? scan('--mask', 'ai-sessions') : scan();
+    expect(result.code).toBe(masking ? 0 : 1);
+    expect(result.output === `ai-sessions/armor.asc:2: private key block\nSecret scan: 1 hit(s)${masking ? ' masked' : ''}.\n`).toBe(true);
+  }
+  expect(readFileSync(file, 'utf8') === wrap(mask)).toBe(true);
+});
 
 test('masking preserves every surrounding byte, stream boundaries, CRLF and missing final newline', () => {
   const pem = '-----BEGIN ' + 'PRIVATE KEY-----\r\nZm9v\r\n-----END ' + 'PRIVATE KEY-----';
