@@ -84,6 +84,31 @@ test("edits every prose line without touching inline code, fenced code, link des
   expect(replacement).not.toContain("Next steps");
 });
 
+test.each(["> ~~~", "- ~~~"])("a literal %s inside a fence cannot close it", (literal) => {
+  const code = `~~~md\n${literal}\nWe utilize maps.\n~~~\n`;
+  expect(draft(code).replacement).toBe(code);
+  expect(draft(code + "We utilize maps.").replacement).toBe(code + "We use maps.");
+});
+
+test.each(["***", "_ _ _", "- - -"])("shortens the paragraphs on both sides of a thematic break: %s", (divider) => {
+  expect(draft(`One. More.\n${divider}\nTwo. More.`, "shorter").replacement).toBe(`One.\n${divider}\nTwo.`);
+});
+
+test("tightens nested list items but not a list item's indented code", () => {
+  const code = "\n\n          We utilize maps.";
+  expect(draft("- Plan\n    - We utilize maps." + code).replacement).toBe("- Plan\n    - We use maps." + code);
+});
+
+test("a title abbreviation does not end the first sentence", () => {
+  expect(draft("Dr. Lin arrived. We left.", "shorter").replacement).toBe("Dr. Lin arrived.");
+});
+
+test.each(["~~~md\nWe utilize maps.\n~~~", "We call `utilize` obsolete."])("context protects code even if only its contents are selected", (markdown) => {
+  const from = markdown.indexOf("utilize");
+  const result = Effect.runSync(fakeSuggestionGenerator.generate({ markdown, target: { from, to: from + 7 }, original: "utilize", history: [], instruction: "Improve" }));
+  expect(result.replacement).toBe("utilize");
+});
+
 test("keeps inline formatting, heading closers and link destinations when shortening", () => {
   const text = "## **First point. Second point.** ##\n\nSee [section v1. final](https://example.com/now). Read on.";
   expect(draft(text, "shorter").replacement).toBe("## **First point.** ##\n\nSee [section v1. final](https://example.com/now).");
