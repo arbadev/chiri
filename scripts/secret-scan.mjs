@@ -7,10 +7,10 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 export const archive = 'ai-sessions';
 const marker = '[MASKED-SECRET]';
 const patterns = [
-  ['Anthropic key', /sk-ant-[A-Za-z0-9_-]{16,}/g],
-  ['OpenRouter key', /sk-or-v1-[A-Za-z0-9_-]{16,}/g],
-  ['sk token', /sk-(?!ant-|or-v1-)[A-Za-z0-9_-]{16,}/g],
-  ['Authorization bearer', /Authorization(?:\\*["'])?\s*[:=]\s*(?:\\*["'`])?Bearer[ \t]+([A-Za-z0-9._~+/=-]+)/gi],
+  ['Anthropic key', /(?<![A-Za-z0-9_-])sk-ant-[A-Za-z0-9_-]{16,}/g],
+  ['OpenRouter key', /(?<![A-Za-z0-9_-])sk-or-v1-[A-Za-z0-9_-]{16,}/g],
+  ['sk token', /(?<![A-Za-z0-9_-])sk-(?!ant-|or-v1-)[A-Za-z0-9_-]{32,}/g],
+  ['Authorization bearer', /Authorization(?:\\*["'])?\s*[:=]\s*(?:\\*["'`])?Bearer[ \t]+([^\s"'`,;\\}]+)/gi],
   ['API key assignment', /(?:ANTHROPIC|OPENROUTER)_API_KEY(?:\\*["'])?[ \t]*[:=][ \t]*(?:\\+"(.*?)\\+"|\\+'(.*?)\\+'|"((?:\\.|[^"\\])*)"|'([^']*)'|(\$\{\w+\}|[^\s"'`,;#}\\]+))/g],
 ];
 const placeholder = /^(?:\[MASKED-SECRET\]|<[^>]+>|\$\{?[A-Z_][A-Z_0-9]*\}?|(?:your[-_])?(?:(?:anthropic|openrouter)[-_])?(?:api[-_])?key[-_]here|your[-_](?:(?:anthropic|openrouter)[-_])?(?:api[-_])?key|placeholder|changeme|example|redacted|undefined|null)$/i;
@@ -69,7 +69,7 @@ function redact(text, hit) {
   for (const [name, regex] of patterns) {
     for (const m of text.matchAll(regex)) {
       const value = m.slice(1).find(v => v !== undefined) ?? m[0];
-      if (!value || placeholder.test(value)) continue;
+      if (!/^[A-Za-z0-9._-]{20,}$/.test(value) || placeholder.test(value)) continue;
       const start = m.index + m[0].lastIndexOf(value);
       spans.push([start, start + value.length]);
       hit(name);

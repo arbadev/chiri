@@ -39,6 +39,24 @@ test('a clean tree passes; placeholders and untracked files outside the archive 
   expect(scan().code).toBe(0);
 });
 
+test('scan and mask leave prose, folder names, short tokens and format strings untouched', () => {
+  const text = Buffer.from([
+    'see the task-management-and-dispatch notes',
+    'task-workspaces-home-eda0d5b12d9c0eac1fa1b873c5aae0c95171be6a',
+    'printf ANTHROPIC_API_KEY=%s', 'prints ANTHROPIC_API_KEY: set/missing',
+    'Authorization: Bearer token', 'Authorization: Bearer $TOKEN',
+    'Authorization: Bearer ' + 'x'.repeat(20) + '/docs', keyName + '=' + 'x'.repeat(19),
+    keyName + '=your-openrouter-api-key-here', sk + 'x'.repeat(31),
+    ...['a', '0', '_', '-'].flatMap(prefix => ['', 'ant-', 'or-v1-'].map(type => prefix + sk + type + 'x'.repeat(48))),
+  ].join('\r\n'));
+  const file = join(session(), 'notes.jsonl');
+  put(file, text);
+  expect(scan().code).toBe(0);
+  expect(scan('--mask', 'ai-sessions').code).toBe(0);
+  expect(readFileSync(file)).toEqual(text);
+  expect(existsSync(join(session(), 'MASKED.md'))).toBe(false);
+});
+
 test('detects each credential class in tracked and untracked session files; never echoes values', () => {
   const stem = 'aB1_'.repeat(12);
   const tracked = [sk + 'ant-api03-' + stem, sk + 'or-v1-' + stem, sk + stem];
