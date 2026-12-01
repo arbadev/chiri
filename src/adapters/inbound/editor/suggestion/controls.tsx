@@ -48,7 +48,8 @@ export function SuggestionControls({ editor, flow, session }: { editor: Editor; 
   return <>
     <BubbleMenu pluginKey="selection-ask" editor={editor} updateDelay={0} options={{ placement: "top", offset: 8 }}
       shouldShow={({ view, state }) => flow.current()._tag === "idle" && view.hasFocus() && !state.selection.empty && !!selectionTarget(editor)}>
-      <button type="button" data-testid="ask" className={`primary ${styles.ask}`} onMouseDown={e => e.preventDefault()} onClick={flow.ask}>{copy["ask.button"]}</button>
+      <button type="button" data-testid="ask" className={`primary ${styles.ask}`} title={copy["ask.open.tooltip"]} aria-keyshortcuts="Control+K Meta+K"
+        onMouseDown={e => e.preventDefault()} onClick={flow.ask}>{copy["ask.open"]}<kbd aria-hidden="true">{copy["key.ask"]}</kbd></button>
     </BubbleMenu>
     {!idle && createPortal(<Actions key={tag} session={session} flow={flow} />, flow.bar)}
   </>;

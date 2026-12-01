@@ -586,6 +586,14 @@ Final verification, run by the project lead:
 - Acceptance: slide equivalent pure insertions and deletions to whole-word edges, keeping sentence endings first and graphemes intact. Cover the seed-shelf selection → Improve → shorter in the editor and both shift directions in unit tests; no change to Accept, stored Markdown, revisions or requests. Diff 1,300 list items in under 500 ms; gate and secret scan pass without weakening existing tests.
 - Guardrails: presentation only, inside `words()`; inspect only the equal text at the edges. Word slides cross only basic-plane letters, digits, whitespace and punctuation; complex graphemes keep their existing placement. Keep `simplifyChanges`, with no new dependency.
 
+### DSN-P3 · The Ask button says what it is
+
+- Status: Done
+- Area: design · Council: experience, skeptic (two passes)
+- Acceptance: the floating button drops its caret and reads **Ask AI**, with the tooltip “Ask the AI co-author to edit the selected text”, an accessible name equal to that label and a printed `Ctrl/⌘ K` hint, hidden on a coarse pointer and declared for both modifiers in `aria-keyshortcuts`, after Control K and Command K were proven on macOS with a selection and with a cursor. The submit button in the bar keeps **Ask**. The starter, README, SPEC §3.7 and the test that finds the button by name use the new label. Placement stays: no menu option keeps the button off neighbouring text without covering the selection.
+- Folded in from the final validation: `reveal()` also brings the last line of a pending change above the bar when the whole change fits, proven by one browser scenario; the README names the demo’s sentence-level selection and what text copied from a rendered page loses.
+- Guardrails: what the button says and shows only; DSN-T1 owns the look. The shortcut handler, prompt bar, session and stale rule are unchanged.
+
 ---
 
 ## Card 3 — Later: multiple documents (blocked)

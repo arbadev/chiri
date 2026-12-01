@@ -19,7 +19,7 @@ for (const route of ["selection and Ask", "cursor and shortcut"]) {
     const selected = route === "selection and Ask";
     if (selected) {
       await selectText(paragraph, "A number of");
-      await page.getByRole("button", { name: "Ask", exact: true }).click();
+      await page.getByRole("button", { name: "Ask AI", exact: true }).click();
     } else {
       await paragraph.click();
       await page.keyboard.press("ControlOrMeta+k");

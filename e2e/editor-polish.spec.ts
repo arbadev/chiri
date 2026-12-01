@@ -312,6 +312,34 @@ test("the first changed line clears the sticky bar after four unchanged paragrap
   await expectFirstChangeReadable(page);
 });
 
+test("inserted blocks that fit arrive above the sticky bar, down to the last one", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const editor = page.getByTestId("editor");
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  // A real model can add blocks after the target; the demo never does.
+  await page.route("**/api/suggestions", async route => {
+    const { suggestion } = await (await route.fetch()).json();
+    const added = "Keep the jars dry, label each one with the variety and the year it was saved, and store them on the lowest shelf, out of the sun, so the next person can find them and know how old they are before planting.";
+    await route.fulfill({ json: { suggestion: { ...suggestion, replacement: `${suggestion.original}\n\n${added}\n\n- Close every lid.\n- Note what you took.`, rationale: "Added a note on jars and two reminders." } } });
+  }, { times: 1 });
+  await editor.getByRole("paragraph").filter({ hasText: "seed shelf" }).click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await settledBar(page);
+  const { headerBottom, barTop, insertions } = await editor.evaluate(el => ({
+    headerBottom: document.querySelector("header")!.getBoundingClientRect().bottom,
+    barTop: el.querySelector(".action-bar")!.getBoundingClientRect().top,
+    insertions: Array.from(el.querySelectorAll("ins"), ins => ({ text: ins.textContent, top: ins.getBoundingClientRect().top, bottom: ins.getBoundingClientRect().bottom })),
+  }));
+  expect(insertions.map(ins => ins.text)).toEqual([expect.stringContaining("Keep the jars dry"), "Close every lid.Note what you took."]);
+  for (const ins of insertions) {
+    expect(ins.top).toBeGreaterThanOrEqual(headerBottom);
+    expect(ins.bottom).toBeLessThanOrEqual(barTop);
+  }
+});
+
 test.describe("coarse pointer", () => {
   test.use({ hasTouch: true, viewport: { width: 360, height: 740 } });
   test("the decision keys share a row without their printed shortcuts", async ({ page }) => {

@@ -2,12 +2,15 @@ import { MAX_MARKDOWN_LENGTH } from "../../../domain/limits";
 
 export const copy = {
   "ask.button": "Ask",
+  "ask.open": "Ask AI",
+  "ask.open.tooltip": "Ask the AI co-author to edit the selected text",
   "ask.placeholder": "What should change?",
   "ask.improve": "Improve",
   "ask.shorten": "Shorten",
   "ask.tone": "Fix tone",
   generating: "Working on it…",
   "generating.cancel": "Cancel",
+  "key.ask": "Ctrl/⌘ K",
   "key.accept": "Ctrl/⌘ Enter",
   "key.escape": "Esc",
   "pending.accept": "Accept",

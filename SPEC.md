@@ -182,12 +182,15 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | Key | Text |
 |---|---|
 | `ask.button` | Ask |
+| `ask.open` | Ask AI |
+| `ask.open.tooltip` | Ask the AI co-author to edit the selected text |
 | `ask.placeholder` | What should change? |
 | `ask.improve` | Improve |
 | `ask.shorten` | Shorten |
 | `ask.tone` | Fix tone |
 | `generating` | Working on it… |
 | `generating.cancel` | Cancel |
+| `key.ask` | Ctrl/⌘ K |
 | `key.accept` | Ctrl/⌘ Enter |
 | `key.escape` | Esc |
 | `pending.accept` | Accept |

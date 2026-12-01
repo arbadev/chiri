@@ -8,7 +8,7 @@ Chiri is a Markdown editor with an AI co-author. I can compare two wordings of a
 
 1. From the repository root, with Node.js 24 and npm, run `npm ci`.
 2. Run `npm run dev` and open its **localhost** URL. “Demo mode” uses repeatable editing rules, not a model or a key.
-3. In the starter note, select “A number of” in the paragraph about the seed shelf. Choose **Ask**, then **Improve**. Compare “A number of” with “Several” before accepting.
+3. In the starter note, select “A number of” in the paragraph about the seed shelf. Choose **Ask AI**, then **Improve**. Compare “A number of” with “Several” before accepting.
 
 For a real suggestion, set one row privately in `.env.local` at the repository root and restart. The model receives the whole document but proposes a replacement only for the target.
 
@@ -24,7 +24,7 @@ Stop the dev server with **Ctrl C**. Run `npx playwright install chromium` once,
 ## What I built
 
 1. Markdown pasted from VS Code’s Markdown mode or as plain text becomes editable headings, lists and prose. Copy a few words and get just the selection. Whole blocks and documents copy as Markdown; text selected inside a code block copies without fences. The draft saves in this browser.
-2. Select words and choose **Ask** for an edit to just those words, or press **Ctrl/⌘ K** to target the block containing the cursor (the whole list or quote if you’re in one). Type an instruction or pick a quick action. Read the tracked change and its reason in place. The preview isn’t saved.
+2. Select words and choose **Ask AI** for an edit to just those words, or press **Ctrl/⌘ K** to target the block containing the cursor (the whole list or quote if you’re in one). Type an instruction or pick a quick action. Read the tracked change and its reason in place. The preview isn’t saved.
 3. **Accept** replaces the touched blocks in one undoable edit. **Reject** keeps the original. **Refine** requests another version for the same passage.
 
 Dependencies point inward: **app → composition → adapters → application → domain**.
@@ -37,9 +37,9 @@ Dependencies point inward: **app → composition → adapters → application �
 
 One complete, in-text proposal lets the writer decide or refine a near miss: no chat, streaming or word-by-word acceptance. Tiptap shows formatting without a preview pane or paid extensions. A local draft needs no accounts or hosted database. I kept revision checks, not a history browser. See the [decision log](SPEC.md#14-decision-log).
 
-- **Writing and Markdown.** One writer. Two tabs check for conflicting saves; they don’t merge edits. A soft line end within a paragraph becomes a space. Task-list markers, unsupported HTML, tables and images stay visible as text. In prose, `<` and `>` are saved and copied as `&lt;` and `&gt;`. Recognized bare URLs and email addresses save as explicit links.
+- **Writing and Markdown.** One writer. Two tabs check for conflicting saves; they don’t merge edits. A soft line end within a paragraph becomes a space. Task-list markers, unsupported HTML, tables and images stay visible as text. Text copied from a rendered page or a preformatted view doesn’t arrive as Markdown source: a table’s cells run together, images are dropped and a preformatted block becomes one code block, so paste the Markdown source itself. In prose, `<` and `>` are saved and copied as `&lt;` and `&gt;`. Recognized bare URLs and email addresses save as explicit links.
 - **Suggestions.** Any edit makes a pending proposal stale. Regenerate it before accepting. If a selected word repeats in its paragraph, select a few more words; with a real model, you can also say which occurrence you mean. In paragraphs or code blocks over about 2,500 characters, far-apart edits can look like one whole-block replacement. Very long lists take longer to diff.
-- **Demo mode.** “Shorter” on a single sentence and “more formal” use fixed phrases written for the starter. On other text the demo may have no suggestion. A lowercase sentence start can read as part of the previous sentence.
+- **Demo mode.** A selection picks the sentence to edit, so the changed words can sit beside the ones you selected; a real model is asked to change only the selected words. “Shorter” on a single sentence and “more formal” use fixed phrases written for the starter. On other text the demo may have no suggestion. A lowercase sentence start can read as part of the previous sentence.
 - **Running it.** The dev server’s network address shows the header but no editor; use `npm run build && npm start` to try another device. Saving needs a secure context such as `localhost`; otherwise the draft lasts only for this session.
 
 ## What I would do differently with more time

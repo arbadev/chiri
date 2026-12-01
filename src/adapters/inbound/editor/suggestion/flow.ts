@@ -185,6 +185,20 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const fits = end - start <= bottom - top;
     const y = fits ? start : line.top;
     if (y < top || (fits ? end : line.bottom) > bottom) window.scrollBy(0, Math.floor(y - top));
+    if (prompting) return;
+    // A whole change that fits between the header and the bar also brings its last line above the bar,
+    // measured where the bar comes to rest once its arrival animation ends.
+    const clearLastLine = () => void Promise.allSettled(controls.getAnimations().map(animation => animation.finished)).then(() => {
+      if (!controls.isConnected) return;
+      const changes = Array.from(editor.view.dom.querySelectorAll("del, ins"), change => change.getBoundingClientRect());
+      const first = Math.min(...changes.map(change => change.top)), last = Math.max(...changes.map(change => change.bottom));
+      const barTop = Math.min(window.innerHeight, controls.getBoundingClientRect().top);
+      if (last > barTop && last - first <= barTop - top) window.scrollBy(0, Math.ceil(last - barTop));
+    });
+    // The bar takes its final shape when Tiptap applies the editor's state attribute, after this layout effect.
+    if (editor.view.dom.getAttribute("data-session-state") === session.current()._tag) return clearLastLine();
+    const settled = new MutationObserver(() => { settled.disconnect(); clearLastLine(); });
+    settled.observe(editor.view.dom, { attributeFilter: ["data-session-state"] });
   }
   return { bar, ask, close, request, accept, reveal, current: session.current };
 }
