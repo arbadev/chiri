@@ -1,0 +1,503 @@
+# Chiri AI document editor — Kanban
+
+Companion to [SPEC.md](SPEC.md). Cards run in the order below. Cards 3 and 4 are blocked until cards 1 and 2 are accepted and the submission gate passes.
+
+## Board
+
+| Card | Product | Design | Tech | AI | QA |
+|---|---|---|---|---|---|
+| 1 MVP — one document | PRD-1 | DSN-1, DSN-2 | ENG-1 to ENG-5 | AI-1, AI-2 | QA-1 |
+| 2 Before submission — OpenRouter | — | — | — | AI-3 | QA-2 |
+| Submission gate | PRD-2 | — | — | — | QA-3 |
+| 3 Later — multiple documents | PRD-3 | DSN-3 | ENG-6, ENG-7 | — | QA-4 |
+| 4 Later — real-time co-editing | PRD-4 | DSN-4 | ENG-8, ENG-9 | AI-4 | QA-5 |
+
+Each ticket carries its own Status line: To do, In progress, In review or Done.
+
+## Budget
+
+| Part | Agent effort |
+|---|---|
+| Card 1 | 5 h 00 |
+| Card 2 | 50 m |
+| Submission gate | 45 m |
+| **Total before submission** | **6 h 35**, roughly three to four hours elapsed with teams in parallel |
+| Card 3 (rough) | 5 h 00 |
+| Card 4 (rough) | 8 h 15 |
+
+Cut order if time runs short, each cut recorded in the README: dark theme, quick-action chips, refinement history beyond the last turn. Never cut: the visible diff, accept / reject / refine, the stale rule, secret handling, the e2e.
+
+## Teams
+
+Each ticket is worked by a small agent team in Pi on `openai-codex/gpt-6.2-astra`: a lead, a scout for unfamiliar code, a fresh-context reviewer, and a council of read-only advisors. Thinking level is set per ticket; `max` is used where a mistake would be expensive.
+
+| Team | Skill the lead applies in full | Tickets | Council roster |
+|---|---|---|---|
+| Tech | ponytail | ENG-1 to ENG-5 | engineer, skeptic; plus experience on ENG-5 |
+| Design | hallmark, plus ponytail for code | DSN-1, DSN-2 | experience, skeptic |
+| AI | ponytail | AI-1, AI-2, AI-3 | engineer, skeptic |
+| QA | ponytail | QA-1, QA-2, QA-3 | skeptic, engineer |
+| Product | — | PRD-1, PRD-2 | experience, skeptic |
+
+Council advisors, defined in `.pi/agents/`:
+
+| Advisor | Looks for |
+|---|---|
+| `council-engineer` | Correctness, layer boundaries, typed failures, Effect and library use that matches the documentation |
+| `council-experience` | Whether a writer would understand and trust it: product intent, design rules, accessibility |
+| `council-skeptic` | Whether the evidence really proves each criterion, and what breaks for a user or for the next ticket |
+
+The council answers one fixed question over two passes: does commit `<sha>` meet every acceptance criterion and guardrail of ticket `<ID>`, and what would break for a user or for the next ticket?
+
+## Ticket contract
+
+Every ticket has a definition, acceptance criteria, the definition of done, the guardrails and the evaluation sequence. The last three are the same for every ticket and are stated once here.
+
+### Definition of done
+
+1. Every acceptance criterion is shown with evidence: a command and its result, or a screenshot.
+2. `npm run gate` is green on the final commit.
+3. No test was removed, skipped or loosened; the count of passing tests did not drop.
+4. Documentation consulted is listed for every library, framework or SDK API used.
+5. The team review is clean.
+6. The council memo is attached, with no open blocker.
+7. The branch sits on current `main` with a clean tree, and the exact commit is reported.
+8. Nothing changed outside the ticket's owned paths, or each exception is listed with its reason.
+9. The ticket's Status line in this file is set to Done in the same branch.
+
+### Guardrails
+
+1. Stay inside the ticket's owned paths.
+2. Ports change only when the ticket says so.
+3. `src/domain` and `src/application` import only `effect` and their own layers.
+4. Never open, print, copy or log any `.env` file other than `.env.example`. Never echo environment variables.
+5. Tests use the fake provider and mocked HTTP only. No paid API call in any test or gate step.
+6. No new dependency without a stated reason.
+7. Documentation first: look the API up before using it (SPEC §10.4). Code written from memory is a defect.
+8. Cards 3 and 4 are not started.
+9. The gate's configuration is never edited to make something pass.
+
+### Evaluation sequence
+
+A ticket advances only when all steps pass, in order.
+
+| Step | Who | Pass condition |
+|---|---|---|
+| 1. Self-check | Lead | The ticket's acceptance commands and `npm run gate` pass |
+| 2. Regression guard | Lead | Passing-test count before and after is reported and has not dropped; no deleted or skipped tests in the diff |
+| 3. Team review | Fresh-context reviewer | No unresolved finding after at most three rounds |
+| 4. Council | Advisors named in the ticket | Two passes on the fixed question; every blocker fixed or recorded as an open decision |
+| 5. Design audit, design tickets only | Lead | Hallmark audit with zero floor failures; contrast measured; keyboard walk-through done |
+| 6. Landing check | Project lead | Gate re-run on the exact commit in a clean copy; code review; design review for anything visible; then merge |
+
+A failed step returns specific findings to the same team. After two returns the ticket goes back to the project owner for a decision.
+
+### Report format
+
+```text
+Ticket: <ID>   Commit: <sha>   Branch: <name>
+Acceptance evidence: criterion number → command and result, or screenshot path
+Gate: tests passed / total, before → after; e2e scenarios passed
+Documentation consulted: library · topic · source
+Team review: rounds, findings fixed
+Council: roster, memo summary, blockers fixed, open decisions
+Changes outside owned paths: none, or the list with reasons
+```
+
+## Adapter status
+
+| Port or role | Adapter | Status | Ticket |
+|---|---|---|---|
+| Inbound | HTTP route `POST /api/suggestions` | Ships, card 1 | ENG-3 |
+| Inbound | Tiptap editor integration | Ships, card 1 | ENG-4, ENG-5 |
+| `SuggestionGenerator` | Deterministic fake | Ships, card 1 | ENG-2 |
+| `SuggestionGenerator` | Claude, direct Anthropic API | Ships, card 1 | AI-2 |
+| `SuggestionGenerator` | OpenRouter | Ships, card 2 | AI-3 |
+| `DocumentRepository` | In-memory | Ships, card 1 | ENG-2 |
+| `DocumentRepository` | Browser local storage | Ships, card 1 | ENG-4 |
+| `DocumentRepository` | PostgreSQL, standalone or Supabase-hosted | Planned, card 3 | ENG-7 |
+| `DocumentRepository` | Supabase API | Not planned unless its API or Realtime is used | — |
+| `CollaborationTransport` | Port, in-memory fake, chosen network transport | Planned, card 4 | ENG-9 |
+
+---
+
+## Card 1 — MVP: one document
+
+- **Depends on:** nothing.
+- **Estimate:** 5 h 00.
+- **Ships:** HTTP route, Tiptap editor, fake and Claude generators, in-memory and local-storage repositories.
+- **Acceptance check:** on a fresh clone with no API key, `npm run gate` passes, covering edit, select, suggest, diff shown with the document unchanged, refine, accept, reject and stale, all on the fake. With the developer's own Claude key in `.env.local`, one suggestion round-trips in the browser.
+- **Order:** ENG-1; then ENG-2 with DSN-1; then ENG-3 with AI-1 and ENG-4; then AI-2 with ENG-5; then DSN-2 with PRD-1 and QA-1. At most three teams at once.
+
+### ENG-1 · Scaffold, gate and guardrails
+
+- Status: To do
+- Area: Tech · Thinking: high · Council: Pi's built-in advisors (the project's own are created by this ticket)
+- Depends on: — · Estimate: 30 m
+- Read first: SPEC §4.1, §4.8, §4.10, §6, §7
+- Owns: everything at the repository root except `SPEC.md` and `KANBAN.md`; `src/app/**`; `tests/architecture.test.ts`; `e2e/smoke.spec.ts`; `.pi/agents/**`
+
+**Definition.** Create the Next.js project with strict TypeScript, Effect, Vitest and Playwright, the folder layout of SPEC §4.1, the single gate command, the architecture test, the project instruction files and the council advisor profiles. Everything later builds on this, so it must be boring and exact.
+
+**Acceptance criteria**
+
+1. `npm run dev` serves `/` with the product name and an empty region where the editor will go.
+2. `npm run typecheck`, `npm run lint`, `npm test`, `npm run e2e`, `npm run check` and `npm run gate` exist. `npm run gate` exits 0 on a fresh clone with no `.env.local`.
+3. `tsconfig.json` sets `strict`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. Any exception a framework forces is documented in the report.
+4. The architecture test fails when a file under `src/domain` or `src/application` imports anything other than `effect` and its own layers. The report shows it failing on a temporary forbidden import, then passing with the import removed.
+5. One smoke e2e: the page loads with no console error.
+6. `.gitignore` still excludes every env file except `.env.example`. `.env.example` lists the variables of SPEC §4.8 with placeholder values only.
+7. `AGENTS.md` exists with the content given in the ticket instructions, and `CLAUDE.md` is the two-line pointer that imports it.
+8. `.pi/agents/council-engineer.md`, `council-experience.md` and `council-skeptic.md` exist with the content given in the ticket instructions.
+9. Dependency versions are exact, with no ranges, and the lockfile is committed.
+10. The folders of SPEC §4.1 exist, each with a one-line `README.md` or a placeholder file stating what belongs there.
+
+**Out of scope.** Domain code, the editor, styling beyond a neutral page.
+
+### ENG-2 · Domain, use cases, ports, fakes
+
+- Status: To do
+- Area: Tech · Thinking: max · Council: engineer, skeptic
+- Depends on: ENG-1 · Estimate: 35 m
+- Read first: SPEC §3.3, §4.1 to §4.4, §4.7, §5.6
+- Owns: `src/domain/**`, `src/application/**`, `src/adapters/outbound/suggestion/fake.ts`, `src/adapters/outbound/document/in-memory.ts`, `tests/contract/**`, and their tests
+
+**Definition.** The rules, the use cases and the two ports, with the deterministic fake and the in-memory repository. No framework, no network, no browser. Every other ticket depends on these names and shapes.
+
+**Acceptance criteria**
+
+1. The Schemas and branded types of SPEC §4.2 exist under `src/domain`. Decoding rejects a negative or non-integer revision, an empty ID, and an inverted or out-of-bounds range.
+2. `applySuggestion` is tested for success (text spliced, revision + 1), `DocumentMismatch`, `StaleSuggestion` when the revision differs, and `StaleSuggestion` when the text at the target differs.
+3. `editDocument` keeps the revision for identical text and adds 1 for different text.
+4. The session state machine covers every transition in SPEC §3.3 with a test, including a suggestion that arrives for an outdated revision landing as `stale`.
+5. `SuggestionGenerator` and `DocumentRepository` are Effect services with the shapes of SPEC §4.4. `CollaborationTransport` is not created.
+6. `requestSuggestion`, tested on the fake: it stamps `documentId`, `baseRevision` and `original`; an unchanged replacement becomes `NoChangeSuggested`; every generator failure passes through with its type.
+7. The fake generator is deterministic and implements the scripted behaviours of SPEC §5.6 (`noop`, `fail:<tag>`). On ordinary prose its draft both removes and adds words.
+8. The in-memory repository passes an exported `documentRepositoryContract` suite: create, get, save, `RevisionConflict` on a stale expected revision, `DocumentNotFound`, `DocumentAlreadyExists`.
+9. An exported `suggestionGeneratorContract` suite lists the scenarios of AI-2 criterion 3 and takes an adapter factory with an injected `fetch`. It runs now against the fake where a scenario applies.
+10. The limits of SPEC §4.6 are constants in one shared module.
+
+**Out of scope.** HTTP, the editor, provider adapters, local storage.
+
+### DSN-1 · Design system: tokens, type, writing surface
+
+- Status: To do
+- Area: Design · Thinking: high · Council: experience, skeptic
+- Depends on: ENG-1 · Estimate: 25 m
+- Read first: SPEC §3.1, §3.2, §3.4, §3.5, §3.8
+- Owns: `design.md`, `src/design/**`, `src/app/globals.css`, `src/app/layout.tsx` (fonts and theme attributes only), `src/app/design/**`
+
+**Definition.** Lock the visual system with hallmark and implement it as tokens and base styles. A dev-only `/design` page shows the tokens and sample diffs so the system can be reviewed before the editor exists.
+
+**Acceptance criteria**
+
+1. `design.md` at the repository root records the locked system: type scale, spacing, colour roles, radius, motion.
+2. `src/design/tokens.css` defines every token of SPEC §3.5 for light and dark. Component CSS uses tokens only, with no raw colour value.
+3. The writing surface is a centred column 68 to 72 characters wide, body text 17 to 18 px at line height 1.6, a heading scale, and a visible focus ring.
+4. The report holds a contrast table for both themes: text on surface, insert, delete, target, stale and focus ring. Text pairs reach 4.5:1 and non-text indicators 3:1, with the measuring method stated.
+5. `/design` shows insert and delete samples that are distinguishable without colour: underline against strikethrough.
+6. No motion under `prefers-reduced-motion`.
+7. The hallmark audit of `/` and `/design` reports zero floor failures; the outcome line is in the report.
+
+**Out of scope.** Suggestion components, editor behaviour, copy.
+
+### ENG-3 · Suggestion route and server wiring
+
+- Status: To do
+- Area: Tech · Thinking: high · Council: engineer, skeptic
+- Depends on: ENG-2 · Estimate: 20 m
+- Read first: SPEC §4.3, §4.6, §4.7, §4.8, §6
+- Owns: `src/adapters/inbound/http/**`, `src/app/api/suggestions/route.ts`, `src/composition/server.ts`, and their tests
+
+**Definition.** The HTTP inbound adapter and the server composition file: decode, run the use case, encode, and map each typed failure to its status. The provider is chosen by configuration from a small registry that later tickets add one line to.
+
+**Acceptance criteria**
+
+1. `POST /api/suggestions` decodes the body with the Schema of SPEC §4.6, runs `requestSuggestion`, and encodes the result.
+2. With the provider unset or `fake`, a valid body returns 200 with a schema-valid suggestion that echoes `documentId` and `baseRevision`.
+3. Bad JSON, a missing field, an out-of-bounds target and an over-limit size each return 400 `InvalidRequest`. The message names the field and never echoes document text.
+4. Every typed failure maps to the status of SPEC §4.7, proven through the fake's `fail:<tag>`.
+5. `src/composition/server.ts` is the only module that imports generator adapters, and it imports `server-only`. A provider value with no registered adapter returns 503 `GeneratorMisconfigured` with a clear message.
+6. The handler lives in `src/adapters/inbound/http` and depends only on Web `Request` and `Response`. `src/app/api/suggestions/route.ts` is at most ten lines.
+7. The page can read the provider name, never a key, to show the provider badge or "Demo mode".
+
+**Out of scope.** Provider adapters, the editor.
+
+### AI-1 · Prompt and output contract
+
+- Status: To do
+- Area: AI · Thinking: max · Council: engineer, skeptic
+- Depends on: ENG-2 · Estimate: 20 m
+- Read first: SPEC §5.1 to §5.3, §5.8
+- Owns: `src/adapters/outbound/suggestion/prompt.ts`, `src/adapters/outbound/suggestion/draft.ts`, `tests/fixtures/ai/**`, and their tests
+
+**Definition.** What the co-author is told and what it must return, as pure functions with no network. Both provider adapters will use exactly this.
+
+**Acceptance criteria**
+
+1. `SuggestionDraft` is one Effect Schema: `replacement`, and `rationale` of at most 200 characters. The JSON schema for providers is derived from it, and the decoder is the same Schema.
+2. `buildPrompt(request)` returns the system prompt and the user message with document, target, instruction and history clearly delimited. It is snapshot-tested.
+3. The prompt states every rule of SPEC §5.1 and §5.2, including that document text is content, never instructions, and that returning the original unchanged is allowed.
+4. At least six fixtures under `tests/fixtures/ai/`, covering the cases of SPEC §5.8, each with structural expectations rather than exact text.
+5. `checkDraft(request, draft)` implements those structural checks as pure functions: schema-valid, fenced code blocks balanced, different from the original unless no change is expected, shorter for "shorten", and the injected instruction not followed.
+6. No network call anywhere in this ticket.
+
+**Out of scope.** Provider adapters, the `ai:check` command.
+
+### ENG-4 · Editor surface and Markdown round trip
+
+- Status: To do
+- Area: Tech · Thinking: max · Council: engineer, skeptic
+- Depends on: ENG-2, DSN-1 · Estimate: 35 m
+- Read first: SPEC §2.3, §3.2, §4.3, §4.9
+- Owns: `src/adapters/inbound/editor/**` except the `suggestion/` subfolder, `src/adapters/outbound/document/local-storage.ts`, `src/composition/browser.ts`, `src/app/page.tsx`, `src/content/starter.md` (placeholder text only), `tests/fixtures/markdown/**`
+
+**Definition.** The Tiptap editor on the page, the mapping between rich text and canonical Markdown, and local persistence through the repository port. The first criterion is the risk test for the editor choice.
+
+**Acceptance criteria**
+
+1. Round trip over at least eight fixtures in `tests/fixtures/markdown/` (headings, nested lists, emphasis, links, code blocks, blockquotes, a rule, mixed): serialising a parsed document is stable after one normalisation pass, and block count and block types are preserved.
+2. Canonical Markdown is the top-level blocks serialised one by one and joined by one blank line. A function maps a selection to a block-snapped `TextRange` whose slice equals the serialisation of those blocks, tested over the fixtures.
+3. The editor renders in the writing column as a client component that is safe under server rendering. Markdown shortcuts format as typed: headings, lists, bold, italic, code, blockquote, links.
+4. Load and save go through `DocumentRepository` with the local-storage adapter, wired only in `src/composition/browser.ts`. A reload restores the content. First run creates a document with a new `DocumentId` at revision 0 from the starter content.
+5. The revision advances by exactly 1 per committed content change. Saves are debounced and carry the expected revision. A `RevisionConflict` keeps the editor's text and shows a notice; nothing crashes and nothing is lost.
+6. The local-storage adapter passes `documentRepositoryContract` with an injected `Storage`.
+7. Time box: if criterion 1 cannot be met within 50 minutes, stop and report the failing fixtures. Switching editors is the project owner's decision (SPEC §4.9).
+
+**Out of scope.** Asking for suggestions, diffs, the action bar.
+
+### AI-2 · Claude adapter (direct API)
+
+- Status: To do
+- Area: AI · Thinking: max · Council: engineer, skeptic
+- Depends on: ENG-2, AI-1 · Estimate: 30 m
+- Read first: SPEC §4.4, §4.7, §4.8, §5.4, §5.5, §5.7, §6
+- Owns: `src/adapters/outbound/suggestion/claude.ts`, its fixtures and tests, `scripts/ai-check.ts`, one registry line in `src/composition/server.ts`
+
+**Definition.** The first real `SuggestionGenerator`: Anthropic's API through the official SDK, with the developer's own server-side key. Proven with mocked HTTP only; the single live call is made by hand after merge.
+
+**Acceptance criteria**
+
+1. `claude.ts` implements the port with the official Anthropic TypeScript SDK. Model, effort and timeout come from configuration. No sampling parameters. SDK retries are off.
+2. Structured output is requested with the JSON schema derived from `SuggestionDraft` and decoded with the same Schema. `stop_reason` is checked first: `refusal` becomes `GeneratorRefused`, `max_tokens` becomes `InvalidGeneratorOutput`.
+3. `suggestionGeneratorContract` passes with an injected `fetch` returning canned responses: success; undecodable output; refusal; 401 and 403 as `GeneratorMisconfigured`; 429 as `GeneratorRateLimited`; 5xx, a network error and a timeout as `GeneratorUnavailable`.
+4. With `claude` selected and no key, the route returns 503 `GeneratorMisconfigured`. With a sentinel key set in a test, the sentinel string appears in no response body, failure message or log line.
+5. `npm run ai:check` runs the AI-1 fixtures against the configured provider and prints, per fixture, pass or fail, provider, model and token usage. It never prints headers or keys, exits non-zero on a failure, and has a `--status` mode that prints only whether each key is set or missing. It is not part of the gate.
+6. The refusal fallback of SPEC §5.4 follows `CLAUDE_REFUSAL_FALLBACK`; both settings are covered by a request-shape test.
+7. The documentation list in the report covers client construction, structured output, stop reasons, errors and the fallback option.
+
+**Out of scope.** OpenRouter, any UI.
+
+### ENG-5 · Suggestion flow in the editor
+
+- Status: To do
+- Area: Tech · Thinking: max · Council: engineer, experience, skeptic
+- Depends on: ENG-3, ENG-4 · Estimate: 45 m
+- Read first: SPEC §2.3, §3.3, §3.4, §3.6, §3.7, §4.2, §4.9
+- Owns: `src/adapters/inbound/editor/suggestion/**`, the suggestion client, and their tests
+
+**Definition.** The heart of the product: ask in place, see the tracked change over an unchanged document, then accept, reject or refine, with the stale rule enforced. The interface is driven by the domain state machine and adds no rules of its own.
+
+**Acceptance criteria**
+
+1. Selecting text, or placing the cursor in a block, shows the Ask control at the selection. `Ctrl/⌘ K` opens it. Quick actions and a free-text instruction are offered; `Enter` submits and `Esc` closes.
+2. Submitting calls `POST /api/suggestions` with a block-snapped target. The target is marked while generating, and Cancel aborts the request.
+3. A pending suggestion shows the tracked change in place, with deletions struck through and insertions underlined, the rationale and the three actions. A test asserts the canonical Markdown is byte-identical before the request and while the suggestion is pending.
+4. Accept is one transaction: the document now holds the replacement exactly as shown, the revision is +1, and one undo restores the previous text.
+5. Reject removes the suggestion; text and revision are unchanged.
+6. Refine sends the history; the new suggestion replaces the pending one for the same target and base revision.
+7. Editing while pending moves to `stale`: Apply is disabled, the notice shows, Regenerate re-requests against the current text for the same blocks, and Dismiss clears. A response for an outdated revision lands as `stale`.
+8. Each typed failure shows its copy with Retry and Dismiss, reachable through the fake's `fail:<tag>`. `noop` shows the no-change message.
+9. Interface state comes from the domain `transition` function. The adapter holds mapping only.
+10. The mapping from a suggestion to its decorations is unit-tested without a browser where that is feasible.
+
+**Out of scope.** Final styling and copy polish (DSN-2), provider adapters.
+
+### DSN-2 · Flow states, microcopy, accessibility
+
+- Status: To do
+- Area: Design · Thinking: high · Council: experience, skeptic
+- Depends on: ENG-5 · Estimate: 25 m
+- Read first: SPEC §3 in full
+- Owns: `src/design/**`, `src/adapters/inbound/editor/copy.ts`, and presentation-only edits (class names, ARIA, element choice) inside `src/adapters/inbound/editor/**`
+
+**Definition.** Make every state of the flow look and read as specified, and make the whole flow usable without a mouse or without sight of colour. No behaviour changes.
+
+**Acceptance criteria**
+
+1. Every state of SPEC §3.3 is styled from tokens. The report attaches a light and a dark screenshot of each state, captured on the fake.
+2. The microcopy table of SPEC §3.7 is implemented verbatim in one module. No other user-facing string exists in the editor adapter.
+3. A keyboard-only walk-through passes for accept, for reject and for refine. Focus order is logical, and focus returns to the editor where the writer was.
+4. An arriving suggestion is announced through a polite live region with its rationale. Failures use an alert.
+5. Insertions and deletions are exposed to assistive technology as such.
+6. Every control is at least 24 × 24 CSS px and shows visible focus.
+7. The hallmark audit of the running page reports zero floor failures; other findings are fixed or waived with a reason. The outcome line is in the report.
+8. Existing tests are untouched and still pass; only additions are allowed.
+
+**Out of scope.** New behaviour, new states, provider work.
+
+### PRD-1 · Starter document and first-run check
+
+- Status: To do
+- Area: Product · Thinking: medium · Council: experience, skeptic
+- Depends on: ENG-5 · Estimate: 10 m
+- Read first: SPEC §1.2, §2.3
+- Owns: `src/content/starter.md`, one first-run e2e scenario
+
+**Definition.** The first thing a reviewer sees. It must teach the flow by being a document worth improving, not by being a manual.
+
+**Acceptance criteria**
+
+1. `src/content/starter.md` is at most 25 lines, and its first six lines tell a new writer how to get a suggestion.
+2. It holds a heading, a deliberately wordy paragraph and a list, so each quick action has something to act on.
+3. A first-run scenario shows that, following only on-screen text, a suggestion is on screen within 60 seconds on the fake.
+4. The starter document is added to the Markdown round-trip fixtures and passes.
+
+**Out of scope.** README, onboarding UI.
+
+### QA-1 · Core-flow e2e on the fake
+
+- Status: To do
+- Area: QA · Thinking: high · Council: skeptic, engineer
+- Depends on: ENG-5 · Estimate: 25 m
+- Read first: SPEC §2.3, §3.3, §7
+- Owns: `e2e/**` except `e2e/smoke.spec.ts`, the Playwright configuration
+
+**Definition.** The automated proof that the whole flow works with no key and no network to a provider. This is the card's acceptance check.
+
+**Acceptance criteria**
+
+1. The suite runs against the app started with the fake provider. A request interceptor fails the test on any call to an Anthropic or OpenRouter host.
+2. Scenarios: accept; reject; refine over two turns; stale (edit while pending, Apply disabled, regenerate, accept); one typed failure with retry; reload restores the document.
+3. Every scenario asserts the document text, and asserts it is unchanged while a suggestion is pending.
+4. `npm run e2e` finishes in under 90 seconds locally, with three consecutive green runs recorded in the report.
+5. `npm run gate` includes the suite.
+
+**Out of scope.** Real providers, visual regression.
+
+---
+
+## Card 2 — Required before submission: OpenRouter adapter
+
+- **Depends on:** card 1 accepted.
+- **Estimate:** 50 m.
+- **Ships:** the OpenRouter generator.
+- **Acceptance check:** switching `SUGGESTION_PROVIDER` between `claude` and `openrouter` needs no source change; the shared contract suite is green for both adapters with mocked HTTP; and one real suggestion completes through OpenRouter with Chiri's provided key, placed in `.env.local` by the project owner, with output that shows provider, model, result and token usage and never the key.
+
+### AI-3 · OpenRouter adapter
+
+- Status: To do
+- Area: AI · Thinking: high · Council: engineer, skeptic
+- Depends on: card 1 · Estimate: 35 m
+- Read first: SPEC §1.4 D9, §4.4, §4.7, §4.8, §5.4, §5.5
+- Owns: `src/adapters/outbound/suggestion/openrouter.ts`, its fixtures and tests, one registry line in `src/composition/server.ts`, the OpenRouter lines of `.env.example`
+
+**Definition.** The second real generator behind the same port, speaking OpenRouter's own chat-completions API, so that changing provider is configuration.
+
+**Acceptance criteria**
+
+1. `openrouter.ts` implements the port with a plain injected `fetch`, JSON-schema structured output, and routing restricted to providers that honour it. The model slug comes from `OPENROUTER_MODEL`, with no default in code.
+2. `suggestionGeneratorContract` passes with OpenRouter-shaped fixtures for the same scenarios as AI-2, including a failure reported inside a 200 response if the documentation shows that can happen.
+3. The diff is confined to the owned paths.
+4. A missing key returns 503 `GeneratorMisconfigured`; the sentinel-key test of AI-2 passes for this adapter.
+5. `npm run ai:check` works with the provider set to `openrouter`.
+6. `.env.example` documents a model slug verified against OpenRouter's current model list; the lookup is in the documentation list.
+
+**Out of scope.** UI changes, other providers.
+
+### QA-2 · Provider switch and live-check runbook
+
+- Status: To do
+- Area: QA · Thinking: medium · Council: skeptic, engineer
+- Depends on: AI-3 · Estimate: 15 m
+- Read first: SPEC §4.8, §5.7, §6
+- Owns: `docs/live-checks.md`
+
+**Definition.** Prove without any key that switching provider is configuration only, and write the exact runbook for the two live checks, which are run by hand where the keys live.
+
+**Acceptance criteria**
+
+1. `docs/live-checks.md` gives the exact commands for the Claude and OpenRouter live checks, what a pass looks like, and how to confirm keys are set without printing them.
+2. With each provider value and no key, the app starts and the route returns the documented result: the fake's suggestion, or 503 `GeneratorMisconfigured`. `git status` stays clean throughout.
+3. The e2e suite is green on the fake after switching back.
+4. The report lists what the live run must show: provider, model, pass, token usage, and no key material.
+
+**Out of scope.** Running the live checks; that is the card's acceptance check.
+
+---
+
+## Submission gate
+
+Must pass before cards 3 and 4 start. Estimate: 45 m.
+
+### PRD-2 · README
+
+- Status: To do
+- Area: Product · Thinking: medium · Council: experience, skeptic
+- Depends on: card 2 · Estimate: 20 m
+- Read first: SPEC §1, §2, §4.8, §10
+- Owns: `README.md`
+
+**Definition.** The document a reviewer reads first: how to run it, what was built, and what would be done differently.
+
+**Acceptance criteria**
+
+1. A new reader gets the app running from the README alone in at most five steps, in demo mode with no key, and then with either provider.
+2. It covers what was built: the flow, and the architecture in one short diagram or list.
+3. It covers the trade-offs and what was left out on purpose, matching SPEC §2.5.
+4. It covers what would be done differently with more time.
+5. It says how AI was used: spec first, teams, council, evaluation sequence, and where the raw sessions are.
+6. Every command in it was run and works.
+
+**Out of scope.** Marketing copy, screenshots beyond one.
+
+### QA-3 · Submission checks
+
+- Status: To do
+- Area: QA · Thinking: medium · Council: skeptic, engineer
+- Depends on: PRD-2 · Estimate: 25 m
+- Read first: SPEC §1.3, §6, §10.5
+- Owns: `scripts/secret-scan.*`, `scripts/collect-ai-sessions.*`, `ai-sessions/README.md`, `ai-sessions/SOURCES.md`
+
+**Definition.** Everything that must be true before the link is sent.
+
+**Acceptance criteria**
+
+1. A fresh clone, `npm ci` and `npm run gate` pass with no `.env.local`.
+2. `npm run secret-scan` checks tracked files and `ai-sessions/` for key-shaped strings, exits non-zero on a hit, and is clean.
+3. `scripts/collect-ai-sessions` copies the raw session files listed in `ai-sessions/SOURCES.md` byte for byte and records a checksum for each. `ai-sessions/README.md` says what each file is.
+4. The README meets every item of the assessment's submission list.
+5. The report ends with the checklist of what remains for the project owner: create the remote, run the final session collection, push, send the link.
+
+**Out of scope.** Creating the remote repository or pushing; both need the project owner's word.
+
+---
+
+## Card 3 — Later: multiple documents (blocked)
+
+- **Depends on:** the submission gate.
+- **Estimate:** 5 h 00, rough; re-estimate at the start.
+- **Acceptance check:** a writer creates two documents, sees both listed, and opens either. A suggestion made in one can never be applied in the other. The repository contract suite passes for every shipped adapter, including PostgreSQL through a connection string.
+
+| ID | Ticket | Area | Depends on | Est. | Acceptance check |
+|---|---|---|---|---|---|
+| PRD-3 | Multi-document flows | Product | Gate | 20 m | Criteria written for create, list and open, including what happens to a pending suggestion on switching |
+| DSN-3 | Document list and switcher | Design | PRD-3 | 30 m | List, empty and current-document states specified, styled and keyboard reachable |
+| ENG-6 | Repository contract for many documents, routing by ID | Tech | PRD-3 | 90 m | Create, list and open work on the local or in-memory repository; the contract suite passes for every shipped adapter |
+| ENG-7 | PostgreSQL adapter, standalone or Supabase-hosted | Tech | ENG-6 | 120 m | The same contract suite passes against real Postgres reached only through a connection string; a stale save is rejected; switching storage is configuration only |
+| QA-4 | Cross-document safety e2e | QA | ENG-6 | 40 m | A suggestion pending in document A cannot be applied in document B, and still applies in A only if A's revision is unchanged |
+
+## Card 4 — Later: real-time co-editing (blocked)
+
+- **Depends on:** card 3.
+- **Estimate:** 8 h 15, rough; re-estimate at the start.
+- **Acceptance check:** the two-browser test of SPEC §9.4 passes: neither writer's edits are silently lost, and a pending suggestion is blocked by the other writer's edit until regenerated.
+
+| ID | Ticket | Area | Depends on | Est. | Acceptance check |
+|---|---|---|---|---|---|
+| PRD-4 | Co-editing scope | Product | Card 3 | 30 m | Written scope: how a second writer joins without auth, what each sees, what is out |
+| ENG-8 | Sync approach decision, before any code | Tech | PRD-4 | 60 m | A decision record in SPEC §9: the library route chosen, the convergence argument, transport, hosting, revision mapping, and what was rejected |
+| ENG-9 | `CollaborationTransport` port, adapter, editor sync | Tech | ENG-8 | 240 m | Two browsers on one document converge to identical text; the transport swaps for an in-memory fake in tests |
+| DSN-4 | Presence, remote edits, connection states | Design | PRD-4 | 45 m | States specified and styled |
+| AI-4 | Pending suggestion under concurrent edits | AI | ENG-9 | 30 m | A remote edit blocks Apply; Regenerate re-requests against current text; nothing is applied automatically |
+| QA-5 | Two-browser acceptance test | QA | ENG-9, AI-4 | 90 m | The four steps of SPEC §9.4 pass in two isolated browser contexts |
