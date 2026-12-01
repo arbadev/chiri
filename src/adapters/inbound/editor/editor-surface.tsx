@@ -68,8 +68,8 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
           try { mode = JSON.parse(vscode)?.mode; } catch { /* Treat malformed metadata like a missing mode. */ }
         }
         const invalidMode = !!vscode && typeof mode !== "string", prose = mode === "markdown" || mode === "plaintext";
+        if (typeof mode === "string" && mode && !prose) return false; // CodeBlock needs only the source text and language.
         if (html && !prose) {
-          if (typeof mode === "string" && mode) return false; // Let CodeBlock keep the source language.
           const doc = document.implementation.createHTMLDocument();
           doc.documentElement.innerHTML = html;
           // Only styling wrappers? Use the source text. Never pass malformed metadata to CodeBlock.

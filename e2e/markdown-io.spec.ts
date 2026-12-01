@@ -379,6 +379,12 @@ test("a URL in styled plain text links the selected words", async ({ page }) => 
   await expectStored(page, "[Selected words](https://example.org/map)");
 });
 
+test("a VS Code language is preserved without an HTML flavour", async ({ page }) => {
+  const editor = await start(page, "");
+  await paste(editor, "const n = 2", undefined, JSON.stringify({ mode: "typescript" }));
+  await expect(editor.locator("pre code.language-typescript")).toHaveText("const n = 2");
+});
+
 test("a VS Code language takes priority over styling-only HTML", async ({ page }) => {
   const editor = await start(page, "");
   await paste(editor, "const n = 2", '<span style="color:navy">const n = 2</span>', JSON.stringify({ mode: "typescript" }));

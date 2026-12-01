@@ -39,6 +39,14 @@ test("the demo explains a repeated selection without claiming every missing focu
   const rationale = "That text appears more than once here. Select a few more words, or say which one in your instruction.";
   expect(generate(original, "utilize")).toEqual({ replacement: original, rationale });
   expect(generate(original, "missing").rationale).not.toBe(rationale);
+  const heading = "# Alpha and # Alpha";
+  const oneVisible = generate(heading, "# Alpha");
+  expect(oneVisible.replacement).toBe(heading);
+  expect(oneVisible.rationale).not.toBe(rationale);
+  expect(generate(`${heading} and # Alpha`, "# Alpha").rationale).toBe(rationale);
+  expect(generate("# Dial # to start", "#").rationale).not.toBe(rationale);
+  expect(generate("> 1. Dial 1. for help.", "1.").rationale).not.toBe(rationale);
+  expect(generate("Read [one](https://one.test) and [two](https://two.test) for \\[.", "[").rationale).not.toBe(rationale);
   expect(generate("Use an amp &amp; a speaker.", "amp").rationale).not.toBe(rationale);
   expect(generate("We uti**liz**e paper. We utilize ink.", "utilize").rationale).toBe(rationale);
   expect(generate("We utilize [ink](https://example.org/utilize).", "utilize").rationale).not.toBe(rationale);
