@@ -41,23 +41,28 @@ test("Ask floats only for a selection; the shortcut also works at the cursor", a
 for (const action of ["type", "paste"] as const) {
   test(`${action}: save only intentional links, including existing and explicit Markdown links`, async ({ page }) => {
     const existing = "[Read me](https://example.com/docs)";
-    const editor = await openDocument(page, `${existing}\n\nStart`);
+    const text = " writing here.In order to see http://one.com https://two.com ftp://three.com www.four.com a@five.com and [notes](https://six.com) today.";
+    const editor = await openDocument(page, `${existing}\n\nStart${text}\n\nStart`);
+    const links = editor.locator("a");
+    const parsed = ["http://one.com", "https://two.com", "ftp://three.com", "www.four.com", "a@five.com", "notes"];
+    await expect(links).toHaveText(["Read me", ...parsed]);
     await expect(editor.getByRole("link", { name: "Read me" })).toHaveAttribute("href", "https://example.com/docs");
-    await editor.getByText("Start").click();
+    await editor.getByText("Start", { exact: true }).click();
     await editor.press("End");
-    const text = " writing here.In order to see http://one.com https://two.com mailto:a@three.com www.four.com and [notes](https://five.com) today.";
     if (action === "type") await editor.pressSequentially(text);
     else await editor.evaluate((el, text) => {
       const clipboardData = new DataTransfer();
       clipboardData.setData("text/plain", text);
       el.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
     }, text);
-    const expected = `${existing}\n\nStart writing here.In order to see [http://one.com](http://one.com) [https://two.com](https://two.com) [mailto:a@three.com](mailto:a@three.com) [www.four.com](http://www.four.com) and [notes](https://five.com) today.`;
-    await expect.poll(() => page.evaluate(() => {
-      const id = localStorage.getItem("chiri:current-document");
-      return JSON.parse(localStorage.getItem(`chiri:document:${id}`)!).markdown;
-    })).toBe(expected);
+    const canonical = "Start writing here.In order to see [http://one.com](http://one.com) [https://two.com](https://two.com) [ftp://three.com](ftp://three.com) [www.four.com](http://www.four.com) [a@five.com](mailto:a@five.com) and [notes](https://six.com) today.";
+    const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem(`chiri:document:${localStorage.getItem("chiri:current-document")}`)!));
+    await expect(links).toHaveText(["Read me", ...parsed, ...parsed]);
+    await expect.poll(stored).toMatchObject({ markdown: `${existing}\n\n${canonical}\n\n${canonical}` });
+    const before = await stored();
     await page.reload();
-    await expect(editor.getByRole("link", { name: "notes", exact: true })).toHaveAttribute("href", "https://five.com");
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    await expect(links).toHaveText(["Read me", ...parsed, ...parsed]);
+    expect(await stored()).toEqual(before);
   });
 }
