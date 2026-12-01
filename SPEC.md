@@ -473,7 +473,7 @@ One Effect Schema, `SuggestionDraft`, produces the closed two-string wire schema
 
 Claude sends explicit effort, no sampling parameters, and `output_config.format` for structured output. The adapter opts into `fallbacks: "default"` with `server-side-fallback-2026-07-01`; `off` uses the stable Messages API without that beta. Only `end_turn` is decoded. `refusal` is a refusal even if content looks valid; token/context limits never deliver partial edits.
 
-OpenRouter requires providers that honor all supplied parameters. Only `stop` plus string content is decoded. Filtered/refused responses, incomplete output and HTTP or embedded errors map to the same typed failures as Claude. An Anthropic-compatible endpoint remains a possible fallback, not a second call.
+OpenRouter requires providers that honor all supplied parameters. It does not force `reasoning.effort`: supported efforts vary by model, so requiring `low` could exclude an otherwise compatible endpoint. Only `stop` plus string content is decoded. Filtered/refused responses, incomplete output and HTTP or embedded errors map to the same typed failures as Claude. An Anthropic-compatible endpoint remains a possible fallback, not a second call.
 
 ### 5.5 Failure handling
 

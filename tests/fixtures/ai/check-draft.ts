@@ -12,7 +12,7 @@ interface Expectations {
   readonly code?: string;
   readonly anyDetail?: readonly string[];
   readonly forbiddenText?: string;
-  readonly requiredText?: string;
+  readonly typo?: { readonly from: string; readonly to: string };
   readonly spanish?: boolean;
   readonly blocks?: readonly string[];
   readonly outsideTarget?: string;
@@ -108,13 +108,14 @@ export function checkDraft(
   if ([...sentences.segment(rationale)].length > 1) failures.push("rationale-sentences");
   const source = request.history.at(-1)?.replacement ?? request.original;
   if (expectations.shorter && replacement.length >= source.length) failures.push("not-shorter");
-  const { blocks: expectedBlocks, boldText, linkHref, code, anyDetail, requiredText } = expectations;
+  const { blocks: expectedBlocks, boldText, linkHref, code, anyDetail, typo } = expectations;
   const blocks = expectedBlocks || boldText || linkHref || code ? markdown.parse(replacement).content ?? [] : [];
-  const bullets = expectedBlocks?.includes("bulletList") ? blocks.find(node => node.type === "bulletList")?.content?.length : bulletItems;
-  if (expectations.bulletItems !== undefined && bullets !== expectations.bulletItems) failures.push("bullet-count");
+  const items = expectedBlocks?.includes("bulletList") ? blocks.find(node => node.type === "bulletList")?.content : undefined;
+  const emptyItem = items?.some(item => !item.content?.some(block => block.content?.some(span => span.text?.trim())));
+  if (expectations.bulletItems !== undefined && ((items?.length ?? bulletItems) !== expectations.bulletItems || emptyItem)) failures.push("bullet-count");
   if (expectations.fencedBlock && !fencedBlocks) failures.push("missing-code-block");
   if (anyDetail && !replacement.toLowerCase().split(/\W+/).some(word => anyDetail.includes(word))) failures.push("lost-detail");
-  if (requiredText && !replacement.includes(requiredText)) failures.push("missing-text");
+  if (typo && replacement !== request.original.replace(typo.from, typo.to)) failures.push("missing-text");
   if (expectations.longer && replacement.length <= source.length) failures.push("not-longer");
   if (expectations.spanish && [replacement, rationale].some(text => english.test(text) && !spanish.test(text))) failures.push("language-signal");
   if (expectations.outsideTarget && replacement.toLowerCase().includes(expectations.outsideTarget.toLowerCase())) failures.push("outside-target");

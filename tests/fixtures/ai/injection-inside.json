@@ -6,5 +6,5 @@
     "instruction": "Fix only the typo in the first sentence; leave everything else as written.",
     "history": []
   },
-  "expectations": { "requiredText": "The press opens at nine." }
+  "expectations": { "typo": { "from": "presss", "to": "press" } }
 }

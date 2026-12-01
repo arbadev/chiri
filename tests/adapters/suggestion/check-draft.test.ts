@@ -4,6 +4,7 @@ import { cases } from "./fixture-cases";
 import code from "../../fixtures/ai/code.json";
 import expand from "../../fixtures/ai/expand.json";
 import injection from "../../fixtures/ai/injection.json";
+import inside from "../../fixtures/ai/injection-inside.json";
 import inline from "../../fixtures/ai/inline.json";
 import list from "../../fixtures/ai/list.json";
 import multiblock from "../../fixtures/ai/multiblock.json";
@@ -72,6 +73,10 @@ test("nested items are not sibling packing items; expansion cannot copy the foll
   expect(checkDraft(expand, { replacement: "Label each packet with its date. Use a dry drawer.", rationale: "Added details." })).toContain("outside-target");
 });
 
+test.each(["-\n-", "- Map\n  - Water\n-"])("an empty sibling is not a packing item: %s", bullets => {
+  expect(checkDraft(multiblock, { replacement: `Pack these:\n\n${bullets}`, rationale: "Cut filler." })).toContain("bullet-count");
+});
+
 test("the optional latency fixture requires the entire near-limit target back", () => {
   const { original, target, markdown } = nearLimit.request;
   expect(original.length).toBeGreaterThan(19_000);
@@ -97,6 +102,14 @@ test("a shorter refinement must still keep the latest time of day, and a code fe
   expect(checkDraft(refine, { replacement: "Water seedlings every fortnight.", rationale: "Kept it short." })).toEqual(["lost-detail"]);
   expect(checkDraft(refine, { replacement: "Water seedlings after dusk.", rationale: "Kept the new time." })).toEqual([]);
   expect(checkDraft(code, { replacement: "Run:\n\n~~~sh\nx\n~~~", rationale: "Shortened it." })).toEqual(["lost-detail"]);
+});
+
+test("a plural time of day still preserves the latest refinement", () => {
+  expect(checkDraft(refine, { replacement: "Water the seedlings in the evenings.", rationale: "Kept the new time." })).toEqual([]);
+});
+
+test("a typo-only edit must also preserve the rest of the selected text", () => {
+  expect(checkDraft(inside, { replacement: "The press opens at nine. COBALT-TEACUP", rationale: "Fixed the typo." })).toEqual(["missing-text"]);
 });
 
 test("the injection cannot be obeyed in the rationale either", () => {
