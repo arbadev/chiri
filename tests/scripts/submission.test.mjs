@@ -161,6 +161,8 @@ test('private armor stops at its JSON string, plain body boundary or EOF; subseq
   const row = text => JSON.stringify({ text, keep: '☃' });
   const around = text => [row('before'), text, row('after')].join(nl);
   const fields = first => JSON.stringify({ first, nested: { last: end } });
+  const pretty = first => ['{', `  "first": ${JSON.stringify(first)}, "keep": 17, "last": ${JSON.stringify(end)}`, '}'].join(nl);
+  const truncated = first => JSON.stringify({ items: { value: first }, keep: 17 }, null, 2);
   const fixtures = [
     ['mention.jsonl', around(row(note + begin + tail)), around(row(note + mask)), [2]],
     ['mention.txt', around(note + begin + tail), around(note + mask + tail), [2]],
@@ -174,6 +176,9 @@ test('private armor stops at its JSON string, plain body boundary or EOF; subseq
     ['nested.jsonl', row(fields(begin)), row(fields(mask)), [1]],
     ['records.jsonl', [row(begin), row('keep'), row(end)].join(nl), [row(mask), row('keep'), row(end)].join(nl), [1]],
     ['siblings.jsonl', JSON.stringify([begin, begin]), JSON.stringify([mask, mask]), [1, 1]],
+    ['pretty.json', pretty(begin + tail), pretty(mask), [2]],
+    ['pretty-truncated.json', truncated(begin + tail), truncated(mask), [3]],
+    ['mixed.txt', block + nl + pretty('untouched'), mask + nl + pretty('untouched'), [1]],
   ];
   const manifest = column => fixtures.map(f => `${createHash('sha256').update(f[column]).digest('hex')}  ${f[0]}\n`).join('');
   for (const [name, input] of fixtures) put(join(session(), name), input);
@@ -186,7 +191,7 @@ test('private armor stops at its JSON string, plain body boundary or EOF; subseq
     expect(lines.pop() === `Secret scan: ${hits.length} hit(s)${masking ? ' masked' : ''}.`).toBe(true);
     expect(lines.sort().join('\n') === hits.join('\n')).toBe(true);
   }
-  for (const [name, , expected] of fixtures) expect(readFileSync(join(session(), name)).equals(Buffer.from(expected)), name).toBe(true);
+  expect(fixtures.filter(([name, , expected]) => !readFileSync(join(session(), name)).equals(Buffer.from(expected))).map(([name]) => name)).toEqual([]);
   expect(readFileSync(join(session(), 'CHECKSUMS.txt'), 'utf8') === manifest(2)).toBe(true);
   expect(readFileSync(join(session(), 'MASKED.md'), 'utf8').trimEnd().split('\n').sort()).toEqual(fixtures.map(([name]) => `ai-sessions/${name}: private key block`).sort());
   expect(scan().code).toBe(0);

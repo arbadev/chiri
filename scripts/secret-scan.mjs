@@ -103,30 +103,48 @@ function isJson(line) {
   try { JSON.parse(line); return true; } catch { return false; }
 }
 
+const opensJson = /^\s*[[{]/;
+function jsonDepth(line, depth) {
+  // A JSON string cannot contain a physical newline; only container depth crosses records.
+  let quoted = false;
+  for (const [c] of line.matchAll(/\\.|["{}[\]]/g)) {
+    if (c === '"') quoted = !quoted;
+    else if (!quoted && (c === '[' || c === '{')) depth++;
+    else if (!quoted && depth && (c === ']' || c === '}')) depth--;
+  }
+  return depth;
+}
+
 function jsonStringEnd(record, at) {
-  for (const m of record.matchAll(/"(?:\\.|[^"\\])*"/g)) {
+  for (const m of record.matchAll(/"(?:\\(?:["\\/bfnrt]|u[\da-fA-F]{4})|[^"\\\x00-\x1f])*"/g)) {
     const end = m.index + m[0].length - 1;
+    if (at <= m.index) break;
     if (at >= end) continue;
     const value = JSON.parse(m[0]);
     if (!isJson(value)) return end;
     // A nested JSON string has its own boundary. Map that offset back without rewriting any escape.
     const inner = JSON.parse(record.slice(m.index, at) + '"').length;
-    const limit = jsonStringEnd(value, inner);
+    const limit = jsonStringEnd(value, inner) ?? value.length;
     for (let i = inner; i < limit; i++) at += record[at] !== '\\' ? 1 : record[at + 1] === 'u' ? 6 : 2;
     return at;
   }
-  return record.length;
 }
 
 const armorBody = /^(?:[A-Za-z0-9+/]+={0,2}|=[A-Za-z0-9+/]{4}|[A-Za-z0-9-]+: [^\r\n]*)?[ \t]*$/;
 
 async function plainArmorEnd(path, start, suffix, footer) {
-  let offset = start, bodyEnd = start, inBody = true;
+  let offset = start, bodyEnd = start, inBody = true, depth = 0;
   // A matching footer still completes a noncanonical block. Remember only the fallback offset, not the file.
   for await (const line of lines(path, start + suffix.length, suffix)) {
-    if (offset !== start && line.includes('"') && isJson(line)) return bodyEnd;
     const next = beginPem.exec(line)?.index ?? line.length;
     const end = line.indexOf(footer);
+    if (offset !== start) {
+      if (line.includes('"') && isJson(line)) return bodyEnd;
+      if (depth || opensJson.test(line)) {
+        if (end >= 0 && jsonStringEnd(line, end) !== undefined) return bodyEnd;
+        depth = jsonDepth(line, depth);
+      }
+    }
     if (end >= 0 && end < next) return offset + end + footer.length;
     if (next < line.length) return bodyEnd;
     const text = line.replace(/\r?\n$/, '');
@@ -139,11 +157,13 @@ async function plainArmorEnd(path, start, suffix, footer) {
 }
 
 async function* inspect(path, report) {
-  let offset = 0, skipTo = 0, number = 0;
+  let offset = 0, skipTo = 0, number = 0, depth = 0;
   for await (const record of lines(path)) {
     number++;
+    const container = depth > 0 || opensJson.test(record);
+    if (container) depth = jsonDepth(record, depth);
     const hit = name => report(number, name);
-    let at = Math.max(0, skipTo - offset), result = '', json;
+    let at = Math.max(0, skipTo - offset), result = '';
     while (at < record.length) {
       const line = record.slice(at), pem = beginPem.exec(line);
       if (!pem) { result += redact(line, hit); break; }
@@ -151,9 +171,9 @@ async function* inspect(path, report) {
       hit('private key block');
       at += pem.index;
       const footer = `-----END ${pem[1]}-----`, start = at + pem[0].length;
-      json ??= record.includes('"') && isJson(record);
-      if (json) {
-        const limit = jsonStringEnd(record, at), end = record.indexOf(footer, start);
+      const limit = (container || (record.includes('"') && isJson(record))) ? jsonStringEnd(record, at) : undefined;
+      if (limit !== undefined) {
+        const end = record.indexOf(footer, start);
         at = end >= 0 && end + footer.length <= limit ? end + footer.length : limit;
       } else {
         skipTo = await plainArmorEnd(path, offset + start, record.slice(start), footer);
