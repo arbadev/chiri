@@ -58,7 +58,7 @@ export function EditorSurface({ starterMarkdown, openDocument }: { starterMarkdo
     setSaveState(conflict ? "conflict" : unsaved ? "saving" : "saved");
     setRecovered(loaded.success.recovered);
     const stash = (draft: Document | null) => {
-      if (Result.isFailure(Effect.runSync(Effect.result(checkpoint(draft))))) setSaveState("unavailable");
+      if (Result.isFailure(Effect.runSync(Effect.result(checkpoint(draft)))) && !conflict) setSaveState("unavailable");
     };
     const stashDraft = () => stash({ ...saved, markdown: canonicalMarkdown(editor.state.doc, manager) });
     if (draft && !unsaved) stash(null);
