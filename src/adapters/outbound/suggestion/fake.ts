@@ -48,12 +48,19 @@ function fenceContent(line: string, containers: readonly string[]) {
 const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
 
 function focusedSentences(original: string, focus: string, source: string) {
-  const at = original.indexOf(focus), firstLetter = focus.search(/\S/u);
-  // Plain text may repeat or span Markdown delimiters. Never guess which passage to change.
-  if (at < 0 || firstLetter < 0 || original.indexOf(focus, at + 1) !== -1) return;
+  const quote = focus.trim(), at = original.indexOf(quote);
+  if (!quote || at < 0) return;
+  // Hard breaks, list prefixes and quote markers can disguise another visible occurrence.
+  const compact = (text: string) => text.replace(/[^\p{L}]/gu, "");
+  const needle = compact(quote), prose = compact(original);
+  if (!needle || prose.indexOf(needle) !== prose.lastIndexOf(needle)) return;
   const parts = sentences.segment(original);
-  const first = parts.containing(at + firstLetter)!, last = parts.containing(at + focus.trimEnd().length - 1)!;
-  const before = original.slice(0, first.index), after = original.slice(last.index + last.segment.trimEnd().length);
+  const first = parts.containing(at)!, last = parts.containing(at + quote.length - 1)!;
+  const end = last.index + last.segment.trimEnd().length;
+  // Markup or lowercase text can hide a sentence boundary from the segmenter. Stay inside the quote then.
+  const uncertain = /\p{Sentence_Terminal}/u.test(original.slice(first.index, at)) ||
+    /\p{Sentence_Terminal}[\s\S]*\S/u.test(original.slice(at + quote.length, end));
+  const before = original.slice(0, uncertain ? at : first.index), after = original.slice(uncertain ? at + quote.length : end);
   // Formatting elsewhere can hide a second visible match (e.g. uti**liz**e vs utilize).
   if (/[\\*_~`[<&]/.test(before) || /[\\*_~`[<&]/.test(after)) return;
   // A refinement edits the latest draft, anchored by the unchanged surrounding sentences.

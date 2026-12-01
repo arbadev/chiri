@@ -1,5 +1,5 @@
 import type { Node } from "@tiptap/pm/model";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, Selection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { TextRange } from "../../../../domain/model";
 
@@ -9,8 +9,9 @@ function visibleText(doc: Node, from: number, to: number) {
 
 export function selectionFocus(doc: Node, selection: TextRange, block: TextRange) {
   if (selection.from === selection.to) return;
-  const focus = visibleText(doc, Math.max(selection.from, block.from), Math.min(selection.to, block.to));
-  if (focus && focus !== visibleText(doc, block.from, block.to)) return focus;
+  // Selectable block edges include atoms such as a horizontal rule, even though it has no text.
+  if (selection.from <= Selection.near(doc.resolve(block.from)).from && selection.to >= Selection.near(doc.resolve(block.to), -1).to) return;
+  return visibleText(doc, Math.max(selection.from, block.from), Math.min(selection.to, block.to)) || undefined;
 }
 
 // Only the view remembers positions; the request carries the writer’s words, never another range.

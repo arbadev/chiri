@@ -15,6 +15,13 @@ test("reads visible selected words and hard breaks, not Markdown markup or the e
   expect(selectionFocus(node, { from: 5, to: 5 }, block)).toBeUndefined();
 });
 
+test("all the words are still a partial selection if a horizontal rule is outside it", () => {
+  const doc = schema.node("doc", null, [schema.node("blockquote", null, [schema.node("paragraph", null, [schema.text("ink")]), schema.node("horizontalRule")])]);
+  const target = { from: 0, to: doc.content.size };
+  expect(selectionFocus(doc, { from: 2, to: 5 }, target)).toBe("ink");
+  expect(selectionFocus(doc, target, target)).toBeUndefined();
+});
+
 test("the underline follows the selected quote but never marks words that replaced it", () => {
   let state = EditorState.create({ doc: node, plugins: [focusPlugin] });
   state = state.apply(state.tr.setSelection(TextSelection.create(node, 5, 9)).setMeta(focusKey, "maps"));

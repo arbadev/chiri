@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { TiptapEditorHTMLElement } from "@tiptap/react";
 import { selectText } from "./select-text";
 import starter from "../tests/fixtures/ai/focus-sentence.json" with { type: "json" };
 
@@ -30,6 +31,32 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(marked).toHaveCount(0);
   });
 }
+
+test("overwriting a selected occurrence while asking does not send a different one for editing", async ({ page }) => {
+  await page.goto("/");
+  const editor = page.getByTestId("editor");
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  await editor.evaluate(el => {
+    const tiptap = (el as TiptapEditorHTMLElement).editor!, text = "I utilize ink. They utilize chalk.";
+    tiptap.commands.setContent(text, { contentType: "markdown" });
+    const from = text.lastIndexOf("utilize") + 1;
+    tiptap.commands.setTextSelection({ from, to: from + "utilize".length });
+    tiptap.view.focus();
+  });
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(editor.locator("[data-selection-focus]")).toHaveText("utilize");
+  await editor.evaluate(el => {
+    const tiptap = (el as TiptapEditorHTMLElement).editor!, at = tiptap.state.selection.from + 5;
+    tiptap.view.dispatch(tiptap.state.tr.insertText("s", at, at + 1));
+  });
+  let posts = 0;
+  page.on("request", req => { if (req.url().endsWith("/api/suggestions")) posts++; });
+  await page.getByTestId("quick-shorten").click();
+  await expect(editor).toHaveAttribute("data-session-state", "idle");
+  await expect(page.getByTestId("stale-notice")).toBeVisible();
+  await expect(editor.getByText("I utilize ink. They utilise chalk.", { exact: true })).toBeVisible();
+  expect(posts).toBe(0);
+});
 
 test("a whole paragraph or just a cursor sends no focus", async ({ page }) => {
   await page.goto("/");

@@ -66,6 +66,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     render(state);
   }, async ({ requestId, instruction, history, focus }, signal) => {
     const { base, range, target } = submitted;
+    if (focus && !focusKey.getState(editor.state)?.find().length) return targetGone();
     const input = { documentId: base.id, baseRevision: base.revision, markdown: base.markdown, target, instruction, history, ...(focus && { focus }) };
     const source = editor.state.doc;
     const sinceRequest = mapping = new Mapping();

@@ -290,7 +290,7 @@ Rules, all pure functions:
 
 - `applySuggestion(document, suggestion)` returns the new document (replacement spliced in, revision + 1), or fails with `DocumentMismatch` when the IDs differ, or `StaleSuggestion` when the revision differs or the text at the target is no longer `original`.
 - `editDocument(document, markdown)` returns the same document when the text is unchanged, otherwise revision + 1.
-- `transition(session, event)` is the suggestion session state machine of §3.3. Each attempt keeps the optional focus from Ask, including on Refine, Regenerate and Retry. It is not stored in the document or used by stale, diff or apply: those still compare and replace the whole target.
+- `transition(session, event)` is the suggestion session state machine of §3.3. Each attempt keeps the optional focus from Ask, including on Refine, Regenerate and Retry. If the writer overwrites those words, a new attempt stops locally rather than sending a different occurrence for editing. The focus is not stored in the document or used by stale, diff or apply: those still compare and replace the whole target.
 
 The stale rule lives in one function so it can later be narrowed, for example to edits that touch the target, without changing callers.
 
