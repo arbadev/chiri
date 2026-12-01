@@ -90,6 +90,7 @@ test.each([
 test.each([
   [403, { error_type: "refusal" }, "GeneratorRefused"], [403, { error_type: "content_policy_violation" }, "GeneratorRefused"],
   [403, { reasons: ["moderation"], flagged_input: sentinel, provider_name: "Example", model_slug: model }, "GeneratorRefused"],
+  [403, { patterns: [sentinel] }, "GeneratorRefused"],
   [402, { limit_source: "openrouter_in_flight_budget" }, "GeneratorRateLimited"], [400, { error_type: "max_tokens_exceeded" }, "InvalidGeneratorOutput"],
 ] as const)("typed diagnostics on a %i are classified without echoing the provider (%#)", async (code, metadata, tag) => {
   const error = { code, metadata: { ...metadata, raw: sentinel }, message: sentinel };
@@ -122,6 +123,7 @@ test("stops reading an oversized moderation body; only the HTTP status survives"
 
 test.each([
   [canned.choiceError, "GeneratorRateLimited"],
+  [{ choices: [{ ...canned.success.choices[0], finish_reason: "error", error: { code: 400, metadata: { error_type: "context_length_exceeded" } } }] }, "InvalidGeneratorOutput"],
   [{ choices: [{ ...canned.success.choices[0], finish_reason: "length" }] }, "InvalidGeneratorOutput"],
   [{ choices: [{ ...canned.success.choices[0], finish_reason: "refusal" }] }, "GeneratorRefused"],
   [{ choices: [{ ...canned.success.choices[0], native_finish_reason: "refusal" }] }, "GeneratorRefused"],
@@ -157,6 +159,14 @@ test.each([
   expect(response.status).toBe(503);
   expect(await response.json()).toMatchObject({ error: { _tag: "GeneratorMisconfigured" } });
   expect(send).not.toHaveBeenCalled();
+});
+
+test.each([{ replacement: original, rationale: "x".repeat(192) + " " + sentinel },
+  { replacement: `Edited ${sentinel}`, rationale: "Changed." }])("a credential in a successful completion never reaches the route (%#)", async draft => {
+  vi.stubGlobal("fetch", reply({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(draft) } }] }));
+  const response = await post();
+  expect(response.status).toBe(502);
+  expect(await response.json()).toEqual({ error: { _tag: "InvalidGeneratorOutput", message: "The model returned an unreadable suggestion." } });
 });
 
 test("neither transport exceptions nor provider diagnostics expose credentials in failures, HTTP bodies or logs", async () => {

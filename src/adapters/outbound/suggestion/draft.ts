@@ -27,6 +27,11 @@ const strict = { onExcessProperty: "error" } as const;
 export const suggestionDraftJsonSchema = Schema.toJsonSchemaDocument(SuggestionDraft, strict).schema;
 const fromJson = Schema.decodeUnknownEffect(Schema.fromJsonString(SuggestionDraft), strict);
 
-export function decodeDraft(text: string): Effect.Effect<SuggestionDraft, InvalidGeneratorOutput> {
-  return fromJson(text).pipe(Effect.mapError(() => new InvalidGeneratorOutput()));
+export function decodeDraft(text: string, privateField?: (field: string) => boolean): Effect.Effect<SuggestionDraft, InvalidGeneratorOutput> {
+  return fromJson(text).pipe(
+    Effect.mapError(() => new InvalidGeneratorOutput()),
+    // The strictly decoded wire rationale can contain a whole credential even if clipping hides part of it.
+    Effect.flatMap(draft => privateField && (privateField(draft.replacement) || privateField(JSON.parse(text).rationale))
+      ? Effect.fail(new InvalidGeneratorOutput()) : Effect.succeed(draft)),
+  );
 }

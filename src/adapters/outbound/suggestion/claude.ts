@@ -23,12 +23,12 @@ function requestFailure(cause: unknown) {
   return new GeneratorUnavailable();
 }
 
-function readDraft(message: Anthropic.Message | Anthropic.Beta.BetaMessage, decode: typeof decodeDraft): Effect.Effect<SuggestionDraft, InvalidGeneratorOutput | GeneratorRefused> {
+function readDraft(message: Anthropic.Message | Anthropic.Beta.BetaMessage, privateField: (field: string) => boolean): Effect.Effect<SuggestionDraft, InvalidGeneratorOutput | GeneratorRefused> {
   if (message?.stop_reason === "refusal") return Effect.fail(new GeneratorRefused());
   if (message?.stop_reason !== "end_turn" || !Array.isArray(message.content)) return Effect.fail(new InvalidGeneratorOutput());
   const blocks = message.content.filter(block => block?.type === "text");
   if (!blocks.every(block => typeof block.text === "string")) return Effect.fail(new InvalidGeneratorOutput());
-  return decode(blocks.map(block => block.text).join(""));
+  return decodeDraft(blocks.map(block => block.text).join(""), privateField);
 }
 
 const hasTokenCounts = Schema.is(Schema.Struct({ input_tokens: Schema.Natural, output_tokens: Schema.Natural }));
@@ -42,17 +42,18 @@ function totalUsage(usage: unknown) {
 }
 
 /** Keep the serving model and usage even if the paid response refused or its draft was invalid. */
-export function callClaude(request: GenerateRequest, fetch: typeof globalThis.fetch = globalThis.fetch, decode = decodeDraft, timeout = 60_000) {
+export function callClaude(request: GenerateRequest, fetch: typeof globalThis.fetch = globalThis.fetch, privateField?: (field: string) => boolean, timeout = 60_000) {
   return Effect.gen(function*() {
     const { key, workspace, model, effort, fallback } = yield* settings.parse(ConfigProvider.fromEnv()).pipe(
       Effect.mapError(() => new GeneratorMisconfigured()),
     );
     const { system, user } = buildPrompt(request);
+    const apiKey = Redacted.value(key);
     // The SDK timer stops at response headers; the same deadline must cover the JSON body too.
     const message = yield* Effect.tryPromise({
       try: async (signal) => {
         const client = new Anthropic({
-          apiKey: Redacted.value(key), baseURL: "https://api.anthropic.com", fetch, fetchOptions: { redirect: "error" },
+          apiKey, baseURL: "https://api.anthropic.com", fetch, fetchOptions: { redirect: "error" },
           defaultHeaders: Option.isSome(workspace) ? { "anthropic-workspace-id": workspace.value } : undefined,
           maxRetries: 0, timeout, logLevel: "off", openTelemetry: false,
         });
@@ -66,13 +67,14 @@ export function callClaude(request: GenerateRequest, fetch: typeof globalThis.fe
       },
       catch: requestFailure,
     }).pipe(Effect.timeoutOrElse({ duration: timeout, orElse: () => Effect.fail(new GeneratorUnavailable()) }));
-    const draft = yield* Effect.result(readDraft(message, decode));
+    const draft = yield* Effect.result(readDraft(message, field =>
+      privateField?.(field) || field.includes(apiKey) || (Option.isSome(workspace) && field.includes(workspace.value))));
     return { draft, model: message?.model, usage: totalUsage(message?.usage) };
   });
 }
 
 export function makeClaudeGenerator(fetch?: typeof globalThis.fetch, timeout?: number): typeof SuggestionGenerator.Service {
-  return { generate: request => callClaude(request, fetch, decodeDraft, timeout).pipe(Effect.flatMap(({ draft }) => Effect.fromResult(draft))) };
+  return { generate: request => callClaude(request, fetch, undefined, timeout).pipe(Effect.flatMap(({ draft }) => Effect.fromResult(draft))) };
 }
 
 export const ClaudeSuggestionGenerator = Layer.succeed(SuggestionGenerator, makeClaudeGenerator());

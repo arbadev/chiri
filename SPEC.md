@@ -460,7 +460,7 @@ Document text is data. The system prompt says so explicitly: text inside the doc
 { "replacement": "Markdown for the target only", "rationale": "One sentence, at most 200 characters." }
 ```
 
-One Effect Schema, `SuggestionDraft`, produces the closed two-string wire schema and the local decoder. Preserve replacement bytes: an empty string can mean deletion; returning the original exactly surfaces as `NoChangeSuggested`. Reject missing/extra fields, blank rationales, replacement text over 100,000 UTF-16 units (the history limit), malformed JSON and truncated responses; do not apply partial Markdown. Trim the rationale and clip an overlong one at a word boundary to fit 200 units.
+One Effect Schema, `SuggestionDraft`, produces the closed two-string wire schema and the local decoder. Preserve replacement bytes: an empty string can mean deletion; returning the original exactly surfaces as `NoChangeSuggested`. Reject missing/extra fields, blank rationales, replacement text over 100,000 UTF-16 units (the history limit), malformed JSON and truncated responses; do not apply partial Markdown. Trim the rationale and clip an overlong one at a word boundary to fit 200 units. Reject the entire provider draft if either field, before clipping, contains a credential sent on that request.
 
 ### 5.4 Providers
 

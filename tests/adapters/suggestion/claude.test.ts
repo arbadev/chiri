@@ -181,6 +181,15 @@ test("the removed timeout setting cannot override the 60-second deadline", async
   expect(await Effect.runPromise(makeClaudeGenerator(send).generate(input))).toEqual(expected);
 });
 
+test.each([{ replacement: original, rationale: `Unchanged: ${sentinel}` },
+  { replacement: "Edited wrkspc_test", rationale: "Changed." }])("a credential in a completed Message never reaches the route (%#)", async draft => {
+  vi.stubEnv("SUGGESTION_PROVIDER", "claude"); vi.stubEnv("ANTHROPIC_WORKSPACE_ID", "wrkspc_test");
+  vi.stubGlobal("fetch", canned({ ...message, content: [{ type: "text", text: JSON.stringify(draft) }] }));
+  const response = await post();
+  expect(response.status).toBe(502);
+  expect(await response.json()).toEqual({ error: { _tag: "InvalidGeneratorOutput", message: "The model returned an unreadable suggestion." } });
+});
+
 test("credentials, headers and provider errors are absent from route bodies, failures and SDK logs", async () => {
   vi.stubEnv("SUGGESTION_PROVIDER", "claude"); vi.stubEnv("ANTHROPIC_LOG", "debug");
   const logs = (["debug", "info", "log", "warn", "error", "trace"] as const).map(key => vi.spyOn(console, key).mockImplementation(() => {}));

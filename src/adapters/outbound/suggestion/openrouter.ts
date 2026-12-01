@@ -31,8 +31,8 @@ function statusFailure(status: number, metadata?: unknown) {
   if (metadata && typeof metadata === "object") {
     const type = "error_type" in metadata && metadata.error_type;
     if (status === 403 && (type === "refusal" || type === "content_policy_violation" ||
-        ("reasons" in metadata && Array.isArray(metadata.reasons)))) return new GeneratorRefused();
-    if (status === 400 && type === "max_tokens_exceeded") return new InvalidGeneratorOutput();
+        ("reasons" in metadata && Array.isArray(metadata.reasons)) || ("patterns" in metadata && Array.isArray(metadata.patterns)))) return new GeneratorRefused();
+    if (status === 400 && (type === "max_tokens_exceeded" || type === "context_length_exceeded")) return new InvalidGeneratorOutput();
     if (status === 402 && "limit_source" in metadata && metadata.limit_source === "openrouter_in_flight_budget") return new GeneratorRateLimited();
   }
   switch (status) {
@@ -61,7 +61,7 @@ async function readErrorMetadata(response: Response) {
   } catch { return; } finally { reader.releaseLock(); }
 }
 
-function readDraft(completion: typeof completionSchema.Type, decode: typeof decodeDraft): Effect.Effect<SuggestionDraft, SuggestionGeneratorError> {
+function readDraft(completion: typeof completionSchema.Type, privateField: (field: string) => boolean): Effect.Effect<SuggestionDraft, SuggestionGeneratorError> {
   const first = completion.choices?.[0];
   const error = completion.error ?? first?.error;
   if (error) return Effect.fail(statusFailure(error.code, error.metadata));
@@ -69,18 +69,19 @@ function readDraft(completion: typeof completionSchema.Type, decode: typeof deco
       first?.native_finish_reason === "refusal" || first?.native_finish_reason === "content_filter" || first?.message?.refusal) return Effect.fail(new GeneratorRefused());
   if (first?.finish_reason === "error") return Effect.fail(new GeneratorUnavailable());
   if (first?.finish_reason !== "stop" || typeof first.message?.content !== "string") return Effect.fail(new InvalidGeneratorOutput());
-  return decode(first.message.content);
+  return decodeDraft(first.message.content, privateField);
 }
 
-export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fetch, decode = decodeDraft) {
+export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fetch, privateField?: (field: string) => boolean) {
   return Effect.gen(function*() {
     const { key, model } = yield* config.parse(ConfigProvider.fromEnv()).pipe(Effect.mapError(() => new GeneratorMisconfigured()));
     const { system, user } = buildPrompt(request);
+    const apiKey = Redacted.value(key).trim();
     const response = yield* Effect.tryPromise({
       try: async (signal) => {
         const response = await send("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST", redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
-          headers: { Authorization: `Bearer ${Redacted.value(key)}`, "Content-Type": "application/json" },
+          headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
           body: JSON.stringify({
             model, messages: [{ role: "system", content: system }, { role: "user", content: user }],
             response_format: { type: "json_schema", json_schema: { name: "suggestion", strict: true, schema: suggestionDraftJsonSchema } },
@@ -98,7 +99,7 @@ export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fe
     });
     if (response.failure) return yield* Effect.fail(response.failure);
     const completion = yield* decodeCompletion(response.text).pipe(Effect.mapError(() => new InvalidGeneratorOutput()));
-    const draft = yield* Effect.result(readDraft(completion, decode));
+    const draft = yield* Effect.result(readDraft(completion, field => privateField?.(field) || field.includes(apiKey)));
     const usage = completion.usage;
     return { draft, model: typeof completion.model === "string" ? completion.model : undefined,
       usage: hasTokenCounts(usage) ? { input_tokens: usage.prompt_tokens, output_tokens: usage.completion_tokens } : null,

@@ -52,7 +52,6 @@ async function main() {
     return next(local ? `${specifier}.ts` : specifier, context);
   } });
   const { checkDraft } = await import("../tests/fixtures/ai/check-draft");
-  const { decodeDraft } = await import("../src/adapters/outbound/suggestion/draft");
   const { callClaude } = await import("../src/adapters/outbound/suggestion/claude");
   const { callOpenRouter } = await import("../src/adapters/outbound/suggestion/openrouter");
   const call: typeof callOpenRouter = provider === "openrouter" ? callOpenRouter : callClaude;
@@ -69,23 +68,19 @@ async function main() {
   for (const name of selected) {
     const fixture = name === "near-limit" ? (await import("../tests/fixtures/ai/near-limit")).nearLimit : JSON.parse(readFileSync(new URL(`${name}.json`, dir), "utf8"));
     let withheld = false;
-    // Inspect the original rationale only after strict decoding; clipping must not reveal a credential prefix.
-    const forDisplay: typeof decodeDraft = text => decodeDraft(text).pipe(Effect.map(draft => {
-      withheld = containsCredential(JSON.parse(text).rationale);
-      return draft;
-    }));
+    const forDisplay = (field: string) => withheld ||= containsCredential(field);
     const { draft, model, usage } = provider !== "fake" ? await Effect.runPromise(call(fixture.request, undefined, flags.show ? forDisplay : undefined).pipe(
       Effect.catch(error => Effect.succeed({ draft: Result.fail(error), model: undefined, usage: null })),
     )) : {
       draft: await Effect.runPromise(Effect.result(fakeSuggestionGenerator.generate(fixture.request))),
       model: "deterministic-fake", usage: { input_tokens: 0, output_tokens: 0 },
     };
-    const failures = draft._tag === "Failure" ? [draft.failure._tag] : checkDraft(fixture, draft.success);
+    const failures = draft._tag === "Failure" ? [withheld ? "draft-withheld" : draft.failure._tag] : checkDraft(fixture, draft.success);
     let shown: string | undefined;
     if (flags.show && draft._tag === "Success" && !failures.includes("schema")) {
       const { replacement, rationale } = draft.success;
       const json = JSON.stringify({ replacement, rationale });
-      if (withheld || [replacement, rationale, json].some(containsCredential)) failures.push("draft-withheld");
+      if ([replacement, rationale, json].some(containsCredential)) failures.push("draft-withheld");
       else shown = json;
     }
     const label = modelLabel(provider, model);
