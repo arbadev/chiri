@@ -10,6 +10,11 @@ const patterns = [
   ['Anthropic key', /(?<![A-Za-z0-9_-])sk-ant-[A-Za-z0-9_-]{16,}/g],
   ['OpenRouter key', /(?<![A-Za-z0-9_-])sk-or-v1-[A-Za-z0-9_-]{16,}/g],
   ['sk token', /(?<![A-Za-z0-9_-])sk-(?!ant-|or-v1-)[A-Za-z0-9_-]{32,}/g],
+  ['GitHub token', /gh[pousr]_[A-Za-z0-9]{36,}/g],
+  ['GitHub fine-grained token', /github_pat_[A-Za-z0-9_]{22,}/g],
+  ['AWS access key ID', /AKIA[0-9A-Z]{16}/g],
+  ['Slack token', /xox[abposr]-[A-Za-z0-9-]{10,}/g],
+  ['Google API key', /AIza[0-9A-Za-z_-]{35}/g],
   ['Authorization bearer', /Authorization(?:\\*["'])?\s*[:=]\s*(?:\\*["'`])?Bearer[ \t]+([^\s"'`,;\\}]+)/gi],
   ['API key assignment', /(?:ANTHROPIC|OPENROUTER)_API_KEY(?:\\*["'])?[ \t]*[:=][ \t]*(?:\\+"(.*?)\\+"|\\+'(.*?)\\+'|"((?:\\.|[^"\\])*)"|'([^']*)'|(\$\{\w+\}|[^\s"'`,;#}\\]+))/g],
 ];
@@ -71,7 +76,7 @@ function redact(text, hit) {
   for (const [name, regex] of patterns) {
     for (const m of text.matchAll(regex)) {
       const value = m.slice(1).find(v => v !== undefined) ?? m[0];
-      if (!/^[A-Za-z0-9._-]{20,}$/.test(value) || placeholder.test(value)) continue;
+      if (m.length > 1 && (!/^[A-Za-z0-9._-]{20,}$/.test(value) || placeholder.test(value))) continue;
       const start = m.index + m[0].lastIndexOf(value);
       spans.push([start, start + value.length]);
       hit(name);

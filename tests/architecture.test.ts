@@ -77,6 +77,15 @@ test("every outer layer rejects outward imports and the shell cannot choose an a
   expect(forbiddenImports(app, 'import "@/composition/browser"; import type { X } from "@/adapters/inbound/http";')).toEqual([`${app}: @/adapters/inbound/http`]);
 });
 
+test.each([
+  ["app/page.tsx", "../adapters/outbound/suggestion/fake"],
+  ["adapters/inbound/http/handler.ts", "../../outbound/suggestion/fake"],
+  ["adapters/inbound/editor/editor-surface.tsx", "../../outbound/document/local-storage"],
+])("%s cannot choose %s", (name, specifier) => {
+  const file = resolve(src, name!);
+  expect(forbiddenImports(file, `import * as Selected from "${specifier}";`)).toEqual([`${file}: ${specifier}`]);
+});
+
 const sourceFile = /\.(?:[jt]sx?|[cm][jt]s)$/;
 
 test("JavaScript helpers cannot bypass the TypeScript layer boundary", () => {

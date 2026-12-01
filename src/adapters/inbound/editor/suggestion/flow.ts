@@ -97,9 +97,12 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     session.dispatch({ _tag: tag === "pending" ? "reject" : tag === "stale" || tag === "failed" ? "dismiss" : "cancel" });
     editor.view.focus();
   }
-  function targetGone() {
-    // Failed/cancelled refinements return to the old diff. Dismiss that too if its blocks are gone.
+  function closeAll() {
+    // Closing a failed refinement restores its old diff; dismiss that too.
     while (session.current()._tag !== "idle") close();
+  }
+  function targetGone() {
+    closeAll();
     notice(true);
   }
   async function request(action: "submit" | "refine" | "retry" | "regenerate", instruction = ""): Promise<void> {
@@ -108,7 +111,8 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     do {
       snapshot = editor.state.doc;
       base = await documents.flush();
-      if (!base || editor.isDestroyed || session.current() !== before) return;
+      if (editor.isDestroyed || session.current() !== before) return;
+      if (!base) return closeAll();
     } while (snapshot !== editor.state.doc);
     if (base !== documents.current()) return;
     const { range } = overlay();

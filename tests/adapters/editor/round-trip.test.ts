@@ -59,6 +59,14 @@ test("unsupported link protocols leave their label, not a destination in saved M
   expect(canonicalMarkdown(doc, manager)).toBe("Keep **this** and [our site](https://example.org)");
 });
 
+test("a text selection touching only the edge of a neighbouring paragraph does not target it", () => {
+  const blocks = markdownBlocks(schema.nodeFromJSON(manager.parse("# Notes\n\nShort first paragraph.\n\nSecond paragraph.")), manager);
+  const [heading, first, second] = blocks as [typeof blocks[number], typeof blocks[number], typeof blocks[number]];
+  const expected = { from: first.from, to: first.to };
+  expect(blockRange(blocks, { from: first.editorFrom + 1, to: second.editorFrom + 1 })).toEqual(expected);
+  expect(blockRange(blocks, { from: heading.editorTo - 1, to: first.editorTo - 1 })).toEqual(expected);
+});
+
 test("cursor at the end, empty paragraph, and nested list boundaries", () => {
   const doc = schema.nodeFromJSON(manager.parse("- One\n  - Two\n\nAfter"));
   const blocks = markdownBlocks(doc, manager);

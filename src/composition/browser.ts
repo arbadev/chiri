@@ -3,7 +3,7 @@
 import { Effect, Layer } from "effect";
 import { createElement } from "react";
 import { EditorSurface } from "../adapters/inbound/editor/editor-surface";
-import { BackedUpRecord, lastCommitted, makeLocalStorageRepository, readCurrentId, rememberCurrentId, storageIO, tabCheckpoint, withStorageLock } from "../adapters/outbound/document/local-storage";
+import { BackedUpRecord, lastCommitted, makeLocalStorageRepository, readCurrentId, rememberCurrentId, saveRecord, storageIO, tabCheckpoint, withStorageLock } from "../adapters/outbound/document/local-storage";
 import { loadOrCreateDocument } from "../application/documents";
 import { DocumentRepository } from "../application/ports/document-repository";
 
@@ -28,7 +28,8 @@ export function openCurrentDocument(starter: string, getStorage = () => window.l
         yield* rememberCurrentId(storage, loaded.document.id);
         if (prior && draft) yield* prior.write(null);
       }
-      return { ...loaded, draft: rotated ? null : draft, checkpoint: tabCheckpoint(scratch, loaded.document.id).write, repository, unavailable: false };
+      return { ...loaded, draft: rotated ? null : draft, checkpoint: tabCheckpoint(scratch, loaded.document.id).write,
+        saveOnLeave: saveRecord.bind(null, storage), repository, unavailable: false };
     })).pipe(Effect.catchTag("RepositoryError", error => Effect.gen(function*() {
       const document = yield* lastCommitted(storage);
       return { document, draft: null, recovered: false, unavailable: true, repository, checkpoint: () => Effect.fail(error) };

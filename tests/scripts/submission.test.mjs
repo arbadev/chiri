@@ -72,6 +72,17 @@ test('detects each credential class in tracked and untracked session files; neve
   for (const token of [...tracked, stem, value]) expect(r.output).not.toContain(token);
 });
 
+test('session scan detects common cloud, chat and source-control credentials without printing them', () => {
+  const values = ['ghp_' + 'a'.repeat(36), 'github_pat_' + 'b'.repeat(22), 'AKIA' + 'A'.repeat(16), 'xoxb-' + '2'.repeat(10), 'AIza' + 'c'.repeat(35)];
+  put(join(session(), 'session.jsonl'), values.join('\n'));
+  const r = scan();
+  expect(r.code).toBe(1);
+  expect(r.output).toContain('5 hit(s)');
+  for (const value of values) expect(r.output).not.toContain(value);
+  expect(scan('--mask', 'ai-sessions').code).toBe(0);
+  expect(readFileSync(join(session(), 'session.jsonl'), 'utf8')).toBe(values.map(() => mask).join('\n'));
+});
+
 test('masking preserves every surrounding byte, stream boundaries, CRLF and missing final newline', () => {
   const pem = '-----BEGIN ' + 'PRIVATE KEY-----\r\nZm9v\r\n-----END ' + 'PRIVATE KEY-----';
   const token = sk + 'ant-' + 'x'.repeat(32);
@@ -118,6 +129,16 @@ test('collection expands both sources, preserves hidden and nested bytes, verifi
   expect(collect().code).toBe(1);
   expect(readFileSync(join(session(), 'team-17/.hidden'))).toEqual(bytes);
   expect(times()).toEqual(before);
+});
+
+test('worker Claude projects exclude top-level memory but keep nested transcripts', () => {
+  const name = '-Users-and3--treehouse-chiri-8e776d-8-chiri', worker = `.claude/projects/${name}`;
+  sources('~/.claude/projects/-Users-and3--treehouse-chiri-8e776d-*-chiri');
+  put(join(root, worker, 'memory/notes.md'), 'project memory');
+  put(join(root, worker, 'subagents/session.jsonl'), 'transcript');
+  expect(collect().code).toBe(0);
+  expect(existsSync(join(session(), name, 'memory'))).toBe(false);
+  expect(readFileSync(join(session(), name, 'subagents/session.jsonl'), 'utf8')).toBe('transcript');
 });
 
 test('file sources select only named and matching files, checksum once, and repeat without writes', () => {

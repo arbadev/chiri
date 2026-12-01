@@ -5,7 +5,7 @@ import { FailureResponse, SuggestionResponse } from "../../http/contract";
 
 function requestError(error: typeof FailureResponse.Type.error): SuggestionRequestError {
   switch (error._tag) {
-    case "InvalidRequest": return new InvalidRequest({ field: "body" });
+    case "InvalidRequest": return new InvalidRequest({ field: InvalidRequest.fields.field.literals.find(field => `Invalid ${field}.` === error.message) ?? "body" });
     case "NoChangeSuggested": return new NoChangeSuggested({ rationale: error.rationale ?? "" });
     case "GeneratorMisconfigured": return new GeneratorMisconfigured();
     case "GeneratorRefused": return new GeneratorRefused();

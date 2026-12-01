@@ -66,33 +66,34 @@ export function tabCheckpoint(storage: Storage, id: DocumentId) {
   };
 }
 
+const write = (storage: Storage, document: Document) => storageIO(() => {
+  storage.setItem(documentKey(document.id), JSON.stringify(document));
+  return document;
+});
+const get = (storage: Storage, id: DocumentId) => Effect.gen(function*() {
+  const key = documentKey(id);
+  const raw = yield* storageIO(() => storage.getItem(key));
+  if (raw === null) return yield* Effect.fail(new DocumentNotFound());
+  const decoded = decodeRecord(raw);
+  if (Option.isSome(decoded) && decoded.value.id === id) return decoded.value;
+  yield* storageIO(() => backup(storage, key, raw));
+  return yield* Effect.fail(new BackedUpRecord());
+});
+
+export const saveRecord = (storage: Storage, document: Document, expectedRevision: Document["revision"]) => Effect.gen(function*() {
+  const current = yield* get(storage, document.id);
+  if (current.revision !== expectedRevision || document.revision <= expectedRevision) return yield* Effect.fail(new RevisionConflict());
+  return yield* write(storage, document);
+});
+
 export function makeLocalStorageRepository(storage: Storage): typeof DocumentRepository.Service {
-  const write = (document: Document) => storageIO(() => {
-    storage.setItem(documentKey(document.id), JSON.stringify(document));
-    return document;
-  });
-  const get = (id: DocumentId) => Effect.gen(function*() {
-    const key = documentKey(id);
-    const raw = yield* storageIO(() => storage.getItem(key));
-    if (raw === null) return yield* Effect.fail(new DocumentNotFound());
-    const decoded = decodeRecord(raw);
-    if (Option.isSome(decoded) && decoded.value.id === id) return decoded.value;
-    yield* storageIO(() => backup(storage, key, raw));
-    return yield* Effect.fail(new BackedUpRecord());
-  });
   return {
-    get,
+    get: id => get(storage, id),
     create: document => withStorageLock(documentKey(document.id), Effect.gen(function*() {
       const raw = yield* storageIO(() => storage.getItem(documentKey(document.id)));
       if (raw !== null) return yield* Effect.fail(new DocumentAlreadyExists());
-      return yield* write(document);
+      return yield* write(storage, document);
     })),
-    save: (document, expectedRevision) => withStorageLock(documentKey(document.id), Effect.gen(function*() {
-      const current = yield* get(document.id);
-      if (current.revision !== expectedRevision || document.revision <= expectedRevision) {
-        return yield* Effect.fail(new RevisionConflict());
-      }
-      return yield* write(document);
-    })),
+    save: (document, expectedRevision) => withStorageLock(documentKey(document.id), saveRecord(storage, document, expectedRevision)),
   };
 }

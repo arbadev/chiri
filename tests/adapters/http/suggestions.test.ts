@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { makeSuggestionHandler } from "../../../src/adapters/inbound/http/handler";
 import { FailureResponse, SuggestionResponse } from "../../../src/adapters/inbound/http/contract";
 import { POST } from "../../../src/app/api/suggestions/route";
 import { getProviderName } from "../../../src/composition/server";
@@ -67,10 +68,12 @@ test("the wire limit counts actual bytes, including chunked padding, before gene
   expect(cancelled).toBe(true);
 });
 
-test.each([{ "Content-Type": "application/xml" }, { "Content-Type": "text/plain", Origin: "https://other.example" }])(
+test.each([{ "Content-Type": "application/xml" }, { "Content-Type": "text/plain" }, { "Content-Type": "text/plain", Origin: "https://other.example" }])(
   "rejects unsupported or cross-origin browser submissions without using the generator", async headers => {
-    const response = await POST(new Request("http://localhost/api/suggestions", { method: "POST", body: JSON.stringify(request), headers }));
+    const provider = vi.fn((): never => { throw Error("generator must not be selected"); });
+    const response = await makeSuggestionHandler(provider)(new Request("http://localhost/api/suggestions", { method: "POST", body: JSON.stringify(request), headers }));
     expect(response.status).toBe(400);
+    expect(provider).not.toHaveBeenCalled();
     expect(await response.json()).toEqual({ error: { _tag: "InvalidRequest", message: "Invalid body." } });
   },
 );

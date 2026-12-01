@@ -43,13 +43,13 @@ async function collect() {
     }
   }
   const manifest = new Map();
-  const lead = join(realpathSync(homedir()), '.claude/projects/-Users-and3-And3-working-chiri');
+  const claudeProjects = join(realpathSync(homedir()), '.claude/projects');
   for (const [name, { root, selected }] of folders) {
     const dest = join(archive, name);
     // Check each existing directory component before creating anything below it.
     mkdirSync(dest, { recursive: true });
     regular(dest, true);
-    for (const file of selected ?? files(root, root === lead ? join(root, 'memory') : undefined)) {
+    for (const file of selected ?? files(root, dirname(root) === claudeProjects ? join(root, 'memory') : undefined)) {
       const target = join(dest, relative(root, file));
       let dir = dest;
       for (const part of relative(dest, dirname(target)).split(sep).filter(Boolean)) {

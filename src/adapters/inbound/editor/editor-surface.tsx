@@ -18,6 +18,7 @@ const saveDelay = 300;
 
 type OpenDocument = (starter: string) => Effect.Effect<{
   document: Document; recovered: boolean; unavailable: boolean; repository: Layer.Layer<DocumentRepository>;
+  saveOnLeave?: (next: Document, expected: Document["revision"]) => Effect.Effect<Document, { readonly _tag: string }>;
   draft: Document | null; checkpoint: (draft: Document | null) => Effect.Effect<void, { readonly _tag: string }>;
 }, { readonly _tag: string }>;
 type SaveState = "saved" | "saving" | "unavailable" | "conflict";
@@ -26,6 +27,7 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
   const suggestions = useSuggestionSession();
   const { session } = suggestions;
   const [saveState, setSaveState] = useState<SaveState>("saving");
+  const flow = session._tag === "idle" && (saveState === "conflict" || saveState === "unavailable") ? null : suggestions.flow;
   const [revision, setRevision] = useState<number | null>(null);
   const [title, setTitle] = useState<string>(copy["document.untitled"]);
   const [recovered, setRecovered] = useState(false);
@@ -48,7 +50,8 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     const loaded = await Effect.runPromise(Effect.result(openDocument(canonicalMarkdown(editor.state.doc, manager))));
     if (editor.isDestroyed) return;
     editor.setEditable(true, false);
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
+    let finishBeforeClose = () => false;
+    const warn = (event: BeforeUnloadEvent) => { if (!finishBeforeClose()) { event.preventDefault(); event.returnValue = true; } };
     const protect = () => window.addEventListener("beforeunload", warn);
     const release = () => window.removeEventListener("beforeunload", warn);
     editor.on("destroy", release);
@@ -62,7 +65,7 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
       editor.on("update", () => { updateTitle(); protect(); });
       return;
     }
-    const { repository, document: initial, draft, checkpoint } = loaded.success;
+    const { repository, document: initial, draft, checkpoint, saveOnLeave } = loaded.success;
     const unsaved = draft && draft.markdown !== initial.markdown ? draft : null;
     let conflict = unsaved !== null && unsaved.revision !== initial.revision;
     let saved = conflict && unsaved ? unsaved : initial;
@@ -125,8 +128,28 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
       clearTimeout(timer);
       timer = setTimeout(flush, saveDelay);
     };
-    const leaving = () => {
-      if (dirty || writing) stashDraft();
+    function finish() {
+      if (conflict || !saveOnLeave) return false;
+      const next = current();
+      stash({ ...saved, markdown: next.markdown });
+      if (next !== saved) {
+        // A closing page cannot wait for a Web Lock. Never replace a different committed revision.
+        const result = Effect.runSync(Effect.result(saveOnLeave(next, saved.revision)));
+        if (Result.isFailure(result)) {
+          conflict = result.failure._tag === "RevisionConflict";
+          setSaveState(conflict ? "conflict" : "unavailable");
+          return false;
+        }
+      }
+      saved = next; dirty = false; release();
+      setRevision(saved.revision); setSaveState("saved");
+      return true;
+    }
+    finishBeforeClose = () => !writing && finish();
+    const leaving = (event?: PageTransitionEvent) => {
+      if (!dirty && !writing) return;
+      if (event?.persisted === false && finish()) return;
+      stashDraft();
       void flush();
     };
     if (dirty && !conflict) void flush();
@@ -157,14 +180,14 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
       <span className="caption">{provider === "fake" ? copy["demo.badge"] : provider ?? copy["error.misconfigured"]}</span>
       <span className="state-name" role="status">{copy[`save.${saveState}`]}</span>
     </header>
-    <main onKeyDownCapture={event => shortcut(event, suggestions.flow)}>
+    <main onKeyDownCapture={event => shortcut(event, flow)}>
       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
       {suggestions.targetGone && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.notice"]}</p>}
       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
         {session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => session.suggestion.rationale)}
       </span>
       <EditorContent editor={editor} />
-      {editor && suggestions.flow && <SuggestionControls editor={editor} flow={suggestions.flow} session={session} />}
+      {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} />}
     </main>
   </>;
 }

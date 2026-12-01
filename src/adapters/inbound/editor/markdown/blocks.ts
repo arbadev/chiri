@@ -6,6 +6,7 @@ interface MarkdownBlock extends TextRange {
   markdown: string;
   editorFrom: number;
   editorTo: number;
+  node: Node;
 }
 
 const separator = "\n\n";
@@ -16,7 +17,7 @@ export function markdownBlocks(doc: Node, manager: MarkdownManager): MarkdownBlo
   doc.forEach((node, editorFrom) => {
     const markdown = manager.serialize(node.toJSON());
     const to = from + markdown.length;
-    blocks.push({ markdown, from, to, editorFrom, editorTo: editorFrom + node.nodeSize });
+    blocks.push({ markdown, from, to, editorFrom, editorTo: editorFrom + node.nodeSize, node });
     from = to + separator.length;
   });
   return blocks;
@@ -29,7 +30,12 @@ export function canonicalMarkdown(doc: Node, manager: MarkdownManager): string {
 export function blockRange(blocks: readonly MarkdownBlock[], selection: { from: number; to: number }): TextRange | null {
   const { from, to } = selection;
   // Selections are half-open; a cursor on a boundary belongs to the following block, except at EOF.
-  const first = blocks.find(block => block.editorTo > from) ?? blocks.at(-1);
-  const last = from === to ? first : blocks.findLast(block => block.editorFrom < to);
+  let first = blocks.find(block => block.editorTo > from) ?? blocks.at(-1);
+  let last = from === to ? first : blocks.findLast(block => block.editorFrom < to);
+  if (first && last && first !== last) {
+    // Text selections can land inside the empty opening/closing tokens of nested blocks.
+    if (from > first.editorFrom && !first.node.textBetween(from - first.editorFrom - 1, first.node.content.size, "", "\uFFFC")) first = blocks[blocks.indexOf(first) + 1];
+    if (to < last.editorTo && !last.node.textBetween(0, to - last.editorFrom - 1, "", "\uFFFC")) last = blocks[blocks.indexOf(last) - 1];
+  }
   return first && last && first.from < last.to ? { from: first.from, to: last.to } : null;
 }

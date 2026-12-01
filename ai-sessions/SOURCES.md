@@ -1,6 +1,6 @@
 # Session sources
 
-One directory, file or glob per line. The `-Users-and3-src-firstmate` folder is shared with other projects, so its sessions are listed file by file. The lead's `memory/` folder is excluded: it is project memory, not a session. All files in each team directory are included, including nested subagent transcripts.
+One directory, file or glob per line. The `-Users-and3-src-firstmate` folder is shared with other projects, so its sessions are listed file by file. Each Claude project's top-level `memory/` folder is excluded: it is project memory, not a session. All other files in each team directory are included, including nested subagent transcripts.
 
 ```text
 ~/.claude/projects/-Users-and3-And3-working-chiri

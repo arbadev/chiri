@@ -15,9 +15,7 @@ function failure({ _tag, message, rationale }: HttpError) {
 const maxBodyBytes = 4 * 1024 * 1024;
 async function readBody(request: Request): Promise<unknown> {
   const type = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
-  // Keep headerless JSON clients compatible; browsers must send application/json.
-  const plainClient = (!type || type === "text/plain") && !request.headers.has("origin") && !request.headers.has("sec-fetch-mode");
-  if (!request.body || (type !== "application/json" && !plainClient)) throw new InvalidRequest({ field: "body" });
+  if (!request.body || type !== "application/json") throw new InvalidRequest({ field: "body" });
   const reader = request.body.getReader(), decoder = new TextDecoder("utf-8", { fatal: true });
   let bytes = 0, text = "";
   try {

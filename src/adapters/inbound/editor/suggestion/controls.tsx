@@ -70,7 +70,7 @@ export function SuggestionControls({ editor, flow, session }: { editor: Editor; 
       <div role={session.error._tag === "NoChangeSuggested" ? "status" : "alert"}
         aria-labelledby="suggestion-message" aria-describedby={session.error._tag === "NoChangeSuggested" && session.error.rationale ? "suggestion-reason" : undefined}
         className={styles.rationale}>
-        <p id="suggestion-message" data-testid="failure-message">{messages[session.error._tag]}</p>
+        <p id="suggestion-message" data-testid="failure-message">{session.error._tag === "InvalidRequest" && session.error.field === "markdown" ? copy["error.documentTooLong"] : messages[session.error._tag]}</p>
         {session.error._tag === "NoChangeSuggested" && session.error.rationale && <p id="suggestion-reason" className="caption">{session.error.rationale}</p>}
       </div>
       {button("retry", copy.retry, () => void flow.request("retry"))}{button("dismiss", copy["stale.dismiss"], flow.close)}

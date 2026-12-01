@@ -15,7 +15,7 @@ const reply = (body: unknown, status = 200): typeof fetch => async () => Respons
 const networkError: typeof fetch = async () => { throw new Error(`Authorization: Bearer ${sentinel}`); };
 const timeout: typeof fetch = async () => { throw new DOMException("Request timed out", "TimeoutError"); };
 const generate = (send: typeof fetch) => makeOpenRouterGenerator(send).generate(input);
-const post = () => POST(new Request("http://localhost/api/suggestions", { method: "POST", body: JSON.stringify(request) }));
+const post = () => POST(new Request("http://localhost/api/suggestions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request) }));
 
 beforeEach(() => {
   vi.stubEnv("SUGGESTION_PROVIDER", "openrouter");

@@ -134,6 +134,11 @@ test.each([{ documentId: otherId }, { baseRevision: 4 }, { target: { from: 0, to
   },
 );
 
+test.each(["markdown", "instruction", "target"])("the client preserves the rejected %s field", async field => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: { _tag: "InvalidRequest", message: `Invalid ${field}.` } }, { status: 400 })));
+  expect(await Effect.runPromise(Effect.flip(postSuggestion(request, new AbortController().signal)))).toMatchObject({ _tag: "InvalidRequest", field });
+});
+
 test("a lost response body is a transport failure, malformed JSON is invalid output", async () => {
   const fetcher = vi.fn().mockResolvedValueOnce(new Response(new ReadableStream({ start(c) { c.error(new TypeError("disconnected")); } })))
     .mockResolvedValueOnce(new Response("not JSON"));

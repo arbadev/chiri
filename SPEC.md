@@ -199,7 +199,8 @@ Plain and short, no hype. One module holds every user-facing string.
 | `error.rateLimited` | The model is busy. Try again in a moment. |
 | `error.refused` | The model declined this request. |
 | `error.invalidOutput` | The suggestion came back unreadable. Try again. |
-| `error.misconfigured` | Suggestions aren't set up. Add an API key to .env.local and restart. |
+| `error.misconfigured` | Suggestions aren't working with this setup. Check the key, the model and the provider credit in .env.local, then restart. |
+| `error.documentTooLong` | This document is too long for suggestions. The limit is 100,000 characters. |
 | `error.invalidRequest` | That selection can't be sent. Try a smaller one. |
 | `retry` | Try again |
 | `demo.badge` | Demo mode |
@@ -358,7 +359,7 @@ Ports are Effect services (`Context.Service`) provided by `Layer`s. `save` takes
 
 Success is `200` with `{ "suggestion": { … } }` in the shape of §4.2. A failure is `{ "error": { "_tag": "GeneratorRateLimited", "message": "…" } }` with the status of §4.7.
 
-The HTTP reader stops at 4 MiB of UTF-8 JSON, including streamed bodies. Browser requests use `application/json`; unlabelled or `text/plain` JSON from direct, non-browser clients remains compatible. An invalid body returns the usual `400 InvalidRequest`.
+The HTTP reader stops at 4 MiB of UTF-8 JSON, including streamed bodies. All POST requests must use `application/json`. An invalid body returns the usual `400 InvalidRequest`.
 
 Limits, enforced when decoding: `markdown` up to 100,000 characters; the target non-empty, inside the document and up to 20,000 characters; `instruction` 1 to 500 characters; `history` up to 5 turns. These constants live in one shared module.
 

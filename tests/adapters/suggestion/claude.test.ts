@@ -126,7 +126,7 @@ test("cancelling generation aborts the SDK transport", async () => {
   expect(transport.aborted).toBe(true);
 });
 
-const post = () => POST(new Request("http://localhost/api/suggestions", { method: "POST", body: JSON.stringify(request) }));
+const post = () => POST(new Request("http://localhost/api/suggestions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request) }));
 
 test.each([undefined, "", "   "])("route rejects missing/empty Claude key before HTTP: %#", async value => {
   vi.stubEnv("SUGGESTION_PROVIDER", "claude"); vi.stubEnv("ANTHROPIC_API_KEY", value);

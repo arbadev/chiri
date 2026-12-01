@@ -12,7 +12,7 @@ test.each([undefined, "fake", "claude", "openrouter", "unregistered"])("keyless 
   const send = vi.fn(() => { throw new Error("unexpected provider call"); });
   vi.stubGlobal("fetch", send);
 
-  const response = await POST(new Request("http://localhost/api/suggestions", { method: "POST", body: JSON.stringify(request) }));
+  const response = await POST(new Request("http://localhost/api/suggestions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request) }));
   const body = await response.json();
   if (provider === undefined || provider === "fake") {
     expect(response.status).toBe(200);

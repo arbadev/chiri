@@ -1,3 +1,5 @@
+import { MAX_MARKDOWN_LENGTH } from "../../../domain/limits";
+
 export const copy = {
   "ask.button": "Ask",
   "ask.placeholder": "What should change?",
@@ -17,7 +19,8 @@ export const copy = {
   "error.rateLimited": "The model is busy. Try again in a moment.",
   "error.refused": "The model declined this request.",
   "error.invalidOutput": "The suggestion came back unreadable. Try again.",
-  "error.misconfigured": "Suggestions aren't set up. Add an API key to .env.local and restart.",
+  "error.misconfigured": "Suggestions aren't working with this setup. Check the key, the model and the provider credit in .env.local, then restart.",
+  "error.documentTooLong": `This document is too long for suggestions. The limit is ${MAX_MARKDOWN_LENGTH.toLocaleString("en-US")} characters.`,
   "error.invalidRequest": "That selection can't be sent. Try a smaller one.",
   retry: "Try again",
   "demo.badge": "Demo mode",
