@@ -203,7 +203,7 @@ Changes outside owned paths: none, or the list with reasons
 
 ### ENG-3 · Suggestion route and server wiring
 
-- Status: To do
+- Status: Done
 - Area: Tech · Thinking: high · Council: engineer, skeptic
 - Depends on: ENG-2 · Estimate: 20 m
 - Read first: SPEC §4.3, §4.6, §4.7, §4.8, §6
