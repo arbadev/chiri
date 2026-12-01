@@ -2,8 +2,9 @@ import "server-only";
 import { Struct } from "effect";
 import { makeSuggestionHandler } from "../adapters/inbound/http/handler";
 import { FakeSuggestionGenerator } from "../adapters/outbound/suggestion/fake";
+import { OpenRouterSuggestionGenerator } from "../adapters/outbound/suggestion/openrouter";
 
-const providers = { fake: FakeSuggestionGenerator };
+const providers = { fake: FakeSuggestionGenerator, openrouter: OpenRouterSuggestionGenerator };
 const names = Struct.keys(providers);
 
 // Never send an unrecognised environment value to the provider badge.

@@ -1,0 +1,10 @@
+{
+  "success": {"choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"{\"replacement\":\"Deadlines matter.\",\"rationale\":\"Remove filler.\"}"}}],"usage":{"prompt_tokens":90,"completion_tokens":15,"total_tokens":105}},
+  "undecodable": {"choices":[{"finish_reason":"stop","message":{"content":"not a draft"}}]},
+  "refusal": {"choices":[{"finish_reason":"content_filter","message":{"content":null}}]},
+  "unauthorized401": {"error":{"code":401,"message":"Invalid credentials"}},
+  "forbidden403": {"error":{"code":403,"message":"Forbidden"}},
+  "rateLimited429": {"error":{"code":429,"message":"Rate limit exceeded"}},
+  "provider5xx": {"error":{"code":502,"message":"Upstream provider error"}},
+  "choiceError": {"choices":[{"finish_reason":"error","message":{"content":"partial"},"error":{"code":429,"message":"Rate limit exceeded"}}]}
+}

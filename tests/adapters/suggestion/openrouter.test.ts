@@ -1,0 +1,114 @@
+import { Effect } from "effect";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { suggestionDraftJsonSchema } from "../../../src/adapters/outbound/suggestion/draft";
+import { makeOpenRouterGenerator } from "../../../src/adapters/outbound/suggestion/openrouter";
+import { buildPrompt } from "../../../src/adapters/outbound/suggestion/prompt";
+import { POST } from "../../../src/app/api/suggestions/route";
+import { suggestionGeneratorContract } from "../../contract/suggestion-generator";
+import { original, request } from "../../fixtures/eng-2";
+import canned from "../../fixtures/providers/openrouter/completions.json";
+
+const sentinel = "fictional-openrouter-test-sentinel";
+const model = "test/model";
+const input = { ...request, original };
+const reply = (body: unknown, status = 200): typeof fetch => async () => Response.json(body, { status });
+const networkError: typeof fetch = async () => { throw new Error(`Authorization: Bearer ${sentinel}`); };
+const timeout: typeof fetch = async () => { throw new DOMException("Request timed out", "TimeoutError"); };
+const generate = (send: typeof fetch) => makeOpenRouterGenerator(send).generate(input);
+const post = () => POST(new Request("http://localhost/api/suggestions", { method: "POST", body: JSON.stringify(request) }));
+
+beforeEach(() => {
+  vi.stubEnv("SUGGESTION_PROVIDER", "openrouter");
+  vi.stubEnv("OPENROUTER_API_KEY", sentinel);
+  vi.stubEnv("OPENROUTER_MODEL", model);
+});
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+suggestionGeneratorContract("OpenRouter", makeOpenRouterGenerator, {
+  success: { fetch: reply(canned.success), expected: { replacement: "Deadlines matter.", rationale: "Remove filler." } },
+  undecodable: { fetch: reply(canned.undecodable) }, refusal: { fetch: reply(canned.refusal) },
+  unauthorized401: { fetch: reply(canned.unauthorized401, 401) }, forbidden403: { fetch: reply(canned.forbidden403, 403) },
+  rateLimited429: { fetch: reply(canned.rateLimited429, 429) }, provider5xx: { fetch: reply(canned.provider5xx, 502) },
+  networkError: { fetch: networkError }, timeout: { fetch: timeout },
+});
+
+test("one chat completion carries the shared prompt and strict schema; no sampling parameters", async () => {
+  const send = vi.fn(reply(canned.success));
+  const refinement = { ...input, history: [{ instruction: "shorten", replacement: "Deadlines matter." }] };
+  await Effect.runPromise(makeOpenRouterGenerator(send).generate(refinement));
+  const { system, user } = buildPrompt(refinement);
+  expect(send).toHaveBeenCalledTimes(1);
+  const [url, init] = send.mock.calls[0]!;
+  expect(url).toBe("https://openrouter.ai/api/v1/chat/completions");
+  expect(init?.method).toBe("POST");
+  const headers = new Headers(init?.headers);
+  expect(headers.get("Authorization") === `Bearer ${sentinel}`).toBe(true);
+  expect(headers.get("Content-Type")).toBe("application/json");
+  expect(JSON.parse(String(init?.body))).toEqual({
+    model, messages: [{ role: "system", content: system }, { role: "user", content: user }],
+    response_format: { type: "json_schema", json_schema: { name: "suggestion", strict: true, schema: suggestionDraftJsonSchema } },
+    provider: { require_parameters: true }, max_tokens: 16000,
+  });
+});
+
+test.each([
+  [400, "GeneratorMisconfigured"], [404, "GeneratorMisconfigured"], [401, "GeneratorMisconfigured"],
+  [402, "GeneratorMisconfigured"], [403, "GeneratorMisconfigured"], [429, "GeneratorRateLimited"],
+  [408, "GeneratorUnavailable"], [503, "GeneratorUnavailable"],
+])("status %i maps the same over HTTP and inside 200", async (code, tag) => {
+  for (const status of [code, 200]) {
+    const send = vi.fn(reply({ error: { code, message: "provider diagnostic" } }, Number(status)));
+    expect((await Effect.runPromise(Effect.flip(generate(send))))._tag).toBe(tag);
+    expect(send).toHaveBeenCalledTimes(1);
+  }
+});
+
+test.each([
+  [canned.choiceError, "GeneratorRateLimited"],
+  [{ choices: [{ ...canned.success.choices[0], finish_reason: "length" }] }, "InvalidGeneratorOutput"],
+  [{ choices: [{ ...canned.success.choices[0], finish_reason: "refusal" }] }, "GeneratorRefused"],
+  [{ choices: [{ ...canned.success.choices[0], native_finish_reason: "refusal" }] }, "GeneratorRefused"],
+  [{ choices: [{ finish_reason: "stop" }] }, "InvalidGeneratorOutput"],
+  [{ choices: [{ finish_reason: "error" }] }, "GeneratorUnavailable"],
+  [{ choices: [] }, "InvalidGeneratorOutput"],
+])("rejects failed and incomplete completions (%#)", async (body, tag) => {
+  expect((await Effect.runPromise(Effect.flip(generate(reply(body)))))._tag).toBe(tag);
+});
+
+test("the single 60-second deadline aborts the pending fetch", async () => {
+  const clock = new AbortController();
+  const deadline = vi.spyOn(AbortSignal, "timeout").mockReturnValue(clock.signal);
+  const send = vi.fn<typeof fetch>((_, init) => new Promise((_, reject) => {
+    init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+    clock.abort();
+  }));
+  expect((await Effect.runPromise(Effect.flip(generate(send))))._tag).toBe("GeneratorUnavailable");
+  expect(deadline).toHaveBeenCalledExactlyOnceWith(60_000);
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ["OPENROUTER_API_KEY", undefined], ["OPENROUTER_MODEL", undefined],
+  ["OPENROUTER_API_KEY", ""], ["OPENROUTER_MODEL", " "],
+] as const)("missing or blank %s fails at request time without HTTP", async (name, value) => {
+  vi.stubEnv(name, value);
+  const send = vi.fn(networkError);
+  vi.stubGlobal("fetch", send);
+  const response = await post();
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ error: { _tag: "GeneratorMisconfigured" } });
+  expect(send).not.toHaveBeenCalled();
+});
+
+test("neither transport exceptions nor provider diagnostics expose credentials in failures, HTTP bodies or logs", async () => {
+  const logs = (["debug", "info", "log", "warn", "error", "trace"] as const).map((name) => vi.spyOn(console, name).mockImplementation(() => {}));
+  for (const send of [networkError, reply({ error: { code: 401, message: `Authorization: Bearer ${sentinel}` } })]) {
+    vi.stubGlobal("fetch", send);
+    const failure = await Effect.runPromise(Effect.flip(generate(send)));
+    expect(failure.message).not.toContain(sentinel);
+    const response = await post();
+    expect(response.status).toBe(send === networkError ? 502 : 503);
+    expect(await response.text()).not.toContain(sentinel);
+  }
+  for (const log of logs) expect(log).not.toHaveBeenCalled();
+});

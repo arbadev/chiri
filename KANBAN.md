@@ -386,7 +386,7 @@ Changes outside owned paths: none, or the list with reasons
 
 ### AI-3 · OpenRouter adapter
 
-- Status: To do
+- Status: Done
 - Area: AI · Thinking: high · Council: engineer, skeptic
 - Depends on: card 1 · Estimate: 35 m
 - Read first: SPEC §1.4 D9, §4.4, §4.7, §4.8, §5.4, §5.5

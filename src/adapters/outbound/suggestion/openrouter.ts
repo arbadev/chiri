@@ -1,0 +1,72 @@
+import { Config, ConfigProvider, Effect, Layer, Redacted, Schema } from "effect";
+import { SuggestionGenerator } from "../../../application/ports/suggestion-generator";
+import { GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, GeneratorUnavailable, InvalidGeneratorOutput } from "../../../domain/errors";
+import { decodeDraft, suggestionDraftJsonSchema } from "./draft";
+import { buildPrompt } from "./prompt";
+
+const nonBlank = Schema.String.check(Schema.isPattern(/\S/));
+const config = Config.all({
+  key: Config.schema(Schema.Redacted(nonBlank), "OPENROUTER_API_KEY"),
+  model: Config.schema(nonBlank, "OPENROUTER_MODEL"),
+});
+
+const apiError = Schema.optionalKey(Schema.NullOr(Schema.Struct({ code: Schema.Number })));
+const choice = Schema.Struct({
+  error: apiError,
+  finish_reason: Schema.optionalKey(Schema.Unknown),
+  native_finish_reason: Schema.optionalKey(Schema.Unknown),
+  message: Schema.optionalKey(Schema.NullOr(Schema.Struct({
+    content: Schema.optionalKey(Schema.Unknown), refusal: Schema.optionalKey(Schema.Unknown),
+  }))),
+});
+const decodeCompletion = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
+  error: apiError, choices: Schema.optionalKey(Schema.Array(choice)),
+})));
+
+function statusFailure(status: number) {
+  switch (status) {
+    case 400: case 401: case 402: case 403: case 404: return new GeneratorMisconfigured();
+    case 429: return new GeneratorRateLimited();
+    default: return new GeneratorUnavailable();
+  }
+}
+
+export function makeOpenRouterGenerator(send: typeof fetch): typeof SuggestionGenerator.Service {
+  return {
+    generate: (request) => Effect.gen(function*() {
+      const { key, model } = yield* config.parse(ConfigProvider.fromEnv()).pipe(Effect.mapError(() => new GeneratorMisconfigured()));
+      const { system, user } = buildPrompt(request);
+      const { status, text } = yield* Effect.tryPromise({
+        try: async (signal) => {
+          const response = await send("https://openrouter.ai/api/v1/chat/completions", {
+            method: "POST", redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
+            headers: { Authorization: `Bearer ${Redacted.value(key)}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model, messages: [{ role: "system", content: system }, { role: "user", content: user }],
+              response_format: { type: "json_schema", json_schema: { name: "suggestion", strict: true, schema: suggestionDraftJsonSchema } },
+              provider: { require_parameters: true }, max_tokens: 16000,
+            }),
+          });
+          if (!response.ok) {
+            await response.body?.cancel();
+            return { status: response.status, text: null };
+          }
+          return { status: response.status, text: await response.text() };
+        },
+        catch: () => new GeneratorUnavailable(),
+      });
+      if (text === null) return yield* Effect.fail(statusFailure(status));
+      const completion = yield* decodeCompletion(text).pipe(Effect.mapError(() => new InvalidGeneratorOutput()));
+      const first = completion.choices?.[0];
+      const error = completion.error ?? first?.error;
+      if (error) return yield* Effect.fail(statusFailure(error.code));
+      if (first?.finish_reason === "content_filter" || first?.finish_reason === "refusal" ||
+          first?.native_finish_reason === "refusal" || first?.message?.refusal) return yield* Effect.fail(new GeneratorRefused());
+      if (first?.finish_reason === "error") return yield* Effect.fail(new GeneratorUnavailable());
+      if (first?.finish_reason !== "stop" || typeof first.message?.content !== "string") return yield* Effect.fail(new InvalidGeneratorOutput());
+      return yield* decodeDraft(first.message.content);
+    }),
+  };
+}
+
+export const OpenRouterSuggestionGenerator = Layer.succeed(SuggestionGenerator, makeOpenRouterGenerator((url, init) => fetch(url, init)));
