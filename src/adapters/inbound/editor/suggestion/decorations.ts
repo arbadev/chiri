@@ -32,7 +32,7 @@ function insideGrapheme(doc: Node, at: number, end: boolean) {
   return part.index === pos.textOffset ? 0 : end ? part.index + part.segment.length - pos.textOffset : pos.textOffset - part.index;
 }
 
-// LCS within a changed sibling run: equal list items or paragraphs stay put between separate edits.
+// shortcut: sibling LCS is quadratic within the changed run; use linear-space LCS if large list targets stall.
 function* equalSiblings(a: readonly Node[], b: readonly Node[]): Generator<[number, number]> {
   const lengths = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
   for (let i = a.length - 1; i >= 0; i--) {
