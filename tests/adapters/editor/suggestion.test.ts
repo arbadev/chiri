@@ -69,6 +69,19 @@ test.each([["📖", "📚"], ["👩‍💻", "👩‍🚀"], ["e", "é"]])("ins
   expect(ins.spec.content.firstChild.text).toBe(b);
 });
 
+test.each([
+  ["We are able to make use of the seed shelf by the kitchen door this spring. A number of neighbors have left beans and peas in small paper bags. Take a handful in order to start a row of your own.",
+    "We can use the seed shelf by the kitchen door this spring. Several neighbors have left beans and peas in small paper bags. Take a handful to start a row of your own.", "are able to make use of", "can use"],
+  ["We are able to make use of the seed shelf by the kitchen door this spring. A number of neighbors have left beans and peas in small paper bags. Take a handful in order to start a row of your own.",
+    "We can use the seed shelf by the kitchen door this spring.", " A number of neighbors have left beans and peas in small paper bags. Take a handful in order to start a row of your own.", "can use"],
+  ["We utilize local maps. Bring a compass.", "We use local maps.", " Bring a compass.", "use"],
+])("diff marks leave the shared word space and the kept sentence's full stop alone: %s → %s", (original, replacement, deletion, insertion) => {
+  const doc = parse(original);
+  const diff = diffDecorations(doc, { from: 0, to: doc.content.size }, parse(replacement).content).find();
+  expect(diff.filter(d => d.spec.kind === "delete").map(d => doc.textBetween(d.from, d.to))).toContain(deletion);
+  expect(diff.filter(d => d.spec.kind === "insert").map(d => d.spec.content.firstChild.text)).toContain(insertion);
+});
+
 test("appending a list item does not cross out or repeat the existing list", () => {
   const doc = parse("- Paper\n- A pencil"), next = parse("- Paper\n- A pencil\n- Eraser");
   const diff = diffDecorations(doc, { from: 0, to: doc.content.size }, next.content).find();

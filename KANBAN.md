@@ -502,6 +502,13 @@ Final verification, run by the project lead:
 - Acceptance: file/line/case, severity and disposition for each finding; red/green regressions for each must/should fix; fixtures for fence and literal-heading reloads; record any contract changes and `src/`/`tests/` line counts. Gate and secret scan pass without skipping, deleting or weakening tests.
 - Guardrails: ENG-H1 owns engineering source/tests, new browser specs and the Claude source-list line only; measure before optimizing. Shared evaluation sequence and definition of done apply.
 
+### ENG-H2a · Markdown in and out, faithful accepts
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes)
+- Acceptance: plain Markdown paste builds the supported blocks and marks; copy exposes canonical Markdown plus rich HTML. Empty and adjacent-list accepts survive reload with identical bytes, shape and revision. Preview marks exclude shared spaces and preserve closing punctuation; inserted links are inert until accepted.
+- Guardrails: use the editor’s Markdown manager and schema; keep changes scoped and undoable. Domain, requests, sessions and round-trip fixtures stay unchanged. Reproduce each finding, run the gate and secret scan, and report the `src/` line counts.
+
 ### AI-Q1 · Scoped edit quality and live evaluation
 
 - Status: Done

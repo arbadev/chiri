@@ -19,6 +19,7 @@ function insertion(at: number, content: Fragment, block = false) {
     const ins = view.dom.ownerDocument.createElement("ins");
     if (block) ins.className = styles.block!;
     DOMSerializer.fromSchema(view.state.schema).serializeFragment(content, {}, ins);
+    for (const link of ins.querySelectorAll("a[href]")) link.removeAttribute("href");
     // Chromium prunes a noneditable widget from the textbox's accessible children otherwise.
     ins.tabIndex = -1;
     ins.setAttribute("aria-description", ins.textContent);
@@ -101,14 +102,29 @@ export function diffDecorations(doc: Node, range: TextRange, replacement: Fragme
   const decorations: Decoration[] = [];
   function words(before: Node, after: Node, offset: number, edits: readonly Change[]) {
     const ranges: { fromA: number; toA: number; fromB: number; toB: number }[] = [];
-    for (const c of simplifyChanges(edits, after)) {
+    const shared = (a: number, b: number) => before.slice(a, a + 1).eq(after.slice(b, b + 1)) ? before.textBetween(a, a + 1) : "";
+    const simplified = simplifyChanges(edits, after);
+    for (const [i, c] of simplified.entries()) {
+      let { fromA, toA, fromB, toB } = c;
+      while (fromA < toA && fromB < toB && /\s/.test(shared(fromA, fromB))) { fromA++; fromB++; }
+      while (fromA < toA && fromB < toB && /\s/.test(shared(toA - 1, toB - 1))) { toA--; toB--; }
+      // An equal suffix (e.g. the "s." of maps/compass) belongs to the first sentence that ends with it.
+      if (fromA === toA || fromB === toB) {
+        const next = simplified[i + 1];
+        const limit = Math.min((next?.fromA ?? before.content.size) - toA, (next?.fromB ?? after.content.size) - toB);
+        for (let d = 0; d < limit; d++) {
+          const char = shared(fromA + d, fromB + d);
+          if (!char || /\s/.test(char)) break;
+          if (/\p{Sentence_Terminal}/u.test(char)) { const n = d + 1; fromA += n; toA += n; fromB += n; toB += n; break; }
+        }
+      }
       // Changeset compares UTF-16 units. Draw whole graphemes, including shared emoji/combining prefixes.
-      const left = Math.max(insideGrapheme(before, c.fromA, false), insideGrapheme(after, c.fromB, false));
-      const right = Math.max(insideGrapheme(before, c.toA, true), insideGrapheme(after, c.toB, true));
+      const left = Math.max(insideGrapheme(before, fromA, false), insideGrapheme(after, fromB, false));
+      const right = Math.max(insideGrapheme(before, toA, true), insideGrapheme(after, toB, true));
       const prev = ranges.at(-1);
-      if (prev && prev.toA >= c.fromA - left && prev.toB >= c.fromB - left) {
-        prev.toA = Math.max(prev.toA, c.toA + right); prev.toB = Math.max(prev.toB, c.toB + right);
-      } else ranges.push({ fromA: c.fromA - left, toA: c.toA + right, fromB: c.fromB - left, toB: c.toB + right });
+      if (prev && prev.toA >= fromA - left && prev.toB >= fromB - left) {
+        prev.toA = Math.max(prev.toA, toA + right); prev.toB = Math.max(prev.toB, toB + right);
+      } else ranges.push({ fromA: fromA - left, toA: toA + right, fromB: fromB - left, toB: toB + right });
     }
     for (const { fromA, toA, fromB, toB } of ranges) {
       if (fromA < toA) decorations.push(Decoration.inline(offset + fromA, offset + toA, { nodeName: "del" }, { kind: "delete" }));

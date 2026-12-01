@@ -15,7 +15,12 @@ export function markdownBlocks(doc: Node, manager: MarkdownManager): MarkdownBlo
   const blocks: MarkdownBlock[] = [];
   let from = 0;
   doc.forEach((node, editorFrom) => {
-    const markdown = manager.serialize(node.toJSON());
+    let markdown = manager.serialize(node.toJSON());
+    // Different bullets keep intentionally separate lists separate when Markdown is reopened.
+    const previous = blocks.at(-1);
+    if (node.type.name === "bulletList" && previous?.node.type === node.type && previous.markdown.startsWith("-")) {
+      markdown = markdown.replace(/^-(?= |$)/gm, "*");
+    }
     const to = from + markdown.length;
     blocks.push({ markdown, from, to, editorFrom, editorTo: editorFrom + node.nodeSize, node });
     from = to + separator.length;

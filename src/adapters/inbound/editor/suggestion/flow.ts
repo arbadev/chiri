@@ -137,11 +137,30 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   function accept() {
     const state = session.current(), { range } = overlay();
     if (state._tag !== "pending" || !range) return;
-    // Reparsing canonical Markdown can join adjacent lists; commit the exact fragment the writer saw.
-    const tr = closeHistory(editor.state.tr.replaceWith(range.from, range.to, previews.get(state.suggestion)!)).setMeta("preventAutolink", true);
+    let suggestion = state.suggestion;
+    const current = documents.current();
+    if (isStale(suggestion, current)) return session.dispatch({ _tag: "documentChanged" });
+    const tr = closeHistory(editor.state.tr).setMeta("preventAutolink", true);
+    if (suggestion.replacement) tr.replaceWith(range.from, range.to, previews.get(suggestion)!);
+    else tr.delete(range.from, range.to);
+    // Join only the outer seams; lists deliberately separated inside the proposal stay separate.
+    for (const edge of [range.to, range.from]) {
+      const old = editor.state.doc.resolve(edge);
+      if (suggestion.replacement && old.nodeBefore?.type === old.nodeAfter?.type) continue;
+      const pos = tr.doc.resolve(tr.mapping.map(edge));
+      const left = pos.nodeBefore, right = pos.nodeAfter;
+      if (!pos.depth && left && left.type === right?.type && left.type.isInGroup("list")) tr.join(pos.pos);
+    }
+    const accepted = canonicalMarkdown(tr.doc, editor.markdown!);
+    const { markdown } = current;
+    // Include only the separators/list numbering that the scoped transaction also changed.
+    let start = 0, oldEnd = markdown.length, end = accepted.length;
+    while (start < suggestion.target.from && markdown[start] === accepted[start]) start++;
+    while (oldEnd > suggestion.target.to && end > start && markdown[oldEnd - 1] === accepted[end - 1]) { oldEnd--; end--; }
+    suggestion = { ...suggestion, target: { from: start, to: oldEnd }, original: markdown.slice(start, oldEnd), replacement: accepted.slice(start, end) };
     const { from, to } = editor.state.selection;
     if (from >= range.from && to <= range.to) tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(range.to)), -1));
-    if (documents.accept(state.suggestion, tr.setMeta(acceptedEdit, true))) session.dispatch({ _tag: "accept" });
+    if (documents.accept(suggestion, tr.setMeta(acceptedEdit, true))) session.dispatch({ _tag: "accept" });
     else session.dispatch({ _tag: "documentChanged" });
     editor.view.focus();
   }
