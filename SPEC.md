@@ -491,7 +491,7 @@ OpenRouter requires providers that honor all supplied parameters. It does not fo
 
 ### 5.6 The fake
 
-Deterministic and pure: the same request gives the same draft. It applies a small set of tightening rules: it removes filler words, replaces wordy phrases, and for a shorten instruction keeps the first sentence of each paragraph. With a focus, the rules run only on overlapping sentences. If the quote is ambiguous or cannot be located in the Markdown, the fake proposes nothing rather than editing the wrong sentence. When no rule applies it returns the original, which surfaces as no change. A refine turn applies the rules to the previous draft. Scripted behaviours: the instruction `noop` returns the original, and `fail:<tag>` fails with that typed failure, for example `fail:GeneratorRateLimited`. Demo mode and browser tests use the fake; provider tests inject mocked HTTP.
+Deterministic and pure: the same request gives the same draft. Improve removes filler and replaces wordy phrases. Shorten can keep the first sentence of a paragraph; on a single sentence it can trim a closing phrase from the starter. Fix tone and “more formal” use formal alternatives for phrases in the starter. With a focus, the rules run only on overlapping sentences. If the quote is ambiguous or cannot be located in the Markdown, the fake proposes nothing rather than editing the wrong sentence. When no rule applies it returns the original, which surfaces as no change. A refine turn applies the rules to the previous draft. Scripted behaviours: the instruction `noop` returns the original, and `fail:<tag>` fails with that typed failure, for example `fail:GeneratorRateLimited`. Demo mode and browser tests use the fake; provider tests inject mocked HTTP.
 
 ### 5.7 Cost and latency
 

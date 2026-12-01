@@ -14,7 +14,7 @@ Companion to [SPEC.md](SPEC.md). Cards run in the order below. Cards 3 and 4 are
 
 Each ticket carries its own Status line: To do, In progress, In review or Done.
 
-## Budget
+## Budget estimate made before the build
 
 | Part | Agent effort |
 |---|---|
@@ -462,6 +462,13 @@ Final verification, run by the project lead:
 
 **Out of scope.** Marketing copy, screenshots beyond one.
 
+### PRD-2b · README and documents true to the final product
+
+- Status: Done
+- Area: Product · Thinking: max · Council: experience, skeptic
+- Definition: check the one-page README against the running demo and the repository, including clipboard behaviour, limits, recorded model checks and how AI was used.
+- Acceptance: correct the starter’s key hint and retake the 1280 px demo picture; record the sixteen Claude fixture lines; correct only outdated spec and board wording. A fresh reader checks each claim and command in a clean copy. Gate, secret scan and test counts pass without a paid call or a change to app behaviour.
+
 ### QA-3 · Submission tooling
 
 - Status: Done
@@ -610,4 +617,4 @@ Final verification, run by the project lead:
 | AI-4 | Pending suggestion under concurrent edits | AI | ENG-9 | 30 m | A remote edit blocks Apply; Regenerate re-requests against current text; nothing is applied automatically |
 | QA-5 | Two-browser acceptance test | QA | ENG-9, AI-4 | 90 m | The four steps of SPEC §9.4 pass in two isolated browser contexts |
 
-ENG-H2b terminology note: AI-4’s “Apply” refers to the **Accept** button.
+ENG-H2b terminology note: “Apply” in ENG-5, QA-1 and AI-4 refers to the **Accept** button; “Apply is disabled” means **Accept** is disabled.

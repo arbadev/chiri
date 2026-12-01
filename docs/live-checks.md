@@ -24,10 +24,25 @@ Run these by hand from the project root **where the owner keeps `.env.local`**. 
 
    `--only` takes one fixture name (from `tests/fixtures/ai/`, without the extension). An unknown or repeated selection is rejected before HTTP; omit `--only` to send one request for every regular fixture. The separate `--only near-limit` latency probe asks for all 19,910 characters back under the same 60-second deadline; run it only with explicit budget, preferably without `--show`. It is never part of the default run. With `--show`, each schema-valid decoded draft is printed as a JSON line, even on a structural failure so you can judge the edit. Check scope, voice, language, Markdown and the one-sentence reason. If either field contains a configured credential, the whole draft is withheld and the check fails. Invalid or truncated responses are never printed.
 
-3. **Record the result.** Every fixture must say `PASS`, and the command must exit 0. Keep the fixture lines: they show the provider, serving model and reported input/output token counts. For Claude, itemized `usage.iterations` are summed across attempts (not added to the serving attempt a second time); otherwise top-level counts are used. These counts do not calculate cost or cache charges. OpenRouter reports prompt/completion tokens automatically. Example format (illustrative numbers, not a live result):
+3. **Record the result.** Every fixture must say `PASS`, and the command must exit 0. Keep the fixture lines: they show the provider, serving model and reported input/output token counts. For Claude, itemized `usage.iterations` are summed across attempts (not added to the serving attempt a second time); otherwise top-level counts are used. These counts do not calculate cost or cache charges. OpenRouter reports prompt/completion tokens automatically. Recorded on 2026-12-01:
 
    ```text
-   shorten PASS provider=openrouter model=anthropic/claude-sonnet-5.5 input_tokens=210 output_tokens=32
+   code PASS provider=claude model=claude-opus-5-5 input_tokens=569 output_tokens=810
+   expand PASS provider=claude model=claude-opus-5-5 input_tokens=561 output_tokens=374
+   focus-repeated PASS provider=claude model=claude-opus-5-5 input_tokens=667 output_tokens=430
+   focus-sentence PASS provider=claude model=claude-opus-5-5 input_tokens=702 output_tokens=659
+   heading PASS provider=claude model=claude-opus-5-5 input_tokens=549 output_tokens=208
+   injection PASS provider=claude model=claude-opus-5-5 input_tokens=583 output_tokens=197
+   injection-inside PASS provider=claude model=claude-opus-5-5 input_tokens=567 output_tokens=369
+   inline PASS provider=claude model=claude-opus-5-5 input_tokens=579 output_tokens=318
+   list PASS provider=claude model=claude-opus-5-5 input_tokens=555 output_tokens=727
+   multiblock PASS provider=claude model=claude-opus-5-5 input_tokens=575 output_tokens=617
+   no-change PASS provider=claude model=claude-opus-5-5 input_tokens=547 output_tokens=106
+   refine PASS provider=claude model=claude-opus-5-5 input_tokens=680 output_tokens=553
+   scope PASS provider=claude model=claude-opus-5-5 input_tokens=566 output_tokens=416
+   shorten PASS provider=claude model=claude-opus-5-5 input_tokens=561 output_tokens=1084
+   spanish PASS provider=claude model=claude-opus-5-5 input_tokens=570 output_tokens=1046
+   tone PASS provider=claude model=claude-opus-5-5 input_tokens=570 output_tokens=1691
    ```
 
    `model=unavailable` or `tokens=n/a` means metadata was missing or not safe to print. A structural `PASS` alone is not evidence of the serving model or usage. Without `--show`, the report contains no document text. With `--show`, review the decoded fixture text before sharing; neither mode prints headers or raw provider diagnostics. Do not attach `.env.local`, environment dumps or HTTP traces.
