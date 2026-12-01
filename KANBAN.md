@@ -592,7 +592,7 @@ Final verification, run by the project lead:
 - Area: design · Council: experience, skeptic (two passes)
 - Acceptance: the floating button drops its caret and reads **Ask AI**, with the tooltip “Ask the AI co-author to edit the selected text”, an accessible name equal to that label and a printed `Ctrl/⌘ K` hint, hidden on a coarse pointer and declared for both modifiers in `aria-keyshortcuts`, after Control K and Command K were proven on macOS with a selection and with a cursor. The submit button in the bar keeps **Ask**. The starter, README, SPEC §3.7 and the test that finds the button by name use the new label. Placement stays: no menu option keeps the button off neighbouring text without covering the selection.
 - Folded in from the final validation: `reveal()` also brings the last line of a pending change above the bar when the whole change fits, proven by one browser scenario; the README names the demo’s sentence-level selection and what text copied from a rendered page loses.
-- Guardrails: what the button says and shows only; DSN-T1 owns the look. The shortcut handler, prompt bar, session and stale rule are unchanged.
+- Guardrails: what the button says and shows only; a later design ticket owns the look. The shortcut handler, prompt bar, session and stale rule are unchanged.
 
 ---
 
