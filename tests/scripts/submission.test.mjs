@@ -95,11 +95,13 @@ for (const [kind, token] of [
       'https://example.invalid/?q=%26token%3D', '\\\\x1b[32m', '\\\\033[32m', '\\\\33[32m', '\\\\e[32m',
       '\\\\23332m', '\\\\302\\\\23332m',
     ].map(prefix => v => `{ "text" : "${prefix}${v}", "keep" : "☃\\u0061" }`);
-    jsonRows.push(v => JSON.stringify({ text: JSON.stringify({ stdout: '\n' + v }) }));
+    const nested = prefix => v => JSON.stringify({ text: JSON.stringify({ stdout: prefix + v }) });
+    jsonRows.push(nested('\n'), nested('\\23332m'), nested('\\302\\23332m'));
     const fixtures = [
       ['output.jsonl', jsonRows],
       ['output.txt', [v => v, v => '\x1b[32m' + v + '\x1b[0m', v => "$'\\23332m" + v + "'"]],
       ['c1.raw', [v => '\x9b32m' + v], true, 'latin1'],
+      ['nested-lookalike.jsonl', [nested('\\342\\230\\23332m')], kind !== 'sk token'],
       // Each non-ASCII lookalike ends in byte 0x9B in UTF-8, but none is a CSI.
       ['lookalikes.txt', ['a', '0', '_', '-', 'u002D', '[32m', '\\u00xz', '%3Z', 'C:\\notes\\logn', 'Û32m', '☛32m', '🚛32m',
         '\\303\\23332m', '\\\\342\\\\230\\\\23332m', '\\360\\237\\232\\23332m',
@@ -123,9 +125,9 @@ for (const [kind, token] of [
       const bytes = readFileSync(join(session(), name));
       const expected = rows.map(row => row(shouldHit ? mask : token)).join('\r\n');
       expect(bytes.equals(Buffer.from(expected, encoding)), name).toBe(true);
-      if (rows === jsonRows) bytes.toString().split('\r\n').forEach((line, i) => {
+      if (name.endsWith('.jsonl')) bytes.toString().split('\r\n').forEach((line, i) => {
         const before = JSON.parse(rows[i](token));
-        expect(JSON.parse(line)).toEqual({ ...before, text: before.text.replace(token, mask) });
+        expect(JSON.parse(line)).toEqual({ ...before, text: shouldHit ? before.text.replace(token, mask) : before.text });
       });
     }
   });
@@ -144,6 +146,30 @@ test('armored PGP private keys are reported and only the matching block is maske
     expect(result.output === `ai-sessions/armor.asc:2: private key block\nSecret scan: 1 hit(s)${masking ? ' masked' : ''}.\n`).toBe(true);
   }
   expect(readFileSync(file, 'utf8') === wrap(mask)).toBe(true);
+  const row = body => JSON.stringify({ text: body, keep: '☃' });
+  put(file, row(block));
+  expect(scan('--mask', 'ai-sessions').code).toBe(0);
+  expect(readFileSync(file, 'utf8') === row(mask)).toBe(true);
+});
+
+test('private armor split across JSON fields or records is refused without changing the file, audit or manifest', () => {
+  const label = 'PGP PRIVATE KEY BLOCK';
+  const begin = `-----BEGIN ${label}-----`, end = `-----END ${label}-----`;
+  const file = join(session(), 'armor.jsonl'), sums = join(session(), 'CHECKSUMS.txt');
+  const splitFields = JSON.stringify({ first: begin, nested: { last: end } });
+  for (const input of [splitFields, JSON.stringify({ text: splitFields }),
+    [begin, 'keep this event', end].map(text => JSON.stringify({ text })).join('\r\n'),
+  ]) {
+    const manifest = `${createHash('sha256').update(input).digest('hex')}  armor.jsonl\n`;
+    put(file, input);
+    put(sums, manifest);
+    for (const result of [scan(), scan('--mask', 'ai-sessions')]) {
+      expect(result.code).toBe(1);
+      expect(result.output === 'ai-sessions/armor.jsonl:1: private key block\nAmbiguous private key block in JSON: ai-sessions/armor.jsonl:1\n').toBe(true);
+    }
+    expect(readFileSync(file, 'utf8') === input && readFileSync(sums, 'utf8') === manifest).toBe(true);
+    expect(existsSync(join(session(), 'MASKED.md'))).toBe(false);
+  }
 });
 
 test('masking preserves every surrounding byte, stream boundaries, CRLF and missing final newline', () => {

@@ -7,8 +7,8 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 export const archive = 'ai-sessions';
 const marker = '[MASKED-SECRET]';
 const skBoundary = /(?<![A-Za-z0-9_-])|\\[bfnrt]|\\u[\da-fA-F]{4}|%[\da-fA-F]{2}/;
-// Bash traces spell bytes in octal. A standalone 233 or 302 233 is CSI, not the last byte of another UTF-8 scalar.
-const shellCsi = /(?<!\\)(?<!\\3(?:0[3-7]|[1-3][0-7])|\\3[45][0-7]\\{1,2}2[0-7]{2}|\\36[0-4](?:\\{1,2}2[0-7]{2}){2})\\{1,2}233/;
+// At the first slash of a run, check at most three preceding octal bytes; JSON nesting doubles their slashes.
+const shellCsi = /(?<!\\)(?<!\\3(?:0[3-7]|[1-3][0-7])|\\3[45][0-7]\\+2[0-7]{2}|\\36[0-4](?:\\+2[0-7]{2}){2})\\+233/;
 const csiStart = /(?:\x1b|\\(?:u001[bB]|x1[bB]|0?33|[eE]))\[|\\u009[bB]|(?<![\xc3-\xdf]|[\xe0-\xef][\x80-\xbf]|[\xf0-\xf4][\x80-\xbf]{2})\x9b/;
 const csi = `(?:${csiStart.source}|${shellCsi.source})[0-?]*[ -/]*[@-~]`;
 const patterns = [
@@ -98,15 +98,23 @@ function redact(text, hit) {
   return result + text.slice(end);
 }
 
+function isJson(line) {
+  try { JSON.parse(line); return true; } catch { return false; }
+}
+
 async function* inspect(path, report) {
   let closing = '', number = 0;
   for await (let line of lines(path)) {
+    const record = line;
     number++;
     const hit = name => report(number, name);
     let result = '';
     while (line) {
       if (closing) {
         const i = line.indexOf(closing);
+        // Never join fields or records (including nested JSON) to manufacture one armored block.
+        const quote = line.indexOf('"');
+        if (quote >= 0 && (i < 0 || quote < i) && isJson(record)) throw new Error(`Ambiguous private key block in JSON: ${path}:${number}`);
         if (i < 0) break;
         line = line.slice(i + closing.length);
         closing = '';
