@@ -224,6 +224,47 @@ async function expectFirstChangeReadable(page: Page) {
   expect(line.hit).toBe(true);
 }
 
+test("a short reason sits beside both decisions; longer reasons go above the pair", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const editor = await openDocument(page, "We utilize the map.");
+  for (const rationale of [null, "Tightened the wording and kept the same detail.",
+    "Cut wordy phrases like “are able to make use of” and “in order to,” and added inviting touches like “kindly” and “help yourself” for warmth."]) {
+    if (rationale) await page.route("**/api/suggestions", async route => {
+      const { suggestion } = await (await route.fetch()).json();
+      await route.fulfill({ json: { suggestion: { ...suggestion, rationale } } });
+    }, { times: 1 });
+    await editor.press("ControlOrMeta+k");
+    await page.getByTestId("quick-improve").click();
+    await expect(editor.locator("#suggestion-reason")).toHaveText(rationale ?? "Demo mode: tightened the wording.");
+    const bar = await settledBar(page);
+    const { field, reason, accept, reject, innerWidth, lines } = await bar.evaluate(el => {
+      const box = (selector: string) => {
+        const { top, bottom, left, right, width } = el.querySelector(selector)!.getBoundingClientRect();
+        return { top, bottom, left, right, width };
+      };
+      const range = document.createRange(), style = getComputedStyle(el);
+      range.selectNodeContents(el.querySelector("#suggestion-reason")!);
+      return { field: box("input"), reason: box("#suggestion-reason"), accept: box('[data-testid="accept"]'), reject: box('[data-testid="reject"]'),
+        innerWidth: el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), lines: range.getClientRects().length };
+    });
+    expect(field.bottom).toBeLessThanOrEqual(Math.min(reason.top, accept.top));
+    expect(Math.abs(accept.top - reject.top)).toBeLessThan(0.5);
+    expect(accept.right).toBeLessThanOrEqual(reject.left);
+    expect(reject.right).toBeCloseTo(field.right, 0);
+    if (rationale) {
+      expect(reason.width).toBeGreaterThanOrEqual(0.8 * innerWidth);
+      expect(lines).toBeLessThanOrEqual(2);
+      expect(reason.bottom).toBeLessThanOrEqual(accept.top);
+    } else {
+      expect(lines).toBe(1);
+      expect(reason.top).toBeGreaterThanOrEqual(accept.top);
+      expect(reason.bottom).toBeLessThanOrEqual(accept.bottom);
+      expect(reason.right).toBeLessThanOrEqual(accept.left);
+    }
+    await page.getByTestId("reject").click();
+  }
+});
+
 test("a whole-document edit keeps the first change and its decisions together, then docks below the last block", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const editor = await openDocument(page, `# Field report\n\n${Array(30).fill("We utilize very clear words. ".repeat(8).trim()).join("\n\n")}`);

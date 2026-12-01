@@ -104,8 +104,13 @@ main.sheet {
   .writing > :global(.ProseMirror-widget):has(:global(.action-bar)) { position: sticky; bottom: var(--space-4); }
   /* Reserve the prompt’s two control rows while the request is in flight. */
   .writing[data-session-state="generating"] :global(.action-bar) { min-height: calc(2 * var(--control-height) + var(--space-2) + 2 * var(--space-3) + 2px); }
-  .writing[data-session-state="pending"] :global(.action-bar) { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
-  .writing[data-session-state="pending"] input { grid-column: 1 / -1; grid-row: 1; }
+  /* Pack both decisions from the lower right; a reason that cannot fit wraps above the pair. */
+  .writing[data-session-state="pending"] :global(.action-bar) {
+    flex-flow: row-reverse wrap-reverse;
+    & > [data-testid="accept"] { order: 1; }
+    & > span { order: 2; flex: 1 1 auto; min-width: 0; }
+    & > input { order: 3; flex-basis: 100%; }
+  }
 }
 
 @media (max-width: 40rem) {
