@@ -90,6 +90,12 @@ test.each(["> ~~~", "- ~~~"])("a literal %s inside a fence cannot close it", (li
   expect(draft(code + "We utilize maps.").replacement).toBe(code + "We use maps.");
 });
 
+test("a quote marker inside a list fence belongs to the code, not its container", () => {
+  const code = "- ~~~md\n  > sample\n  We utilize maps.\n  ~~~";
+  expect(draft(code).replacement).toBe(code);
+  expect(draft(code + "\nWe utilize maps.").replacement).toBe(code + "\nWe use maps.");
+});
+
 test.each(["***", "_ _ _", "- - -"])("shortens the paragraphs on both sides of a thematic break: %s", (divider) => {
   expect(draft(`One. More.\n${divider}\nTwo. More.`, "shorter").replacement).toBe(`One.\n${divider}\nTwo.`);
 });
@@ -101,6 +107,10 @@ test("tightens nested list items but not a list item's indented code", () => {
 
 test("a title abbreviation does not end the first sentence", () => {
   expect(draft("Dr. Lin arrived. We left.", "shorter").replacement).toBe("Dr. Lin arrived.");
+});
+
+test("a street suffix can end the first sentence", () => {
+  expect(draft("The office is on Main St. We open at nine.", "shorter").replacement).toBe("The office is on Main St.");
 });
 
 test.each(["~~~md\nWe utilize maps.\n~~~", "We call `utilize` obsolete."])("context protects code even if only its contents are selected", (markdown) => {

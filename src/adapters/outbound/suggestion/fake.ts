@@ -49,7 +49,7 @@ function draft({ original, instruction, history, markdown, target }: GenerateReq
     // A link is one inline item; punctuation in its label is not a safe place to cut Markdown.
     edited = edited.replace(/!?\[[^\]\r\n]*\](?:\0\d+\0|\[[^\]\r\n]*\])/g, protect);
     for (const end of edited.matchAll(/[.!?][”"’')*_~]*(?=\s+\S)/g)) {
-      if (end[0] === "." && /\b(?:Dr|Mr|Mrs|Ms|Prof|Sr|Jr|St|e\.g|i\.e)$/i.test(edited.slice(Math.max(0, end.index - 8), end.index))) continue;
+      if (end[0] === "." && /\b(?:Dr|Mr|Mrs|Ms|Prof|e\.g|i\.e)$/i.test(edited.slice(Math.max(0, end.index - 8), end.index))) continue;
       const cut = end.index + end[0].length;
       const first = edited.slice(0, cut);
       const rest = edited.slice(cut);
@@ -80,23 +80,26 @@ function draft({ original, instruction, history, markdown, target }: GenerateReq
   let block = "";
   let quoteDepth = 0;
   const listIndents: number[] = [];
-  let fence: { mark: string; depth: number; indent: number } | undefined;
+  let fence: { mark: string; depth: number; padding: string } | undefined;
   const flush = () => { emit(block, true); block = ""; };
   for (const line of context.match(/[^\r\n]*(?:\r\n|[\r\n]|$)/g) ?? []) {
     if (!line) continue;
     const quote = /^(?: {0,3}>[ \t]?)+/.exec(line)?.[0] ?? "";
-    const depth = quote.split(">").length - 1;
-    const content = line.slice(quote.length);
-    const indent = /^ */.exec(content)![0].length;
+    const marks = quote.match(/ {0,3}>[ \t]?/g) ?? [];
+    const depth = marks.length;
     if (fence) {
-      if (!content.trim() || (depth >= fence.depth && indent >= fence.indent)) {
-        const closer = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(content.slice(fence.indent).trimEnd());
-        if (depth === fence.depth && closer?.[1]?.startsWith(fence.mark)) fence = undefined;
+      // Strip only the opener's quote depth; additional markers are literal code.
+      const literal = line.slice(marks.slice(0, fence.depth).join("").length);
+      if (depth >= fence.depth && (!literal.trim() || literal.startsWith(fence.padding))) {
+        const closer = /^ {0,3}(`{3,}|~{3,})$/.exec(literal.slice(fence.padding.length).trimEnd())?.[1];
+        if (closer?.startsWith(fence.mark)) fence = undefined;
         emit(line);
         continue;
       }
       fence = undefined; // Leaving the enclosing quote or list ends its fence.
     }
+    const content = line.slice(quote.length);
+    const indent = /^ */.exec(content)![0].length;
     if (depth !== quoteDepth) { flush(); listIndents.length = 0; }
     quoteDepth = depth;
     if (!content.trim()) { flush(); emit(line); continue; }
@@ -112,7 +115,7 @@ function draft({ original, instruction, history, markdown, target }: GenerateReq
     if (delimiter || divider || /^(?: {4}|\t| {0,3}\[[^\]]+\]:)/.test(body)) {
       flush();
       emit(line);
-      if (delimiter) fence = { mark: delimiter, depth, indent: parent + marker.length };
+      if (delimiter) fence = { mark: delimiter, depth, padding: " ".repeat(parent + marker.length) };
     } else {
       if (heading || marker) flush();
       if (marker) emit(line.slice(0, line.length - body.length));
