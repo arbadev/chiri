@@ -570,7 +570,7 @@ Final verification, run by the project lead:
 - Status: Done
 - Area: design · Council: experience, skeptic (two passes)
 - Acceptance: (1) compact, fully readable phone save warnings; (2) a reachable desktop bar from the first change of a 31-block target to its end; (3) visible selected and unselected proof in both themes (tint ≥1.2:1, ink ≥7:1, ordinary selection ≥3:1); (4) full-height bracketed block insertions; (5) ≥50 visible Refine characters at 1280px; (6) ≤24px movement between prompt, working and pending; (7) coarse-pointer decisions on one row without key hints; (8) the Refine placeholder stays unselected; (9) paired captures, Hallmark app audit, gate and secret scan.
-- Guardrails: presentation and regression tests only. Preserve the phone dock, keyboard order, motion preference, copy and stale rule; no new dependencies or image in the repository.
+- Guardrails: presentation and regression tests, plus the lower reading edge in `suggestion/flow.ts` `reveal()` so the bar cannot cover the first change. Preserve the phone dock, keyboard order, motion preference, copy and stale rule; no new dependencies or image in the repository.
 
 ---
 

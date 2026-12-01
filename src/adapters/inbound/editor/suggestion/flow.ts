@@ -178,7 +178,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const line = ((prompting && editor.view.dom.querySelector("[data-selection-focus]")) || editor.view.dom.querySelector(prompting ? "mark" : "del, ins"))?.getClientRects()[0];
     if (!line) return;
     const top = Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
-    const bottom = docked ? controls.getBoundingClientRect().top : window.innerHeight;
+    const bottom = Math.min(window.innerHeight, controls.getBoundingClientRect().top);
     const start = Math.min(editor.view.coordsAtPos(range.from).top, line.top);
     const end = prompting ? editor.view.coordsAtPos(range.to, -1).bottom : line.bottom;
     // Show the whole passage when it fits; otherwise prioritize the first changed line.

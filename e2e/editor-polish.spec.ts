@@ -237,6 +237,26 @@ test("a whole-document edit keeps the first change and its decisions together, t
   expect(await refine.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
+test("the first changed line clears the sticky bar after four unchanged paragraphs", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const unchanged = "We recorded the ninth pot and folded the label beneath the rim. The next person will have a date to look for. ";
+  const editor = await openDocument(page, ["# Field report", ...Array(4).fill(unchanged.repeat(2).trim()), ...Array(26).fill("We utilize very clear words.")].join("\n\n"));
+  await editor.locator("h1").click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await editor.locator(":scope > p").nth(4).evaluate(el => scrollBy(0, el.getBoundingClientRect().top - (innerHeight - 96)));
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  const line = await editor.locator("del, ins").first().evaluate(el => {
+    const { top, bottom, left, width } = el.getClientRects()[0]!;
+    return { top, bottom, hit: el.contains(document.elementFromPoint(left + width / 2, (top + bottom) / 2)) };
+  });
+  const header = (await page.getByRole("banner").boundingBox())!;
+  expect(line.top).toBeGreaterThanOrEqual(header.y + header.height);
+  expect(line.bottom).toBeLessThanOrEqual((await editor.locator(".action-bar").boundingBox())!.y);
+  expect(line.hit).toBe(true);
+});
+
 test.describe("coarse pointer", () => {
   test.use({ hasTouch: true, viewport: { width: 360, height: 740 } });
   test("the decision keys share a row without their printed shortcuts", async ({ page }) => {
