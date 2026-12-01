@@ -7,13 +7,15 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 export const archive = 'ai-sessions';
 const marker = '[MASKED-SECRET]';
 const skBoundary = /(?<![A-Za-z0-9_-])|\\[bfnrt]|\\u[\da-fA-F]{4}|%[\da-fA-F]{2}/;
-// 0x9B introduces CSI alone or as UTF-8 C2 9B, not at the end of another UTF-8 character.
-const csi = /(?:(?:\x1b|\\(?:u001[bB]|x1[bB]|0?33|[eE]))\[|\\u009[bB]|(?<![\xc3-\xdf]|[\xe0-\xef][\x80-\xbf]|[\xf0-\xf4][\x80-\xbf]{2})\x9b)[0-?]*[ -/]*[@-~]/;
+// Bash traces spell bytes in octal. A standalone 233 or 302 233 is CSI, not the last byte of another UTF-8 scalar.
+const shellCsi = /(?<!\\)(?<!\\3(?:0[3-7]|[1-3][0-7])|\\3[45][0-7]\\{1,2}2[0-7]{2}|\\36[0-4](?:\\{1,2}2[0-7]{2}){2})\\{1,2}233/;
+const csiStart = /(?:\x1b|\\(?:u001[bB]|x1[bB]|0?33|[eE]))\[|\\u009[bB]|(?<![\xc3-\xdf]|[\xe0-\xef][\x80-\xbf]|[\xf0-\xf4][\x80-\xbf]{2})\x9b/;
+const csi = `(?:${csiStart.source}|${shellCsi.source})[0-?]*[ -/]*[@-~]`;
 const patterns = [
   ['Anthropic key', /(sk-ant-[A-Za-z0-9_-]{16,})/g],
   ['OpenRouter key', /(sk-or-v1-[A-Za-z0-9_-]{16,})/g],
   // Only the generic prefix needs a boundary. Escape bytes are consumed, but never captured for masking.
-  ['sk token', new RegExp(`(?:${skBoundary.source}|${csi.source})(sk-(?!ant-|or-v1-)[A-Za-z0-9_-]{32,})`, 'g')],
+  ['sk token', new RegExp(`(?:${skBoundary.source}|${csi})(sk-(?!ant-|or-v1-)[A-Za-z0-9_-]{32,})`, 'g')],
   ['GitHub token', /gh[pousr]_[A-Za-z0-9]{36,}/g],
   ['GitHub fine-grained token', /github_pat_[A-Za-z0-9_]{22,}/g],
   ['AWS access key ID', /AKIA[0-9A-Z]{16}/g],
@@ -23,7 +25,7 @@ const patterns = [
   ['API key assignment', /(?:ANTHROPIC|OPENROUTER)_API_KEY(?:\\*["'])?[ \t]*[:=][ \t]*(?:\\+"(.*?)\\+"|\\+'(.*?)\\+'|"((?:\\.|[^"\\])*)"|'([^']*)'|(\$\{\w+\}|[^\s"'`,;#}\\]+))/g],
 ];
 const placeholder = /^(?:\[MASKED-SECRET\]|<[^>]+>|\$\{?[A-Z_][A-Z_0-9]*\}?|(?:your[-_])?(?:(?:anthropic|openrouter)[-_])?(?:api[-_])?key[-_]here|your[-_](?:(?:anthropic|openrouter)[-_])?(?:api[-_])?key|placeholder|changeme|example|redacted|undefined|null)$/i;
-const beginPem = /-----BEGIN ((?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?)-----/;
+const beginPem = /-----BEGIN (PGP PRIVATE KEY BLOCK|(?:[A-Z0-9]+ )*PRIVATE KEY)-----/;
 
 // Refuse rather than follow links or silently omit a protected file.
 export function regular(path, directory = false) {

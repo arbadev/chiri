@@ -93,14 +93,17 @@ for (const [kind, token] of [
     const jsonRows = ['', '\\n', '\\r\\n', '\\t', 'NAME=', '\\u001b[32m', '\\u002D', '\\r', '\\b', '\\f',
       '\\u001B[38;2;12;34;56m', '\\u001b[2K', '\\u001b[?25h', '\\u009b32m', '\u009b32m', '\\u0061',
       'https://example.invalid/?q=%26token%3D', '\\\\x1b[32m', '\\\\033[32m', '\\\\33[32m', '\\\\e[32m',
+      '\\\\23332m', '\\\\302\\\\23332m',
     ].map(prefix => v => `{ "text" : "${prefix}${v}", "keep" : "☃\\u0061" }`);
     jsonRows.push(v => JSON.stringify({ text: JSON.stringify({ stdout: '\n' + v }) }));
     const fixtures = [
       ['output.jsonl', jsonRows],
-      ['output.txt', [v => v, v => '\x1b[32m' + v + '\x1b[0m']],
+      ['output.txt', [v => v, v => '\x1b[32m' + v + '\x1b[0m', v => "$'\\23332m" + v + "'"]],
       ['c1.raw', [v => '\x9b32m' + v], true, 'latin1'],
       // Each non-ASCII lookalike ends in byte 0x9B in UTF-8, but none is a CSI.
-      ['lookalikes.txt', ['a', '0', '_', '-', 'u002D', '[32m', '\\u00xz', '%3Z', 'C:\\notes\\logn', 'Û32m', '☛32m', '🚛32m'].map(prefix => v => prefix + v), kind !== 'sk token'],
+      ['lookalikes.txt', ['a', '0', '_', '-', 'u002D', '[32m', '\\u00xz', '%3Z', 'C:\\notes\\logn', 'Û32m', '☛32m', '🚛32m',
+        '\\303\\23332m', '\\\\342\\\\230\\\\23332m', '\\360\\237\\232\\23332m',
+      ].map(prefix => v => prefix + v), kind !== 'sk token'],
     ];
     const hits = [];
     for (const [name, rows, shouldHit = true, encoding] of fixtures) {
@@ -132,7 +135,8 @@ test('armored PGP private keys are reported and only the matching block is maske
   const label = 'PGP PRIVATE KEY BLOCK';
   const block = `-----BEGIN ${label}-----\r\nnot a private key\r\n-----END ${label}-----`;
   const file = join(session(), 'armor.asc');
-  const wrap = text => `before\r\n${text} after\r\n`;
+  const lookalike = '-----BEGIN ' + 'EXAMPLE PRIVATE KEY BLOCK-----';
+  const wrap = text => `before\r\n${text} after\r\n${lookalike}`;
   put(file, wrap(block));
   for (const masking of [false, true]) {
     const result = masking ? scan('--mask', 'ai-sessions') : scan();
