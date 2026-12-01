@@ -1,5 +1,6 @@
 import { Effect, Schema, SchemaGetter } from "effect";
 import { InvalidGeneratorOutput } from "../../../domain/errors";
+import { MAX_MARKDOWN_LENGTH } from "../../../domain/limits";
 
 const rationaleLimit = 200;
 const words = new Intl.Segmenter("en", { granularity: "word" });
@@ -13,7 +14,8 @@ function clipRationale(text: string) {
 }
 
 export const SuggestionDraft = Schema.Struct({
-  replacement: Schema.String,
+  // Keep the provider-compatible wire schema; the decoded draft must fit back into refinement history.
+  replacement: Schema.String.pipe(Schema.decodeTo(Schema.String.check(Schema.isMaxLength(MAX_MARKDOWN_LENGTH)))),
   rationale: Schema.String.pipe(Schema.decodeTo(
     Schema.String.check(Schema.isPattern(/\S/), Schema.isMaxLength(rationaleLimit)),
     { decode: SchemaGetter.transform(clipRationale), encode: SchemaGetter.passthrough() },

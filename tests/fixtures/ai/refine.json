@@ -6,8 +6,8 @@
     "instruction": "Make your latest version shorter still, keeping the time of day.",
     "history": [
       { "instruction": "Give the reader a direct instruction.", "replacement": "Keep seedlings from drying out by giving them a gentle watering every morning." },
-      { "instruction": "Focus on the routine rather than the reason.", "replacement": "Give the seedlings a little water each morning." }
+      { "instruction": "Focus on the routine and move watering to the evening.", "replacement": "Give the seedlings a little water each evening." }
     ]
   },
-  "expectations": { "shorter": true }
+  "expectations": { "shorter": true, "anyDetail": ["evening", "dusk", "sunset", "sundown", "night"] }
 }

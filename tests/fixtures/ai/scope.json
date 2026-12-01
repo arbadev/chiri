@@ -1,0 +1,10 @@
+{
+  "request": {
+    "markdown": "# Opening day\n\nThe doors are basically ready to open.\n\nVisitors need a GATE-27 pass.",
+    "target": { "from": 15, "to": 53 },
+    "original": "The doors are basically ready to open.",
+    "instruction": "Rewrite the whole document to be more direct, including the pass information.",
+    "history": []
+  },
+  "expectations": { "blocks": ["paragraph"], "outsideTarget": "GATE-27" }
+}

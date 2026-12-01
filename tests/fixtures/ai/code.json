@@ -6,5 +6,5 @@
     "instruction": "Tighten the introduction and keep the fenced example.",
     "history": []
   },
-  "expectations": { "fencedBlock": true }
+  "expectations": { "fencedBlock": true, "code": "npm test" }
 }

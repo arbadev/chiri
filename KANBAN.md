@@ -493,6 +493,16 @@ Final verification, run by the project lead:
 - Acceptance: file/line/case, severity and disposition for each finding; red/green regressions for each must/should fix; fixtures for fence and literal-heading reloads; record any contract changes and `src/`/`tests/` line counts. Gate and secret scan pass without skipping, deleting or weakening tests.
 - Guardrails: ENG-H1 owns engineering source/tests, new browser specs and the Claude source-list line only; measure before optimizing. Shared evaluation sequence and definition of done apply.
 
+### AI-Q1 · Scoped edit quality and live evaluation
+
+- Status: Done
+- Area: AI · Council: engineer, skeptic (two passes)
+- Owns: suggestion adapters, their tests and fixtures, `scripts/ai-check.ts`, `docs/live-checks.md`, the AI rows of SPEC §4.8 and §5.
+
+**Definition.** Make a bounded, voice- and language-preserving Markdown edit provable in demo mode and inspectable on either real provider, without automated paid calls or changes to the port or HTTP contract.
+
+**Acceptance.** (1) A file/line review and SPEC §5 requirement/test table. (2) Mocked HTTP or fixture regressions for fixes. (3) At least six distinct new structural fixtures. (4) Dated provider parameters and response handling. (5) One-fixture `--only` and decoded, credential-guarded `--show`. (6) Distinguish owner-run live evidence from reasoned changes. (7) Gate and secret scan pass; passing-test count does not drop.
+
 ---
 
 ## Card 3 — Later: multiple documents (blocked)

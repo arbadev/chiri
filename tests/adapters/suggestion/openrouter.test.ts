@@ -61,7 +61,7 @@ test("one chat completion carries the shared prompt and strict schema; no sampli
   expect(JSON.parse(String(init?.body))).toEqual({
     model, messages: [{ role: "system", content: system }, { role: "user", content: user }],
     response_format: { type: "json_schema", json_schema: { name: "suggestion", strict: true, schema: suggestionDraftJsonSchema } },
-    provider: { require_parameters: true }, max_tokens: 16000,
+    provider: { require_parameters: true }, max_completion_tokens: 16000,
   });
 });
 
@@ -74,6 +74,18 @@ test.each([
     const send = vi.fn(reply({ error: { code, message: "provider diagnostic" } }, Number(status)));
     expect((await Effect.runPromise(Effect.flip(generate(send))))._tag).toBe(tag);
     expect(send).toHaveBeenCalledTimes(1);
+  }
+});
+
+test.each([
+  [403, { error_type: "refusal" }, "GeneratorRefused"], [403, { error_type: "content_policy_violation" }, "GeneratorRefused"],
+  [402, { limit_source: "openrouter_in_flight_budget" }, "GeneratorRateLimited"], [400, { error_type: "max_tokens_exceeded" }, "InvalidGeneratorOutput"],
+] as const)("typed diagnostics on a %i are classified without echoing the provider (%#)", async (code, metadata, tag) => {
+  const error = { code, metadata: { ...metadata, raw: sentinel }, message: sentinel };
+  for (const send of [reply({ error }, code), reply({ error }), reply({ choices: [{ error, finish_reason: "error" }] })]) {
+    const failure = await Effect.runPromise(Effect.flip(generate(send)));
+    expect(failure._tag).toBe(tag);
+    expect(failure.message).not.toContain(sentinel);
   }
 });
 

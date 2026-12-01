@@ -1,0 +1,10 @@
+{
+  "request": {
+    "markdown": "# Huerta\n\nEn la huerta, es muy importante que revisemos las semillas antes de sembrarlas.\n\nMañana lloverá.",
+    "target": { "from": 10, "to": 89 },
+    "original": "En la huerta, es muy importante que revisemos las semillas antes de sembrarlas.",
+    "instruction": "Make this more direct without losing the timing.",
+    "history": []
+  },
+  "expectations": { "spanish": true }
+}

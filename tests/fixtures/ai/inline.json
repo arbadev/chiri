@@ -1,0 +1,10 @@
+{
+  "request": {
+    "markdown": "# Route notes\n\nIt is important to note that **boots** are required on the [north trail](https://example.org/trails/north).\n\nWatch the weather.",
+    "target": { "from": 15, "to": 122 },
+    "original": "It is important to note that **boots** are required on the [north trail](https://example.org/trails/north).",
+    "instruction": "Cut the filler; keep the emphasis on boots and the trail link.",
+    "history": []
+  },
+  "expectations": { "blocks": ["paragraph"], "boldText": "boots", "linkHref": "https://example.org/trails/north" }
+}

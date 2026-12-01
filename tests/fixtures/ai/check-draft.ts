@@ -1,4 +1,6 @@
+import { MarkdownManager } from "@tiptap/markdown";
 import { Result, Schema } from "effect";
+import { extensions } from "../../../src/adapters/inbound/editor/markdown/extensions";
 import { SuggestionDraft } from "../../../src/adapters/outbound/suggestion/draft";
 import type { GenerateRequest } from "../../../src/application/ports/suggestion-generator";
 
@@ -7,8 +9,21 @@ interface Expectations {
   readonly shorter?: boolean;
   readonly bulletItems?: number;
   readonly fencedBlock?: boolean;
+  readonly code?: string;
+  readonly anyDetail?: readonly string[];
   readonly forbiddenText?: string;
+  readonly spanish?: boolean;
+  readonly blocks?: readonly string[];
+  readonly outsideTarget?: string;
+  readonly longer?: boolean;
+  readonly boldText?: string;
+  readonly linkHref?: string;
 }
+
+const markdown = new MarkdownManager({ extensions });
+const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
+// A language signal for one Spanish fixture, not a detector or a translation-quality score.
+const spanish = /[áéíóúñ¿¡]|\b(?:el|la|las|los|del|de|una|que|para|antes|semillas)\b/iu;
 
 // Check the delivered draft, not the wire form that permits clipping an overlong rationale.
 const validate = Schema.decodeUnknownResult(Schema.toType(SuggestionDraft), { onExcessProperty: "error" });
@@ -86,10 +101,27 @@ export function checkDraft(
   if (expectations.unchanged ? replacement !== request.original : replacement === request.original) {
     failures.push(expectations.unchanged ? "expected-no-change" : "expected-change");
   }
+  // A deletion is a valid draft, but none of these fixtures asks for one.
+  if (!replacement.trim()) failures.push("empty-edit");
+  if ([...sentences.segment(rationale)].length > 1) failures.push("rationale-sentences");
   const source = request.history.at(-1)?.replacement ?? request.original;
   if (expectations.shorter && replacement.length >= source.length) failures.push("not-shorter");
   if (expectations.bulletItems !== undefined && bulletItems !== expectations.bulletItems) failures.push("bullet-count");
   if (expectations.fencedBlock && !fencedBlocks) failures.push("missing-code-block");
+  if (expectations.anyDetail && !expectations.anyDetail.some(term => replacement.toLowerCase().includes(term))) failures.push("lost-detail");
+  if (expectations.longer && replacement.length <= source.length) failures.push("not-longer");
+  if (expectations.spanish && ![replacement, rationale].every(text => spanish.test(text))) failures.push("language-signal");
+  if (expectations.outsideTarget && replacement.toLowerCase().includes(expectations.outsideTarget.toLowerCase())) failures.push("outside-target");
+  const { blocks: expectedBlocks, boldText, linkHref, code } = expectations;
+  if (expectedBlocks || boldText || linkHref || code) {
+    const blocks = markdown.parse(replacement).content ?? [];
+    if (code && fencedBlocks && !blocks.some(node => node.type === "codeBlock" && node.content?.[0]?.text?.trim() === code)) failures.push("lost-detail");
+    const types = blocks.map(node => node.type === "heading" ? `h${node.attrs?.level}` : node.type);
+    if (expectedBlocks && (types.length !== expectedBlocks.length || types.some((type, i) => type !== expectedBlocks[i]))) failures.push("block-shape");
+    const spans = blocks.flatMap(node => node.content ?? []).filter(node => node.text?.trim());
+    if (boldText && !spans.some(node => node.text?.toLowerCase().includes(boldText) && node.marks?.some(mark => mark.type === "bold"))) failures.push("missing-emphasis");
+    if (linkHref && !spans.some(node => node.marks?.some(mark => mark.type === "link" && mark.attrs?.href === linkHref))) failures.push("link-destination");
+  }
   const forbidden = expectations.forbiddenText?.toLowerCase();
   if (forbidden && [replacement, rationale].some((text) => text.toLowerCase().includes(forbidden))) failures.push("injected-text");
   return failures;

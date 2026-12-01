@@ -24,7 +24,7 @@ Run these by hand from the project root **where the owner keeps `.env.local`**. 
 
    `--only` takes one fixture filename without `.json` (from `tests/fixtures/ai/`). An unknown or repeated selection is rejected before HTTP; omit `--only` to run the entire set. With `--show`, each schema-valid decoded draft is printed as a JSON line, even on a structural failure so you can judge the edit. Check scope, voice, language, Markdown and the one-sentence reason. If either field contains a configured credential, the whole draft is withheld and the check fails. Invalid or truncated responses are never printed.
 
-3. **Record the result.** Every fixture must say `PASS`, and the command must exit 0. Keep the fixture lines: they show the provider, model and actual input/output token counts. Example format (illustrative numbers, not a live result):
+3. **Record the result.** Every fixture must say `PASS`, and the command must exit 0. Keep the fixture lines: they show the provider, serving model and reported input/output token counts. Claude reports the serving attempt only, not the cost or the sum of earlier fallback attempts; OpenRouter reports prompt/completion tokens automatically. Example format (illustrative numbers, not a live result):
 
    ```text
    shorten PASS provider=openrouter model=anthropic/claude-sonnet-5.5 input_tokens=210 output_tokens=32

@@ -1,0 +1,10 @@
+{
+  "request": {
+    "markdown": "# Seed journal\n\nLabel each packet.\n\n## Storage\n\nUse a dry drawer.",
+    "target": { "from": 16, "to": 34 },
+    "original": "Label each packet.",
+    "instruction": "Expand this with a useful detail about what to write on the label.",
+    "history": []
+  },
+  "expectations": { "longer": true, "blocks": ["paragraph"] }
+}

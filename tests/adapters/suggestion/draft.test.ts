@@ -2,6 +2,7 @@ import { Effect, Schema } from "effect";
 import { expect, test } from "vitest";
 import { decodeDraft, SuggestionDraft, suggestionDraftJsonSchema } from "../../../src/adapters/outbound/suggestion/draft";
 import { InvalidGeneratorOutput } from "../../../src/domain/errors";
+import { MAX_MARKDOWN_LENGTH } from "../../../src/domain/limits";
 
 const replacement = "  > Keep the **Markdown**.\r\n";
 const decode = (rationale: string) => Effect.runSync(decodeDraft(JSON.stringify({ replacement, rationale })));
@@ -33,8 +34,15 @@ test("an empty replacement can propose a deletion", () => {
   expect(Effect.runSync(decodeDraft('{"replacement":"","rationale":"Removed the duplicate."}')).replacement).toBe("");
 });
 
+test("a replacement must fit in a refinement turn; never silently truncate it", () => {
+  const atLimit = "x".repeat(MAX_MARKDOWN_LENGTH);
+  const wire = (replacement: string) => JSON.stringify({ replacement, rationale: "Edited." });
+  expect(Effect.runSync(decodeDraft(wire(atLimit))).replacement.length).toBe(MAX_MARKDOWN_LENGTH);
+  expect(Effect.runSync(Effect.flip(decodeDraft(wire(atLimit + "!"))))).toBeInstanceOf(InvalidGeneratorOutput);
+});
+
 test.each([
-  "private input", "{}", "null", "[]", '{"replacement": "x"}', '{"replacement": 2, "rationale": "private input"}',
+  "", '{"replacement":"partial', "private input", "{}", "null", "[]", '{"replacement": "x"}', '{"replacement": 2, "rationale": "private input"}',
   '{"replacement":"x","rationale":"  "}', '{"replacement":"x","rationale":"OK.","extra":"private input"}',
   '```json\n{"replacement":"x","rationale":"OK."}\n```',
 ])("rejects malformed or out-of-contract output with a content-free typed failure (%#)", (text) => {

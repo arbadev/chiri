@@ -1,0 +1,10 @@
+{
+  "request": {
+    "markdown": "# Packing\n\nBefore we leave, we need to make sure we pack these items.\n\n- A map of the area\n- A bottle of water\n\nThe bus leaves at eight.",
+    "target": { "from": 11, "to": 110 },
+    "original": "Before we leave, we need to make sure we pack these items.\n\n- A map of the area\n- A bottle of water",
+    "instruction": "Tighten the packing note.",
+    "history": []
+  },
+  "expectations": { "blocks": ["paragraph", "bulletList"], "bulletItems": 2 }
+}

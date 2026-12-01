@@ -1,0 +1,10 @@
+{
+  "request": {
+    "markdown": "# Field notes\n\n## Some things to know about storing seeds\n\nKeep the packets dry.",
+    "target": { "from": 15, "to": 57 },
+    "original": "## Some things to know about storing seeds",
+    "instruction": "Give this a shorter title.",
+    "history": []
+  },
+  "expectations": { "shorter": true, "blocks": ["h2"] }
+}

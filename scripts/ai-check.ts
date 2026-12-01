@@ -52,7 +52,7 @@ async function main() {
     return next(local ? `${specifier}.ts` : specifier, context);
   } });
   const { checkDraft } = await import("../tests/fixtures/ai/check-draft");
-  const { callClaude, defaultClaudeModel } = await import("../src/adapters/outbound/suggestion/claude");
+  const { callClaude } = await import("../src/adapters/outbound/suggestion/claude");
   const { callOpenRouter } = await import("../src/adapters/outbound/suggestion/openrouter");
   const call: typeof callOpenRouter = provider === "openrouter" ? callOpenRouter : callClaude;
   const { fakeSuggestionGenerator } = await import("../src/adapters/outbound/suggestion/fake");
@@ -67,8 +67,7 @@ async function main() {
   for (const name of selected) {
     const fixture = JSON.parse(readFileSync(new URL(name, dir), "utf8"));
     const { draft, model, usage } = provider !== "fake" ? await Effect.runPromise(call(fixture.request).pipe(
-      Effect.catch(error => Effect.succeed({ draft: Result.fail(error),
-        model: provider === "openrouter" ? undefined : process.env.CLAUDE_MODEL ?? defaultClaudeModel, usage: null })),
+      Effect.catch(error => Effect.succeed({ draft: Result.fail(error), model: undefined, usage: null })),
     )) : {
       draft: await Effect.runPromise(Effect.result(fakeSuggestionGenerator.generate(fixture.request))),
       model: "deterministic-fake", usage: { input_tokens: 0, output_tokens: 0 },

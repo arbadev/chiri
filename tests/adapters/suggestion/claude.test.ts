@@ -52,6 +52,8 @@ test.each([undefined, "default", "off"])("Messages request has exact structured 
   const { system, user } = buildPrompt(input);
   expect(new URL(sent!.url).origin + new URL(sent!.url).pathname).toBe("https://api.anthropic.com/v1/messages");
   expect(sent!.method).toBe("POST");
+  expect(sent!.headers.get("content-type")).toBe("application/json");
+  expect(sent!.headers.get("anthropic-version")).toBe("2026-10-21");
   expect(sent!.headers.has("anthropic-workspace-id")).toBe(false);
   expect(sent!.headers.get("authorization") === `Bearer ${sentinel}`).toBe(true);
   expect(sent!.headers.get("x-stainless-retry-count")).toBe("0");
@@ -66,7 +68,7 @@ test.each([undefined, "default", "off"])("Messages request has exact structured 
 });
 
 test.each([
-  { ...message, stop_reason: "max_tokens" }, { ...message, stop_reason: "tool_use" },
+  { ...message, stop_reason: "max_tokens" }, { ...message, stop_reason: "model_context_window_exceeded" }, { ...message, stop_reason: "tool_use" },
   { ...message, content: [] }, { ...message, content: null }, { ...message, content: [{ type: "text", text: 17 }] },
   { ...message, content: [{ type: "text", text: JSON.stringify({ ...expected, extra: 1 }) }] }, null,
 ])("incomplete or malformed responses fail even if part of the message looks usable: %#", async body => {
@@ -91,10 +93,21 @@ test("unparseable HTTP JSON is a typed output error; an unknown model is misconf
   }
 });
 
+test("a billing error requires configuration, not an outage retry", async () => {
+  const billing = canned({ type: "error", error: { type: "billing_error", message: sentinel } }, 402);
+  const failure = await Effect.runPromise(Effect.flip(makeClaudeGenerator(billing).generate(input)));
+  expect(failure._tag).toBe("GeneratorMisconfigured");
+  expect(failure.message).not.toContain(sentinel);
+});
+
 test("reports the serving model and only the numeric usage, including on a refusal", async () => {
   for (const stop_reason of ["refusal", "end_turn"]) {
     const result = await Effect.runPromise(callClaude(input, canned({ ...message, stop_reason, model: "claude-sonnet-5-5",
-      usage: { ...message.usage, raw: sentinel }, content: [{ type: "fallback" }, ...message.content],
+      usage: { ...message.usage, raw: sentinel, iterations: [
+        { type: "message", model: "claude-opus-5-5", input_tokens: 90, output_tokens: 0 },
+        { type: "fallback_message", model: "claude-sonnet-5-5", ...message.usage },
+      ] }, content: [{ type: "fallback", from: { model: "claude-opus-5-5" }, to: { model: "claude-sonnet-5-5" },
+        trigger: { type: "refusal", category: null } }, ...message.content],
     })));
     expect(result.model).toBe("claude-sonnet-5-5");
     expect(result.usage).toEqual(message.usage);

@@ -10,7 +10,8 @@ const config = Config.all({
   model: Config.schema(nonBlank, "OPENROUTER_MODEL"),
 });
 
-const apiError = Schema.optionalKey(Schema.NullOr(Schema.Struct({ code: Schema.Number })));
+const apiError = Schema.optionalKey(Schema.NullOr(Schema.Struct({ code: Schema.Number, metadata: Schema.optionalKey(Schema.Unknown) })));
+const hasErrorMetadata = Schema.is(Schema.Struct({ error: Schema.Struct({ metadata: Schema.Unknown }) }));
 const choice = Schema.Struct({
   error: apiError,
   finish_reason: Schema.optionalKey(Schema.Unknown),
@@ -26,7 +27,13 @@ const completionSchema = Schema.Struct({
 const decodeCompletion = Schema.decodeUnknownEffect(Schema.fromJsonString(completionSchema));
 const hasTokenCounts = Schema.is(Schema.Struct({ prompt_tokens: Schema.Natural, completion_tokens: Schema.Natural }));
 
-function statusFailure(status: number) {
+function statusFailure(status: number, metadata?: unknown) {
+  if (metadata && typeof metadata === "object") {
+    const type = "error_type" in metadata && metadata.error_type;
+    if (status === 403 && (type === "refusal" || type === "content_policy_violation")) return new GeneratorRefused();
+    if (status === 400 && type === "max_tokens_exceeded") return new InvalidGeneratorOutput();
+    if (status === 402 && "limit_source" in metadata && metadata.limit_source === "openrouter_in_flight_budget") return new GeneratorRateLimited();
+  }
   switch (status) {
     case 400: case 401: case 402: case 403: case 404: return new GeneratorMisconfigured();
     case 429: return new GeneratorRateLimited();
@@ -37,7 +44,7 @@ function statusFailure(status: number) {
 function readDraft(completion: typeof completionSchema.Type): Effect.Effect<SuggestionDraft, SuggestionGeneratorError> {
   const first = completion.choices?.[0];
   const error = completion.error ?? first?.error;
-  if (error) return Effect.fail(statusFailure(error.code));
+  if (error) return Effect.fail(statusFailure(error.code, error.metadata));
   if (first?.finish_reason === "content_filter" || first?.finish_reason === "refusal" ||
       first?.native_finish_reason === "refusal" || first?.native_finish_reason === "content_filter" || first?.message?.refusal) return Effect.fail(new GeneratorRefused());
   if (first?.finish_reason === "error") return Effect.fail(new GeneratorUnavailable());
@@ -49,7 +56,7 @@ export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fe
   return Effect.gen(function*() {
     const { key, model } = yield* config.parse(ConfigProvider.fromEnv()).pipe(Effect.mapError(() => new GeneratorMisconfigured()));
     const { system, user } = buildPrompt(request);
-    const { status, text } = yield* Effect.tryPromise({
+    const response = yield* Effect.tryPromise({
       try: async (signal) => {
         const response = await send("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST", redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
@@ -57,19 +64,21 @@ export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fe
           body: JSON.stringify({
             model, messages: [{ role: "system", content: system }, { role: "user", content: user }],
             response_format: { type: "json_schema", json_schema: { name: "suggestion", strict: true, schema: suggestionDraftJsonSchema } },
-            provider: { require_parameters: true }, max_tokens: 16000,
+            provider: { require_parameters: true }, max_completion_tokens: 16_000,
           }),
         });
         if (!response.ok) {
-          void response.body?.cancel().catch(() => undefined); // Cleanup must not mask the known HTTP status.
-          return { status: response.status, text: null };
+          let body: unknown;
+          if ([400, 402, 403].includes(response.status)) body = await response.json().catch(() => undefined);
+          else void response.body?.cancel().catch(() => undefined);
+          return { failure: statusFailure(response.status, hasErrorMetadata(body) ? body.error.metadata : undefined) };
         }
-        return { status: response.status, text: await response.text() };
+        return { text: await response.text() };
       },
       catch: () => new GeneratorUnavailable(),
     });
-    if (text === null) return yield* Effect.fail(statusFailure(status));
-    const completion = yield* decodeCompletion(text).pipe(Effect.mapError(() => new InvalidGeneratorOutput()));
+    if (response.failure) return yield* Effect.fail(response.failure);
+    const completion = yield* decodeCompletion(response.text).pipe(Effect.mapError(() => new InvalidGeneratorOutput()));
     const draft = yield* Effect.result(readDraft(completion));
     const usage = completion.usage;
     return { draft, model: typeof completion.model === "string" ? completion.model : undefined,

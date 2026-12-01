@@ -7,11 +7,10 @@ import {
 import { decodeDraft, suggestionDraftJsonSchema, type SuggestionDraft } from "./draft";
 import { buildPrompt } from "./prompt";
 
-export const defaultClaudeModel = "claude-opus-5-5";
 const settings = Config.all({
   key: Config.schema(Schema.Redacted(Schema.String.check(Schema.isPattern(/^\S+$/))), "ANTHROPIC_API_KEY"),
   workspace: Config.schema(Schema.String.check(Schema.isPattern(/^[!-~]+$/)), "ANTHROPIC_WORKSPACE_ID").pipe(Config.option),
-  model: Config.schema(Schema.NonEmptyString, "CLAUDE_MODEL").pipe(Config.withDefault(defaultClaudeModel)),
+  model: Config.schema(Schema.NonEmptyString, "CLAUDE_MODEL").pipe(Config.withDefault("claude-opus-5-5")),
   effort: Config.schema(Schema.Literals(["low", "medium", "high", "xhigh", "max"]), "CLAUDE_EFFORT").pipe(Config.withDefault("low")),
   fallback: Config.schema(Schema.Literals(["default", "off"]), "CLAUDE_REFUSAL_FALLBACK").pipe(Config.withDefault("default")),
   timeout: Config.schema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2_147_483_647 })), "CLAUDE_TIMEOUT_MS").pipe(Config.withDefault(60_000)),
@@ -19,7 +18,7 @@ const settings = Config.all({
 
 function requestFailure(cause: unknown) {
   if (cause instanceof Anthropic.AuthenticationError || cause instanceof Anthropic.PermissionDeniedError ||
-      cause instanceof Anthropic.NotFoundError || cause instanceof Anthropic.BadRequestError) return new GeneratorMisconfigured();
+      cause instanceof Anthropic.NotFoundError || cause instanceof Anthropic.BadRequestError || cause instanceof Anthropic.PaymentRequiredError) return new GeneratorMisconfigured();
   if (cause instanceof Anthropic.RateLimitError) return new GeneratorRateLimited();
   if (cause instanceof SyntaxError) return new InvalidGeneratorOutput();
   return new GeneratorUnavailable();

@@ -6,12 +6,14 @@ import { fileURLToPath } from "node:url";
 import { afterAll, expect, test } from "vitest";
 import unchanged from "../../fixtures/ai/no-change.json";
 import message from "../../fixtures/providers/claude/message.json";
+import { cases } from "./fixture-cases";
 
 const cwd = mkdtempSync(join(tmpdir(), "chiri-ai-check-"));
 afterAll(() => rmdirSync(cwd));
 const script = fileURLToPath(new URL("../../../scripts/ai-check.ts", import.meta.url));
 const fixtures = readdirSync(new URL("../../fixtures/ai/", import.meta.url)).filter(f => f.endsWith(".json")).map(f => f.slice(0, -5)).sort();
 const sentinel = "test-only-private-value";
+const replies = JSON.stringify(Object.fromEntries(cases.map(({ fixture, good, rationale }) => [fixture.request.original, { replacement: good, rationale }])));
 
 // No inherited environment, project env file, or unmocked fetch in these subprocesses.
 function run(args: string[], env: Record<string, string>, preload = 'globalThis.fetch = () => { throw Error("unexpected fetch") }') {
@@ -46,9 +48,8 @@ test("mocked OpenRouter reports the serving model, counts and fixture result wit
   const env = { OPENROUTER_API_KEY: sentinel, OPENROUTER_MODEL: "test/requested", SUGGESTION_PROVIDER: "openrouter" };
   const success = run([], env, `globalThis.fetch = async (_, init) => {
     const { document } = JSON.parse(JSON.parse(init.body).messages[1].content);
-    const replacement = document.target === ${JSON.stringify(unchanged.request.original)} ? document.target : ${JSON.stringify("- A\n- B\n- C\n\n```sh\nx\n```")};
     return Response.json({ model: "test/served-1.0", usage: { prompt_tokens: 24, completion_tokens: 8 },
-      choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ replacement, rationale: "Mocked." }) } }] });
+      choices: [{ finish_reason: "stop", message: { content: JSON.stringify((${replies})[document.target]) } }] });
   };`);
   expect(success.status).toBe(0);
   expect(success.stdout.trimEnd().split("\n")).toEqual(fixtures.map(name =>
@@ -107,12 +108,19 @@ test("--show never prints an invalid wire payload or diagnostics", () => {
   expect(result.stderr).toBe("");
 });
 
+test("no serving model or tokens are claimed when Claude returns an HTTP error", () => {
+  const result = run(["--only", "shorten", "--show"], { ANTHROPIC_API_KEY: sentinel, SUGGESTION_PROVIDER: "claude" },
+    'globalThis.fetch = async () => Response.json({ type: "error", error: { type: "permission_error", message: "wire-only" } }, { status: 403 })');
+  expect(result.status).toBe(1);
+  expect(result.stdout).toBe("shorten FAIL provider=claude model=unavailable input_tokens=n/a output_tokens=n/a (GeneratorMisconfigured)\n");
+  expect(result.stderr).toBe("");
+});
+
 test("mocked Messages runs every fixture, reports actual model and usage and exits zero only on success", () => {
   const env = { ANTHROPIC_API_KEY: sentinel, SUGGESTION_PROVIDER: "claude" };
   const success = run([], env, `globalThis.fetch = async (_, init) => {
     const { document } = JSON.parse(JSON.parse(init.body).messages[0].content);
-    const replacement = document.target === ${JSON.stringify(unchanged.request.original)} ? document.target : ${JSON.stringify("- A\n- B\n- C\n\n```sh\nx\n```")};
-    return Response.json({ ...${JSON.stringify(message)}, model: "claude-sonnet-5-5", content: [{ type: "text", text: JSON.stringify({ replacement, rationale: "Mocked." }) }] });
+    return Response.json({ ...${JSON.stringify(message)}, model: "claude-sonnet-5-5", content: [{ type: "text", text: JSON.stringify((${replies})[document.target]) }] });
   };`);
   expect(success.status).toBe(0);
   expect(success.stdout.trimEnd().split("\n")).toEqual(fixtures.map(name =>
