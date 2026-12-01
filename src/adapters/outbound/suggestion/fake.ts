@@ -5,60 +5,87 @@ import { GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, Generat
 const failures = {
   GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, GeneratorUnavailable, InvalidGeneratorOutput,
 } as const;
-
-// Edit a plain first line, not Markdown syntax. A caption before an opaque block leaves even fenced code intact.
-const firstProse = /^((?:[ \t]*\r?\n)*(?: {0,3}> ?)*(?: {0,3}(?:#{1,6}|[-*+]|\d{1,9}[.)]) +)?)([\p{L}\p{N}][\p{L}\p{M}\p{N} ,;:'’“”".!?()–—-]*)(?=\r?\n|$)/u;
 const phrases: ReadonlyArray<readonly [RegExp, string]> = [
-  [/\b(?:it is (?:important|worth) (?:to note|noting) that|in fact|basically|actually)[ ,]+/gi, ""],
-  [/\b(?:really|very|rather|quite|just) +/gi, ""],
   [/\bin order to\b/gi, "to"], [/\bdue to the fact that\b/gi, "because"],
   [/\bat (?:this point in time|the present time)\b/gi, "now"], [/\ba (?:large )?number of\b/gi, "several"],
   [/\b(?:make use of|utilize)\b/gi, "use"], [/\ba lot of\b/gi, "many"],
-  [/\bimportant\b/gi, "key"], [/\bdiscuss\b/gi, "review"], [/\bquick\b/gi, "swift"],
-  [/\bare able to\b/gi, "can"], [/\bhas the ability to\b/gi, "can"],
-  [/\bthis is\b/gi, "here’s"], [/\bwe are\b/gi, "we’re"], [/\bwe will\b/gi, "we’ll"],
-  [/\bI am\b/gi, "I’m"], [/\bcannot\b/gi, "can’t"], [/\bin the event that\b/gi, "if"],
-  [/^this works\b/i, "It works"], [/^birds migrate\b/i, "A bird migrates"], [/^pilots fly\b/i, "A pilot flies"],
-  [/\b(?:in my opinion|as (?:you|we) (?:already )?know),? +/gi, ""],
-  [/, (?:as (?:you|we) (?:already )?know|which goes without saying)(?=[.!?]|$)/gi, ""],
+  [/\bare able to\b/gi, "can"], [/\bhas the ability to\b/gi, "can"], [/\bin the event that\b/gi, "if"],
 ];
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const filler = /\b(?:(?:it is (?:important|worth) (?:to note|noting) that|in fact|basically|actually|really|very|rather|quite|just|in my opinion|as (?:you|we) (?:already )?know),? +)+([a-z]?)/gi;
+const keepCase = (before: string, after: string) => /^[A-Z]/.test(before) ? after.charAt(0).toUpperCase() + after.slice(1) : after;
+
+// Protect code spans (including longer delimiters), link destinations, escapes and inline HTML from prose rules.
+const inlineMarkup = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\\[^\r\n]|(?<=\])\((?:\\.|[^()\\\r\n]|\([^()\r\n]*\))*\)|<[^>\r\n]+>|https?:\/\/[^\s<>]+/g;
+const noSuggestion = "Demo mode has no suggestion for this text; an API key enables real suggestions.";
 
 function draft({ original, instruction, history }: GenerateRequest) {
-  const short = /short|concise|brief/i.test(instruction);
-  const formal = /formal|tone/i.test(instruction);
-  const lead = short ? "In brief" : formal ? "Of note" : "Key point";
-  const followUp = short ? "Summary" : formal ? "In summary" : "In brief";
-  const previous = history.at(-1)?.replacement;
-  const match = firstProse.exec(original);
-  let body = original;
-  let prefix = "";
-  let suffix = "";
-  let separator = ":\n\n";
-  let label = previous === undefined ? lead : followUp;
-  if (match?.[2]) {
-    const line = match[2].trimEnd();
-    prefix = match[1] ?? "";
-    suffix = original.slice(prefix.length + line.length);
-    separator = ": ";
-    body = line;
-    for (const [pattern, word] of phrases) body = body.replace(pattern, word);
-    body = capitalize(body.trim()) || line;
-    const words = new Set(line.toLowerCase().match(/[\p{L}\p{N}]+/gu));
-    const addedWord = body.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.some((word) => !words.has(word));
-    if (addedWord && !short && !formal && previous === undefined) label = "";
-    if (label) {
-      const firstSentence = body.split(/(?<=[.!?]) +(?=[A-Z])/, 1)[0] || body;
-      // Headline style: prefer trimming an article or turning a first-person plan into an action.
-      const gist = firstSentence.replace(/^(?:The|A|An) +/i, "").replace(/^We (?=[a-z]+\b)(?!can|could|may|might|must|should|would|have|had|do|did)/, "");
-      body = gist || body;
+  const source = history.at(-1)?.replacement ?? original;
+  const shorten = /\b(?:short(?:er|en)?|concise|brief)\b/i.test(instruction);
+  let tightened = false;
+  let shortened = false;
+  function paragraph(text: string) {
+    if (!text || text.includes("\0")) return text;
+    const protectedText: string[] = [];
+    const restore = (s: string) => s.replace(/\0(\d+)\0/g, (_, index: string) => protectedText[Number(index)]!);
+    const protect = (span: string) => `\0${protectedText.push(restore(span)) - 1}\0`;
+    const masked = text.replace(inlineMarkup, protect);
+    let edited = masked.replace(filler, (match: string, next: string) => keepCase(match, next))
+      .replace(/, (?:as (?:you|we) (?:already )?know|which goes without saying)(?=[.!?]|$)/gi, "");
+    for (const [pattern, word] of phrases) edited = edited.replace(pattern, (match) => keepCase(match, word));
+    tightened ||= edited !== masked;
+    if (!shorten) return restore(edited);
+    // A link is one inline item; punctuation in its label is not a safe place to cut Markdown.
+    edited = edited.replace(/!?\[[^\]\r\n]*\](?:\0\d+\0|\[[^\]\r\n]*\])/g, protect);
+    const end = /[.!?][”"’')*_~]*(?=\s+\S)/.exec(edited);
+    if (end) {
+      const cut = end.index + end[0].length;
+      const first = edited.slice(0, cut);
+      const rest = edited.slice(cut);
+      const open: string[] = [];
+      for (const mark of first.match(/\*+|_+|~~/g) ?? []) {
+        if (open.at(-1) === mark) open.pop();
+        else open.push(mark);
+      }
+      const closes = open.reverse().filter((mark) => rest.includes(mark)).join("");
+      const lineEnd = text.match(/(?:\r\n|[\r\n])$/)?.[0] ?? "";
+      const headingEnd = /^ *(?:> *)*#{1,6} /.test(text) ? rest.trimEnd().match(/ +#+$/)?.[0] ?? "" : "";
+      edited = first + closes + headingEnd + lineEnd;
+      shortened = true;
     }
+    return restore(edited);
   }
-  const compose = (heading: string) => prefix + (heading ? heading + separator : "") + body + suffix;
-  let replacement = compose(label);
-  if (replacement === previous || replacement === original) replacement = compose(label === lead ? followUp : lead);
-  const direction = instruction.replace(/\s+/g, " ").trim().slice(0, 80);
-  return { replacement, rationale: `Demo mode: ${history.length ? "revised the previous draft" : "edited the selection"} for “${direction}”.` };
+
+  let result = "";
+  let block = "";
+  let quoteDepth = 0;
+  let fence = "";
+  const flush = () => { result += paragraph(block); block = ""; };
+  for (const line of source.match(/[^\r\n]*(?:\r\n|[\r\n]|$)/g) ?? []) {
+    if (!line) continue;
+    const quote = /^(?: {0,3}>[ \t]?)+/.exec(line)?.[0] ?? "";
+    const depth = quote.split(">").length - 1;
+    const content = line.slice(quote.length);
+    const marker = /^ {0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+/.exec(content)?.[0] ?? "";
+    const body = content.slice(marker.length);
+    const delimiter = /^ {0,3}(`{3,}|~{3,})(.*)/.exec(body);
+    const heading = /^ {0,3}#{1,6}(?:[ \t]+|$)/.test(body);
+    if (fence || delimiter || !body.trim() || /^(?: {4}|\t| {0,3}\[[^\]]+\]:| {0,3}(?:=+|-+)[ \t]*$)/m.test(body)) {
+      flush();
+      result += line;
+      if (!fence) fence = delimiter?.[1] ?? "";
+      else if (delimiter?.[1]?.startsWith(fence) && !delimiter[2]?.trim()) fence = "";
+    } else {
+      if (heading || marker || depth !== quoteDepth) flush();
+      if (marker) result += quote + marker;
+      block += marker ? body : line;
+      if (heading) flush();
+    }
+    quoteDepth = depth;
+  }
+  flush();
+  if (result === source || result === original) return { replacement: original, rationale: noSuggestion };
+  const actions = [tightened && "tightened the wording", shortened && "kept the first sentence of each paragraph"].filter(Boolean);
+  return { replacement: result, rationale: `Demo mode: ${actions.join(" and ")}.` };
 }
 
 export const fakeSuggestionGenerator: typeof SuggestionGenerator.Service = {

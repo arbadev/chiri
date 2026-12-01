@@ -172,7 +172,7 @@ Changes outside owned paths: none, or the list with reasons
 4. The session state machine covers every transition in SPEC §3.3 with a test, including a suggestion that arrives for an outdated revision landing as `stale`.
 5. `SuggestionGenerator` and `DocumentRepository` are Effect services with the shapes of SPEC §4.4. `CollaborationTransport` is not created.
 6. `requestSuggestion`, tested on the fake: it stamps `documentId`, `baseRevision` and `original`; an unchanged replacement becomes `NoChangeSuggested`; every generator failure passes through with its type.
-7. The fake generator is deterministic and implements the scripted behaviours of SPEC §5.6 (`noop`, `fail:<tag>`). On ordinary prose its draft both removes and adds words.
+7. The fake generator is deterministic and implements the scripted behaviours of SPEC §5.6 (`noop`, `fail:<tag>`). On prose that contains its known wordy phrases its draft both removes and adds words; a shorten instruction also drops later sentences; when no rule applies it returns the original, which surfaces as no change.
 8. The in-memory repository passes an exported `documentRepositoryContract` suite: create, get, save, `RevisionConflict` on a stale expected revision, `DocumentNotFound`, `DocumentAlreadyExists`.
 9. An exported `suggestionGeneratorContract` suite lists the scenarios of AI-2 criterion 3 and takes an adapter factory with an injected `fetch`. It runs now against the fake where a scenario applies.
 10. The limits of SPEC §4.6 are constants in one shared module.

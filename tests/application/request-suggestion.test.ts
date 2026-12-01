@@ -27,6 +27,15 @@ test("noop preserves the rationale in a typed NoChangeSuggested without leaking 
   });
 });
 
+test("a demo request or refinement with no applicable rule surfaces as NoChangeSuggested", () => {
+  const markdown = "Cats chase mice.";
+  for (const history of [[], [{ instruction: "Improve", replacement: "Rain falls nightly." }]]) {
+    const error = Effect.runSync(Effect.flip(generate({ ...request, markdown, target: { from: 0, to: markdown.length }, history })));
+    expect(error).toMatchObject({ _tag: "NoChangeSuggested", message: "No change suggested." });
+    if (error._tag === "NoChangeSuggested") expect(error.rationale).toContain("an API key enables real suggestions");
+  }
+});
+
 test.each(["GeneratorRefused", "GeneratorRateLimited", "GeneratorUnavailable", "InvalidGeneratorOutput", "GeneratorMisconfigured"])(
   "passes %s through the use case", (tag) => {
     const failure = Effect.runSync(Effect.flip(generate({ ...request, instruction: `fail:${tag}` })));

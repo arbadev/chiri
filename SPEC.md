@@ -472,7 +472,7 @@ Notes for the OpenRouter adapter: its error shape and finish reasons map to the 
 
 ### 5.6 The fake
 
-Deterministic and pure: the same request gives the same draft. On ordinary prose it both removes and adds words, so diffs are realistic, and it reflects the refinement history. Scripted behaviours: the instruction `noop` returns the original, and `fail:<tag>` fails with that typed failure, for example `fail:GeneratorRateLimited`. Every automated test and demo mode use the fake.
+Deterministic and pure: the same request gives the same draft. It applies a small set of tightening rules: it removes filler words, replaces wordy phrases, and for a shorten instruction keeps the first sentence of each paragraph. When no rule applies it returns the original, which surfaces as no change. A refine turn applies the rules to the previous draft. Scripted behaviours: the instruction `noop` returns the original, and `fail:<tag>` fails with that typed failure, for example `fail:GeneratorRateLimited`. Every automated test and demo mode use the fake.
 
 ### 5.7 Cost and latency
 

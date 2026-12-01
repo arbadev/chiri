@@ -8,7 +8,7 @@ import { original, request } from "../fixtures/eng-2";
 const noFetch: typeof fetch = () => { throw Error("the fake must not fetch"); };
 const script = (tag: SuggestionGeneratorError["_tag"]) => ({ fetch: noFetch, instruction: `fail:${tag}` });
 suggestionGeneratorContract("fake (scripted, no HTTP)", () => fakeSuggestionGenerator, {
-  success: { fetch: noFetch, expected: { replacement: "Deadlines are key.", rationale: "Demo mode: edited the selection for “Improve”." } },
+  success: { fetch: noFetch, expected: { replacement: "Deadlines are important.", rationale: "Demo mode: tightened the wording." } },
   undecodable: script("InvalidGeneratorOutput"), refusal: script("GeneratorRefused"),
   unauthorized401: script("GeneratorMisconfigured"), forbidden403: script("GeneratorMisconfigured"),
   rateLimited429: script("GeneratorRateLimited"), provider5xx: script("GeneratorUnavailable"),
@@ -19,54 +19,77 @@ function draft(text: string, instruction = "Improve", history: GenerateRequest["
   return Effect.runSync(fakeSuggestionGenerator.generate({ original: text, markdown: text, target: { from: 0, to: text.length }, instruction, history }));
 }
 
-test("ordinary prose loses filler, gains a substantive word, and is deterministic", () => {
-  const text = "We discuss deadlines, as you already know.";
+test("known wordy prose gains and loses words, deterministically", () => {
+  const text = "Basically, a number of teams are able to make use of the plan, as you already know.";
   const first = draft(text);
   expect(first).toEqual(draft(text));
-  expect(first.replacement).toBe("We review deadlines.");
-  expect(first.rationale).toContain("Demo mode");
+  expect(first.replacement).toBe("Several teams can use the plan.");
+  const words = (s: string): string[] => s.toLowerCase().match(/[a-z]+/g) ?? [];
+  expect(words(text).some((word) => !words(first.replacement).includes(word))).toBe(true);
+  expect(words(first.replacement).some((word) => !words(text).includes(word))).toBe(true);
+  expect(first.rationale).toBe("Demo mode: tightened the wording.");
   expect(draft(original, "noop").replacement).toBe(original);
 });
 
-test.each([["Birds migrate.", "A bird migrates."], ["Pilots fly planes.", "A pilot flies planes."], ["This works.", "It works."]])(
-  "rewrites unpadded prose rather than just prefixing %j", (original, expected) => {
-    expect(draft(original).replacement).toBe(expected);
+test.each(["Cats chase mice.", "Birds migrate.", "Pilots fly planes.", "This works.", "We discuss a quick and important decision."])(
+  "leaves unlisted prose unchanged: %s", (text) => {
+    const result = draft(text);
+    expect(result.replacement).toBe(text);
+    expect(result.rationale).toContain("no suggestion for this text");
+    expect(result.rationale).toContain("API key");
   },
 );
 
-test("keeps Markdown hard breaks on a rewritten line", () => {
-  const hardBreak = "  \r\nnext line";
-  expect(draft(original + hardBreak).replacement).toBe("Deadlines are key." + hardBreak);
+test.each(["short", "shorter", "shorten", "concise", "brief"])("%s keeps the first sentence of each paragraph, including wrapped prose", (instruction) => {
+  const text = "Cats chase\nmice. Dogs play.\n\nRain falls.\nPlants grow.\n";
+  expect(draft(text, instruction).replacement).toBe("Cats chase\nmice.\n\nRain falls.\n");
+  expect(draft(text, "Improve").replacement).toBe(text);
 });
 
-test("instruction and previous draft visibly affect the proposal, including a repeated refinement", () => {
-  const first = draft(original);
-  const formal = draft(original, "Fix tone");
-  expect(formal.replacement).not.toBe(first.replacement);
-  const previous = { instruction: "Fix tone", replacement: formal.replacement };
-  const refined = draft(original, "Fix tone", [previous]);
-  expect(refined.replacement).not.toBe(formal.replacement);
-  expect(refined.rationale).toContain("previous draft");
-  expect(refined.rationale).toContain("Fix tone");
-  expect(draft(original, "Fix tone", [previous])).toEqual(refined);
+test("refinement edits the previous draft, and an exhausted refine returns the document original", () => {
+  const text = "We utilize maps. Rain falls nightly.";
+  const first = draft(text);
+  const refined = draft(text, "shorter", [{ instruction: "Improve", replacement: first.replacement }]);
+  expect(first.replacement).toBe("We use maps. Rain falls nightly.");
+  expect(refined).toEqual({ replacement: "We use maps.", rationale: "Demo mode: kept the first sentence of each paragraph." });
+  expect(draft(text, "shorter", [{ instruction: "shorter", replacement: refined.replacement }]).replacement).toBe(text);
+});
+
+test("a refine operates on the latest replacement even if its wording is absent from the document", () => {
+  const history = [{ instruction: "Improve", replacement: "An early draft." }, { instruction: "Revise", replacement: "Use rail. The road is closed." }];
+  expect(draft("Choose a route.", "make it brief", history).replacement).toBe("Use rail.");
+});
+
+test("keeps Markdown hard breaks and line endings on a rewritten line", () => {
+  const hardBreak = "  \r\nnext line";
+  expect(draft(original + hardBreak).replacement).toBe("Deadlines are important." + hardBreak);
 });
 
 test.each(["# ", "### ", "- ", "+ ", "1. ", "  1) ", "> ", "> - "])("preserves the %j Markdown marker", (marker) => {
   const rest = "\n\nNext line is untouched.\n";
-  expect(draft(`${marker}${original}${rest}`).replacement).toBe(`${marker}Deadlines are key.${rest}`);
+  expect(draft(`${marker}${original}${rest}`).replacement).toBe(`${marker}Deadlines are important.${rest}`);
 });
 
 test.each(["```js\nvery important\n```", "~~~md\n## A heading\n~~~", "> ```js\n> important\n> ```", "    code goes here", "[important](https://example.com)"])(
-  "leaves opaque Markdown intact and still proposes a change", (markdown) => {
-    const replacement = draft(markdown).replacement;
-    expect(replacement).not.toBe(markdown);
-    expect(replacement.endsWith(markdown)).toBe(true);
+  "leaves opaque Markdown intact", (markdown) => {
+    expect(draft(markdown).replacement).toBe(markdown);
   },
 );
 
-test("does not touch the rest of a mixed target or feed the surrounding document into the proposal", () => {
-  const rest = "\r\n\r\n```js\r\nconst important = true;\r\n```\r\n";
-  expect(draft(original + rest).replacement).toBe("Deadlines are key." + rest);
+test("edits every prose line without touching inline code, fenced code, link destinations or surrounding text", () => {
+  const text = "# Basically, plan ahead\r\n\r\nWe utilize `very fast. Slow!` maps.\r\n- Make use of ``the `very` fast`` path.\r\n\r\n```ts\r\nconst really = 'utilize';\r\n```\r\n\r\n> We utilize [this](utilize) now.\r\n";
+  const expected = "# Plan ahead\r\n\r\nWe use `very fast. Slow!` maps.\r\n- Use ``the `very` fast`` path.\r\n\r\n```ts\r\nconst really = 'utilize';\r\n```\r\n\r\n> We use [this](utilize) now.\r\n";
+  expect(draft(text).replacement).toBe(expected);
   const { replacement } = Effect.runSync(fakeSuggestionGenerator.generate({ ...request, original }));
   expect(replacement).not.toContain("Next steps");
+});
+
+test("keeps inline formatting, heading closers and link destinations when shortening", () => {
+  const text = "## **First point. Second point.** ##\n\nSee [section v1. final](https://example.com/now). Read on.";
+  expect(draft(text, "shorter").replacement).toBe("## **First point.** ##\n\nSee [section v1. final](https://example.com/now).");
+});
+
+test("shortens list items independently without treating an ordered marker or inline code as a sentence", () => {
+  const text = "1. We use `v1. start`. Keep reading.\n2. Take notes. File them.";
+  expect(draft(text, "shorter").replacement).toBe("1. We use `v1. start`.\n2. Take notes.");
 });
