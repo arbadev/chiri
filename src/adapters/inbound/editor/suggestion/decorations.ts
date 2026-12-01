@@ -137,7 +137,14 @@ export const overlayPlugin = new Plugin<Overlay>({
 
 function controlDecorations(doc: Node, range: TextRange, bar: HTMLElement, mark = false, dim = false) {
   const controls = [Decoration.widget(range.to, bar, { key: "suggestion-bar", side: -1, stopEvent: () => true, ignoreSelection: true })];
-  if (mark) controls.push(Decoration.inline(range.from, range.to, { nodeName: "mark" }));
+  if (mark) {
+    controls.push(Decoration.inline(range.from, range.to, { nodeName: "mark" }));
+    // Rules and empty blocks have no inline content to mark.
+    doc.nodesBetween(range.from, range.to, (node, pos) => {
+      if (node.isBlock && !node.content.size) controls.push(Decoration.node(pos, pos + node.nodeSize, { nodeName: "mark", class: styles.block! }));
+      return !node.isTextblock;
+    });
+  }
   if (dim) doc.nodesBetween(range.from, range.to, (node, pos) => {
     controls.push(Decoration.node(pos, pos + node.nodeSize, { class: "stale" }));
     return false;

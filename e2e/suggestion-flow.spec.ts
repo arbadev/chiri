@@ -160,6 +160,31 @@ test("after a structural accept and reload, requests and the next accept use the
   expect(await stored()).toMatchObject({ markdown: await markdown(editor), revision: input.baseRevision + 1 });
 });
 
+test("a generating rule stays marked when the caret leaves it", async ({ page }) => {
+  const editor = await setup(page, "Before the break.\n\n---\n\nAfter the break.", "Before the break.");
+  await editor.evaluate(el => {
+    const editor = (el as TiptapEditorHTMLElement).editor!;
+    editor.commands.setNodeSelection(editor.state.doc.firstChild!.nodeSize);
+  });
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/suggestions", async route => { await hold; await route.abort(); });
+  try {
+    await page.keyboard.press("ControlOrMeta+k");
+    const sent = request(page);
+    await page.getByTestId("quick-improve").click();
+    const input = Schema.decodeUnknownSync(SuggestionRequest)((await sent).postDataJSON());
+    expect(input.markdown.slice(input.target.from, input.target.to)).toBe("---");
+    await editor.getByText("After the break.").click();
+    await state(editor, "generating");
+    await expect(editor.locator("mark > hr")).toBeVisible();
+    await expect(editor.locator("p mark")).toHaveCount(0);
+    await page.getByTestId("cancel").click();
+    await state(editor, "idle");
+    await expect(editor.locator("mark")).toHaveCount(0);
+  } finally { release(); }
+});
+
 test("edits while prompting, in flight and pending use mapped blocks, never the old offsets or revision", async ({ page }) => {
   const editor = await setup(page);
   await page.keyboard.press("ControlOrMeta+k");
