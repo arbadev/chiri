@@ -38,5 +38,8 @@ export function blockRange(blocks: readonly MarkdownBlock[], selection: { from: 
     if (from > first.editorFrom && !first.node.textBetween(from - first.editorFrom - 1, first.node.content.size, "", "\uFFFC")) first = blocks[blocks.indexOf(first) + 1];
     if (to < last.editorTo && !last.node.textBetween(0, to - last.editorFrom - 1, "", "\uFFFC")) last = blocks[blocks.indexOf(last) - 1];
   }
-  return first && last && first.from < last.to ? { from: first.from, to: last.to } : null;
+  if (!first || !last || first.from >= last.to) return null;
+  // Empty paragraphs can have nonempty storage markers, but aren't suggestion targets.
+  const selected = blocks.slice(blocks.indexOf(first), blocks.indexOf(last) + 1);
+  return selected.some(({ node }) => node.type.name !== "paragraph" || node.childCount) ? { from: first.from, to: last.to } : null;
 }

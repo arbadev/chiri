@@ -212,12 +212,24 @@ for (const [caseName, source, replacement, accepted] of [
   await unchangedOnReload(page, editor, accepted);
 });
 
+test("an empty paragraph's storage marker cannot be sent to the co-author", async ({ page }) => {
+  const editor = await start(page, "\n\n&nbsp;\n\n&nbsp;");
+  const notice = page.getByRole("status").filter({ hasText: "That selection can't be sent." });
+  await editor.locator("p").nth(1).click();
+  await editor.press("ControlOrMeta+k");
+  await expect(notice).toBeVisible();
+  await editor.press("ControlOrMeta+a");
+  await editor.press("ControlOrMeta+k");
+  await expect(editor).toHaveAttribute("data-session-state", "idle");
+  await expect(page.getByTestId("prompt")).toHaveCount(0);
+});
+
 test("rejecting a list continuation restores the original numbering", async ({ page }) => {
   const editor = await start(page, "3. Start\n\nWe utilize maps.\n\n7. End");
   await propose(page, editor, "1. Middle");
   await page.getByTestId("reject").click();
   await expect(editor.locator(":scope > ol").last()).toHaveAttribute("start", "7");
-  await expect(editor.locator(":scope > ol").last().locator("li").first()).not.toHaveAttribute("value", /.+/);
+  await expect(editor.locator(":scope > ol").last().locator("li").first()).not.toHaveAttribute("value");
 });
 
 test("removing the paragraph between two lists joins them in the same undo step", async ({ page }) => {
