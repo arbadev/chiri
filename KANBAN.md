@@ -517,6 +517,13 @@ Final verification, run by the project lead:
 - Acceptance: plain Markdown paste builds the supported blocks and marks; copy exposes canonical Markdown plus rich HTML. Empty and adjacent-list accepts survive reload with identical bytes, shape and revision. Preview marks exclude shared spaces and preserve closing punctuation; inserted links are inert until accepted.
 - Guardrails: use the editor’s Markdown manager and schema; keep changes scoped and undoable. Domain, requests, sessions and round-trip fixtures stay unchanged. Reproduce each finding, run the gate and secret scan, and report the `src/` line counts.
 
+### ENG-H4 · Markdown fidelity on paste, save and reload
+
+- Status: Done
+- Area: Tech · Council: engineer, experience, skeptic (two passes)
+- Acceptance: keep task markers visible in lists and unsupported HTML visible as text. Join prose wraps, preserve hard breaks and escape literal block prefixes. Stored bytes, document shape, revision and exact suggestion ranges survive reload; code, tables, links and accepted list boundaries keep their bytes. Improve angle-bracket spelling only if it needs a small render hook.
+- Guardrails: shared Markdown parse/render hooks only; no clipboard, schema, dependency or stale-rule changes. Prove the fixes in unit and browser regressions; gate and secret scan pass.
+
 ### AI-Q1 · Scoped edit quality and live evaluation
 
 - Status: Done

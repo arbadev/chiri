@@ -105,7 +105,7 @@ test("pasting soft-wrapped Markdown alone keeps a single paragraph", async ({ pa
   const paragraph = "line one\nline two\nline three";
   await paste(editor, paragraph);
   await expect(editor.locator(":scope > p")).toHaveCount(1);
-  await unchangedOnReload(page, editor, paragraph);
+  await unchangedOnReload(page, editor, "line one line two line three");
 });
 
 test("inline Markdown stays in its line, unsafe destinations stay out, and rich paste uses HTML", async ({ page }) => {

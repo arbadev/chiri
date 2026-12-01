@@ -54,6 +54,33 @@ test.each(fixtures)("%s: every contiguous block range addresses its exact canoni
   });
 });
 
+test.each([
+  ["a\nb", "a b"], ["a\nb\n===", "# a b"], ["> a\n> b", "> a b"], ["- a\n  b", "- a b"],
+  ["a  \nb", "a  \nb"], ["a\\\nb", "a  \nb"], ["```md\na\nb\n```", "```md\na\nb\n```"],
+] as const)("prose wraps join, explicit breaks and code do not: %j", (source, expected) => {
+  const doc = schema.nodeFromJSON(manager.parse(source));
+  const stored = canonicalMarkdown(doc, manager);
+  expect(stored).toBe(expected);
+  expect(schema.nodeFromJSON(manager.parse(stored)).eq(doc)).toBe(true);
+});
+
+test("an indented paragraph after a list stays a sibling rather than another item", () => {
+  const list = manager.parse("- First").content![0]!;
+  const doc = schema.nodeFromJSON({ type: "doc", content: [list, { type: "paragraph", content: [{ type: "text", text: "  - still literal" }] }] });
+  const stored = canonicalMarkdown(doc, manager);
+  expect(schema.nodeFromJSON(manager.parse(stored)).eq(doc)).toBe(true);
+});
+
+test("a target with an escaped marker, joined wrap and literal tag maps to exactly its stored bytes", () => {
+  const doc = schema.nodeFromJSON(manager.parse("# Before\n\n\\- A wrapped\nline with <kbd>K</kbd>.\n\nAfter"));
+  const blocks = markdownBlocks(doc, manager);
+  const range = blockRange(blocks, { from: blocks[1]!.editorFrom + 2, to: blocks[1]!.editorTo - 1 });
+  expect(doc.child(1).textContent).toBe("- A wrapped line with <kbd>K</kbd>.");
+  const markdown = canonicalMarkdown(doc, manager);
+  expect(range && markdown.slice(range.from, range.to)).toBe("\\- A wrapped line with &lt;kbd&gt;K&lt;/kbd&gt;.");
+  expect(schema.nodeFromJSON(manager.parse(markdown)).eq(doc)).toBe(true);
+});
+
 test("unsupported link protocols leave their label, not a destination in saved Markdown", () => {
   const doc = schema.nodeFromJSON(manager.parse("[Keep **this**](unlisted:note) and [our site](https://example.org)"));
   expect(canonicalMarkdown(doc, manager)).toBe("Keep **this** and [our site](https://example.org)");
