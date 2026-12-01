@@ -51,6 +51,7 @@ ins {
 }
 del { --proof-ink: var(--diff-delete-text); background: var(--diff-delete-bg); color: var(--proof-ink); text-decoration: line-through; }
 mark { --proof-ink: var(--text); background: var(--diff-target-bg); color: var(--proof-ink); border-bottom: 1px dotted var(--accent); }
+[data-selection-focus] { border-bottom: 2px solid var(--accent); }
 .stale, [data-session-state]:has(.stale) :is(ins, del), .stale :is(ins, del) {
   --proof-ink: var(--diff-stale-text); color: var(--proof-ink); background: transparent; text-decoration-style: dotted;
 }

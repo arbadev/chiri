@@ -45,8 +45,28 @@ function fenceContent(line: string, containers: readonly string[]) {
   return line;
 }
 
-function draft({ original, instruction, history, markdown, target }: GenerateRequest) {
+const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
+
+function focusedSentences(original: string, focus: string, source: string) {
+  const at = original.indexOf(focus), firstLetter = focus.search(/\S/u);
+  // Plain text may repeat or span Markdown delimiters. Never guess which passage to change.
+  if (at < 0 || firstLetter < 0 || original.indexOf(focus, at + 1) !== -1) return;
+  const parts = sentences.segment(original);
+  const first = parts.containing(at + firstLetter)!, last = parts.containing(at + focus.trimEnd().length - 1)!;
+  const before = original.slice(0, first.index), after = original.slice(last.index + last.segment.trimEnd().length);
+  // Formatting elsewhere can hide a second visible match (e.g. uti**liz**e vs utilize).
+  if (/[\\*_~`[<&]/.test(before) || /[\\*_~`[<&]/.test(after)) return;
+  // A refinement edits the latest draft, anchored by the unchanged surrounding sentences.
+  if (source.length >= before.length + after.length && source.startsWith(before) && source.endsWith(after)) {
+    return { from: before.length, to: source.length - after.length };
+  }
+}
+
+function draft({ original, instruction, history, markdown, target, focus }: GenerateRequest) {
   const source = history.at(-1)?.replacement ?? original;
+  const span = focus === undefined ? { from: 0, to: source.length } : focusedSentences(original, focus, source);
+  if (!span) return { replacement: original, rationale: noSuggestion };
+  const start = target.from + span.from, end = target.from + span.to;
   // Parse the surrounding Markdown too: a selection can start in the middle of a code span or fence.
   const context = markdown.slice(0, target.from) + source + markdown.slice(target.to);
   const shorten = /\b(?:short(?:er|en)?|concise|brief)\b/i.test(instruction);
@@ -97,11 +117,11 @@ function draft({ original, instruction, history, markdown, target }: GenerateReq
     return restore(edited);
   }
 
-  let result = "";
+  let result = source.slice(0, span.from);
   let offset = 0;
   function emit(piece: string, prose = false) {
-    const from = Math.max(0, target.from - offset);
-    const to = Math.min(piece.length, target.from + source.length - offset);
+    const from = Math.max(0, start - offset);
+    const to = Math.min(piece.length, end - offset);
     if (from < to) result += prose ? paragraph(piece, from, to) : piece.slice(from, to);
     offset += piece.length;
   }
@@ -150,6 +170,7 @@ function draft({ original, instruction, history, markdown, target }: GenerateReq
     }
   }
   flush();
+  result += source.slice(span.to);
   if (result === source || result === original) return { replacement: original, rationale: noSuggestion };
   const actions = [tightened && "tightened the wording", shortened && "kept the first sentence of each paragraph"].filter(Boolean);
   return { replacement: result, rationale: `Demo mode: ${actions.join(" and ")}.` };

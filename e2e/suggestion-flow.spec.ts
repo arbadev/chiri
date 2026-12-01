@@ -5,6 +5,7 @@ import { SuggestionResponse } from "../src/adapters/inbound/http/contract";
 import { applySuggestion } from "../src/domain/document";
 import { copy } from "../src/adapters/inbound/editor/copy";
 import { SuggestionRequest } from "../src/domain/request";
+import { selectText } from "./select-text";
 
 const source = "# Notes\n\nWe utilize very clear words. A second sentence stays.\n\nUnrelated ending.";
 async function setup(page: Page, md = source, click = "We utilize very clear words.") {
@@ -30,7 +31,7 @@ test("a scoped diff overlays byte-identical Markdown; Accept commits exactly the
   const editor = await setup(page);
   expect(await markdown(editor)).toBe(source);
   await expect(page.getByText("Demo mode", { exact: true })).toBeVisible();
-  await editor.press("Shift+ArrowLeft");
+  await selectText(editor.getByText("We utilize very clear words.", { exact: false }), "utilize");
   await page.getByTestId("ask").click();
   await expect(page.getByTestId("prompt")).toBeFocused();
   const req = request(page);

@@ -1,0 +1,11 @@
+{
+  "request": {
+    "markdown": "We utilize paper bags. We utilize paper bags. Store them in order to keep them dry.",
+    "target": { "from": 0, "to": 83 },
+    "original": "We utilize paper bags. We utilize paper bags. Store them in order to keep them dry.",
+    "focus": "utilize",
+    "instruction": "Use a simpler word in the second sentence only. Keep the first occurrence exactly as written.",
+    "history": []
+  },
+  "expectations": { "lastOccurrence": true }
+}

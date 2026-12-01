@@ -8,6 +8,7 @@ export interface GenerateRequest {
   readonly markdown: string;
   readonly target: TextRange;
   readonly original: string;
+  readonly focus?: string;
   readonly instruction: string;
   readonly history: ReadonlyArray<Turn>;
 }

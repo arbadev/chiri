@@ -16,6 +16,7 @@ interface Expectations {
   readonly spanish?: boolean;
   readonly blocks?: readonly string[];
   readonly outsideTarget?: string;
+  readonly lastOccurrence?: boolean;
   readonly longer?: boolean;
   readonly boldText?: string;
   readonly linkHref?: string;
@@ -108,6 +109,13 @@ export function checkDraft(
   if ([...sentences.segment(rationale)].length > 1) failures.push("rationale-sentences");
   const source = request.history.at(-1)?.replacement ?? request.original;
   if (expectations.shorter && replacement.length >= source.length) failures.push("not-shorter");
+  if (request.focus !== undefined) {
+    const at = expectations.lastOccurrence ? source.lastIndexOf(request.focus) : source.indexOf(request.focus);
+    const before = source.slice(0, at), after = source.slice(at + request.focus.length);
+    if (at < 0 || !replacement.startsWith(before) || !replacement.endsWith(after) || replacement.length < before.length + after.length) {
+      failures.push("outside-focus");
+    }
+  }
   const { blocks: expectedBlocks, boldText, linkHref, code, anyDetail, typo } = expectations;
   const blocks = expectedBlocks || boldText || linkHref || code ? markdown.parse(replacement).content ?? [] : [];
   const items = expectedBlocks?.includes("bulletList") ? blocks.find(node => node.type === "bulletList")?.content : undefined;

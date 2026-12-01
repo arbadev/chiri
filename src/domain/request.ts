@@ -8,6 +8,7 @@ export const SuggestionRequest = Schema.Struct({
   baseRevision: Revision,
   markdown: Schema.String.check(Schema.isMaxLength(MAX_MARKDOWN_LENGTH)),
   target: TextRange,
+  focus: Schema.optionalKey(Schema.String.check(Schema.isBetweenLength(1, MAX_TARGET_LENGTH))),
   instruction: Instruction,
   history: Schema.Array(Turn).check(Schema.isMaxLength(MAX_HISTORY_TURNS)),
 }).check(Schema.makeFilter(({ markdown, target: { from, to } }) =>

@@ -45,7 +45,7 @@ test.beforeEach(async ({ context, page }) => {
   await page.goto("/");
   await expect(page.getByRole("banner").getByText(copy["demo.badge"], { exact: true })).toBeVisible();
   await saved(page, original, revision);
-  await editor(page).getByText(original, { exact: true }).dblclick();
+  await editor(page).getByText(original, { exact: true }).click({ clickCount: 3 });
   await page.getByTestId("ask").click();
 });
 

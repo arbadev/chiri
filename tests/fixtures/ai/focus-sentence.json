@@ -1,0 +1,11 @@
+{
+  "request": {
+    "markdown": "We are able to make use of the seed shelf by the kitchen door this spring. A number of neighbors have left beans and peas in small paper bags. Take a handful in order to start a row of your own.",
+    "target": { "from": 0, "to": 194 },
+    "original": "We are able to make use of the seed shelf by the kitchen door this spring. A number of neighbors have left beans and peas in small paper bags. Take a handful in order to start a row of your own.",
+    "focus": "A number of neighbors have left beans and peas in small paper bags.",
+    "instruction": "Shorten the selected sentence without losing its meaning.",
+    "history": []
+  },
+  "expectations": { "shorter": true, "anyDetail": ["beans", "peas"] }
+}

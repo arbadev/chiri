@@ -487,6 +487,13 @@ Final verification, run by the project lead:
 
 ## Quality round
 
+### FOCUS-1 · The selection steers the suggestion
+
+- Status: Done
+- Area: Tech / AI · Council: engineer, experience, skeptic (two passes)
+- Acceptance: carry a bounded optional plain-text `focus` from a partial selection through the session, POST and generator. Refine, Regenerate and Retry keep it. Treat it as data in the shared prompt, scope demo rules to overlapping sentences and distinguish the focus while asking and reviewing in both themes. Prove the starter’s second sentence and two focused fixtures (including repeated text); gate and secret scan pass without weakening existing tests.
+- Guardrails: the focus is a hint, not a second target. No Markdown offset mapping, change to stale/diff/apply, provider-specific handling or automated paid call. See SPEC §§2.3, 3.1, 4.2, 4.4, 4.6, 5.1.
+
 ### ENG-H1 · Engineering hardening
 
 - Status: Done

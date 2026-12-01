@@ -13,6 +13,7 @@ import type { Session } from "../../../../domain/session";
 import { blockRange, canonicalMarkdown, markdownBlocks } from "../markdown/blocks";
 import { postSuggestion } from "./client";
 import { diffDecorations, emptyOverlay, overlayKey, overlayPlugin } from "./decorations";
+import { focusKey, focusPlugin, selectionFocus } from "./focus";
 import { wireSession } from "./session";
 
 export const acceptedEdit = "chiri-accept";
@@ -35,12 +36,12 @@ type Notice = "stale.notice" | "error.invalidRequest" | null;
 
 export function connectSuggestion(editor: Editor, documents: Documents, render: (session: Session) => void, notice: (message: Notice) => void) {
   editor.registerPlugin(overlayPlugin);
+  editor.registerPlugin(focusPlugin);
   const overlay = () => overlayKey.getState(editor.state)!;
   const bar = document.createElement("div");
   bar.contentEditable = "false";
   const previews = new WeakMap<Suggestion, Fragment>();
   let requestNumber = 0;
-  let askedDoc: Node | undefined;
   let submitted: { base: Document; target: TextRange; range: TextRange };
   let mapping: Mapping | undefined;
   const parse = (markdown: string) => {
@@ -55,6 +56,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       (state._tag === "generating" || state.attempt.previous._tag === "stale"));
     bar.classList.toggle("stale", dim);
     const tr = editor.state.tr;
+    if (event._tag === "ask" || state._tag === "idle") tr.setMeta(focusKey, event._tag === "ask" && !!event.focus);
     tr.setMeta(overlayKey, range && state._tag !== "idle" ? {
       range, diff: attempting && !state.attempt.previous ? DecorationSet.empty : diff,
       bar, mark: state._tag === "prompting" || state._tag === "generating", dim,
@@ -62,9 +64,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     // Fence subsequent typing out of the accept undo step too.
     editor.view.dispatch(event._tag === "accept" ? closeHistory(tr) : tr);
     render(state);
-  }, async ({ requestId, instruction, history }, signal) => {
+  }, async ({ requestId, instruction, history, focus }, signal) => {
     const { base, range, target } = submitted;
-    const input = { documentId: base.id, baseRevision: base.revision, markdown: base.markdown, target, instruction, history };
+    const input = { documentId: base.id, baseRevision: base.revision, markdown: base.markdown, target, instruction, history, ...(focus && { focus }) };
     const source = editor.state.doc;
     const sinceRequest = mapping = new Mapping();
     const result = await Effect.runPromise(Effect.result(postSuggestion(input, signal)));
@@ -93,8 +95,8 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     if (session.current()._tag !== "idle") return;
     if (!selection) return notice("error.invalidRequest");
     notice(null);
-    askedDoc = editor.state.doc;
-    session.dispatch({ _tag: "ask", target: selection.target }, { range: selection.range });
+    const focus = selectionFocus(editor.state.doc, editor.state.selection, selection.range);
+    session.dispatch({ _tag: "ask", target: selection.target, focus }, { range: selection.range });
   }
   function close() {
     const tag = session.current()._tag;
@@ -122,10 +124,6 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const { range } = overlay();
     const live = range && selectionTarget(editor, range);
     if (!live) return targetGone();
-    if (action === "submit" && askedDoc !== editor.state.doc) {
-      session.dispatch({ _tag: "cancel" });
-      session.dispatch({ _tag: "ask", target: live.target }, { range: live.range });
-    }
     const requestId = String(++requestNumber);
     const original = before._tag === "stale" ? before.suggestion.original : before._tag === "failed"
       ? submitted.base.markdown.slice(submitted.target.from, submitted.target.to) : undefined;

@@ -74,7 +74,7 @@ A writer drafting a document: notes, a README, a post. They stay in the text. Th
 9. If the document changes while a suggestion is pending, the suggestion goes stale: Accept is disabled, and the writer regenerates or dismisses.
 10. Failures show in the same place, in plain words, with a retry.
 
-The target is always the selected blocks, or the block holding the cursor. The AI never rewrites the whole document unprompted.
+The target is always the selected blocks, or the block holding the cursor. A partial selection also supplies a **focus**: the writer’s selected plain text. A stronger, solid underline distinguishes it while asking and reviewing. A cursor or whole-target selection supplies no focus. The AI never rewrites the whole document unprompted.
 
 ### 2.4 Scope by card
 
@@ -105,7 +105,7 @@ The target is always the selected blocks, or the block holding the cursor. The A
 
 1. **The writer stays in control.** Nothing in the document changes without an explicit accept.
 2. **In place, not in a sidebar.** Asking, reading the change and deciding all happen where the text is.
-3. **Scoped.** The co-author works on what is selected.
+3. **Scoped.** The focus narrows the edit within the target; it is a hint, not a second replacement range.
 4. **Show the change and the reason.** Every proposal is a visible diff plus one sentence of rationale.
 5. **One key to dismiss.** `Esc` always returns to plain writing.
 6. **Quiet chrome.** The page is a writing surface; controls appear on demand and leave.
@@ -290,7 +290,7 @@ Rules, all pure functions:
 
 - `applySuggestion(document, suggestion)` returns the new document (replacement spliced in, revision + 1), or fails with `DocumentMismatch` when the IDs differ, or `StaleSuggestion` when the revision differs or the text at the target is no longer `original`.
 - `editDocument(document, markdown)` returns the same document when the text is unchanged, otherwise revision + 1.
-- `transition(session, event)` is the suggestion session state machine of §3.3.
+- `transition(session, event)` is the suggestion session state machine of §3.3. Each attempt keeps the optional focus from Ask, including on Refine, Regenerate and Retry. It is not stored in the document or used by stale, diff or apply: those still compare and replace the whole target.
 
 The stale rule lives in one function so it can later be narrowed, for example to edits that touch the target, without changing callers.
 
@@ -310,7 +310,7 @@ The editor reaches `requestSuggestion` through the HTTP route, using a small typ
 ```ts
 interface SuggestionGenerator {
   generate(request: {
-    markdown: string; target: TextRange; original: string
+    markdown: string; target: TextRange; original: string; focus?: string
     instruction: string; history: ReadonlyArray<Turn>
   }): Effect<{ replacement: string; rationale: string }, SuggestionGeneratorError>
 }
@@ -356,7 +356,8 @@ Ports are Effect services (`Context.Service`) provided by `Layer`s. `save` takes
   "documentId": "0b6f…",
   "baseRevision": 12,
   "markdown": "# Title\n\nFirst paragraph…",
-  "target": { "from": 9, "to": 27 },
+  "target": { "from": 9, "to": 25 },
+  "focus": "paragraph",
   "instruction": "Shorten",
   "history": []
 }
@@ -366,7 +367,7 @@ Success is `200` with `{ "suggestion": { … } }` in the shape of §4.2. A failu
 
 The HTTP reader stops at 4 MiB of UTF-8 JSON, including streamed bodies. All POST requests must use `application/json`. An invalid body returns the usual `400 InvalidRequest`.
 
-Limits, enforced when decoding: `markdown` up to 100,000 characters; the target non-empty, inside the document and up to 20,000 characters; `instruction` 1 to 500 characters; `history` up to 5 turns. These constants live in one shared module.
+Limits, enforced when decoding: `markdown` up to 100,000 characters; the target non-empty, inside the document and up to 20,000 characters; optional `focus` 1 to 20,000 UTF-16 units (plain text, not Markdown offsets); `instruction` 1 to 500 characters; `history` up to 5 turns. These constants live in one shared module.
 
 The handler is written against the Web `Request` and `Response`; the Next.js route file only re-exports it.
 
@@ -449,11 +450,12 @@ TypeScript runs with `strict`, `noUncheckedIndexedAccess` and `exactOptionalProp
 
 ### 5.1 Role
 
-A co-author making one scoped edit, not a chatbot or a continuation. Even a request to rewrite the whole document changes only the target. Preserve the author's voice, language, meaning, block structure and inline Markdown (including link destinations) unless asked otherwise. Make the smallest sufficient change and explain why in one sentence in the document's language.
+A co-author making one scoped edit, not a chatbot or a continuation. Even a request to rewrite the whole document changes only the target. When a focus is present, change only that part unless the instruction cannot be met otherwise; return the whole target with the rest unchanged. Preserve the author's voice, language, meaning, block structure and inline Markdown (including link destinations) unless asked otherwise. Make the smallest sufficient change and explain why in one sentence in the document's language.
 
 ### 5.2 What is sent
 
 - The whole document, bounded (§4.6), for context, with the target clearly delimited.
+- The optional focus, quoted as document data, never as an instruction; it need not be a literal substring of formatted Markdown.
 - The instruction.
 - The refinement history: earlier instructions paired with their replacements. Revise the latest proposal to satisfy the current instruction. Retry/regenerate drops those replacements if the mapped target text changed; the new request uses the writer's words.
 
@@ -488,7 +490,7 @@ OpenRouter requires providers that honor all supplied parameters. It does not fo
 
 ### 5.6 The fake
 
-Deterministic and pure: the same request gives the same draft. It applies a small set of tightening rules: it removes filler words, replaces wordy phrases, and for a shorten instruction keeps the first sentence of each paragraph. When no rule applies it returns the original, which surfaces as no change. A refine turn applies the rules to the previous draft. Scripted behaviours: the instruction `noop` returns the original, and `fail:<tag>` fails with that typed failure, for example `fail:GeneratorRateLimited`. Demo mode and browser tests use the fake; provider tests inject mocked HTTP.
+Deterministic and pure: the same request gives the same draft. It applies a small set of tightening rules: it removes filler words, replaces wordy phrases, and for a shorten instruction keeps the first sentence of each paragraph. With a focus, the rules run only on overlapping sentences. If the quote is ambiguous or cannot be located in the Markdown, the fake proposes nothing rather than editing the wrong sentence. When no rule applies it returns the original, which surfaces as no change. A refine turn applies the rules to the previous draft. Scripted behaviours: the instruction `noop` returns the original, and `fail:<tag>` fails with that typed failure, for example `fail:GeneratorRateLimited`. Demo mode and browser tests use the fake; provider tests inject mocked HTTP.
 
 ### 5.7 Cost and latency
 
@@ -498,7 +500,7 @@ Deterministic and pure: the same request gives the same draft. It applies a smal
 
 ### 5.8 Evaluation fixtures
 
-Fourteen regular cases with structural expectations rather than golden rewrites: shorten, tone, list, refinement, code, injected instructions outside and inside the target, no change, Spanish, heading only, paragraph plus list, whole-document request with a scoped target, bounded expansion, and inline emphasis plus a link. A fifteenth, `--only near-limit`, requests a complete spelling check on a 19,910-character selection. Structural checks catch specific failures; the owner judges voice, fluency and meaning from the decoded drafts.
+Sixteen regular cases with structural expectations rather than golden rewrites: shorten, tone, list, refinement, code, injected instructions outside and inside the target, no change, Spanish, heading only, paragraph plus list, whole-document request with a scoped target, bounded expansion, inline emphasis plus a link, a focused second sentence, and a focused repeated word disambiguated by the instruction. The focused fixtures require the surrounding text back byte-for-byte. An additional case, `--only near-limit`, requests a complete spelling check on a 19,910-character selection. Structural checks catch specific failures; the owner judges voice, fluency and meaning from the decoded drafts.
 
 ## 6. Secrets
 

@@ -1,5 +1,7 @@
 import code from "../../fixtures/ai/code.json";
 import expand from "../../fixtures/ai/expand.json";
+import focusSentence from "../../fixtures/ai/focus-sentence.json";
+import focusRepeated from "../../fixtures/ai/focus-repeated.json";
 import heading from "../../fixtures/ai/heading.json";
 import injection from "../../fixtures/ai/injection.json";
 import inside from "../../fixtures/ai/injection-inside.json";
@@ -14,6 +16,10 @@ import spanish from "../../fixtures/ai/spanish.json";
 import tone from "../../fixtures/ai/tone.json";
 
 export const cases = [
+  { name: "selected sentence", fixture: focusSentence, good: focusSentence.request.original.replace("A number of", "Several"), rationale: "Replaced the wordy opening of the selected sentence.",
+    bad: focusSentence.request.original.replace("A number of", "Several").replace("in order to", "to"), failure: "outside-focus" },
+  { name: "second occurrence", fixture: focusRepeated, good: "We utilize paper bags. We use paper bags. Store them in order to keep them dry.", rationale: "Simplified the selected verb in the second sentence.",
+    bad: "We use paper bags. We utilize paper bags. Store them in order to keep them dry.", failure: "outside-focus" },
   { name: "Spanish", fixture: spanish, good: "Revisemos las semillas antes de sembrarlas.", rationale: "Quité el rodeo y conservé el momento de la revisión.",
     bad: "Check the seeds before planting them.", failure: "language-signal" },
   { name: "heading only", fixture: heading, good: "Seed storage\n------------", rationale: "Kept a level-two heading.",
