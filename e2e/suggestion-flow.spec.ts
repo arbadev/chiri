@@ -30,6 +30,7 @@ test("a scoped diff overlays byte-identical Markdown; Accept commits exactly the
   const editor = await setup(page);
   expect(await markdown(editor)).toBe(source);
   await expect(page.getByText("Demo mode", { exact: true })).toBeVisible();
+  await editor.press("Shift+ArrowLeft");
   await page.getByTestId("ask").click();
   await expect(page.getByTestId("prompt")).toBeFocused();
   const req = request(page);

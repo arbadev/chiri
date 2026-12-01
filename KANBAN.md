@@ -291,6 +291,7 @@ Changes outside owned paths: none, or the list with reasons
 ### ENG-5 · Suggestion flow in the editor
 
 - Status: Done
+- ENG-5b follow-up: Done — selection-only Ask, explicit automatic links and capped instructions.
 - Area: Tech · Thinking: max · Council: engineer, experience, skeptic
 - Depends on: ENG-3, ENG-4 · Estimate: 45 m
 - Read first: SPEC §2.3, §3.3, §3.4, §3.6, §3.7, §4.2, §4.9
@@ -301,6 +302,7 @@ Changes outside owned paths: none, or the list with reasons
 **Acceptance criteria**
 
 1. Selecting text, or placing the cursor in a block, shows the Ask control at the selection. `Ctrl/⌘ K` opens it. Quick actions and a free-text instruction are offered; `Enter` submits and `Esc` closes.
+   - Amended by ENG-5b: only a selection shows Ask; `Ctrl/⌘ K` still opens the prompt for the selection or the current block.
 2. Submitting calls `POST /api/suggestions` with a block-snapped target. The target is marked while generating, and Cancel aborts the request.
 3. A pending suggestion shows the tracked change in place, with deletions struck through and insertions underlined, the rationale and the three actions. A test asserts the canonical Markdown is byte-identical before the request and while the suggestion is pending.
 4. Accept is one transaction: the document now holds the replacement exactly as shown, the revision is +1, and one undo restores the previous text.

@@ -3,6 +3,7 @@ import { BubbleMenu } from "@tiptap/react/menus";
 import type { FormEvent, KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import type { SuggestionRequestError } from "../../../../domain/errors";
+import { MAX_INSTRUCTION_LENGTH } from "../../../../domain/limits";
 import type { Session } from "../../../../domain/session";
 import { copy } from "../copy";
 import { selectionTarget, type SuggestionFlow } from "./flow";
@@ -31,7 +32,7 @@ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow | null) {
 export function SuggestionControls({ editor, flow, session }: { editor: Editor; flow: SuggestionFlow; session: Session }) {
   const { _tag: tag } = session;
   if (tag === "idle") return <BubbleMenu editor={editor} updateDelay={0} options={{ placement: "top", offset: 8 }}
-    shouldShow={({ view }) => view.hasFocus() && !!selectionTarget(editor)}>
+    shouldShow={({ view, state }) => view.hasFocus() && !state.selection.empty && !!selectionTarget(editor)}>
     <button type="button" data-testid="ask" onMouseDown={e => e.preventDefault()} onClick={flow.ask}>{copy["ask.button"]}</button>
   </BubbleMenu>;
 
@@ -42,7 +43,7 @@ export function SuggestionControls({ editor, flow, session }: { editor: Editor; 
   };
   const button = (id: string, text: string, action: () => void, primary = false) =>
     <button key={id} type="button" data-testid={id} className={primary ? "primary" : undefined} onClick={action}>{text}</button>;
-  const field = (id: string, label: string) => <input name="instruction" data-testid={id} aria-label={label} placeholder={label} autoFocus={id === "prompt"} />;
+  const field = (id: string, label: string) => <input name="instruction" maxLength={MAX_INSTRUCTION_LENGTH} data-testid={id} aria-label={label} placeholder={label} autoFocus={id === "prompt"} />;
   let controls;
   switch (tag) {
     case "prompting": controls = <form className="action-bar" onSubmit={submit}>

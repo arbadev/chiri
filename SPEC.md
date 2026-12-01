@@ -65,7 +65,7 @@ A writer drafting a document: notes, a README, a post. They stay in the text. Th
 
 1. Open the page. The last saved document loads; on first run a starter document explains the flow in a few lines.
 2. Write. Markdown shortcuts format as you type (`#`, `-`, `**`, `` ` ``, `>`); the document is stored as Markdown.
-3. Select text, or put the cursor in a paragraph. An Ask control appears at the selection; `Ctrl/⌘ K` opens it from the keyboard.
+3. Select text to show Ask at the selection. With just a cursor, no control appears. `Ctrl/⌘ K` opens the prompt for the selection or, with just a cursor, for the current block.
 4. Pick a quick action (Improve, Shorten, Fix tone) or type an instruction.
 5. While the co-author works, the target is marked and the request can be cancelled.
 6. The suggestion arrives as a tracked change in place: removed words struck through, added words underlined, one line saying why, and three actions.
