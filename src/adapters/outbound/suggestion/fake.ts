@@ -74,7 +74,10 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
   const source = history.at(-1)?.replacement ?? original;
   const span = focus === undefined ? { from: 0, to: source.length } : focusedSentences(original, focus, source);
   if (!span) {
-    const quote = focus?.trim(), prose = original.replace(inlineMarkup, "\u0000");
+    const quote = focus?.trim();
+    // Count prose, not mark delimiters, link destinations or the spelling of stored entities.
+    const prose = original.replace(inlineMarkup, "\0").replace(/[*_~]/g, "")
+      .replaceAll("&nbsp;", "\0").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
     return { replacement: original, rationale: quote && prose.indexOf(quote) !== prose.lastIndexOf(quote) ? repeatedFocus : noSuggestion };
   }
   const start = target.from + span.from, end = target.from + span.to;
