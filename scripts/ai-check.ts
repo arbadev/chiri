@@ -52,21 +52,29 @@ async function main() {
     return next(local ? `${specifier}.ts` : specifier, context);
   } });
   const { checkDraft } = await import("../tests/fixtures/ai/check-draft");
+  const { decodeDraft } = await import("../src/adapters/outbound/suggestion/draft");
   const { callClaude } = await import("../src/adapters/outbound/suggestion/claude");
   const { callOpenRouter } = await import("../src/adapters/outbound/suggestion/openrouter");
   const call: typeof callOpenRouter = provider === "openrouter" ? callOpenRouter : callClaude;
   const { fakeSuggestionGenerator } = await import("../src/adapters/outbound/suggestion/fake");
   const dir = new URL("../tests/fixtures/ai/", import.meta.url);
-  const names = readdirSync(dir).filter(file => file.endsWith(".json")).sort();
-  const selected = flags.only ? names.filter(file => file.slice(0, -5) === flags.only?.[0]) : names;
-  if (flags.only && (flags.only.length !== 1 || selected.length !== 1)) {
-    console.error(`Expected --only with one fixture name: ${names.map(file => file.slice(0, -5)).join(", ")}.`);
+  const defaults = readdirSync(dir).filter(file => file.endsWith(".json")).map(file => file.slice(0, -5)).sort();
+  const names = [...defaults, "near-limit"];
+  const selected = flags.only ?? defaults;
+  if (flags.only && (selected.length !== 1 || !names.includes(selected[0]!))) {
+    console.error(`Expected --only with one fixture name: ${names.join(", ")}.`);
     return 1;
   }
   let exitCode = 0;
   for (const name of selected) {
-    const fixture = JSON.parse(readFileSync(new URL(name, dir), "utf8"));
-    const { draft, model, usage } = provider !== "fake" ? await Effect.runPromise(call(fixture.request).pipe(
+    const fixture = name === "near-limit" ? (await import("../tests/fixtures/ai/near-limit")).nearLimit : JSON.parse(readFileSync(new URL(`${name}.json`, dir), "utf8"));
+    let withheld = false;
+    // Inspect the original rationale only after strict decoding; clipping must not reveal a credential prefix.
+    const forDisplay: typeof decodeDraft = text => decodeDraft(text).pipe(Effect.map(draft => {
+      withheld = containsCredential(JSON.parse(text).rationale);
+      return draft;
+    }));
+    const { draft, model, usage } = provider !== "fake" ? await Effect.runPromise(call(fixture.request, undefined, flags.show ? forDisplay : undefined).pipe(
       Effect.catch(error => Effect.succeed({ draft: Result.fail(error), model: undefined, usage: null })),
     )) : {
       draft: await Effect.runPromise(Effect.result(fakeSuggestionGenerator.generate(fixture.request))),
@@ -77,11 +85,11 @@ async function main() {
     if (flags.show && draft._tag === "Success" && !failures.includes("schema")) {
       const { replacement, rationale } = draft.success;
       const json = JSON.stringify({ replacement, rationale });
-      if ([replacement, rationale, json].some(containsCredential)) failures.push("draft-withheld");
+      if (withheld || [replacement, rationale, json].some(containsCredential)) failures.push("draft-withheld");
       else shown = json;
     }
     const label = modelLabel(provider, model);
-    console.log(`${name.slice(0, -5)} ${failures.length ? "FAIL" : "PASS"} provider=${provider} model=${label}` +
+    console.log(`${name} ${failures.length ? "FAIL" : "PASS"} provider=${provider} model=${label}` +
       ` input_tokens=${usage?.input_tokens ?? "n/a"} output_tokens=${usage?.output_tokens ?? "n/a"}` +
       (failures.length ? ` (${failures.join(", ")})` : ""));
     if (shown !== undefined) console.log(shown);

@@ -392,7 +392,6 @@ The handler is written against the Web `Request` and `Response`; the Next.js rou
 | `CLAUDE_MODEL` | Claude adapter | `claude-opus-5-5` | Override to compare models; the default is not a latency benchmark. |
 | `CLAUDE_EFFORT` | Claude adapter | `low` | Interactive latency first; raise it if quality needs it. |
 | `CLAUDE_REFUSAL_FALLBACK` | Claude adapter | `default` | `off` disables Anthropic's server-side refusal fallback. |
-| `CLAUDE_TIMEOUT_MS` | Claude adapter | `60000` | Positive integer deadline covering headers and body. |
 | `OPENROUTER_API_KEY` | OpenRouter adapter | — | Secret. |
 | `OPENROUTER_MODEL` | OpenRouter adapter | — | Required when the provider is `openrouter`; `.env.example` carries a verified slug. |
 
@@ -479,7 +478,7 @@ OpenRouter requires providers that honor all supplied parameters. Only `stop` pl
 ### 5.5 Failure handling
 
 - No hidden retries. SDK retries are off; the writer retries from the UI.
-- One request deadline, 60 seconds by default.
+- One 60-second request deadline, including the response body.
 - Cancelling in the UI aborts the request.
 
 ### 5.6 The fake
@@ -490,11 +489,11 @@ Deterministic and pure: the same request gives the same draft. It applies a smal
 
 - Input and output are bounded; the non-streaming output budget is 16,000 tokens (`max_tokens` on Claude, `max_completion_tokens` on OpenRouter). This budget is not a guarantee of a complete edit.
 - No automated test or gate step calls a paid API.
-- `npm run ai:check` checks all fixtures on demand; `--only <fixture>` spends one request. It prints provider, serving model, pass/fail and returned token counts, never headers or keys. `--show` also prints the decoded replacement and rationale, withholding the whole draft if it contains a configured credential.
+- `npm run ai:check` checks the regular fixtures on demand; `--only <fixture>` spends one request. The near-limit latency fixture is opt-in only. The report shows provider, serving model, pass/fail and reported token counts (summing Claude's per-attempt counts when supplied), never headers or keys. `--show` also prints the decoded replacement and rationale, withholding the whole draft if it contains a configured credential.
 
 ### 5.8 Evaluation fixtures
 
-Thirteen cases with structural expectations rather than golden rewrites: shorten, tone, list, refinement, code, injected instruction, no change, Spanish, heading only, paragraph plus list, whole-document request with a scoped target, bounded expansion, and inline emphasis plus a link. Structural checks catch specific failures; the owner judges voice, fluency and meaning from the decoded drafts.
+Fourteen regular cases with structural expectations rather than golden rewrites: shorten, tone, list, refinement, code, injected instructions outside and inside the target, no change, Spanish, heading only, paragraph plus list, whole-document request with a scoped target, bounded expansion, and inline emphasis plus a link. A fifteenth, `--only near-limit`, requests a complete spelling check on a 19,910-character selection. Structural checks catch specific failures; the owner judges voice, fluency and meaning from the decoded drafts.
 
 ## 6. Secrets
 

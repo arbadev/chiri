@@ -27,8 +27,7 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("injected HTTP", () => {
-  beforeEach(() => { vi.stubEnv("CLAUDE_TIMEOUT_MS", "100"); });
-  suggestionGeneratorContract("Claude", makeClaudeGenerator, {
+  suggestionGeneratorContract("Claude", send => makeClaudeGenerator(send, 100), {
     success: { fetch: canned(message), expected },
     undecodable: { fetch: canned({ ...message, content: [{ type: "text", text: "not JSON" }] }) },
     refusal: { fetch: canned({ ...message, stop_reason: "refusal" }) },
@@ -44,11 +43,11 @@ describe("injected HTTP", () => {
 test.each([undefined, "default", "off"])("Messages request has exact structured output and fallback %s", async fallback => {
   vi.stubEnv("CLAUDE_REFUSAL_FALLBACK", fallback);
   if (fallback === "off") {
-    vi.stubEnv("CLAUDE_MODEL", "claude-sonnet-5-5"); vi.stubEnv("CLAUDE_EFFORT", "high"); vi.stubEnv("CLAUDE_TIMEOUT_MS", "11000");
+    vi.stubEnv("CLAUDE_MODEL", "claude-sonnet-5-5"); vi.stubEnv("CLAUDE_EFFORT", "high");
   }
   let sent: Request | undefined;
   const fetch: typeof globalThis.fetch = async (url, init) => { sent = new Request(url, init); return Response.json(message); };
-  expect(await Effect.runPromise(makeClaudeGenerator(fetch).generate(input))).toEqual(expected);
+  expect(await Effect.runPromise(makeClaudeGenerator(fetch, fallback === "off" ? 11_000 : undefined).generate(input))).toEqual(expected);
   const { system, user } = buildPrompt(input);
   expect(new URL(sent!.url).origin + new URL(sent!.url).pathname).toBe("https://api.anthropic.com/v1/messages");
   expect(sent!.method).toBe("POST");
@@ -100,29 +99,34 @@ test("a billing error requires configuration, not an outage retry", async () => 
   expect(failure.message).not.toContain(sentinel);
 });
 
-test("reports the serving model and only the numeric usage, including on a refusal", async () => {
+test("reports the serving model and sums metered iterations exactly once, including on a refusal", async () => {
   for (const stop_reason of ["refusal", "end_turn"]) {
     const result = await Effect.runPromise(callClaude(input, canned({ ...message, stop_reason, model: "claude-sonnet-5-5",
       usage: { ...message.usage, raw: sentinel, iterations: [
-        { type: "message", model: "claude-opus-5-5", input_tokens: 90, output_tokens: 0 },
+        { type: "message", model: "claude-opus-5-5", input_tokens: 90, output_tokens: 12 },
         { type: "fallback_message", model: "claude-sonnet-5-5", ...message.usage },
       ] }, content: [{ type: "fallback", from: { model: "claude-opus-5-5" }, to: { model: "claude-sonnet-5-5" },
         trigger: { type: "refusal", category: null } }, ...message.content],
     })));
     expect(result.model).toBe("claude-sonnet-5-5");
-    expect(result.usage).toEqual(message.usage);
+    expect(result.usage).toEqual({ input_tokens: 90 + message.usage.input_tokens, output_tokens: 12 + message.usage.output_tokens });
     expect(Result.isFailure(result.draft) ? result.draft.failure._tag : result.draft.success)
       .toEqual(stop_reason === "refusal" ? "GeneratorRefused" : expected);
   }
 });
 
-test("the configured deadline also aborts a body stalled after headers; no retry", async () => {
-  vi.stubEnv("CLAUDE_TIMEOUT_MS", "100");
+test("malformed iteration counts are not billed as complete totals", async () => {
+  const result = await Effect.runPromise(callClaude(input, canned({ ...message, usage: { ...message.usage, iterations: [{ input_tokens: -1, output_tokens: sentinel }] } })));
+  expect(result.usage).toBeNull();
+  expect(result.draft._tag).toBe("Success");
+});
+
+test("the deadline also aborts a body stalled after headers; no retry", async () => {
   let aborted = false;
   const fetch = vi.fn<typeof globalThis.fetch>(async (_, init) => new Response(new ReadableStream({ start(controller) {
     init!.signal!.addEventListener("abort", () => { aborted = true; controller.error(new Error("aborted")); }, { once: true });
   } }), { headers: { "content-type": "application/json" } }));
-  expect((await Effect.runPromise(Effect.flip(makeClaudeGenerator(fetch).generate(input))))._tag).toBe("GeneratorUnavailable");
+  expect((await Effect.runPromise(Effect.flip(makeClaudeGenerator(fetch, 100).generate(input))))._tag).toBe("GeneratorUnavailable");
   expect(aborted).toBe(true);
   expect(fetch).toHaveBeenCalledTimes(1);
 });
@@ -159,7 +163,7 @@ test("a workspace-required 400 exposes only the fixed misconfiguration message",
   expect(await response.json()).toEqual({ error: { _tag: "GeneratorMisconfigured", message: "Check the suggestion provider, model and credentials." } });
 });
 
-test.each([["ANTHROPIC_WORKSPACE_ID", "a\u200bb"], ["ANTHROPIC_WORKSPACE_ID", "a b"], ["ANTHROPIC_WORKSPACE_ID", "a\tb"], ["CLAUDE_EFFORT", "unknown"], ["CLAUDE_REFUSAL_FALLBACK", "yes"], ["CLAUDE_TIMEOUT_MS", "0"]])(
+test.each([["ANTHROPIC_WORKSPACE_ID", "a\u200bb"], ["ANTHROPIC_WORKSPACE_ID", "a b"], ["ANTHROPIC_WORKSPACE_ID", "a\tb"], ["CLAUDE_EFFORT", "unknown"], ["CLAUDE_REFUSAL_FALLBACK", "yes"]])(
   "invalid %s is a configuration failure before HTTP", async (name, value) => {
     vi.stubEnv(name, value);
     const fetch = vi.fn(canned(message));
@@ -167,6 +171,15 @@ test.each([["ANTHROPIC_WORKSPACE_ID", "a\u200bb"], ["ANTHROPIC_WORKSPACE_ID", "a
     expect(fetch).not.toHaveBeenCalled();
   },
 );
+
+test("the removed timeout setting cannot override the 60-second deadline", async () => {
+  vi.stubEnv("CLAUDE_TIMEOUT_MS", "0");
+  const send: typeof fetch = async (_, init) => {
+    expect(new Headers(init?.headers).get("x-stainless-timeout")).toBe("60");
+    return Response.json(message);
+  };
+  expect(await Effect.runPromise(makeClaudeGenerator(send).generate(input))).toEqual(expected);
+});
 
 test("credentials, headers and provider errors are absent from route bodies, failures and SDK logs", async () => {
   vi.stubEnv("SUGGESTION_PROVIDER", "claude"); vi.stubEnv("ANTHROPIC_LOG", "debug");

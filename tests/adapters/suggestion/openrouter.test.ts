@@ -79,6 +79,7 @@ test.each([
 
 test.each([
   [403, { error_type: "refusal" }, "GeneratorRefused"], [403, { error_type: "content_policy_violation" }, "GeneratorRefused"],
+  [403, { reasons: ["moderation"], flagged_input: sentinel, provider_name: "Example", model_slug: model }, "GeneratorRefused"],
   [402, { limit_source: "openrouter_in_flight_budget" }, "GeneratorRateLimited"], [400, { error_type: "max_tokens_exceeded" }, "InvalidGeneratorOutput"],
 ] as const)("typed diagnostics on a %i are classified without echoing the provider (%#)", async (code, metadata, tag) => {
   const error = { code, metadata: { ...metadata, raw: sentinel }, message: sentinel };
@@ -92,10 +93,21 @@ test.each([
 test("an errored body cannot mask the provider's HTTP status", async () => {
   const send: typeof fetch = async () => new Response(new ReadableStream({
     start(controller) { controller.error(new Error(sentinel)); },
-  }), { status: 401 });
+  }), { status: 403 });
   const failure = await Effect.runPromise(Effect.flip(generate(send)));
   expect(failure._tag).toBe("GeneratorMisconfigured");
   expect(failure.message).not.toContain(sentinel);
+});
+
+test("stops reading an oversized moderation body; only the HTTP status survives", async () => {
+  let cancelled = false;
+  const send: typeof fetch = async () => new Response(new ReadableStream<Uint8Array>({
+    start(controller) { controller.enqueue(new Uint8Array(32_768)); },
+    async pull(controller) { await new Promise(resolve => setTimeout(resolve, 10)); if (!cancelled) controller.close(); }, cancel() { cancelled = true; },
+  }), { status: 403 });
+  const failure = await Effect.runPromise(Effect.flip(generate(send)));
+  expect(failure._tag).toBe("GeneratorMisconfigured");
+  expect(cancelled).toBe(true);
 });
 
 test.each([

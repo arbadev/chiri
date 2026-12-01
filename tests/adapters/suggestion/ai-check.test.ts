@@ -82,6 +82,16 @@ test("--only spends one request on the named target; --show prints just its deco
   expect(result.stderr).toBe("");
 });
 
+test("the near-limit latency check is opt-in and issues one request with almost 20,000 target characters", () => {
+  const result = run(["--only", "near-limit"], openRouterEnv, `let calls = 0; globalThis.fetch = async (_, init) => {
+    calls++; const { document } = JSON.parse(JSON.parse(init.body).messages[1].content);
+    if (document.target.length < 19000 || document.target.length > 20000) throw Error();
+    return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ replacement: document.target, rationale: "Spelling is correct." }) } }] });
+  }; process.on('exit', () => { if (calls !== 1) process.exitCode = 2; });`);
+  expect(result.status).toBe(0);
+  expect(result.stdout.trim().split("\n")).toEqual(["near-limit PASS provider=openrouter model=unavailable input_tokens=n/a output_tokens=n/a"]);
+});
+
 test.each([["--only"], ["--only", "--show"], ["--only", "../no-change"], ["--only", "unknown"], ["--only", "shorten", "--only", "list"]])(
   "an invalid --only selection fails without HTTP (%#)", (...args) => {
     const result = run(args, openRouterEnv, 'globalThis.fetch = () => { console.log("unexpected request"); throw Error() }');
@@ -96,6 +106,14 @@ test.each([
 ])("--show withholds the entire draft if %s contains the configured %s", (field, key) => {
   const draft = { replacement: "Visible only if safe", rationale: "Keep this private too.", [field]: `prefix ${sentinel} suffix` };
   const result = run(["--show", "--only", "shorten"], { ...openRouterEnv, [key]: sentinel }, completion(draft));
+  expect(result.status).toBe(1);
+  expect(result.stdout).toBe("shorten FAIL provider=openrouter model=test/served input_tokens=10 output_tokens=4 (draft-withheld)\n");
+  expect(result.stderr).toBe("");
+});
+
+test("--show withholds both fields if a rationale was clipped through a configured credential", () => {
+  const rationale = "x".repeat(192) + " " + sentinel;
+  const result = run(["--only", "shorten", "--show"], { ...openRouterEnv, ANTHROPIC_API_KEY: sentinel }, completion({ replacement: "Don't print this either.", rationale }));
   expect(result.status).toBe(1);
   expect(result.stdout).toBe("shorten FAIL provider=openrouter model=test/served input_tokens=10 output_tokens=4 (draft-withheld)\n");
   expect(result.stderr).toBe("");

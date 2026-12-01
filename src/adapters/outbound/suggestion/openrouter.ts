@@ -30,7 +30,8 @@ const hasTokenCounts = Schema.is(Schema.Struct({ prompt_tokens: Schema.Natural, 
 function statusFailure(status: number, metadata?: unknown) {
   if (metadata && typeof metadata === "object") {
     const type = "error_type" in metadata && metadata.error_type;
-    if (status === 403 && (type === "refusal" || type === "content_policy_violation")) return new GeneratorRefused();
+    if (status === 403 && (type === "refusal" || type === "content_policy_violation" ||
+        ("reasons" in metadata && Array.isArray(metadata.reasons)))) return new GeneratorRefused();
     if (status === 400 && type === "max_tokens_exceeded") return new InvalidGeneratorOutput();
     if (status === 402 && "limit_source" in metadata && metadata.limit_source === "openrouter_in_flight_budget") return new GeneratorRateLimited();
   }
@@ -41,7 +42,26 @@ function statusFailure(status: number, metadata?: unknown) {
   }
 }
 
-function readDraft(completion: typeof completionSchema.Type): Effect.Effect<SuggestionDraft, SuggestionGeneratorError> {
+// Only ambiguity in the status code warrants reading diagnostics; never buffer an unbounded error body.
+async function readErrorMetadata(response: Response) {
+  const reader = response.body?.getReader();
+  if (!reader) return;
+  const decoder = new TextDecoder();
+  let bytes = 0, text = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > 16_384) { void reader.cancel().catch(() => undefined); return; }
+      text += decoder.decode(value, { stream: true });
+    }
+    const body: unknown = JSON.parse(text + decoder.decode());
+    return hasErrorMetadata(body) ? body.error.metadata : undefined;
+  } catch { return; } finally { reader.releaseLock(); }
+}
+
+function readDraft(completion: typeof completionSchema.Type, decode: typeof decodeDraft): Effect.Effect<SuggestionDraft, SuggestionGeneratorError> {
   const first = completion.choices?.[0];
   const error = completion.error ?? first?.error;
   if (error) return Effect.fail(statusFailure(error.code, error.metadata));
@@ -49,10 +69,10 @@ function readDraft(completion: typeof completionSchema.Type): Effect.Effect<Sugg
       first?.native_finish_reason === "refusal" || first?.native_finish_reason === "content_filter" || first?.message?.refusal) return Effect.fail(new GeneratorRefused());
   if (first?.finish_reason === "error") return Effect.fail(new GeneratorUnavailable());
   if (first?.finish_reason !== "stop" || typeof first.message?.content !== "string") return Effect.fail(new InvalidGeneratorOutput());
-  return decodeDraft(first.message.content);
+  return decode(first.message.content);
 }
 
-export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fetch) {
+export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fetch, decode = decodeDraft) {
   return Effect.gen(function*() {
     const { key, model } = yield* config.parse(ConfigProvider.fromEnv()).pipe(Effect.mapError(() => new GeneratorMisconfigured()));
     const { system, user } = buildPrompt(request);
@@ -68,10 +88,9 @@ export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fe
           }),
         });
         if (!response.ok) {
-          let body: unknown;
-          if ([400, 402, 403].includes(response.status)) body = await response.json().catch(() => undefined);
-          else void response.body?.cancel().catch(() => undefined);
-          return { failure: statusFailure(response.status, hasErrorMetadata(body) ? body.error.metadata : undefined) };
+          if ([400, 402, 403].includes(response.status)) return { failure: statusFailure(response.status, await readErrorMetadata(response)) };
+          void response.body?.cancel().catch(() => undefined);
+          return { failure: statusFailure(response.status) };
         }
         return { text: await response.text() };
       },
@@ -79,7 +98,7 @@ export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fe
     });
     if (response.failure) return yield* Effect.fail(response.failure);
     const completion = yield* decodeCompletion(response.text).pipe(Effect.mapError(() => new InvalidGeneratorOutput()));
-    const draft = yield* Effect.result(readDraft(completion));
+    const draft = yield* Effect.result(readDraft(completion, decode));
     const usage = completion.usage;
     return { draft, model: typeof completion.model === "string" ? completion.model : undefined,
       usage: hasTokenCounts(usage) ? { input_tokens: usage.prompt_tokens, output_tokens: usage.completion_tokens } : null,

@@ -6,5 +6,5 @@
     "instruction": "Expand this with a useful detail about what to write on the label.",
     "history": []
   },
-  "expectations": { "longer": true, "blocks": ["paragraph"] }
+  "expectations": { "longer": true, "blocks": ["paragraph"], "outsideTarget": "Use a dry drawer" }
 }

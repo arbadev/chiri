@@ -13,7 +13,6 @@ const settings = Config.all({
   model: Config.schema(Schema.NonEmptyString, "CLAUDE_MODEL").pipe(Config.withDefault("claude-opus-5-5")),
   effort: Config.schema(Schema.Literals(["low", "medium", "high", "xhigh", "max"]), "CLAUDE_EFFORT").pipe(Config.withDefault("low")),
   fallback: Config.schema(Schema.Literals(["default", "off"]), "CLAUDE_REFUSAL_FALLBACK").pipe(Config.withDefault("default")),
-  timeout: Config.schema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2_147_483_647 })), "CLAUDE_TIMEOUT_MS").pipe(Config.withDefault(60_000)),
 });
 
 function requestFailure(cause: unknown) {
@@ -24,20 +23,28 @@ function requestFailure(cause: unknown) {
   return new GeneratorUnavailable();
 }
 
-function readDraft(message: Anthropic.Message | Anthropic.Beta.BetaMessage): Effect.Effect<SuggestionDraft, InvalidGeneratorOutput | GeneratorRefused> {
+function readDraft(message: Anthropic.Message | Anthropic.Beta.BetaMessage, decode: typeof decodeDraft): Effect.Effect<SuggestionDraft, InvalidGeneratorOutput | GeneratorRefused> {
   if (message?.stop_reason === "refusal") return Effect.fail(new GeneratorRefused());
   if (message?.stop_reason !== "end_turn" || !Array.isArray(message.content)) return Effect.fail(new InvalidGeneratorOutput());
   const blocks = message.content.filter(block => block?.type === "text");
   if (!blocks.every(block => typeof block.text === "string")) return Effect.fail(new InvalidGeneratorOutput());
-  return decodeDraft(blocks.map(block => block.text).join(""));
+  return decode(blocks.map(block => block.text).join(""));
 }
 
 const hasTokenCounts = Schema.is(Schema.Struct({ input_tokens: Schema.Natural, output_tokens: Schema.Natural }));
 
+function totalUsage(usage: unknown) {
+  // A fallback's serving attempt occurs in both places. Never add the top level to the iterations.
+  const counts = usage && typeof usage === "object" && "iterations" in usage && usage.iterations != null ? usage.iterations : [usage];
+  if (!Array.isArray(counts) || !counts.length || !counts.every(hasTokenCounts)) return null;
+  return counts.reduce((sum, row) => ({ input_tokens: sum.input_tokens + row.input_tokens,
+    output_tokens: sum.output_tokens + row.output_tokens }), { input_tokens: 0, output_tokens: 0 });
+}
+
 /** Keep the serving model and usage even if the paid response refused or its draft was invalid. */
-export function callClaude(request: GenerateRequest, fetch: typeof globalThis.fetch = globalThis.fetch) {
+export function callClaude(request: GenerateRequest, fetch: typeof globalThis.fetch = globalThis.fetch, decode = decodeDraft, timeout = 60_000) {
   return Effect.gen(function*() {
-    const { key, workspace, model, effort, fallback, timeout } = yield* settings.parse(ConfigProvider.fromEnv()).pipe(
+    const { key, workspace, model, effort, fallback } = yield* settings.parse(ConfigProvider.fromEnv()).pipe(
       Effect.mapError(() => new GeneratorMisconfigured()),
     );
     const { system, user } = buildPrompt(request);
@@ -59,17 +66,13 @@ export function callClaude(request: GenerateRequest, fetch: typeof globalThis.fe
       },
       catch: requestFailure,
     }).pipe(Effect.timeoutOrElse({ duration: timeout, orElse: () => Effect.fail(new GeneratorUnavailable()) }));
-    const draft = yield* Effect.result(readDraft(message));
-    const usage = message?.usage;
-    return {
-      draft, model: message?.model,
-      usage: hasTokenCounts(usage) ? { input_tokens: usage.input_tokens, output_tokens: usage.output_tokens } : null,
-    };
+    const draft = yield* Effect.result(readDraft(message, decode));
+    return { draft, model: message?.model, usage: totalUsage(message?.usage) };
   });
 }
 
-export function makeClaudeGenerator(fetch?: typeof globalThis.fetch): typeof SuggestionGenerator.Service {
-  return { generate: request => callClaude(request, fetch).pipe(Effect.flatMap(({ draft }) => Effect.fromResult(draft))) };
+export function makeClaudeGenerator(fetch?: typeof globalThis.fetch, timeout?: number): typeof SuggestionGenerator.Service {
+  return { generate: request => callClaude(request, fetch, decodeDraft, timeout).pipe(Effect.flatMap(({ draft }) => Effect.fromResult(draft))) };
 }
 
 export const ClaudeSuggestionGenerator = Layer.succeed(SuggestionGenerator, makeClaudeGenerator());

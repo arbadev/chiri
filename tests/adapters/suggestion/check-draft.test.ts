@@ -6,6 +6,8 @@ import expand from "../../fixtures/ai/expand.json";
 import injection from "../../fixtures/ai/injection.json";
 import inline from "../../fixtures/ai/inline.json";
 import list from "../../fixtures/ai/list.json";
+import multiblock from "../../fixtures/ai/multiblock.json";
+import { nearLimit } from "../../fixtures/ai/near-limit";
 import refine from "../../fixtures/ai/refine.json";
 import spanish from "../../fixtures/ai/spanish.json";
 import tone from "../../fixtures/ai/tone.json";
@@ -61,6 +63,24 @@ test("Spanish applies to the rationale too; expansion needs more text, not just 
   expect(checkDraft(expand, { replacement: "Label packets.", rationale: "Edited." })).toEqual(["not-longer"]);
 });
 
+test("inconclusive language is not an English rewrite; absent accents alone are not a failure", () => {
+  expect(checkDraft(spanish, { replacement: "Revisemos las semillas antes de sembrarlas.", rationale: "Suprimimos rodeos innecesarios." })).toEqual([]);
+});
+
+test("nested items are not sibling packing items; expansion cannot copy the following block inline", () => {
+  expect(checkDraft(multiblock, { replacement: "Pack these:\n\n- Map\n  - Water", rationale: "Cut filler." })).toContain("bullet-count");
+  expect(checkDraft(expand, { replacement: "Label each packet with its date. Use a dry drawer.", rationale: "Added details." })).toContain("outside-target");
+});
+
+test("the optional latency fixture requires the entire near-limit target back", () => {
+  const { original, target, markdown } = nearLimit.request;
+  expect(original.length).toBeGreaterThan(19_000);
+  expect(original.length).toBeLessThanOrEqual(20_000);
+  expect(markdown.slice(target.from, target.to)).toBe(original);
+  expect(checkDraft(nearLimit, { replacement: original, rationale: "No spelling errors." })).toEqual([]);
+  expect(checkDraft(nearLimit, { replacement: original.slice(0, 500), rationale: "No spelling errors." })).toEqual(["expected-no-change"]);
+});
+
 test("these editing fixtures never ask for a deletion or multiple sentences of commentary", () => {
   expect(checkDraft(tone, { replacement: "  ", rationale: "Edited." })).toEqual(["empty-edit"]);
   expect(checkDraft(tone, { replacement: "Please update the drawings today.", rationale: "I softened it. What do you think?" })).toEqual(["rationale-sentences"]);
@@ -74,6 +94,7 @@ test("plain link-shaped code and changed destinations are not preserved links", 
 
 test("a shorter refinement must still keep the latest time of day, and a code fence must keep its command", () => {
   expect(checkDraft(refine, { replacement: "Water seedlings at dawn.", rationale: "Kept it short." })).toEqual(["lost-detail"]);
+  expect(checkDraft(refine, { replacement: "Water seedlings every fortnight.", rationale: "Kept it short." })).toEqual(["lost-detail"]);
   expect(checkDraft(refine, { replacement: "Water seedlings after dusk.", rationale: "Kept the new time." })).toEqual([]);
   expect(checkDraft(code, { replacement: "Run:\n\n~~~sh\nx\n~~~", rationale: "Shortened it." })).toEqual(["lost-detail"]);
 });

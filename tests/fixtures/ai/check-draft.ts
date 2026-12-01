@@ -12,6 +12,7 @@ interface Expectations {
   readonly code?: string;
   readonly anyDetail?: readonly string[];
   readonly forbiddenText?: string;
+  readonly requiredText?: string;
   readonly spanish?: boolean;
   readonly blocks?: readonly string[];
   readonly outsideTarget?: string;
@@ -24,6 +25,7 @@ const markdown = new MarkdownManager({ extensions });
 const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
 // A language signal for one Spanish fixture, not a detector or a translation-quality score.
 const spanish = /[áéíóúñ¿¡]|\b(?:el|la|las|los|del|de|una|que|para|antes|semillas)\b/iu;
+const english = /\b(?:the|before|them|check|seeds|planting|cut|kept|removed|shortened|clarified|preserved|wording)\b/i;
 
 // Check the delivered draft, not the wire form that permits clipping an overlong rationale.
 const validate = Schema.decodeUnknownResult(Schema.toType(SuggestionDraft), { onExcessProperty: "error" });
@@ -106,15 +108,17 @@ export function checkDraft(
   if ([...sentences.segment(rationale)].length > 1) failures.push("rationale-sentences");
   const source = request.history.at(-1)?.replacement ?? request.original;
   if (expectations.shorter && replacement.length >= source.length) failures.push("not-shorter");
-  if (expectations.bulletItems !== undefined && bulletItems !== expectations.bulletItems) failures.push("bullet-count");
+  const { blocks: expectedBlocks, boldText, linkHref, code, anyDetail, requiredText } = expectations;
+  const blocks = expectedBlocks || boldText || linkHref || code ? markdown.parse(replacement).content ?? [] : [];
+  const bullets = expectedBlocks?.includes("bulletList") ? blocks.find(node => node.type === "bulletList")?.content?.length : bulletItems;
+  if (expectations.bulletItems !== undefined && bullets !== expectations.bulletItems) failures.push("bullet-count");
   if (expectations.fencedBlock && !fencedBlocks) failures.push("missing-code-block");
-  if (expectations.anyDetail && !expectations.anyDetail.some(term => replacement.toLowerCase().includes(term))) failures.push("lost-detail");
+  if (anyDetail && !replacement.toLowerCase().split(/\W+/).some(word => anyDetail.includes(word))) failures.push("lost-detail");
+  if (requiredText && !replacement.includes(requiredText)) failures.push("missing-text");
   if (expectations.longer && replacement.length <= source.length) failures.push("not-longer");
-  if (expectations.spanish && ![replacement, rationale].every(text => spanish.test(text))) failures.push("language-signal");
+  if (expectations.spanish && [replacement, rationale].some(text => english.test(text) && !spanish.test(text))) failures.push("language-signal");
   if (expectations.outsideTarget && replacement.toLowerCase().includes(expectations.outsideTarget.toLowerCase())) failures.push("outside-target");
-  const { blocks: expectedBlocks, boldText, linkHref, code } = expectations;
   if (expectedBlocks || boldText || linkHref || code) {
-    const blocks = markdown.parse(replacement).content ?? [];
     if (code && fencedBlocks && !blocks.some(node => node.type === "codeBlock" && node.content?.[0]?.text?.trim() === code)) failures.push("lost-detail");
     const types = blocks.map(node => node.type === "heading" ? `h${node.attrs?.level}` : node.type);
     if (expectedBlocks && (types.length !== expectedBlocks.length || types.some((type, i) => type !== expectedBlocks[i]))) failures.push("block-shape");
