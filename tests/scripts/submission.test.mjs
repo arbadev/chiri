@@ -141,13 +141,22 @@ test('file sources select only named and matching files, checksum once, and repe
   expect(readFileSync(copies[0], 'utf8')).toBe('one');
 });
 
+test('directory sources with brackets still select their literal folder', () => {
+  sources('~/team[1]');
+  put(join(root, 'team[1]/raw'), 'wanted');
+  put(join(root, 'team1/raw'), 'unrelated');
+  expect(collect().code).toBe(0);
+  expect(readFileSync(join(session(), 'team[1]/raw'), 'utf8')).toBe('wanted');
+  expect(existsSync(join(session(), 'team1'))).toBe(false);
+});
+
 test('file sources reject links, linked ancestors, credentials and the archive itself', () => {
   put(join(root, 'shared/file'), 'safe');
   symlinkSync(join(root, 'shared/file'), join(root, 'link'));
   symlinkSync(join(root, 'shared'), join(root, 'alias'));
   const protectedName = sk + 'x'.repeat(48);
   put(join(root, 'shared', protectedName), 'safe');
-  for (const path of ['~/link', '~/alias/file', '~/shared/' + protectedName, 'ai-sessions/SOURCES.md']) {
+  for (const path of ['~/link', '~/alias/file', '~/shared/' + protectedName, '~/' + protectedName + '*', 'ai-sessions/SOURCES.md']) {
     sources(path);
     const result = collect();
     expect(result.code).toBe(1);

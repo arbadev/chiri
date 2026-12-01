@@ -15,8 +15,8 @@ async function collect() {
   const output = realpathSync(archive);
   for (const pattern of patterns) {
     const absolute = resolve(pattern.startsWith('~/') ? join(homedir(), pattern.slice(2)) : pattern);
-    const matches = /[*?\[{]/.test(absolute) ? globSync(absolute) : [absolute];
-    if (!matches.length) throw new Error(`No sources match ${pattern}`);
+    const matches = absolute.includes('*') ? globSync(absolute) : [absolute];
+    if (!matches.length) throw new Error('No sources match a SOURCES.md pattern');
     for (const path of matches) {
       const directory = regular(path, 'either').isDirectory();
       const source = realpathSync(path);
