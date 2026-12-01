@@ -1,2 +1,5 @@
-.rationale { flex-basis: 100%; }
+.rationale { flex-basis: 100%; white-space: normal; }
+.rationale[role="alert"] { color: var(--danger); }
+.rationale[data-testid="stale-notice"] { color: var(--warning); }
+.rationale p + p { margin-top: var(--space-1); }
 .block { display: block; padding-inline-start: var(--space-2); border-inline-start: 2px solid currentColor; }

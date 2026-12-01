@@ -24,6 +24,7 @@ type SaveState = "saved" | "saving" | "unavailable" | "conflict";
 
 export function EditorSurface({ starterMarkdown, openDocument, provider }: { starterMarkdown: string; openDocument: OpenDocument; provider: string | null }) {
   const suggestions = useSuggestionSession();
+  const { session } = suggestions;
   const [saveState, setSaveState] = useState<SaveState>("saving");
   const [revision, setRevision] = useState<number | null>(null);
   const [title, setTitle] = useState<string>(copy["document.untitled"]);
@@ -34,7 +35,7 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     editorProps: { attributes: {
       class: styles.writing!, role: "textbox", "aria-multiline": "true", "aria-label": copy["document.label"],
       "data-testid": "editor", "data-revision": revision?.toString() ?? "", "data-save-state": saveState,
-      "data-session-state": suggestions.session._tag,
+      "data-session-state": session._tag,
     } },
   });
 
@@ -145,8 +146,11 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     <main onKeyDownCapture={event => shortcut(event, suggestions.flow)}>
       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
       {suggestions.targetGone && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.notice"]}</p>}
+      <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
+        {session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => session.suggestion.rationale)}
+      </span>
       <EditorContent editor={editor} />
-      {editor && suggestions.flow && <SuggestionControls editor={editor} flow={suggestions.flow} session={suggestions.session} />}
+      {editor && suggestions.flow && <SuggestionControls editor={editor} flow={suggestions.flow} session={session} />}
     </main>
   </>;
 }

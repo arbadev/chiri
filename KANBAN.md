@@ -317,7 +317,7 @@ Changes outside owned paths: none, or the list with reasons
 
 ### DSN-2 · Flow states, microcopy, accessibility
 
-- Status: To do
+- Status: Done
 - Area: Design · Thinking: high · Council: experience, skeptic
 - Depends on: ENG-5 · Estimate: 25 m
 - Read first: SPEC §3 in full

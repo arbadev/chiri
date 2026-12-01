@@ -206,6 +206,12 @@ Plain and short, no hype. One module holds every user-facing string.
 | `save.saved` | Saved |
 | `save.saving` | Saving… |
 | `announce.ready` | Suggestion ready: {rationale} |
+| `wordmark` | Chiri |
+| `document.untitled` | Untitled document |
+| `document.label` | Document text |
+| `save.conflict` | Another tab saved a newer version. Copy your edits before closing this tab. |
+| `save.unavailable` | Can't save in this browser. Copy your text before leaving. |
+| `save.recovered` | The previous draft was unreadable. A backup was kept and a new draft opened. |
 
 ### 3.8 Accessibility
 

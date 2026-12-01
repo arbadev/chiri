@@ -54,22 +54,24 @@ export function SuggestionControls({ editor, flow, session }: { editor: Editor; 
       {button("cancel", copy["generating.cancel"], flow.close)}
     </form>; break;
     case "generating": controls = <div className="action-bar">
-      <span role="status">{copy.generating}</span>{button("cancel", copy["generating.cancel"], flow.close)}
+      <span role="status" aria-label={copy.generating}>{copy.generating}</span>{button("cancel", copy["generating.cancel"], flow.close)}
     </div>; break;
     case "pending": controls = <form className="action-bar" onSubmit={submit}>
-      <span role="status" className={styles.rationale} aria-label={copy["announce.ready"].replace("{rationale}", session.suggestion.rationale)}>{session.suggestion.rationale}</span>
-      {button("accept", copy["pending.accept"], flow.accept, true)}{button("reject", copy["pending.reject"], flow.close)}
+      <span className={styles.rationale}>{session.suggestion.rationale}</span>
       {field("refine", copy["pending.refine.placeholder"])}
+      {button("accept", copy["pending.accept"], flow.accept, true)}{button("reject", copy["pending.reject"], flow.close)}
     </form>; break;
     case "stale": controls = <div className="action-bar">
-      <span data-testid="stale-notice" role="status" className={styles.rationale}>{copy["stale.notice"]}</span>
+      <span data-testid="stale-notice" role="status" aria-label={copy["stale.notice"]} className={styles.rationale}>{copy["stale.notice"]}</span>
       <button data-testid="accept" type="button" disabled>{copy["pending.accept"]}</button>
       {button("regenerate", copy["stale.regenerate"], () => void flow.request("regenerate"), true)}{button("dismiss", copy["stale.dismiss"], flow.close)}
     </div>; break;
     case "failed": controls = <div className="action-bar">
-      <div role={session.error._tag === "NoChangeSuggested" ? "status" : "alert"} className={styles.rationale}>
-        <p data-testid="failure-message">{messages[session.error._tag]}</p>
-        {session.error._tag === "NoChangeSuggested" && session.error.rationale && <p className="caption">{session.error.rationale}</p>}
+      <div role={session.error._tag === "NoChangeSuggested" ? "status" : "alert"}
+        aria-labelledby="suggestion-message" aria-describedby={session.error._tag === "NoChangeSuggested" && session.error.rationale ? "suggestion-reason" : undefined}
+        className={styles.rationale}>
+        <p id="suggestion-message" data-testid="failure-message">{messages[session.error._tag]}</p>
+        {session.error._tag === "NoChangeSuggested" && session.error.rationale && <p id="suggestion-reason" className="caption">{session.error.rationale}</p>}
       </div>
       {button("retry", copy.retry, () => void flow.request("retry"))}{button("dismiss", copy["stale.dismiss"], flow.close)}
     </div>; break;

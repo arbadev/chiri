@@ -1,7 +1,8 @@
+import { ChangeSet } from "@tiptap/pm/changeset";
 import { closeHistory } from "@tiptap/pm/history";
 import type { Fragment, Node } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
-import { Mapping } from "@tiptap/pm/transform";
+import { Mapping, StepMap } from "@tiptap/pm/transform";
 import { DecorationSet } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
 import { Effect, Result } from "effect";
@@ -127,6 +128,10 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     if (state._tag !== "pending" || !range) return;
     // Reparsing canonical Markdown can join adjacent lists; commit the exact fragment the writer saw.
     const tr = closeHistory(editor.state.tr.replaceWith(range.from, range.to, previews.get(state.suggestion)!));
+    // Keep the caret with its words, not at the far boundary of the replaced block.
+    const { changes } = ChangeSet.create(editor.state.doc).addSteps(tr.doc, tr.mapping.maps, null);
+    const positions = new StepMap(changes.flatMap(c => [c.fromA, c.toA - c.fromA, c.toB - c.fromB]));
+    tr.setSelection(editor.state.selection.map(tr.doc, positions));
     if (documents.accept(state.suggestion, tr.setMeta(acceptedEdit, true))) session.dispatch({ _tag: "accept" });
     else session.dispatch({ _tag: "documentChanged" });
     editor.view.focus();

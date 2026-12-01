@@ -19,6 +19,9 @@ function insertion(at: number, content: Fragment, block = false) {
     const ins = view.dom.ownerDocument.createElement("ins");
     if (block) ins.className = styles.block!;
     DOMSerializer.fromSchema(view.state.schema).serializeFragment(content, {}, ins);
+    // Chromium prunes a noneditable widget from the textbox's accessible children otherwise.
+    ins.tabIndex = -1;
+    ins.setAttribute("aria-description", ins.textContent);
     return ins;
   }, { side: -2, marks: [], kind: "insert", content });
 }
