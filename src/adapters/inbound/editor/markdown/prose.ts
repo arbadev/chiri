@@ -8,6 +8,7 @@ export const unmodeledHtml = (raw: string) => !modeledTag.test(raw.trimStart());
 // Work with lexed tokens: br and code already have their own types; neither is a soft wrap.
 export function proseToken(token: MarkdownToken): MarkdownToken {
   if (token.type === "checkbox") return { type: "text", text: token.raw! };
+  if (token.type === "html" && /^<br\s*\/?>$/i.test(token.raw!)) return { ...token, type: "br" };
   if (token.type === "html" && !token.block && unmodeledHtml(token.raw!)) {
     // A surrounding modeled tag may collect its children's raw HTML for DOM parsing.
     const text = token.raw!.replace(/[ \t]*\n[ \t]*/g, " ");

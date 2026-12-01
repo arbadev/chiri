@@ -1,4 +1,4 @@
-import { decodeHtmlEntities, Extension, type JSONContent, type MarkdownToken } from "@tiptap/core";
+import { Extension, type JSONContent, type MarkdownToken } from "@tiptap/core";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Heading } from "@tiptap/extension-heading";
 import { isAllowedUri, Link } from "@tiptap/extension-link";
@@ -36,7 +36,7 @@ export const extensions = [
         // Marked's ordinary HTML block ends on a blank line, not the closing details tag.
         const raw = /^ {0,3}<details(?=[\s>])[\s\S]*?<\/details\s*>/i.exec(source)?.[0];
         if (raw) return { type: "html", block: true, raw, text: raw };
-        const escaped = /^&lt;(?:!--[\s\S]*?--&gt;|details(?=[\s/&])[\s\S]*?&lt;\/details\s*&gt;)(?=[ \t]*(?:\n|$))/i.exec(source)?.[0];
+        const escaped = /^(?:&#32;)? {0,3}&lt;(?:!--[\s\S]*?--&gt;|details(?=[\s/&])[\s\S]*?&lt;\/details\s*&gt;)(?=[ \t]*(?:\n|$))/i.exec(source)?.[0];
         if (escaped && bareAddress.test(escaped)) {
           // Re-lex normally, including writer-applied marks, but not automatic links inside literal HTML.
           return { type: "html", raw: escaped, escaped: true, tokens: lexer.blockTokens(escaped.replace("&lt;", "&#60;")) };
@@ -60,21 +60,21 @@ export const extensions = [
     name: "escapedHtml",
     markdownTokenizer: {
       name: "escapedHtml", level: "inline", start: "&lt;",
-      tokenize(source) {
-        // Read an escaped tag as a unit so a URL in its attributes doesn't become a link on reload.
+      tokenize(source, _tokens, lexer) {
+        // Re-lex the tag without automatic links; explicit marks inside its attributes still belong to the writer.
         const raw = /^&lt;(?:!--[^\n]*?--&gt;|\/?[a-z][\w:-]*(?=[\s/&]|$)(?:"[^"\n]*"|'[^'\n]*'|(?!&gt;)[^'"\n])*?&gt;)/i.exec(source)?.[0];
-        if (raw && bareAddress.test(raw) && !/[`*_[\]~]/.test(raw.replace(/\\./g, ""))) return { type: "escapedHtml", raw };
+        if (raw && bareAddress.test(raw)) return { type: "escapedHtml", raw, tokens: lexer.inlineTokens(raw.replace("&lt;", "&#60;")) };
       },
     },
-    parseMarkdown(token, h) {
-      return h.createTextNode(decodeHtmlEntities(token.raw!.replace(/\\([\\`*_[\]~])/g, "$1")));
-    },
+    parseMarkdown(token, h) { return h.parseInline(token.tokens!.map(withoutAutolinks)); },
   }),
   ListItem.extend({
     parseMarkdown(token, h) { return this.parent!(listItemToken(token), { ...h, parseInline: tokens => h.parseInline(proseInline(tokens)) }); },
   }),
   Heading.extend({
     parseMarkdown(token, h) { return this.parent!(proseToken(token), h); },
+    // An ATX heading ends at the first physical newline.
+    renderMarkdown(node, h, ctx) { return this.parent!(node, h, ctx).replaceAll("  \n", "<br>"); },
   }),
   BulletList.extend({
     renderMarkdown(node, h, ctx) {
@@ -107,8 +107,10 @@ export const extensions = [
       return this.parent!(proseToken(token), h);
     },
     renderMarkdown(node, h, ctx) {
-      const previous = ctx.previousNode?.type;
-      return escapeBlockStarts(this.parent!(node, h, ctx), previous === "bulletList" || previous === "orderedList");
+      const previous = ctx.previousNode?.type, markdown = this.parent!(node, h, ctx);
+      // Raw table rows share one text node, not the hardBreak nodes of editable prose.
+      if (node.content?.length === 1 && node.content[0]?.text?.includes("\n")) return markdown;
+      return escapeBlockStarts(markdown, previous === "bulletList" || previous === "orderedList");
     },
   }),
   Link.extend({

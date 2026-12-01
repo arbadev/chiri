@@ -92,6 +92,43 @@ test("literal HTML inside modeled HTML keeps both the tags and the original form
   await unchangedOnReload(page, el);
 });
 
+test("an indented literal table row keeps its original bytes", async ({ page }) => {
+  const el = await open(page), table = "| A | B |\n|---|---|\n | one | two |";
+  await paste(el, table);
+  await expect(el.locator("p")).toHaveJSProperty("textContent", table);
+  await expect.poll(async () => (await record(page)).markdown).toBe(table);
+  await unchangedOnReload(page, el);
+});
+
+test("a hard break inside a heading remains inside that heading", async ({ page }) => {
+  const el = await open(page);
+  await paste(el, "North  \nGate\n===\n\nSouth\\\nGate\n---");
+  await expect(el.locator("h1 br, h2 br")).toHaveCount(2);
+  await expect(el.locator("h1")).toHaveText("NorthGate");
+  await expect(el.locator("h2")).toHaveText("SouthGate");
+  await unchangedOnReload(page, el);
+});
+
+test("the URL in an indented disclosure stays unlinked", async ({ page }) => {
+  const el = await open(page);
+  await paste(el, "  <details>\n<summary>Note</summary>\nVisit https://example.org/ now.\n</details>");
+  await expect(el.locator("p")).toContainText("Visit https://example.org/ now.");
+  await expect(el.locator("a")).toHaveCount(0);
+  await unchangedOnReload(page, el);
+});
+
+test("marking text inside a literal tag does not turn a different attribute into a link", async ({ page }) => {
+  const el = await open(page);
+  await paste(el, 'Logo: <img src="https://example.org/logo.png" alt="map">');
+  await el.evaluate(e => {
+    const editor = (e as TiptapEditorHTMLElement).editor!, from = editor.state.doc.textContent.indexOf("map") + 1;
+    editor.chain().setTextSelection({ from, to: from + 3 }).toggleBold().run();
+  });
+  await expect(el.locator("strong")).toHaveText("map");
+  await expect(el.locator("a")).toHaveCount(0);
+  await unchangedOnReload(page, el);
+});
+
 test("literal paragraph prefixes do not become Markdown blocks on reload", async ({ page }) => {
   const el = await open(page);
   const examples = ["- First item", "+ item", "* item", "> quote", "1. item", "1) item", "AA. alpha", "iii) roman", "1234567890. long", "1.\u00a0item", "# heading", "#\u00a0Title", "```ts", "~~~", "---", "***", "- - -", "Title\n===", "Title\n---", "    indented", "\tindented", "[a]: b"];

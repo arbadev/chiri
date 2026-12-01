@@ -58,6 +58,7 @@ test.each([
   ["a\nb", "a b"], ["a\nb\n===", "# a b"], ["> a\n> b", "> a b"], ["- a\n  b", "- a b"],
   ["a  \nb", "a  \nb"], ["a\\\nb", "a  \nb"], ["```md\na\nb\n```", "```md\na\nb\n```"],
   ["- 1. first\n  continued", "- 1\\. first continued"], ["1. first  \n   continued", "1. first  \ncontinued"],
+  ["North  \nGate\n===", "# North<br>Gate"],
 ] as const)("prose wraps join, explicit breaks and code do not: %j", (source, expected) => {
   const doc = schema.nodeFromJSON(manager.parse(source));
   const stored = canonicalMarkdown(doc, manager);
