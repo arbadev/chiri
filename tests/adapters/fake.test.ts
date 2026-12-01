@@ -130,6 +130,27 @@ test("keeps inline formatting, heading closers and link destinations when shorte
   expect(draft(text, "shorter").replacement).toBe("## **First point.** ##\n\nSee [section v1. final](https://example.com/now).");
 });
 
+test.each([
+  ["Shorten", "Take a handful to start a row.", "trimmed a closing phrase"],
+  ["more formal", "Collect a handful to start a row of your own.", "used more formal wording"],
+])("%s touches prose, not the same words inside a link, code span or fence", (instruction, expected, action) => {
+  const words = "Take a handful to start a row of your own.";
+  const opaque = [`\`${words}\``, `[${words}](seed "${words}")`, `[${words}][seed]`, `~~~md\n${words}\n~~~`];
+  const literal = opaque.join("\n\n");
+  expect(draft(`${literal}\n\n${words}`, instruction)).toEqual({ replacement: `${literal}\n\n${expected}`, rationale: `Demo mode: ${action}.` });
+  for (const markdown of opaque) {
+    const from = markdown.indexOf(words);
+    const result = Effect.runSync(fakeSuggestionGenerator.generate({ markdown, target: { from, to: from + words.length },
+      original: words, instruction, history: [] }));
+    expect(result.replacement).toBe(words);
+    expect(result.rationale).toContain("no suggestion for this text");
+  }
+});
+
+test("Shorten does not claim to have tightened words that were discarded", () => {
+  expect(draft("We wait. We utilize maps.", "Shorten")).toEqual({ replacement: "We wait.", rationale: "Demo mode: kept the first sentence of each paragraph." });
+});
+
 test("shortens list items independently without treating an ordered marker or inline code as a sentence", () => {
   const text = "1. We use `v1. start`. Keep reading.\n2. Take notes. File them.";
   expect(draft(text, "shorter").replacement).toBe("1. We use `v1. start`.\n2. Take notes.");

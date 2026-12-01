@@ -29,7 +29,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     const request = await post, { markdown, target, focus: sentFocus } = request.postDataJSON();
     expect(sentFocus).toBe(focus);
     expect(markdown.slice(target.from, target.to)).toBe(original);
-    const replacement = original.replace("A number of", "Several");
+    const replacement = original.replace(focus, "Several neighbors have left beans and peas.");
     expect((await (await request.response())!.json()).suggestion.replacement).toBe(replacement);
     await expect(editor).toHaveAttribute("data-session-state", "pending");
     expect((await marked.allTextContents()).join("")).toBe(focus);

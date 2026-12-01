@@ -15,7 +15,7 @@ const fake = (original: string, focus: string, history: { instruction: string; r
 
 test("the demo tightens only the selected sentences and preserves whitespace and protected markup", () => {
   const { original, focus } = focused.request;
-  expect(fake(original, focus)).toBe(original.replace("A number of", "Several"));
+  expect(fake(original, focus)).toBe(original.replace(focus, "Several neighbors have left beans and peas."));
   const text = "We utilize ink.  We utilize `very clear` paper. Keep tabs.\r\nWe utilize ink.";
   expect(fake(text, " `very clear` paper. Keep")).toBe("We utilize ink.  We use `very clear` paper.\r\nWe utilize ink.");
 });

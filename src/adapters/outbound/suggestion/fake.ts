@@ -11,11 +11,17 @@ const phrases: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(?:make use of|utilize)\b/gi, "use"], [/\ba lot of\b/gi, "many"],
   [/\bare able to\b/gi, "can"], [/\bhas the ability to\b/gi, "can"], [/\bin the event that\b/gi, "if"],
 ];
+// shortcut: tone and sentence trims use listed English phrases, not judgments about arbitrary prose; use a real provider for those.
+const formalPhrases: typeof phrases = [
+  [/\bby the kitchen door\b/gi, "adjacent to the kitchen door"], [/\bhave left beans and peas\b/gi, "have contributed beans and peas"],
+  [/\btake a handful\b/gi, "collect a handful"],
+];
+const closingPhrase = /(?:(?<=\bkitchen door) this spring|(?<=\bbeans and peas) in small paper bags|(?<=\ba row) of your own)(?=[.!?])/gi;
 const filler = /\b(?:(?:it is (?:important|worth) (?:to note|noting) that|in fact|basically|actually|really|very|rather|quite|just|in my opinion|as (?:you|we) (?:already )?know),? +)+([a-z]?)/gi;
 const keepCase = (before: string, after: string) => /^[A-Z]/.test(before) ? after.charAt(0).toUpperCase() + after.slice(1) : after;
 
-// Protect code spans (including longer delimiters), link destinations, escapes and inline HTML from prose rules.
-const inlineMarkup = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\\[^\r\n]|(?<=\])\((?:\\.|[^()\\\r\n]|\([^()\r\n]*\))*\)|<[^>\r\n]+>|https?:\/\/[^\s<>]+/g;
+// shortcut: bracketed labels are opaque; unfamiliar/nested link syntax masks the rest of the block rather than guessing where prose resumes.
+const inlineMarkup = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\\[^\r\n]|\[(?:(?:\\.|[^\[\]\\`<])*\]|[\s\S]*)|(?<=\])\((?:(?:\\.|[^()\\\r\n]|\([^()\r\n]*\))*\)|[\s\S]*)|<[^>\r\n]+>|https?:\/\/[^\s<>]+/g;
 const noSuggestion = "Demo mode has no suggestion for this text; an API key enables real suggestions.";
 const repeatedFocus = "That text appears more than once here. Select a few more words, or say which one in your instruction.";
 
@@ -84,14 +90,14 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
   // Parse the surrounding Markdown too: a selection can start in the middle of a code span or fence.
   const context = markdown.slice(0, target.from) + source + markdown.slice(target.to);
   const shorten = /\b(?:short(?:er|en)?|concise|brief)\b/i.test(instruction);
-  let tightened = false;
-  let shortened = false;
+  const formal = /\b(?:fix tone|more formal)\b/i.test(instruction);
+  const actions = new Set<string>();
   function paragraph(block: string, from: number, to: number) {
     const text = block.slice(from, to);
     if (!text || text.includes("\0")) return text;
     const protectedText: string[] = [];
     const restore = (s: string) => s.replace(/\0(\d+)\0/g, (_, index: string) => protectedText[Number(index)]!);
-    const protect = (span: string) => `\0${protectedText.push(restore(span)) - 1}\0`;
+    const protect = (span: string) => `\0${protectedText.push(span) - 1}\0`;
     let masked = "";
     let cursor = from;
     for (const span of block.matchAll(inlineMarkup)) {
@@ -102,21 +108,12 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
       cursor = right;
     }
     masked += block.slice(cursor, to);
-    let edited = masked.replace(filler, (match: string, next: string) => keepCase(match, next))
-      .replace(/, (?:as (?:you|we) (?:already )?know|which goes without saying)(?=[.!?]|$)/gi, "");
-    for (const [pattern, word] of phrases) edited = edited.replace(pattern, (match) => keepCase(match, word));
-    tightened ||= edited !== masked;
-    if (!shorten) return restore(edited);
-    // A link is one inline item; punctuation in its label is not a safe place to cut Markdown.
-    edited = edited.replace(/!?\[[^\]\r\n]*\](?:\0\d+\0|\[[^\]\r\n]*\])/g, protect);
     // shortcut: the demo can split at St. or join a lowercase-starting sentence to the previous one; use a real provider for linguistic judgment.
-    const end = /[.!?](?=\s+\p{Lu})/u.exec(edited);
-    if (end) {
-      const cut = end.index + 1;
-      const first = edited.slice(0, cut);
-      const rest = edited.slice(cut);
-      // Never truncate protected markup: its closing delimiter can be outside the selection.
-      if (rest.includes("\0")) return restore(edited);
+    const stop = shorten && /[.!?](?=\s+\p{Lu})/u.exec(masked);
+    let retained = masked;
+    // A protected span's closing delimiter can be outside the target. Never cut through or discard it.
+    if (stop && !masked.slice(stop.index + 1).includes("\0")) {
+      const first = masked.slice(0, stop.index + 1), rest = masked.slice(stop.index + 1);
       const open: string[] = [];
       for (const mark of first.match(/\*+|_+|~~/g) ?? []) {
         if (open.at(-1) === mark) open.pop();
@@ -125,9 +122,16 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
       const closes = open.reverse().filter((mark) => rest.includes(mark)).join("");
       const lineEnd = text.match(/(?:\r\n|[\r\n])$/)?.[0] ?? "";
       const headingEnd = /^ *(?:> *)*#{1,6} /.test(text) ? rest.trimEnd().match(/ +#+$/)?.[0] ?? "" : "";
-      edited = first + closes + headingEnd + lineEnd;
-      shortened = true;
+      retained = first + closes + headingEnd + lineEnd;
+      actions.add(text === source ? "kept the first sentence of each paragraph" : "omitted later sentences");
+    } else if (shorten && !stop) {
+      retained = masked.replace(closingPhrase, "");
+      if (retained !== masked) actions.add("trimmed a closing phrase");
     }
+    let edited = formal ? retained : retained.replace(filler, (match: string, next: string) => keepCase(match, next))
+      .replace(/, (?:as (?:you|we) (?:already )?know|which goes without saying)(?=[.!?]|$)/gi, "");
+    for (const [pattern, word] of formal ? formalPhrases : phrases) edited = edited.replace(pattern, (match) => keepCase(match, word));
+    if (edited !== retained) actions.add(formal ? "used more formal wording" : "tightened the wording");
     return restore(edited);
   }
 
@@ -186,8 +190,7 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
   flush();
   result += source.slice(span.to);
   if (result === source || result === original) return { replacement: original, rationale: noSuggestion };
-  const actions = [tightened && "tightened the wording", shortened && "kept the first sentence of each paragraph"].filter(Boolean);
-  return { replacement: result, rationale: `Demo mode: ${actions.join(" and ")}.` };
+  return { replacement: result, rationale: `Demo mode: ${[...actions].join(" and ")}.` };
 }
 
 export const fakeSuggestionGenerator: typeof SuggestionGenerator.Service = {

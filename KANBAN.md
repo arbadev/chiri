@@ -527,6 +527,14 @@ Final verification, run by the project lead:
 
 **Acceptance.** (1) A file/line review and SPEC §5 requirement/test table. (2) Mocked HTTP or fixture regressions for fixes. (3) At least six distinct new structural fixtures. (4) Dated provider parameters and response handling. (5) One-fixture `--only` and decoded, credential-guarded `--show`. (6) Distinguish owner-run live evidence from reasoned changes. (7) Gate and secret scan pass; passing-test count does not drop.
 
+### AI-Q2 · The demo follows its own first-run script
+
+- Status: Done
+- Area: AI · Council: engineer, experience, skeptic (two passes)
+- Definition: make the shipped starter, quick actions and both Refine examples work without a key. Keep README step 3 (`A number of` → `Several`) true.
+- Acceptance: each quick action proposes an edit on either route; cursor drafts differ, and focused Improve and Shorten differ within each starter sentence. Both “shorter” and “more formal” revise Improve. Give truthful reasons and preserve code, links and fences. One instruction paragraph names the AI co-author, controls and Undo. Both routes pass Improve → shorter → more formal → Accept (+1 revision) → Undo. Gate, starter round-trip and secret scan pass with no lost tests.
+- Guardrails: deterministic demo rules only; no dependency, real-provider, contract, session, stale-rule or README change.
+
 ### DSN-P1 · Visual polish
 
 - Status: Done
