@@ -32,6 +32,21 @@ function insideGrapheme(doc: Node, at: number, end: boolean) {
   return part.index === pos.textOffset ? 0 : end ? part.index + part.segment.length - pos.textOffset : pos.textOffset - part.index;
 }
 
+// LCS within a changed sibling run: equal list items or paragraphs stay put between separate edits.
+function* equalSiblings(a: readonly Node[], b: readonly Node[]): Generator<[number, number]> {
+  const lengths = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--) {
+    const row = lengths[i]!, next = lengths[i + 1]!;
+    for (let j = b.length - 1; j >= 0; j--) row[j] = a[i]!.eq(b[j]!) ? 1 + next[j + 1]! : Math.max(next[j]!, row[j + 1]!);
+  }
+  for (let i = 0, j = 0; i < a.length && j < b.length;) {
+    if (a[i]!.eq(b[j]!)) { yield [i, j]; i++; j++; }
+    else if (lengths[i + 1]![j]! >= lengths[i]![j + 1]!) i++;
+    else j++;
+  }
+  yield [a.length, b.length];
+}
+
 export function diffDecorations(doc: Node, range: TextRange, replacement: Fragment): DecorationSet {
   const proposed = new Transform(doc).replaceWith(range.from, range.to, replacement);
   const changes = ChangeSet.create(doc, undefined, tokens).addSteps(proposed.doc, proposed.mapping.maps, null);
@@ -56,20 +71,23 @@ export function diffDecorations(doc: Node, range: TextRange, replacement: Fragme
     let first = 0, lastA = a.childCount, lastB = b.childCount;
     while (first < lastA && first < lastB && a.child(first).eq(b.child(first))) pos += a.child(first++).nodeSize;
     while (lastA > first && lastB > first && a.child(lastA - 1).eq(b.child(lastB - 1))) { lastA--; lastB--; }
-    for (let i = first; i < Math.max(lastA, lastB); i++) {
-      const old = i < lastA ? a.child(i) : null, next = i < lastB ? b.child(i) : null;
-      if (old && next && old.sameMarkup(next)) {
-        if (!old.eq(next)) {
+    const left = a.content.slice(first, lastA), right = b.content.slice(first, lastB);
+    let i = 0, j = 0;
+    for (const [endA, endB] of equalSiblings(left, right)) {
+      while (i < endA || j < endB) {
+        const old = i < endA ? left[i++] : null, next = j < endB ? right[j++] : null;
+        if (old && next && old.sameMarkup(next)) {
           if (old.inlineContent) {
             const tr = new Transform(old).replaceWith(0, old.content.size, next.content);
             words(old, next, pos + 1, ChangeSet.create(old, undefined, tokens).addSteps(next, tr.mapping.maps, null).changes);
           } else blocks(old.content, next.content, pos + 1);
+        } else {
+          if (old) decorations.push(Decoration.node(pos, pos + old.nodeSize, { nodeName: "del", class: styles.block! }, { kind: "delete-block" }));
+          if (next) decorations.push(insertion(pos + (old?.nodeSize ?? 0), Fragment.from(next), true));
         }
-      } else {
-        if (old) decorations.push(Decoration.node(pos, pos + old.nodeSize, { nodeName: "del", class: styles.block! }, { kind: "delete-block" }));
-        if (next) decorations.push(insertion(pos + (old?.nodeSize ?? 0), Fragment.from(next), true));
+        pos += old?.nodeSize ?? 0;
       }
-      pos += old?.nodeSize ?? 0;
+      if (i < left.length) { pos += left[i++]!.nodeSize; j++; }
     }
   }
   const inline = (doc: Node, from: number, to: number) => doc.resolve(from).parent.inlineContent && doc.resolve(from).sameParent(doc.resolve(to));

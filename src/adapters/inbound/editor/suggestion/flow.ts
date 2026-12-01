@@ -1,5 +1,5 @@
 import { closeHistory } from "@tiptap/pm/history";
-import type { Node } from "@tiptap/pm/model";
+import type { Fragment, Node } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import { Mapping } from "@tiptap/pm/transform";
 import { DecorationSet } from "@tiptap/pm/view";
@@ -35,6 +35,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   const overlay = () => overlayKey.getState(editor.state)!;
   const bar = document.createElement("div");
   bar.contentEditable = "false";
+  const previews = new WeakMap<Suggestion, Fragment>();
   let askedDoc: Node | undefined;
   let requestBase: Document;
   let mapping: Mapping | undefined;
@@ -80,7 +81,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       const replacement = canonicalMarkdown(parsed, editor.markdown!);
       if (replacement === raw.original) return session.dispatch({ _tag: "failure", requestId, error: new NoChangeSuggested({ rationale: raw.rationale }) });
       const diff = diffDecorations(source, range, parsed.content).map(sinceRequest, editor.state.doc);
-      session.dispatch({ _tag: "received", requestId, suggestion: { ...raw, replacement }, document: documents.current() }, { diff });
+      const suggestion = { ...raw, replacement };
+      previews.set(suggestion, parsed.content);
+      session.dispatch({ _tag: "received", requestId, suggestion, document: documents.current() }, { diff });
     } catch {
       session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
     }
@@ -122,7 +125,8 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   function accept() {
     const state = session.current(), { range } = overlay();
     if (state._tag !== "pending" || !range) return;
-    const tr = closeHistory(editor.state.tr.replaceWith(range.from, range.to, parse(state.suggestion.replacement).content));
+    // Reparsing canonical Markdown can join adjacent lists; commit the exact fragment the writer saw.
+    const tr = closeHistory(editor.state.tr.replaceWith(range.from, range.to, previews.get(state.suggestion)!));
     if (documents.accept(state.suggestion, tr.setMeta(acceptedEdit, true))) session.dispatch({ _tag: "accept" });
     else session.dispatch({ _tag: "documentChanged" });
     editor.view.focus();

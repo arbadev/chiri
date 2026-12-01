@@ -107,6 +107,24 @@ test("parser-equivalent replacements are information, and formatted replacements
   expect(await markdown(editor)).toBe("# Notes\n\nA **better** draft.\n\nUnrelated ending.");
 });
 
+test("Accept commits the two previewed lists even when canonical Markdown would reparse as one", async ({ page }) => {
+  const editor = await setup(page);
+  await page.route("**/api/suggestions", async route => {
+    const { suggestion } = Schema.decodeUnknownSync(SuggestionResponse)(await (await route.fetch()).json());
+    await route.fulfill({ json: { suggestion: { ...suggestion, replacement: "- Paper\n\n* Pencil" } } });
+  });
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await state(editor, "pending");
+  await expect(editor.locator("ins ul")).toHaveText(["Paper", "Pencil"]);
+  const revision = Number(await editor.getAttribute("data-revision"));
+  await page.getByTestId("accept").click();
+  await state(editor, "idle");
+  await expect(editor.locator(":scope > ul")).toHaveText(["Paper", "Pencil"]);
+  expect(await markdown(editor)).toBe("# Notes\n\n- Paper\n\n- Pencil\n\nUnrelated ending.");
+  await expect(editor).toHaveAttribute("data-revision", String(revision + 1));
+});
+
 test("after a structural accept and reload, requests and the next accept use the stored revision", async ({ page }) => {
   const editor = await setup(page, "# Field notes 📖\n\n> Write down the very important details.\n\n- Paper\n- A pencil", "Write down");
   await page.route("**/api/suggestions", async route => {

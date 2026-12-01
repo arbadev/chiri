@@ -69,6 +69,13 @@ test("appending a list item does not cross out or repeat the existing list", () 
   expect(diff[0]!.spec.content.firstChild.textContent).toBe("Eraser");
 });
 
+test("two separated bullet insertions leave every unchanged item unmarked", () => {
+  const doc = parse("- Paper\n- Pencil"), next = parse("- Paper\n- Eraser\n- Pencil\n- Ruler");
+  const diff = diffDecorations(doc, { from: 0, to: doc.content.size }, next.content).find().sort((a, b) => a.from - b.from);
+  expect(diff.map(d => [d.spec.kind, d.spec.content?.firstChild.textContent])).toEqual([["insert", "Eraser"], ["insert", "Ruler"]]);
+  expect(doc.textBetween(diff[0]!.to, diff[1]!.from)).toBe("Pencil");
+});
+
 test("target boundaries follow preceding insertions and never migrate to a neighbour after deletion", () => {
   const doc = parse("First\n\nSecond\n\nThird");
   const from = doc.firstChild!.nodeSize, to = from + doc.child(1).nodeSize;
