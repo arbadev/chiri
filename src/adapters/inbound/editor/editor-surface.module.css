@@ -37,23 +37,20 @@ main.sheet {
   border-block-end: 1px solid var(--border);
 }
 .writing { min-height: 42svh; }
-/* Keep the range for Reject, but let the diff—not the selection highlight—paint it. */
-.writing:not([data-session-state="idle"]) {
-  &::selection, & :not(input)::selection { color: var(--proof-ink, currentColor); background: transparent; }
-}
+/* Translucent selection preserves each word’s ink, even across tracked changes. */
+.writing::selection, .writing :not(input)::selection { color: var(--proof-ink, var(--text)); background: var(--selection-wash); }
 /* Insertion widgets are siblings of mark: let the target itself back the transparent dimmed diff. */
 .writing[data-session-state="generating"] > :global(.stale):not(:global(.ProseMirror-widget)) { background: var(--diff-target-bg); }
 .writing:focus { outline: none; } /* The caret marks focus in prose; controls keep their rings. */
 .writing > * + * { margin-block-start: var(--space-5); }
 .writing > * + :is(h1, h2, h3, h4, h5, h6) { margin-block-start: var(--space-7); }
 .writing h1 { font-weight: 500; text-wrap: balance; }
-.writing a { --proof-ink: var(--accent); color: var(--proof-ink); text-decoration: underline; text-underline-offset: 0.16em; }
+.writing a { --proof-ink: var(--accent-hover); color: var(--proof-ink); text-decoration: underline; text-underline-offset: 0.16em; }
 .writing :is(ins, del) a { --proof-ink: inherit; color: inherit; }
 .writing blockquote {
   margin-inline: 0;
   padding-inline-start: var(--space-4);
   border-inline-start: 2px solid var(--control-border);
-  color: var(--text-muted);
 }
 .writing :not(pre) > code {
   padding: var(--space-1);

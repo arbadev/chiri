@@ -143,7 +143,7 @@ Transitions:
 - The diff is word-level and sits where the change would apply; surrounding text moves as little as possible.
 - Deletions are struck through on a clay wash. Insertions are underlined with a low green wash. A pen-blue bracket connects the active passage to its action bar. Never colour alone.
 - Formatting is shown formatted: a bolded insertion is bold, a new list item looks like a list item.
-- Whole insertions get a double margin line and deletions a single one, without shifting bullets or their spacing. The native prose selection yields to the review paint, not the other way around; a refinement keeps its continuous wash.
+- Whole insertions get a double margin line and deletions a single one, without shifting bullets or their spacing. A translucent selection preserves the underlying text ink, diff tints and change shapes in every state. Fresh ranges remain visible; action-bar labels cannot be selected. A refinement keeps its continuous target wash.
 - The rationale is one italic sentence in the action bar, never part of the manuscript.
 - A stale diff is dimmed and its actions change; it stays until the writer decides.
 
@@ -154,7 +154,7 @@ Semantic tokens, defined once for light and dark (`prefers-color-scheme`), are t
 | Group | Tokens |
 |---|---|
 | Surface and text | `--desk`, `--surface`, `--surface-raised`, `--text`, `--text-muted`, `--border`, `--control-border`, `--focus-ring` |
-| Accent | `--accent`, `--accent-hover`, `--accent-contrast`, `--selection` |
+| Accent | `--accent`, `--accent-hover`, `--accent-contrast`, `--selection`, `--selection-wash` (translucent over prose) |
 | Diff | `--diff-insert-bg`, `--diff-insert-text`, `--diff-delete-bg`, `--diff-delete-text`, `--diff-target-bg`, `--diff-stale-text` |
 | Feedback | `--danger`, `--warning` |
 | Type | `--font-prose`, `--font-ui`, `--font-mono`; 18px body at 1.6, 38–52/28/22px heading scale, 16px fields, 14px controls, 13px metadata |

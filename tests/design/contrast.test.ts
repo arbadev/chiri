@@ -39,15 +39,29 @@ for (const theme of ["light", "dark"]) {
   it(`${theme}: text and focus contrast`, () => {
     const root = theme === "light" ? /:root\s*\{([^}]+)\}/ : /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([^}]+)\}/;
     const declarations = css.match(root)?.[1] ?? "";
-    const light = (name: string) => {
-      const hex = declarations.match(new RegExp(`--${name}:\\s*#([0-9a-f]{6});`, "i"))?.[1];
-      if (!hex) throw new Error(`Missing opaque sRGB token --${name} in ${theme}`);
-      return luminance(hex);
+    const token = (name: string, digits = 6) => {
+      const hex = declarations.match(new RegExp(`--${name}:\\s*#([0-9a-f]{${digits}});`, "i"))?.[1];
+      if (!hex) throw new Error(`Missing sRGB token --${name} in ${theme}`);
+      return hex;
     };
-    const rows = pairs.map(([ink, ground, minimum]) => {
-      const a = light(ink), b = light(ground);
-      return { ink, ground, minimum, ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
-    });
+    const ratio = (x: string, y: string) => {
+      const a = luminance(x), b = luminance(y);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    };
+    const rows = [];
+    for (const [ink, ground, minimum] of pairs) rows.push({ ink, ground, minimum, ratio: ratio(token(ink), token(ground)) });
+    const wash = token("selection-wash", 8), alpha = parseInt(wash.slice(6), 16) / 255;
+    for (const ground of ["surface", "surface-raised", "diff-target-bg", "diff-insert-bg", "diff-delete-bg"]) {
+      const base = token(ground);
+      const blended = [0, 2, 4].map(i => {
+        const top = parseInt(wash.slice(i, i + 2), 16), bottom = parseInt(base.slice(i, i + 2), 16);
+        return Math.round(top * alpha + bottom * (1 - alpha)).toString(16).padStart(2, "0");
+      }).join("");
+      rows.push({ ink: "selected range", ground, minimum: 3, ratio: ratio(blended, base) });
+      for (const ink of ["text", "diff-insert-text", "diff-delete-text", "diff-stale-text", "accent-hover"]) {
+        rows.push({ ink, ground: `wash over ${ground}`, minimum: 4.5, ratio: ratio(token(ink), blended) });
+      }
+    }
     console.table(rows.map((row) => ({ ...row, ratio: row.ratio.toFixed(2) })));
     for (const row of rows) expect(row.ratio, `${row.ink} on ${row.ground}`).toBeGreaterThanOrEqual(row.minimum);
   });
