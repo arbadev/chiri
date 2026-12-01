@@ -1,12 +1,17 @@
-import { Effect, Option, Schema } from "effect";
-import type { DocumentRepository } from "../../../application/ports/document-repository";
+import { Clock, Effect, Option, Schema } from "effect";
+import { newestFirst, type DocumentRepository } from "../../../application/ports/document-repository";
+import { documentTitle } from "../../../domain/document";
 import { DocumentAlreadyExists, DocumentNotFound, RepositoryError, RevisionConflict } from "../../../domain/errors";
 import { Document, DocumentId } from "../../../domain/model";
 
 const currentKey = "chiri:current-document";
-const documentKey = (id: DocumentId) => `chiri:document:${id}`;
+const documentPrefix = "chiri:document:";
+const documentKey = (id: DocumentId) => documentPrefix + id;
 const pendingKey = (id: DocumentId) => `chiri:pending:${id}`;
+// The save time is read apart from the document, so a bad time never makes the text unreadable.
 const decodeRecord = Schema.decodeUnknownOption(Schema.fromJsonString(Document));
+const decodeSavedAt = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ savedAt: Schema.Number })));
+const savedAtOf = (raw: string) => Option.getOrNull(decodeSavedAt(raw))?.savedAt ?? null;
 const decodeId = Schema.decodeUnknownOption(DocumentId);
 export class BackedUpRecord extends RepositoryError {}
 
@@ -15,11 +20,12 @@ export function storageIO<A>(operation: () => A) {
 }
 
 // localStorage operations are atomic individually, not across a read/compare/write sequence.
+// The locked effect runs with the caller's services, such as its Clock.
 export function withStorageLock<A, E>(key: string, effect: Effect.Effect<A, E>) {
-  return Effect.tryPromise({
-    try: () => navigator.locks.request(key, () => Effect.runPromise(Effect.result(effect))),
+  return Effect.flatMap(Effect.context(), context => Effect.tryPromise({
+    try: () => navigator.locks.request(key, () => Effect.runPromiseWith(context)(Effect.result(effect))),
     catch: () => new RepositoryError(),
-  }).pipe(Effect.flatMap(Effect.fromResult));
+  })).pipe(Effect.flatMap(Effect.fromResult));
 }
 
 function backup(storage: Storage, key: string, raw: string) {
@@ -75,34 +81,45 @@ export function tabCheckpoint(storage: Storage, id: DocumentId) {
   };
 }
 
-const write = (storage: Storage, document: Document) => storageIO(() => {
-  storage.setItem(documentKey(document.id), JSON.stringify(document));
+const write = (storage: Storage, document: Document, savedAt: number | null) => storageIO(() => {
+  storage.setItem(documentKey(document.id), JSON.stringify(savedAt === null ? document : { ...document, savedAt }));
   return document;
 });
-const get = (storage: Storage, id: DocumentId) => Effect.gen(function*() {
+const read = (storage: Storage, id: DocumentId) => Effect.gen(function*() {
   const key = documentKey(id);
   const raw = yield* storageIO(() => storage.getItem(key));
   if (raw === null) return yield* Effect.fail(new DocumentNotFound());
   const decoded = decodeRecord(raw);
-  if (Option.isSome(decoded) && decoded.value.id === id) return decoded.value;
+  if (Option.isSome(decoded) && decoded.value.id === id) return { document: decoded.value, raw };
   yield* storageIO(() => backup(storage, key, raw));
   return yield* Effect.fail(new BackedUpRecord());
 });
 
 export const saveRecord = (storage: Storage, document: Document, expectedRevision: Document["revision"]) => Effect.gen(function*() {
-  const current = yield* get(storage, document.id);
-  if (current.revision !== expectedRevision || document.revision <= expectedRevision) return yield* Effect.fail(new RevisionConflict());
-  return yield* write(storage, document);
+  const current = yield* read(storage, document.id);
+  if (current.document.revision !== expectedRevision || document.revision <= expectedRevision) return yield* Effect.fail(new RevisionConflict());
+  // A record from before save times keeps its exact format (e2e/core-flow.spec.ts compares it whole), so it lists without one.
+  const savedAt = savedAtOf(current.raw) === null ? null : yield* Clock.currentTimeMillis;
+  return yield* write(storage, document, savedAt);
 });
+
+// Every readable record under its own key; backups, misfiled and unreadable records are left as they are.
+const list = (storage: Storage) => storageIO(() => Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? "").flatMap(key => {
+  const raw = key.startsWith(documentPrefix) ? storage.getItem(key) : null;
+  const document = raw === null ? null : Option.getOrNull(decodeRecord(raw));
+  if (raw === null || document === null || key !== documentKey(document.id)) return [];
+  return [{ id: document.id, title: documentTitle(document.markdown), savedAt: savedAtOf(raw) }];
+}).sort(newestFirst));
 
 export function makeLocalStorageRepository(storage: Storage): typeof DocumentRepository.Service {
   return {
-    get: id => get(storage, id),
+    get: id => Effect.map(read(storage, id), ({ document }) => document),
     create: document => withStorageLock(documentKey(document.id), Effect.gen(function*() {
       const raw = yield* storageIO(() => storage.getItem(documentKey(document.id)));
       if (raw !== null) return yield* Effect.fail(new DocumentAlreadyExists());
-      return yield* write(storage, document);
+      return yield* write(storage, document, yield* Clock.currentTimeMillis);
     })),
     save: (document, expectedRevision) => withStorageLock(documentKey(document.id), saveRecord(storage, document, expectedRevision)),
+    list: () => list(storage),
   };
 }

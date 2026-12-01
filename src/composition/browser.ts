@@ -68,6 +68,15 @@ export function openSessionDocument(starter: string, getStorage = () => window.l
   });
 }
 
+// Where createDocument, listDocuments and openDocument run: this browser's storage, or, when it cannot store,
+// memory that lasts as long as the returned value, so keep one per page.
+export function openDocumentLibrary(getStorage = () => window.localStorage) {
+  return withStorageLock("chiri:documents", storageIO(getStorage)).pipe(
+    Effect.map(storage => ({ repository: Layer.succeed(DocumentRepository, makeLocalStorageRepository(storage)), unavailable: false })),
+    Effect.orElseSucceed(() => ({ repository: Layer.succeed(DocumentRepository, makeInMemoryRepository()), unavailable: true })),
+  );
+}
+
 export function BrowserEditor(props: { starterMarkdown: string; provider: string | null }) {
   return createElement(EditorSurface, { ...props, openDocument: openSessionDocument });
 }

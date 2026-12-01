@@ -1,11 +1,71 @@
 import { Effect } from "effect";
+import { TestClock } from "effect/testing";
 import { describe, expect, test } from "vitest";
 import type { DocumentRepository } from "../../src/application/ports/document-repository";
-import { Revision } from "../../src/domain/model";
+import { DocumentId, Revision } from "../../src/domain/model";
 import { document, otherId } from "../fixtures/eng-2";
 
-export function documentRepositoryContract(name: string, make: () => typeof DocumentRepository.Service) {
+type Repository = typeof DocumentRepository.Service;
+
+// `openTwoTabs` opens two tabs on one new store; a store no other tab can reach hands out the same repository twice.
+export function documentRepositoryContract(name: string, make: () => Repository, openTwoTabs = (): readonly [Repository, Repository] => {
+  const repo = make();
+  return [repo, repo];
+}) {
   describe(`${name}: DocumentRepository`, () => {
+    // Save times come from the Clock: a test clock that starts at 0 and moves only when told.
+    const timed = <A, E>(program: Effect.Effect<A, E>) => Effect.runPromise(program.pipe(Effect.provide(TestClock.layer())));
+    const third = { ...document, id: DocumentId.make("0d5f2c1e-7a43-4b8e-9f61-2c3d4e5f6a7b"), markdown: "Notes without a heading." };
+    const next = (markdown: string, from = document) => ({ ...from, markdown, revision: Revision.make(from.revision + 1) });
+
+    test("an empty store lists nothing", () => timed(Effect.gen(function*() {
+      expect(yield* make().list()).toEqual([]);
+    })));
+
+    test("a document lists with its id, the title from its opening heading and when it was saved", () => timed(Effect.gen(function*() {
+      const repo = make();
+      yield* TestClock.adjust("1 second");
+      yield* repo.create(document);
+      expect(yield* repo.list()).toEqual([{ id: document.id, title: "📝 Notes", savedAt: 1000 }]);
+    })));
+
+    test("several documents list newest save first, and a save moves its document to the front", () => timed(Effect.gen(function*() {
+      const repo = make();
+      for (const each of [document, { ...document, id: otherId }, third]) {
+        yield* TestClock.adjust("1 second");
+        yield* repo.create(each);
+      }
+      expect((yield* repo.list()).map(({ id, savedAt }) => [id, savedAt])).toEqual([[third.id, 3000], [otherId, 2000], [document.id, 1000]]);
+      yield* TestClock.adjust("1 second");
+      yield* repo.save(next("# 📝 Notes, revised"), document.revision);
+      expect((yield* repo.list()).map(({ id, savedAt }) => [id, savedAt])).toEqual([[document.id, 4000], [third.id, 3000], [otherId, 2000]]);
+      expect(yield* repo.get(document.id)).toEqual(next("# 📝 Notes, revised"));
+    })));
+
+    test("the title changes when the opening heading changes, and is null without one", () => timed(Effect.gen(function*() {
+      const repo = make();
+      const renamed = next("# Field notes\n\nDeadlines are very important.");
+      const untitled = next("Deadlines first.\n\n# A later heading", renamed);
+      yield* repo.create(document);
+      yield* repo.save(renamed, document.revision);
+      expect((yield* repo.list()).map(({ title }) => title)).toEqual(["Field notes"]);
+      yield* repo.save(untitled, renamed.revision);
+      expect((yield* repo.list()).map(({ title }) => title)).toEqual([null]);
+    })));
+
+    test("a document created or saved in another tab appears in this tab's next list", () => timed(Effect.gen(function*() {
+      const [here, there] = openTwoTabs();
+      yield* TestClock.adjust("1 second");
+      yield* here.create(third);
+      expect(yield* here.list()).toEqual([{ id: third.id, title: null, savedAt: 1000 }]);
+      yield* TestClock.adjust("1 second");
+      yield* there.create(document);
+      expect(yield* here.list()).toEqual([{ id: document.id, title: "📝 Notes", savedAt: 2000 }, { id: third.id, title: null, savedAt: 1000 }]);
+      yield* TestClock.adjust("1 second");
+      yield* there.save(next("# Saved over there", third), third.revision);
+      expect((yield* here.list())[0]).toEqual({ id: third.id, title: "Saved over there", savedAt: 3000 });
+    })));
+
     test("create, get and save agree; other documents stay untouched", async () => {
       const repo = make();
       const other = { ...document, id: otherId };

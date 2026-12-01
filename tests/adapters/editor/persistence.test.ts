@@ -1,10 +1,14 @@
-import { Effect } from "effect";
+import { readFileSync } from "node:fs";
+import { Effect, type Layer } from "effect";
+import { TestClock } from "effect/testing";
 import { expect, test, vi } from "vitest";
 import { documentRepositoryContract } from "../../contract/document-repository";
 import { document, otherId } from "../../fixtures/eng-2";
-import { recordEdit } from "../../../src/application/documents";
-import { openCurrentDocument, openSessionDocument } from "../../../src/composition/browser";
-import { makeLocalStorageRepository } from "../../../src/adapters/outbound/document/local-storage";
+import { createDocument, listDocuments, openDocument, recordEdit } from "../../../src/application/documents";
+import type { DocumentRepository } from "../../../src/application/ports/document-repository";
+import { openCurrentDocument, openDocumentLibrary, openSessionDocument } from "../../../src/composition/browser";
+import { makeLocalStorageRepository, saveRecord } from "../../../src/adapters/outbound/document/local-storage";
+import { DocumentId, Revision } from "../../../src/domain/model";
 
 function freshStorage(): Storage {
   const entries = new Map<string, string>();
@@ -18,7 +22,10 @@ function freshStorage(): Storage {
   };
 }
 
-documentRepositoryContract("local storage", () => makeLocalStorageRepository(freshStorage()));
+documentRepositoryContract("local storage", () => makeLocalStorageRepository(freshStorage()), () => {
+  const shared = freshStorage();
+  return [makeLocalStorageRepository(shared), makeLocalStorageRepository(shared)];
+});
 
 test("open, edit once, and reopen the same revision from a fresh browser composition", async () => {
   const storage = freshStorage();
@@ -178,4 +185,98 @@ test("backup failure leaves the pointer and original untouched", async () => {
   expect(storage.getItem("chiri:current-document")).toBe(document.id);
   expect(storage.getItem(key)).toBe("broken");
   expect(storage.length).toBe(2);
+});
+
+const within = (library: { repository: Layer.Layer<DocumentRepository> }) =>
+  <A, E>(program: Effect.Effect<A, E, DocumentRepository>) => Effect.runPromise(program.pipe(Effect.provide(library.repository)));
+const contents = (storage: Storage) => Object.fromEntries(Array.from({ length: storage.length }, (_, i) => [storage.key(i)!, storage.getItem(storage.key(i)!)]));
+
+test("the document library creates, lists and opens documents in this browser's storage, for this page and the next", async () => {
+  const storage = freshStorage();
+  const library = await Effect.runPromise(openDocumentLibrary(() => storage));
+  expect(library.unavailable).toBe(false);
+  const [first, second] = await Effect.runPromise(Effect.gen(function*() {
+    const first = yield* createDocument();
+    yield* TestClock.adjust("1 second");
+    const second = yield* createDocument("# Second\n\nText.");
+    expect(yield* listDocuments()).toEqual([{ id: second.id, title: "Second", savedAt: 1000 }, { id: first.id, title: null, savedAt: 0 }]);
+    expect((yield* Effect.flip(openDocument(otherId)))._tag).toBe("DocumentNotFound");
+    return [first, second] as const;
+  }).pipe(Effect.provide(library.repository), Effect.provide(TestClock.layer())));
+  const reloaded = within(await Effect.runPromise(openDocumentLibrary(() => storage)));
+  expect(await reloaded(openDocument(first.id))).toEqual(first);
+  expect(await reloaded(openDocument(second.id))).toEqual(second);
+  expect(storage.length).toBe(2);
+});
+
+test.each(["denied storage", "plain HTTP"])("with %s the library keeps this page's documents in memory and writes nothing", async mode => {
+  const storage = freshStorage();
+  const set = vi.spyOn(storage, "setItem");
+  if (mode === "plain HTTP") {
+    vi.stubGlobal("navigator", {});
+    Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true });
+  }
+  try {
+    const library = await Effect.runPromise(openDocumentLibrary(mode === "plain HTTP" ? () => storage : () => { throw Error("denied"); }));
+    expect(library.unavailable).toBe(true);
+    const run = within(library);
+    const created = await run(createDocument("# Kept in memory"));
+    expect(await run(listDocuments())).toEqual([{ id: created.id, title: "Kept in memory", savedAt: expect.any(Number) }]);
+    expect(await run(openDocument(created.id))).toEqual(created);
+    expect(set).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(crypto, "randomUUID");
+  }
+});
+
+// Bytes written by main's openCurrentDocument and recordEdit at the commit the fixture names.
+const main = JSON.parse(readFileSync("tests/fixtures/storage/main-a3da51e.json", "utf8")) as Record<"single" | "misfiled", Record<string, string>>;
+const storageFrom = (entries: Record<string, string>) => {
+  const storage = freshStorage();
+  for (const [key, value] of Object.entries(entries)) storage.setItem(key, value);
+  return storage;
+};
+
+test("main's single document lists with the same id, revision and text, and the page still opens and saves it as before", async () => {
+  const storage = storageFrom(main.single);
+  const id = DocumentId.make(storage.getItem("chiri:current-document")!), key = `chiri:document:${id}`;
+  const record = JSON.parse(storage.getItem(key)!);
+  const run = within(await Effect.runPromise(openDocumentLibrary(() => storage)));
+  expect(await run(listDocuments())).toEqual([{ id, title: "A shelf for spare seeds", savedAt: null }]);
+  expect(await run(openDocument(id))).toEqual(record);
+  const page = await Effect.runPromise(openCurrentDocument("starter", () => storage, freshStorage));
+  expect(page).toMatchObject({ document: record, draft: null, recovered: false, unavailable: false });
+  const edited = await Effect.runPromise(recordEdit(page.document, `${record.markdown}\n\nWritten after the upgrade.`).pipe(Effect.provide(page.repository)));
+  expect(JSON.parse(storage.getItem(key)!)).toEqual(edited);
+  const created = await run(createDocument());
+  expect(await run(listDocuments())).toEqual([{ id: created.id, title: null, savedAt: expect.any(Number) }, { id, title: "A shelf for spare seeds", savedAt: null }]);
+  expect(storage.getItem("chiri:current-document")).toBe(id);
+});
+
+test("records main backed up or misfiled are left alone, and only documents that open are listed", async () => {
+  const storage = storageFrom(main.misfiled), before = contents(storage);
+  const run = within(await Effect.runPromise(openDocumentLibrary(() => storage)));
+  const current = storage.getItem("chiri:current-document")!;
+  expect(await run(listDocuments())).toEqual([{ id: current, title: "Fresh draft", savedAt: null }]);
+  expect(contents(storage)).toEqual(before);
+});
+
+test("the write barrier, the tab-conflict rule and the exit save each act on one document", async () => {
+  const storage = freshStorage();
+  const tab = async () => within(await Effect.runPromise(openDocumentLibrary(() => storage)));
+  const here = await tab(), there = await tab(), late = await tab();
+  const a = await here(createDocument("# A")), b = await here(createDocument("# B"));
+  const key = `chiri:document:${a.id}`;
+  const [queued] = await navigator.locks.request(key, async () => {
+    const queued = here(recordEdit(a, "# A, queued"));
+    expect(await there(recordEdit(b, "# B, saved"))).toMatchObject({ revision: 1 });
+    expect(Effect.runSync(saveRecord(storage, { ...b, markdown: "# B, on exit", revision: Revision.make(2) }, Revision.make(1)))).toMatchObject({ revision: 2 });
+    expect(JSON.parse(storage.getItem(key)!)).toMatchObject({ markdown: "# A", revision: 0 });
+    return [queued];
+  });
+  expect(await queued).toMatchObject({ markdown: "# A, queued", revision: 1 });
+  expect((await late(Effect.flip(recordEdit(a, "# A, late"))))._tag).toBe("RevisionConflict");
+  expect(await there(openDocument(a.id))).toMatchObject({ markdown: "# A, queued", revision: 1 });
+  expect(await there(openDocument(b.id))).toMatchObject({ markdown: "# B, on exit", revision: 2 });
 });

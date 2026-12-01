@@ -596,7 +596,7 @@ Final verification, run by the project lead:
 
 ---
 
-## Card 3 — Later: multiple documents (blocked)
+## Card 3 — Later: multiple documents (in progress)
 
 - **Depends on:** the submission gate.
 - **Estimate:** 5 h 00, rough; re-estimate at the start.
@@ -609,6 +609,13 @@ Final verification, run by the project lead:
 | ENG-6 | Repository contract for many documents, routing by ID | Tech | PRD-3 | 90 m | Create, list and open work on the local or in-memory repository; the contract suite passes for every shipped adapter |
 | ENG-7 | PostgreSQL adapter, standalone or Supabase-hosted | Tech | ENG-6 | 120 m | The same contract suite passes against real Postgres reached only through a connection string; a stale save is rejected; switching storage is configuration only |
 | QA-4 | Cross-document safety e2e | QA | ENG-6 | 40 m | A suggestion pending in document A cannot be applied in document B, and still applies in A only if A's revision is unchanged |
+
+### ENG-6a · Many documents: repository contract and use cases
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes) · First half of ENG-6; the route and the document menu follow
+- Acceptance: `DocumentRepository.list()` gives each stored document's id, title (domain rule: the text of the heading that opens it) and save time from `Clock`, newest first. Use cases create (empty or from given Markdown), list and open by id (a missing id is `DocumentNotFound`). The shared contract gains the listing cases for both adapters. A browser holding main's document lists it with the same id, revision and text. Use-case tests prove `DocumentMismatch` across documents. `openDocumentLibrary` in `src/composition/browser.ts` falls back to memory when the browser cannot store. Gate and secret scan pass with no lost tests.
+- Guardrails: nothing visible, no route, no server storage and no new dependency. Storage keys stay the same and there is no index. Records saved before this ticket keep their format and list without a save time.
 
 ## Card 4 — Later: real-time co-editing (blocked)
 
