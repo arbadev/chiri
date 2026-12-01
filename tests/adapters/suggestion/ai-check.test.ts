@@ -22,7 +22,7 @@ function run(args: string[], env: Record<string, string>, preload = 'globalThis.
   return result;
 }
 
-test.each([{}, { ANTHROPIC_WORKSPACE_ID: sentinel }])("status prints only setting presence, even with an unknown provider: %#", workspace => {
+test.each([{}, { ANTHROPIC_WORKSPACE_ID: " " }, { ANTHROPIC_WORKSPACE_ID: sentinel }])("status prints only setting presence, even with an unknown provider: %#", workspace => {
   const result = run(["--status"], { ANTHROPIC_API_KEY: sentinel, SUGGESTION_PROVIDER: sentinel, ...workspace });
   expect(result.status).toBe(0);
   expect(result.stdout).toBe(`ANTHROPIC_API_KEY: set\nOPENROUTER_API_KEY: missing\nANTHROPIC_WORKSPACE_ID: ${workspace.ANTHROPIC_WORKSPACE_ID ? "set" : "missing"}\n`);
@@ -53,7 +53,7 @@ test("mocked OpenRouter reports the serving model, counts and fixture result wit
   expect(success.status).toBe(0);
   expect(success.stdout.trimEnd().split("\n")).toEqual(fixtures.map(name =>
     `${name} PASS provider=openrouter model=test/served-1.0 input_tokens=24 output_tokens=8`));
-  const denied = run([], env, `globalThis.fetch = async () => Response.json({ model: "test/${sentinel}",
+  const denied = run([], { ...env, OPENROUTER_API_KEY: sentinel + " " }, `globalThis.fetch = async () => Response.json({ model: "test/${sentinel}",
     usage: { prompt_tokens: "${sentinel}", completion_tokens: 8 }, error: { code: 401, message: "Authorization: Bearer ${sentinel}" } });`);
   expect(denied.status).toBe(1);
   expect(denied.stdout.trimEnd().split("\n")).toEqual(fixtures.map(name =>

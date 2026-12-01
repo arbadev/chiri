@@ -10,16 +10,18 @@ function modelLabel(provider: string, model: unknown) {
     /^claude-(?:[a-z]+-)?(?:preview|\d+(?:-\d+)*(?:-[a-z]+)?(?:-\d+)?)$/;
   if (typeof model !== "string" || model.length > 200 || !id.test(model)) return "unavailable";
   // Even a slug-shaped field must not echo a credential embedded by a broken provider.
-  return [process.env.ANTHROPIC_API_KEY, process.env.OPENROUTER_API_KEY, process.env.ANTHROPIC_WORKSPACE_ID].some(key => key && model.includes(key)) ? "unavailable" : model;
+  const privateValues = [process.env.ANTHROPIC_API_KEY?.trim(), process.env.OPENROUTER_API_KEY?.trim(), process.env.ANTHROPIC_WORKSPACE_ID];
+  return privateValues.some(value => value && model.includes(value)) ? "unavailable" : model;
 }
 
 async function main() {
   if (existsSync(".env.local")) loadEnvFile(".env.local");
   const args = process.argv.slice(2);
   if (args.includes("--status")) {
-    for (const key of ["ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_WORKSPACE_ID"]) {
+    for (const key of ["ANTHROPIC_API_KEY", "OPENROUTER_API_KEY"]) {
       console.log(`${key}: ${process.env[key]?.trim() ? "set" : "missing"}`);
     }
+    console.log(`ANTHROPIC_WORKSPACE_ID: ${process.env.ANTHROPIC_WORKSPACE_ID ? "set" : "missing"}`);
     return 0;
   }
   const provider = process.env.SUGGESTION_PROVIDER ?? "fake";
