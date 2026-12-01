@@ -191,7 +191,7 @@ Plain and short, no hype. One module holds every user-facing string.
 | `pending.accept` | Accept |
 | `pending.reject` | Reject |
 | `pending.refine.placeholder` | Refine: shorter, more formal… |
-| `stale.notice` | This text changed since the suggestion was made. |
+| `stale.notice` | The document changed since the suggestion was made. |
 | `stale.regenerate` | Regenerate |
 | `stale.dismiss` | Dismiss |
 | `noChange` | No change suggested. |
@@ -199,7 +199,7 @@ Plain and short, no hype. One module holds every user-facing string.
 | `error.rateLimited` | The model is busy. Try again in a moment. |
 | `error.refused` | The model declined this request. |
 | `error.invalidOutput` | The suggestion came back unreadable. Try again. |
-| `error.misconfigured` | Suggestions aren't working with this setup. Check the key, the model and the provider credit in .env.local, then restart. |
+| `error.misconfigured` | Suggestions aren't working with this setup. Check the provider name, the key, the model and the provider credit in .env.local, then restart. |
 | `error.documentTooLong` | This document is too long for suggestions. The limit is 100,000 characters. |
 | `error.invalidRequest` | That selection can't be sent. Try a smaller one. |
 | `retry` | Try again |

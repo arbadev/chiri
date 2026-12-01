@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
 import { MarkdownManager } from "@tiptap/markdown";
 import { Node } from "@tiptap/pm/model";
 import { Transform } from "@tiptap/pm/transform";
 import { getSchema } from "@tiptap/react";
 import { Effect } from "effect";
 import { afterEach, expect, test, vi } from "vitest";
+import { copy } from "../../../src/adapters/inbound/editor/copy";
 import { canonicalMarkdown } from "../../../src/adapters/inbound/editor/markdown/blocks";
 import { extensions } from "../../../src/adapters/inbound/editor/markdown/extensions";
 import { postSuggestion } from "../../../src/adapters/inbound/editor/suggestion/client";
@@ -16,6 +18,11 @@ import { document, otherId, request, suggestion, target } from "../../fixtures/e
 
 const schema = getSchema(extensions), manager = new MarkdownManager({ extensions });
 const parse = (md: string) => schema.nodeFromJSON(manager.parse(md));
+
+test.each(["stale.notice", "error.misconfigured"] as const)("%s matches the approved writer-facing explanation", key => {
+  const spec = readFileSync(new URL("../../../SPEC.md", import.meta.url), "utf8");
+  expect(spec.split("\n").find(line => line.startsWith(`| \`${key}\` |`))).toBe(`| \`${key}\` | ${copy[key]} |`);
+});
 
 test("a proposed transform decorates words and formatted insertions, not document content", () => {
   const doc = parse(document.markdown);
