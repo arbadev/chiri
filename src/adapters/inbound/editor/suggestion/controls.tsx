@@ -20,7 +20,9 @@ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow | null) {
   if (mod && event.key.toLowerCase() === "k" && tag === "idle") flow.ask();
   else if (mod && event.key === "Enter" && tag === "pending") flow.accept();
   else if (event.key === "Escape" && tag !== "idle") flow.close();
-  else if (event.key === "Tab" && !event.shiftKey && tag === "pending" && !flow.bar.contains(event.target as Node)) flow.bar.querySelector("input")?.focus();
+  else if (event.key === "Tab" && !event.shiftKey && tag !== "idle" && !flow.bar.contains(event.target as Node)) {
+    flow.bar.querySelector<HTMLElement>(tag === "pending" || tag === "prompting" ? "input" : "button:not(:disabled)")?.focus();
+  }
   else return;
   event.preventDefault();
   event.stopPropagation();

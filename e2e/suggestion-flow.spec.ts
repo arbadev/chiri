@@ -7,12 +7,12 @@ import { copy } from "../src/adapters/inbound/editor/copy";
 import { SuggestionRequest } from "../src/domain/request";
 
 const source = "# Notes\n\nWe utilize very clear words. A second sentence stays.\n\nUnrelated ending.";
-async function setup(page: Page) {
+async function setup(page: Page, md = source, click = "We utilize very clear words.") {
   await page.goto("/");
   const editor = page.getByTestId("editor");
   await expect(editor).toHaveAttribute("data-save-state", "saved");
-  await editor.evaluate((el, md) => (el as TiptapEditorHTMLElement).editor!.commands.setContent(md, { contentType: "markdown" }), source);
-  await editor.getByText("We utilize very clear words.", { exact: false }).click();
+  await editor.evaluate((el, md) => (el as TiptapEditorHTMLElement).editor!.commands.setContent(md, { contentType: "markdown" }), md);
+  await editor.getByText(click, { exact: false }).click();
   return editor;
 }
 const markdown = (editor: Locator) => editor.evaluate(el => {
@@ -105,6 +105,41 @@ test("parser-equivalent replacements are information, and formatted replacements
   await page.getByTestId("accept").click();
   await state(editor, "idle");
   expect(await markdown(editor)).toBe("# Notes\n\nA **better** draft.\n\nUnrelated ending.");
+});
+
+test("after a structural accept and reload, requests and the next accept use the stored revision", async ({ page }) => {
+  const editor = await setup(page, "# Field notes 📖\n\n> Write down the very important details.\n\n- Paper\n- A pencil", "Write down");
+  await page.route("**/api/suggestions", async route => {
+    const { suggestion } = Schema.decodeUnknownSync(SuggestionResponse)(await (await route.fetch()).json());
+    await route.fulfill({ json: { suggestion: { ...suggestion, replacement: "- Note the very important details." } } });
+  }, { times: 1 });
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await page.getByTestId("accept").click();
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  expect(await markdown(editor)).toContain("details.\n\n- Paper");
+  await page.reload();
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  const reopened = await markdown(editor);
+  expect(reopened).toContain("details.\n- Paper");
+  await editor.getByText("Paper", { exact: true }).click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("prompt").fill("fail:GeneratorRateLimited");
+  await page.getByTestId("prompt").press("Enter");
+  await state(editor, "failed");
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("retry")).toBeFocused();
+  expect(await markdown(editor)).toBe(reopened);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ControlOrMeta+k");
+  const sent = request(page);
+  await page.getByTestId("quick-improve").click();
+  const input = Schema.decodeUnknownSync(SuggestionRequest)((await sent).postDataJSON());
+  const stored = () => page.evaluate(id => JSON.parse(localStorage.getItem(`chiri:document:${id}`)!), input.documentId);
+  expect(await stored()).toMatchObject({ markdown: input.markdown, revision: input.baseRevision });
+  await page.getByTestId("accept").click();
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  expect(await stored()).toMatchObject({ markdown: await markdown(editor), revision: input.baseRevision + 1 });
 });
 
 test("edits while prompting, in flight and pending use mapped blocks, never the old offsets or revision", async ({ page }) => {

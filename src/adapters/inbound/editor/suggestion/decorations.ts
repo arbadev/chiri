@@ -1,4 +1,4 @@
-import { ChangeSet, simplifyChanges, type TokenEncoder } from "@tiptap/pm/changeset";
+import { ChangeSet, simplifyChanges, type Change, type TokenEncoder } from "@tiptap/pm/changeset";
 import { DOMSerializer, Fragment, type Node } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Transform, type Mapping } from "@tiptap/pm/transform";
@@ -23,34 +23,58 @@ function insertion(at: number, content: Fragment, block = false) {
   }, { side: -2, marks: [], kind: "insert", content });
 }
 
-function inlineRange(doc: Node, from: number, to: number) {
-  const start = doc.resolve(from);
-  return start.parent.inlineContent && start.sameParent(doc.resolve(to));
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+function insideGrapheme(doc: Node, at: number, end: boolean) {
+  const pos = doc.resolve(at);
+  if (!pos.textOffset) return 0;
+  const text = pos.parent.child(pos.index()).text!;
+  const part = graphemes.segment(text).containing(pos.textOffset)!;
+  return part.index === pos.textOffset ? 0 : end ? part.index + part.segment.length - pos.textOffset : pos.textOffset - part.index;
 }
 
 export function diffDecorations(doc: Node, range: TextRange, replacement: Fragment): DecorationSet {
   const proposed = new Transform(doc).replaceWith(range.from, range.to, replacement);
   const changes = ChangeSet.create(doc, undefined, tokens).addSteps(proposed.doc, proposed.mapping.maps, null);
   const decorations: Decoration[] = [];
-  const deletion = (from: number, to: number) => Decoration.inline(from, to, { nodeName: "del" }, { kind: "delete" });
-  if (changes.changes.every(c => inlineRange(doc, c.fromA, c.toA) && inlineRange(proposed.doc, c.fromB, c.toB))) {
-    for (const { fromA, toA, fromB, toB } of simplifyChanges(changes.changes, proposed.doc)) {
-      if (fromA < toA) decorations.push(deletion(fromA, toA));
-      if (fromB < toB) decorations.push(insertion(toA, proposed.doc.slice(fromB, toB).content));
+  function words(before: Node, after: Node, offset: number, edits: readonly Change[]) {
+    const ranges: { fromA: number; toA: number; fromB: number; toB: number }[] = [];
+    for (const c of simplifyChanges(edits, after)) {
+      // Changeset compares UTF-16 units. Draw whole graphemes, including shared emoji/combining prefixes.
+      const left = Math.max(insideGrapheme(before, c.fromA, false), insideGrapheme(after, c.fromB, false));
+      const right = Math.max(insideGrapheme(before, c.toA, true), insideGrapheme(after, c.toB, true));
+      const prev = ranges.at(-1);
+      if (prev && prev.toA >= c.fromA - left && prev.toB >= c.fromB - left) {
+        prev.toA = Math.max(prev.toA, c.toA + right); prev.toB = Math.max(prev.toB, c.toB + right);
+      } else ranges.push({ fromA: c.fromA - left, toA: c.toA + right, fromB: c.fromB - left, toB: c.toB + right });
     }
-  } else {
-    // Structural tokens (e.g. paragraph → list) need their enclosing blocks to render faithfully.
-    const original = doc.slice(range.from, range.to).content;
-    let first = 0, lastA = original.childCount, lastB = replacement.childCount, pos = range.from;
-    while (first < lastA && first < lastB && original.child(first).eq(replacement.child(first))) pos += original.child(first++).nodeSize;
-    while (lastA > first && lastB > first && original.child(lastA - 1).eq(replacement.child(lastB - 1))) { lastA--; lastB--; }
-    for (let i = first; i < lastA; i++) {
-      const end = pos + original.child(i).nodeSize;
-      decorations.push(Decoration.node(pos, end, { nodeName: "del", class: styles.block! }, { kind: "delete-block" }));
-      pos = end;
+    for (const { fromA, toA, fromB, toB } of ranges) {
+      if (fromA < toA) decorations.push(Decoration.inline(offset + fromA, offset + toA, { nodeName: "del" }, { kind: "delete" }));
+      if (fromB < toB) decorations.push(insertion(offset + toA, after.slice(fromB, toB).content));
     }
-    if (first < lastB) decorations.push(insertion(pos, Fragment.fromArray(replacement.content.slice(first, lastB)), true));
   }
+  function blocks(a: Fragment, b: Fragment, pos: number) {
+    let first = 0, lastA = a.childCount, lastB = b.childCount;
+    while (first < lastA && first < lastB && a.child(first).eq(b.child(first))) pos += a.child(first++).nodeSize;
+    while (lastA > first && lastB > first && a.child(lastA - 1).eq(b.child(lastB - 1))) { lastA--; lastB--; }
+    for (let i = first; i < Math.max(lastA, lastB); i++) {
+      const old = i < lastA ? a.child(i) : null, next = i < lastB ? b.child(i) : null;
+      if (old && next && old.sameMarkup(next)) {
+        if (!old.eq(next)) {
+          if (old.inlineContent) {
+            const tr = new Transform(old).replaceWith(0, old.content.size, next.content);
+            words(old, next, pos + 1, ChangeSet.create(old, undefined, tokens).addSteps(next, tr.mapping.maps, null).changes);
+          } else blocks(old.content, next.content, pos + 1);
+        }
+      } else {
+        if (old) decorations.push(Decoration.node(pos, pos + old.nodeSize, { nodeName: "del", class: styles.block! }, { kind: "delete-block" }));
+        if (next) decorations.push(insertion(pos + (old?.nodeSize ?? 0), Fragment.from(next), true));
+      }
+      pos += old?.nodeSize ?? 0;
+    }
+  }
+  const inline = (doc: Node, from: number, to: number) => doc.resolve(from).parent.inlineContent && doc.resolve(from).sameParent(doc.resolve(to));
+  if (changes.changes.every(c => inline(doc, c.fromA, c.toA) && inline(proposed.doc, c.fromB, c.toB))) words(doc, proposed.doc, 0, changes.changes);
+  else blocks(doc.slice(range.from, range.to).content, replacement, range.from);
   return DecorationSet.create(doc, decorations);
 }
 

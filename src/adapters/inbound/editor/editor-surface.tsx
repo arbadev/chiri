@@ -59,8 +59,10 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     let saved = conflict && unsaved ? unsaved : initial;
     editor.chain().setMeta("addToHistory", false).setContent(unsaved?.markdown ?? saved.markdown, { contentType: "markdown", emitUpdate: false }).run();
     updateTitle();
+    // Reopening adjacent Markdown lists can join them; requests must use these bytes at a committed revision.
+    let dirty = unsaved !== null || canonicalMarkdown(editor.state.doc, manager) !== saved.markdown;
     setRevision(saved.revision);
-    setSaveState(conflict ? "conflict" : unsaved ? "saving" : "saved");
+    setSaveState(conflict ? "conflict" : dirty ? "saving" : "saved");
     setRecovered(loaded.success.recovered);
     const stash = (draft: Document | null) => {
       if (Result.isFailure(Effect.runSync(Effect.result(checkpoint(draft)))) && !conflict) setSaveState("unavailable");
@@ -69,7 +71,6 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     if (draft && !unsaved) stash(null);
 
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let dirty = unsaved !== null;
     let writing: Promise<boolean> | null = null;
     function commit(operation: ReturnType<typeof recordEdit> | ReturnType<typeof acceptSuggestion>) {
       writing = Effect.runPromise(operation.pipe(Effect.provide(repository), Effect.result)).then(result => {
@@ -118,7 +119,7 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     editor.on("update", changed);
     suggestions.connect(editor, { current, flush, accept(suggestion, tr) {
       if (dirty || writing || conflict) return false;
-      const applied = Effect.runSync(Effect.result(applySuggestion(current(), suggestion)));
+      const applied = Effect.runSync(Effect.result(applySuggestion(saved, suggestion)));
       if (Result.isFailure(applied) || canonicalMarkdown(tr.doc, manager) !== applied.success.markdown) return false;
       setSaveState("saving");
       commit(acceptSuggestion(saved, suggestion));

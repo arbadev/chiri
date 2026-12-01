@@ -45,6 +45,30 @@ test.each([["Hello", "**Hello**", "insert"], ["# Hello", "## Hello", "delete-blo
   },
 );
 
+test("mixed formatting and prose suggestions do not mark unchanged paragraphs as edits", () => {
+  const doc = parse("A very long intro.\n\nKeep me.\n\nFinal");
+  const changed = parse("A long intro.\n\nKeep me.\n\n- Final");
+  const diff = diffDecorations(doc, { from: 0, to: doc.content.size }, changed.content).find();
+  const removed = diff.filter(d => d.spec.kind.startsWith("delete")).sort((a, b) => a.from - b.from).map(d => doc.textBetween(d.from, d.to));
+  expect(removed).toEqual(["very ", "Final"]);
+});
+
+test.each([["📖", "📚"], ["👩‍💻", "👩‍🚀"], ["e", "é"]])("insertions and deletions render whole graphemes: %s → %s", (a, b) => {
+  const doc = parse(`# Field notes ${a}`);
+  const diff = diffDecorations(doc, { from: 0, to: doc.content.size }, parse(`# Field notes ${b}`).content).find();
+  const del = diff.find(d => d.spec.kind === "delete")!, ins = diff.find(d => d.spec.kind === "insert")!;
+  expect(doc.textBetween(del.from, del.to)).toBe(a);
+  expect(ins.spec.content.firstChild.text).toBe(b);
+});
+
+test("appending a list item does not cross out or repeat the existing list", () => {
+  const doc = parse("- Paper\n- A pencil"), next = parse("- Paper\n- A pencil\n- Eraser");
+  const diff = diffDecorations(doc, { from: 0, to: doc.content.size }, next.content).find();
+  expect(diff).toHaveLength(1);
+  expect(diff[0]!.spec.content.firstChild.type.name).toBe("listItem");
+  expect(diff[0]!.spec.content.firstChild.textContent).toBe("Eraser");
+});
+
 test("target boundaries follow preceding insertions and never migrate to a neighbour after deletion", () => {
   const doc = parse("First\n\nSecond\n\nThird");
   const from = doc.firstChild!.nodeSize, to = from + doc.child(1).nodeSize;

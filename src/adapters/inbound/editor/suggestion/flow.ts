@@ -36,6 +36,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   const bar = document.createElement("div");
   bar.contentEditable = "false";
   let askedDoc: Node | undefined;
+  let requestBase: Document;
   let mapping: Mapping | undefined;
   const parse = (markdown: string) => {
     const parsed = editor.schema.nodeFromJSON(editor.markdown!.parse(markdown));
@@ -59,7 +60,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   }, async (attempt, signal, event) => {
     const { range } = overlay();
     if (!range) return;
-    const base = documents.current();
+    const base = requestBase;
     const { requestId, instruction, history } = attempt;
     // Retry preserves refinement history in the domain. Its old Markdown offsets are not editor positions.
     const target = event._tag === "retry" ? selectionTarget(editor, range)!.target : attempt.target;
@@ -101,9 +102,11 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     while (session.current()._tag !== "idle") close();
     notice(true);
   }
-  async function request(action: "submit" | "refine" | "retry" | "regenerate", instruction = "") {
+  async function request(action: "submit" | "refine" | "retry" | "regenerate", instruction = ""): Promise<void> {
     const before = session.current();
-    if (!await documents.flush() || editor.isDestroyed || session.current() !== before) return;
+    const base = await documents.flush();
+    if (!base || editor.isDestroyed || session.current() !== before) return;
+    if (base !== documents.current()) return request(action, instruction);
     const { range } = overlay();
     const live = range && selectionTarget(editor, range);
     if (!live) return targetGone();
@@ -112,6 +115,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       session.dispatch({ _tag: "ask", target: live.target }, { range: live.range });
     }
     const requestId = crypto.randomUUID();
+    requestBase = base;
     session.dispatch({ _tag: action, requestId, target: live.target, instruction });
     editor.view.focus();
   }
