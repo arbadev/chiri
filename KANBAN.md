@@ -127,7 +127,7 @@ Changes outside owned paths: none, or the list with reasons
 - **Estimate:** 5 h 00.
 - **Ships:** HTTP route, Tiptap editor, fake and Claude generators, in-memory and local-storage repositories.
 - **Acceptance check:** on a fresh clone with no API key, `npm run gate` passes, covering edit, select, suggest, diff shown with the document unchanged, refine, accept, reject and stale, all on the fake. With the developer's own Claude key in `.env.local`, one suggestion round-trips in the browser.
-- **Order:** ENG-1; then ENG-2 with DSN-1; then ENG-3 with AI-1 and ENG-4; then AI-2 with ENG-5; then DSN-2 with PRD-1 and QA-1. At most three teams at once.
+- **Order:** ENG-1; then ENG-2 with DSN-1; then ENG-3 with AI-1 and ENG-4; then AI-2 with ENG-5; then DSN-2 with PRD-1; then QA-1, which proves the finished card. At most three teams at once.
 
 ### ENG-1 · Scaffold, gate and guardrails
 
@@ -270,7 +270,7 @@ Changes outside owned paths: none, or the list with reasons
 
 - Status: To do
 - Area: AI · Thinking: max · Council: engineer, skeptic
-- Depends on: ENG-2, AI-1 · Estimate: 30 m
+- Depends on: ENG-2, ENG-3, AI-1 · Estimate: 30 m
 - Read first: SPEC §4.4, §4.7, §4.8, §5.4, §5.5, §5.7, §6
 - Owns: `src/adapters/outbound/suggestion/claude.ts`, its fixtures and tests, `scripts/ai-check.ts`, one registry line in `src/composition/server.ts`
 
@@ -342,7 +342,7 @@ Changes outside owned paths: none, or the list with reasons
 - Area: Product · Thinking: medium · Council: experience, skeptic
 - Depends on: ENG-5 · Estimate: 10 m
 - Read first: SPEC §1.2, §2.3
-- Owns: `src/content/starter.md`, one first-run e2e scenario
+- Owns: `src/content/starter.md`, `e2e/first-run.spec.ts`
 
 **Definition.** The first thing a reviewer sees. It must teach the flow by being a document worth improving, not by being a manual.
 
@@ -359,9 +359,9 @@ Changes outside owned paths: none, or the list with reasons
 
 - Status: To do
 - Area: QA · Thinking: high · Council: skeptic, engineer
-- Depends on: ENG-5 · Estimate: 25 m
+- Depends on: ENG-5, DSN-2, PRD-1 · Estimate: 25 m
 - Read first: SPEC §2.3, §3.3, §7
-- Owns: `e2e/**` except `e2e/smoke.spec.ts`, the Playwright configuration
+- Owns: `e2e/**` except `e2e/smoke.spec.ts` and `e2e/first-run.spec.ts`, the Playwright configuration
 
 **Definition.** The automated proof that the whole flow works with no key and no network to a provider. This is the card's acceptance check.
 
