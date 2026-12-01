@@ -180,10 +180,10 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     <header className={styles.header}>
       <h1>{copy.wordmark}</h1>
       <span className={`caption ${styles.title}`}>{title}</span>
-      <span className="caption">{provider === "fake" ? copy["demo.badge"] : provider ?? copy["error.misconfigured"]}</span>
-      <span className="state-name" role="status">{copy[`save.${saveState}`]}</span>
+      <span className={`caption ${styles.provider}`}>{provider === "fake" ? copy["demo.badge"] : provider ?? copy["error.misconfigured"]}</span>
+      <span className={`state-name ${styles.save}`} data-save={saveState} role="status">{copy[`save.${saveState}`]}</span>
     </header>
-    <main onKeyDownCapture={event => shortcut(event, flow)}>
+    <main className={styles.sheet} onKeyDownCapture={event => shortcut(event, flow)}>
       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
       {suggestions.targetGone && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.notice"]}</p>}
       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">

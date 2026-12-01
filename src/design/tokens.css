@@ -1,40 +1,43 @@
-/* Hallmark · genre: editorial · shape: app screen · theme: custom (a quiet paper-like writing desk) · axes: light/roman-serif/cool · posture: restrained */
-/* Critique: let the revision marks, not the frame around the editor, carry the colour. */
+/* Hallmark · genre: editorial · shape: app screen · theme: custom (the proof desk) · posture: restrained */
 :root {
   color-scheme: light;
-  --surface: #f8f6f0;
-  --surface-raised: #fffdf8;
-  --text: #252622;
-  --text-muted: #626158;
-  --border: #d4d0c4;
-  --control-border: #858276;
-  --accent: #254e74;
-  --accent-contrast: #fffdf8;
-  --focus-ring: #226298;
-  --diff-insert-bg: #deecdd;
-  --diff-insert-text: #255436;
-  --diff-delete-bg: #f2e0dc;
-  --diff-delete-text: #834238;
-  --diff-target-bg: #dce6ef;
-  --diff-stale-text: #655f55;
-  --danger: #953c32;
-  --warning: #785600;
-  --shadow-raised: 0 2px 5px #382d1812;
+  --desk: #eae9e3;
+  --surface: #fcfbf6;
+  --surface-raised: #fffef9;
+  --text: #282d2d;
+  --text-muted: #5e655f;
+  --border: #d5d6cc;
+  --control-border: #7c8179;
+  --accent: #294f63;
+  --accent-hover: #193d50;
+  --accent-contrast: #fffef9;
+  --focus-ring: #246998;
+  --selection: #ccdfeb;
+  --diff-insert-bg: #dcebdd;
+  --diff-insert-text: #2f6144;
+  --diff-delete-bg: #f2e2db;
+  --diff-delete-text: #864c40;
+  --diff-target-bg: #e3ecf0;
+  --diff-stale-text: #62645e;
+  --danger: #8e3c32;
+  --warning: #79571f;
+  --shadow-raised: 0 2px 4px #202b2910, 0 7px 18px #202b290a;
 
   --font-prose: Charter, "Bitstream Charter", Georgia, serif;
   --font-ui: system-ui, sans-serif;
   --font-mono: ui-monospace, Menlo, Consolas, monospace;
   --text-size-body: 1.125rem;
   --line-height-body: 1.6;
-  --line-height-heading: 1.2;
+  --line-height-heading: 1.12;
   --line-height-ui: 1.4;
   --line-height-code: 1.5;
-  --tracking-wordmark: -0.04em;
+  --tracking-head: -0.035em;
   --text-size-small: 0.8125rem;
-  --text-size-ui: 0.9375rem;
-  --text-size-h1: 2rem;
-  --text-size-h2: 1.5rem;
-  --text-size-h3: 1.25rem;
+  --text-size-ui: 0.875rem;
+  --text-size-note: 1rem;
+  --text-size-h1: clamp(2.375rem, 4vw, 3.25rem);
+  --text-size-h2: 1.75rem;
+  --text-size-h3: 1.375rem;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -43,38 +46,45 @@
   --space-6: 2rem;
   --space-7: 3rem;
   --space-8: 4rem;
+  --page-margin: clamp(var(--space-5), 6vw, var(--space-8));
   --measure: 70ch;
-  --radius-s: 0.25rem;
-  --radius-m: 0.5rem;
-  --control-height: 2.75rem;
-  --duration-fast: 120ms;
+  --radius-s: 0.3125rem;
+  --radius-m: 0.625rem;
+  --control-height: 2.125rem;
+  --duration-fast: 140ms;
   --easing-standard: ease-out;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --surface: #20221f;
-    --surface-raised: #2a2c28;
-    --text: #edeae1;
-    --text-muted: #bbb8ad;
-    --border: #46483f;
-    --control-border: #898b7f;
-    --accent: #a7ccee;
-    --accent-contrast: #152536;
-    --focus-ring: #9cccf5;
-    --diff-insert-bg: #2b4335;
-    --diff-insert-text: #beebca;
-    --diff-delete-bg: #4a3430;
-    --diff-delete-text: #f2c3b9;
-    --diff-target-bg: #324557;
-    --diff-stale-text: #bcb5a9;
-    --danger: #ffb5a7;
-    --warning: #e8c981;
-    --shadow-raised: 0 2px 5px #00000030;
+    --desk: #191e1e;
+    --surface: #242a29;
+    --surface-raised: #2e3634;
+    --text: #ecebe1;
+    --text-muted: #b4bcb2;
+    --border: #434c48;
+    --control-border: #939d96;
+    --accent: #afd0e0;
+    --accent-hover: #cee3ec;
+    --accent-contrast: #192c34;
+    --focus-ring: #95cdef;
+    --selection: #3e5765;
+    --diff-insert-bg: #334b3a;
+    --diff-insert-text: #bfdfbc;
+    --diff-delete-bg: #503b35;
+    --diff-delete-text: #e9c3b6;
+    --diff-target-bg: #34474f;
+    --diff-stale-text: #bac0b4;
+    --danger: #f0b7a6;
+    --warning: #e1c38a;
+    --shadow-raised: 0 2px 4px #10161540, 0 7px 18px #10161526;
   }
 }
 
+@media (pointer: coarse) {
+  :root { --control-height: 2.75rem; }
+}
 @media (prefers-reduced-motion: reduce) {
   :root { --duration-fast: 0ms; }
 }

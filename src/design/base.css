@@ -2,29 +2,30 @@
 /* Critique: keep chrome narrow; give changed words the same baseline and leading as the draft. */
 *, *::before, *::after { box-sizing: border-box; }
 html, body { overflow-x: clip; }
-html { scrollbar-color: var(--control-border) var(--surface); }
+html { scrollbar-color: var(--control-border) var(--desk); }
 body {
   margin: 0;
-  background: var(--surface);
+  background: var(--desk);
   color: var(--text);
   font: var(--text-size-body)/var(--line-height-body) var(--font-prose);
   caret-color: var(--accent);
 }
-::selection { color: var(--accent-contrast); background: var(--accent); }
+::selection { color: var(--text); background: var(--selection); }
 :focus-visible, [data-preview="focus"] {
   outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
 body > header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  padding: var(--space-3) var(--space-5);
+  padding: var(--space-4) var(--page-margin);
   border-bottom: 1px solid var(--border);
+  background: var(--surface);
 }
 body > header h1, .wordmark {
   font: italic bold var(--text-size-h2)/var(--line-height-heading) var(--font-prose);
-  letter-spacing: var(--tracking-wordmark);
+  letter-spacing: var(--tracking-head);
 }
 body > main {
   width: min(var(--measure), calc(100% - 2 * var(--space-5)));
@@ -33,13 +34,20 @@ body > main {
   overflow-wrap: break-word;
 }
 h1, h2, h3, p { margin: 0; }
-h1, h2, h3 { line-height: var(--line-height-heading); text-wrap: balance; }
+h1, h2, h3 { line-height: var(--line-height-heading); letter-spacing: var(--tracking-head); text-wrap: balance; }
 h1 { font-size: var(--text-size-h1); }
 h2 { font-size: var(--text-size-h2); }
 h3 { font-size: var(--text-size-h3); }
 p + p { margin-top: var(--space-4); }
 code, kbd, pre { font: var(--text-size-small)/var(--line-height-code) var(--font-mono); }
-ins { background: var(--diff-insert-bg); color: var(--diff-insert-text); text-decoration: underline; text-underline-offset: 0.16em; }
+ins, del, mark { box-decoration-break: clone; }
+ins {
+  background: linear-gradient(to top, var(--diff-insert-bg) 46%, transparent 46%) no-repeat 0 100% / 100% 100%;
+  color: var(--diff-insert-text);
+  text-decoration: underline;
+  text-underline-offset: 0.14em;
+  text-decoration-thickness: 0.09em;
+}
 del { background: var(--diff-delete-bg); color: var(--diff-delete-text); text-decoration: line-through; }
 mark { background: var(--diff-target-bg); color: var(--text); border-bottom: 1px dotted var(--accent); }
 .stale, [data-session-state]:has(.stale) :is(ins, del), .stale :is(ins, del) {
@@ -51,19 +59,21 @@ button, input, .action-bar, .caption, .state-name {
 }
 button, input {
   min-height: var(--control-height);
-  border: 1px solid var(--control-border);
+  border: 1px solid transparent;
   border-radius: var(--radius-s);
-  padding: var(--space-2) var(--space-3);
-  background: var(--surface-raised);
+  padding: var(--space-1) var(--space-3);
   color: var(--text);
+  transition: background-color var(--duration-fast) var(--easing-standard), border-color var(--duration-fast) var(--easing-standard);
 }
-button { cursor: pointer; white-space: nowrap; }
-input { min-width: 0; width: 100%; }
+button { min-width: var(--control-height); background: transparent; font-weight: 550; cursor: pointer; white-space: nowrap; }
+input { min-width: 0; width: 100%; border-color: var(--control-border); background: var(--surface); font-size: var(--text-size-note); }
 input::placeholder { color: var(--text-muted); opacity: 1; }
 .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
-button:not(:disabled):is(:hover, [data-preview="hover"]) { text-decoration: underline; text-underline-offset: 0.16em; }
+button:not(:disabled):is(:hover, [data-preview="hover"]) { background: var(--desk); border-color: var(--control-border); }
+.primary:not(:disabled):is(:hover, [data-preview="hover"]) { background: var(--accent-hover); border-color: var(--accent-hover); }
 input:not(:disabled):is(:hover, [data-preview="hover"]) { border-color: var(--accent); }
-button:not(:disabled):active { box-shadow: inset 0 0 0 2px currentColor; }
+button:not(:disabled):active { translate: 0 1px; }
+button:focus-visible, input:focus-visible { transition: none; }
 button:disabled, input:disabled {
   background: var(--surface); color: var(--text-muted); border: 1px dashed var(--control-border); cursor: not-allowed;
 }
@@ -72,13 +82,22 @@ button:disabled, input:disabled {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--accent);
   border-radius: var(--radius-m);
   background: var(--surface-raised);
   box-shadow: var(--shadow-raised);
+  color: var(--text);
 }
 .action-bar input { flex: 1 1 16ch; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .action-bar { animation: note-in var(--duration-fast) var(--easing-standard); }
+  ins, del, mark { animation: ink-in var(--duration-fast) var(--easing-standard); }
+  @keyframes note-in { from { translate: 0 2px; } }
+  @keyframes ink-in { from { background-color: var(--surface); background-size: 0% 100%; } }
+}
 
 /* Specimen layout only. The writing controls above are shared with the editor. */
 .caption, .state-name { color: var(--text-muted); }
@@ -95,6 +114,7 @@ button:disabled, input:disabled {
   *, *::before, *::after {
     animation: none !important;
     transition: none !important;
+    translate: none !important;
     scroll-behavior: auto !important;
   }
 }

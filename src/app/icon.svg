@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    rect { fill: #294f63; } path { stroke: #fffef9; }
+    @media (prefers-color-scheme: dark) {
+      rect { fill: #afd0e0; } path { stroke: #192c34; }
+    }
+  </style>
+  <rect width="32" height="32" rx="5"/>
+  <path fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" d="M6 11h7m6 0h7M11 23l5-9 5 9"/>
+</svg>

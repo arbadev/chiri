@@ -1,34 +1,29 @@
 # Design: Chiri
 
-A writing desk, not a dashboard. The document takes the middle of the page; the co-author leaves proof marks in its lines. Chrome should disappear when the decision does.
+A proofreader’s desk. The manuscript is the object; the co-author can mark a passage, attach a note and leave. Editorial app screen, restrained posture. No permanent toolbar, sidebar, illustration or UI copy inside the draft.
 
 ## System
-- Genre: editorial. Shape: app screen. Custom theme: a quiet paper-like writing desk.
-- Axes: light paper / roman serif / cool accent. Restrained; the dark theme is warm charcoal, not an inversion.
-- Pen blue belongs to the writer: action, focus and selection. It does not vote for an insertion or against a deletion.
-- A slim ruled header carries the title. No permanent toolbar, sidebar, card around the draft, or decorative illustration.
 
-## Tokens
-`src/design/tokens.css` is authoritative. Change a role there, not an individual instance downstream.
+`src/design/tokens.css` defines the roles for natural paper on a stone desk and warm ink on a dark slate desk. `src/design/base.css` applies the common type, focus, marks and controls; `src/app/globals.css` imports both. In development, `/design` is the specimen.
 
-| Role | Use |
+| Role | Treatment and reason (DSN-P1) |
 |---|---|
-| Surface / raised | Paper for the document; a step lighter for the nearby action bar. Only the floating control casts a small shadow. |
-| Text / muted | Ink for the draft, softer ink for secondary UI. Use mono only for literal source, keys and token names. |
-| Border / control border | Quiet separators versus stronger input boundaries. A border need not do both jobs. |
-| Insert / delete | Green tint with an underline; brick tint with a strike. Keep the original type and line height. |
-| Target / stale | Blue pencil wash for the selected passage. Stale text returns to paper, softer but still legible; underline and strike become dotted. |
-| Danger / warning | Reserved for failure and caution, not for Reject. |
+| Desk / surface / raised | One square-edged, unshadowed proof sheet separates the draft from the window. Only temporary slips lift above the paper. At phone widths the sheet occupies the window; margins are more useful than a frame. |
+| Masthead / headrule | One local insertion-caret mark identifies the app and its tab. The italic wordmark leads; the document title follows. Provider and save state sit apart from the prose. On a phone the title gets its own line; save warnings can wrap. A short ink stroke on the headrule aligns the first baseline with the margins. |
+| Ink / muted / boundaries | Ink for the text, softer ink for metadata; quiet seams separate surfaces, stronger rules identify fields. Rules, borders and the scrollbar share the same warm grey family. |
+| Pen blue | Primary action, target wash, focus and an ink-preserving selection. The blue attachment bracket ties the change slip to its passage. Blue never means insert or delete. |
+| Insert / delete | Underline and low green wash keep new words on the draft’s baseline. A strike crosses old words on clay. Whole insertions have a double margin line, deletions a single one. Stale ink returns to the paper with dotted decorations; no blanket opacity on readable text. |
+| Danger / warning | Failure and save warnings use the danger ink; a stale notice uses warning ink. The words, disabled Accept and changed actions convey the state without colour. Reject is neutral. |
 
 ## Measure and rhythm
-- 70ch centred in the prose face; at least 24px of breathing room on each side. Prose: 18px at 1.6. Charter → Georgia → local serif. No font requests.
-- H1 / H2 / H3: 32 / 24 / 20px at 1.2. The wordmark is italic. System sans at 15px for controls; system mono at 13px for source and tokens. Sizes are root-relative.
-- Eight space steps: 4, 8, 12, 16, 24, 32, 48, 64px. Use the smallest gaps inside controls, the largest around the writing column.
 
-## Controls and motion
-- Primary: pen-blue fill and contrasting ink. Secondary: ruled paper. Both at least 44px tall; 4px corners, 8px on the grouped action bar.
-- Hover underlines actions and darkens the input edge; keyboard focus draws an immediate 2px ring, offset 3px. Disabled controls have dashed boundaries as well as muted text.
-- Still by default. For later transient feedback, 120ms ease-out. No transition, animation or smooth scrolling under reduced motion.
+- The writing column remains 70ch **inside** its 24–64px sheet margins, bounded on wide displays. At 360px the writing width is 312px. A short dashed first line gives a blank sheet a place to start without a placeholder or new document content.
+- Charter → Georgia → local serif, 18px at 1.6. The title is a larger, lighter roman, not another bold UI label: H1 38–52px, H2 28px, H3 22px, line height 1.12. System sans for 14px controls, 16px fields, 13px metadata; system mono for literal source and keys. Sizes are root-relative. No font requests.
+- Eight space steps: 4, 8, 12, 16, 24, 32, 48, 64px. Close related controls, give paragraphs space and headings more. Neither changed words nor the action bar change the surrounding prose scale.
 
-## Exports
-`src/design/tokens.css` and `src/design/base.css` are imported by `src/app/globals.css`. In development, `/design` shows the actual marks and controls in the system colour scheme.
+## Controls and states
+
+- A filled pen-blue Ask or Accept is the decision. Quick actions are paper keys; Cancel and Reject are quiet text buttons. Hover inks the edge or deepens the primary fill; pressing seats a button by 1px. Controls are at least 34px high on a fine pointer, 44px on a coarse pointer. Corners: 5px on a key, 10px on a slip, none on the manuscript.
+- The nearby action bar has a pen-blue spine. Field and submit share a row; quick actions follow. The rationale reads as an italic marginal note. On a phone the top edge of a bottom dock replaces the spine. All keyboard order, labels and live announcements are unchanged.
+- Controls keep an immediate 2px focus ring offset by 3px. The editable text itself uses its caret, not a rectangle. Disabled controls have a dashed boundary as well as muted ink.
+- Proof paint arrives in 140ms, ease-out. On departure the passage bracket fades back into the margin and the slip’s short ink edge (the dock’s bottom edge on a phone) fades with it. Removed content and controls are removed immediately, never left as ghost text or clickable during a fade. No looping or arrival animation on the page; reduced motion disables animation, transitions and press displacement entirely.

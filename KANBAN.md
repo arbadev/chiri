@@ -503,6 +503,14 @@ Final verification, run by the project lead:
 
 **Acceptance.** (1) A file/line review and SPEC §5 requirement/test table. (2) Mocked HTTP or fixture regressions for fixes. (3) At least six distinct new structural fixtures. (4) Dated provider parameters and response handling. (5) One-fixture `--only` and decoded, credential-guarded `--show`. (6) Distinguish owner-run live evidence from reasoned changes. (7) Gate and secret scan pass; passing-test count does not drop.
 
+### DSN-P1 · Visual polish
+
+- Status: Done
+- Area: design · Thinking: maximum · Council: experience, skeptic (two passes)
+- Definition: make the writing surface and its tracked changes feel like one carefully typeset proof sheet. Presentation only; no new features, copy, data paths or runtime dependencies.
+- Acceptance: (1) paired idle/prompting/generating/pending/stale/failed/no-change captures at 1280px and idle/prompting/pending at 360px in both themes; (2) unchanged behaviour, copy and existing tests; (3) measured mark and text contrast plus non-colour cues; (4) visible control focus, ≥24px targets and keyboard flow; (5) short, non-looping motion and tested zero reduced motion; (6) app-scope Hallmark audit with only the recorded caret exception; (7) local assets; (8) title, favicon and no overflow at 360/1280/1920px; (9) design, tokens and SPEC §3 agree; (10) passing gate and secret scan with no loss of tests.
+- Owns: `src/design/**`, editor styling and presentational markup, `src/app/layout.tsx` and icon, `tests/design/**`, `design.md`, SPEC §3 and this entry. Screenshots and review evidence stay outside the repository.
+
 ---
 
 ## Card 3 — Later: multiple documents (blocked)

@@ -33,7 +33,7 @@ export function SuggestionControls({ editor, flow, session }: { editor: Editor; 
   const { _tag: tag } = session;
   if (tag === "idle") return <BubbleMenu editor={editor} updateDelay={0} options={{ placement: "top", offset: 8 }}
     shouldShow={({ view, state }) => view.hasFocus() && !state.selection.empty && !!selectionTarget(editor)}>
-    <button type="button" data-testid="ask" onMouseDown={e => e.preventDefault()} onClick={flow.ask}>{copy["ask.button"]}</button>
+    <button type="button" data-testid="ask" className={`primary ${styles.ask}`} onMouseDown={e => e.preventDefault()} onClick={flow.ask}>{copy["ask.button"]}</button>
   </BubbleMenu>;
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -47,8 +47,10 @@ export function SuggestionControls({ editor, flow, session }: { editor: Editor; 
   let controls;
   switch (tag) {
     case "prompting": controls = <form className="action-bar" onSubmit={submit}>
-      {field("prompt", copy["ask.placeholder"])}
-      <button type="submit" className="primary">{copy["ask.button"]}</button>
+      <div className={styles.promptLine}>
+        {field("prompt", copy["ask.placeholder"])}
+        <button type="submit" className="primary">{copy["ask.button"]}</button>
+      </div>
       {([['improve', copy['ask.improve']], ['shorten', copy['ask.shorten']], ['tone', copy['ask.tone']]] as const).map(([id, label]) =>
         button(`quick-${id}`, label, () => void flow.request("submit", label)))}
       {button("cancel", copy["generating.cancel"], flow.close)}

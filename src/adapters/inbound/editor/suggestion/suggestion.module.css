@@ -1,5 +1,14 @@
-.rationale { flex-basis: 100%; white-space: normal; }
+.ask { display: inline-flex; align-items: center; gap: var(--space-2); box-shadow: var(--shadow-raised); }
+.ask::before { content: ""; width: 0.52em; height: 0.52em; border: solid currentColor; border-width: 2px 2px 0 0; transform: translateY(0.16em) rotate(-45deg); }
+.promptLine { display: flex; flex-basis: 100%; gap: var(--space-2); }
+.promptLine ~ button:where(:not(:last-child)) { background: var(--surface); border-color: var(--border); }
+@media (width > 40rem) {
+  .promptLine ~ button:last-child, :global(.action-bar) > span[role="status"] + [data-testid="cancel"] { margin-inline-start: auto; }
+}
+.rationale { flex-basis: 100%; color: var(--text-muted); white-space: normal; }
+span.rationale:not([role]) { font: italic var(--text-size-note)/var(--line-height-ui) var(--font-prose); }
 .rationale[role="alert"] { color: var(--danger); }
 .rationale[data-testid="stale-notice"] { color: var(--warning); }
 .rationale p + p { margin-top: var(--space-1); }
 .block { display: block; padding-inline-start: var(--space-2); border-inline-start: 2px solid currentColor; }
+ins.block { border-inline-start-style: double; border-inline-start-width: 4px; }
