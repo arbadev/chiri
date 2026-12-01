@@ -91,7 +91,7 @@ for (const [kind, token] of [
 ]) {
   test(`${kind}: scan and mask respect raw and serialized output boundaries`, () => {
     const jsonRows = ['', '\\n', '\\r\\n', '\\t', 'NAME=', '\\u001b[32m', '\\u002D', '\\r', '\\b', '\\f',
-      '\\u001B[38;2;12;34;56m', '\\u001b[2K', '\\u001b[?25h', '\\u009b32m', '\u009b32m',
+      '\\u001B[38;2;12;34;56m', '\\u001b[2K', '\\u001b[?25h', '\\u009b32m', '\u009b32m', '\\u0061',
     ].map(prefix => v => `{ "text" : "${prefix}${v}", "keep" : "☃\\u0061" }`);
     jsonRows.push(v => JSON.stringify({ text: JSON.stringify({ stdout: '\n' + v }) }));
     const fixtures = [
@@ -236,6 +236,16 @@ test('a folder reached through a linked ancestor is not collected', () => {
   sources('~/alias/nested');
   expect(collect().code).toBe(1);
   expect(existsSync(join(session(), 'nested'))).toBe(false);
+});
+
+test('a Unicode filename containing a color control before a credential is refused without disclosure', () => {
+  put(join(session(), '×\u009b32m' + sk + 'x'.repeat(40)), 'harmless');
+  for (const args of [[], ['--mask', 'ai-sessions']]) {
+    const result = scan(...args);
+    expect(result.code).toBe(1);
+    expect(result.output === 'Credential-shaped filename; refusing to print or copy it\n').toBe(true);
+  }
+  expect(existsSync(join(session(), 'MASKED.md'))).toBe(false);
 });
 
 test('a missing child of a credential-shaped folder does not disclose the parent name', () => {

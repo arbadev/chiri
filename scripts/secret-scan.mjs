@@ -29,7 +29,9 @@ const beginPem = /-----BEGIN ((?:[A-Z0-9]+ )*PRIVATE KEY)-----/;
 // Refuse rather than follow links or silently omit a protected file.
 export function regular(path, directory = false) {
   const name = basename(path);
-  if (redact(path, () => {}) !== path) throw new Error('Credential-shaped filename; refusing to print or copy it');
+  // Paths are Unicode, not the Latin-1 byte view used to distinguish raw CSI from UTF-8 tails.
+  const scanPath = path.replaceAll('\u009b', '\x1b[');
+  if (redact(scanPath, () => {}) !== scanPath) throw new Error('Credential-shaped filename; refusing to print or copy it');
   if (((name.startsWith('.env') || name.endsWith('.env')) && name !== '.env.example') || /[\r\n\\]/.test(name)) {
     throw new Error('Refusing protected or unsupported filename');
   }
