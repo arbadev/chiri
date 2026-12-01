@@ -6,9 +6,11 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 
 export const archive = 'ai-sessions';
 const marker = '[MASKED-SECRET]';
-// Match JSON escapes and ANSI CSI sequences forward; capture only the key for masking.
-const skBoundary = /(?:(?<![A-Za-z0-9_-])|\\[bfnrt]|\\u[\da-fA-F]{4}|(?:\x1b|\\u001[bB])\[[0-?]*[ -/]*[@-~])/;
-const skPattern = body => new RegExp(`${skBoundary.source}(sk-${body.source})`, 'g');
+const skBoundary = /(?<![A-Za-z0-9_-])|\\[bfnrt]|\\u[\da-fA-F]{4}/;
+// 0x9B introduces CSI alone or as UTF-8 C2 9B, not at the end of another UTF-8 character.
+const csi = /(?:(?:\x1b|\\u001[bB])\[|\\u009[bB]|(?<![\xc3-\xdf]|[\xe0-\xef][\x80-\xbf]|[\xf0-\xf4][\x80-\xbf]{2})\x9b)[0-?]*[ -/]*[@-~]/;
+// Consume escapes forward; capture only the key so masking preserves its prefix.
+const skPattern = body => new RegExp(`(?:${skBoundary.source}|${csi.source})(sk-${body.source})`, 'g');
 const patterns = [
   ['Anthropic key', skPattern(/ant-[A-Za-z0-9_-]{16,}/)],
   ['OpenRouter key', skPattern(/or-v1-[A-Za-z0-9_-]{16,}/)],
