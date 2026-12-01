@@ -1,0 +1,10 @@
+{
+  "request": {
+    "markdown": "# Setup\n\nIn order to run the checks, use this command:\n\n```sh\nnpm test\n```\n\nThen open the report.",
+    "target": { "from": 9, "to": 74 },
+    "original": "In order to run the checks, use this command:\n\n```sh\nnpm test\n```",
+    "instruction": "Tighten the introduction and keep the fenced example.",
+    "history": []
+  },
+  "expectations": { "fencedBlock": true }
+}

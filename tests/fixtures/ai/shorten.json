@@ -1,0 +1,10 @@
+{
+  "request": {
+    "markdown": "# Field notes\n\nIn order to reach the lookout, we need to follow the trail all the way to the very top.\n\nBring water.",
+    "target": { "from": 15, "to": 102 },
+    "original": "In order to reach the lookout, we need to follow the trail all the way to the very top.",
+    "instruction": "Shorten this without losing the directions.",
+    "history": []
+  },
+  "expectations": { "shorter": true }
+}

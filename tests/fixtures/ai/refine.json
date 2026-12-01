@@ -1,0 +1,13 @@
+{
+  "request": {
+    "markdown": "# Bench notes\n\nIn order to keep the seedlings from drying out, please remember to water them gently every morning.",
+    "target": { "from": 15, "to": 114 },
+    "original": "In order to keep the seedlings from drying out, please remember to water them gently every morning.",
+    "instruction": "Make your latest version shorter still, keeping the time of day.",
+    "history": [
+      { "instruction": "Give the reader a direct instruction.", "replacement": "Keep seedlings from drying out by giving them a gentle watering every morning." },
+      { "instruction": "Focus on the routine rather than the reason.", "replacement": "Give the seedlings a little water each morning." }
+    ]
+  },
+  "expectations": { "shorter": true }
+}

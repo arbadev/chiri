@@ -1,0 +1,10 @@
+{
+  "request": {
+    "markdown": "# Studio log\n\nYou missed the deadline again. Fix the drawings today.\n\nWe print on Friday.",
+    "target": { "from": 14, "to": 68 },
+    "original": "You missed the deadline again. Fix the drawings today.",
+    "instruction": "Make this sound like a kind reminder to a colleague; keep the deadline.",
+    "history": []
+  },
+  "expectations": { "unchanged": false }
+}

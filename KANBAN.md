@@ -225,7 +225,7 @@ Changes outside owned paths: none, or the list with reasons
 
 ### AI-1 · Prompt and output contract
 
-- Status: To do
+- Status: Done
 - Area: AI · Thinking: max · Council: engineer, skeptic
 - Depends on: ENG-2 · Estimate: 20 m
 - Read first: SPEC §5.1 to §5.3, §5.8

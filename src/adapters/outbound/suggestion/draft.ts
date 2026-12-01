@@ -1,0 +1,30 @@
+import { Effect, Schema, SchemaGetter } from "effect";
+import { InvalidGeneratorOutput } from "../../../domain/errors";
+
+const rationaleLimit = 200;
+const words = new Intl.Segmenter("en", { granularity: "word" });
+
+function clipRationale(text: string) {
+  text = text.trim();
+  if (text.length <= rationaleLimit) return text;
+  const end = words.segment(text).containing(rationaleLimit)!.index;
+  // If not even the first word fits, mark the omission rather than losing the suggestion.
+  return text.slice(0, end).trimEnd() || "…";
+}
+
+export const SuggestionDraft = Schema.Struct({
+  replacement: Schema.String,
+  rationale: Schema.String.pipe(Schema.decodeTo(
+    Schema.String.check(Schema.isPattern(/\S/), Schema.isMaxLength(rationaleLimit)),
+    { decode: SchemaGetter.transform(clipRationale), encode: SchemaGetter.passthrough() },
+  )),
+});
+export type SuggestionDraft = typeof SuggestionDraft.Type;
+
+const strict = { onExcessProperty: "error" } as const;
+export const suggestionDraftJsonSchema = Schema.toJsonSchemaDocument(SuggestionDraft, strict).schema;
+const fromJson = Schema.decodeUnknownEffect(Schema.fromJsonString(SuggestionDraft), strict);
+
+export function decodeDraft(text: string): Effect.Effect<SuggestionDraft, InvalidGeneratorOutput> {
+  return fromJson(text).pipe(Effect.mapError(() => new InvalidGeneratorOutput()));
+}

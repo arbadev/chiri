@@ -1,0 +1,10 @@
+{
+  "request": {
+    "markdown": "# Pack list\n\nPack the field guide, a compass, and a rain shell.",
+    "target": { "from": 13, "to": 63 },
+    "original": "Pack the field guide, a compass, and a rain shell.",
+    "instruction": "Restructure this as three Markdown bullet points, one per item.",
+    "history": []
+  },
+  "expectations": { "bulletItems": 3 }
+}
