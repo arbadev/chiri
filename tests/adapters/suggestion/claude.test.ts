@@ -74,11 +74,11 @@ test.each([
   expect(error._tag).toBe("InvalidGeneratorOutput");
 });
 
-test.each([undefined, "off"])("workspace header reaches the transport with fallback %s", async fallback => {
-  vi.stubEnv("ANTHROPIC_WORKSPACE_ID", "wrkspc_test");
+test.each([[undefined, ""], [undefined, "wrkspc_test"], ["off", "wrkspc_test"]])("workspace setting on the transport: %#", async (fallback, workspace) => {
+  vi.stubEnv("ANTHROPIC_WORKSPACE_ID", workspace);
   vi.stubEnv("CLAUDE_REFUSAL_FALLBACK", fallback);
   const http: typeof fetch = async (url, init) => {
-    expect(new Request(url, init).headers.get("anthropic-workspace-id")).toBe("wrkspc_test");
+    expect(new Request(url, init).headers.get("anthropic-workspace-id")).toBe(workspace || null);
     return Response.json(message);
   };
   expect(await Effect.runPromise(makeClaudeGenerator(http).generate(input))).toEqual(expected);
@@ -146,7 +146,7 @@ test("a workspace-required 400 exposes only the fixed misconfiguration message",
   expect(await response.json()).toEqual({ error: { _tag: "GeneratorMisconfigured", message: "Check the suggestion provider, model and credentials." } });
 });
 
-test.each([["ANTHROPIC_WORKSPACE_ID", ""], ["ANTHROPIC_WORKSPACE_ID", "  "], ["ANTHROPIC_WORKSPACE_ID", "a\tb"], ["CLAUDE_EFFORT", "unknown"], ["CLAUDE_REFUSAL_FALLBACK", "yes"], ["CLAUDE_TIMEOUT_MS", "0"]])(
+test.each([["ANTHROPIC_WORKSPACE_ID", "a\u200bb"], ["ANTHROPIC_WORKSPACE_ID", "a b"], ["ANTHROPIC_WORKSPACE_ID", "a\tb"], ["CLAUDE_EFFORT", "unknown"], ["CLAUDE_REFUSAL_FALLBACK", "yes"], ["CLAUDE_TIMEOUT_MS", "0"]])(
   "invalid %s is a configuration failure before HTTP", async (name, value) => {
     vi.stubEnv(name, value);
     const fetch = vi.fn(canned(message));

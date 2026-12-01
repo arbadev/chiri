@@ -378,7 +378,7 @@ The handler is written against the Web `Request` and `Response`; the Next.js rou
 |---|---|---|---|
 | `SUGGESTION_PROVIDER` | Server | `fake` | `claude`, `openrouter` or `fake`. With `fake` the header shows "Demo mode". |
 | `ANTHROPIC_API_KEY` | Claude adapter | — | Secret. |
-| `ANTHROPIC_WORKSPACE_ID` | Claude adapter | Unset | Required for an organization-scoped key. Sent as `anthropic-workspace-id`; omit for a key scoped to one workspace. |
+| `ANTHROPIC_WORKSPACE_ID` | Claude adapter | Unset | Required for an organization-scoped key. Sent as `anthropic-workspace-id`. Leave unset or empty for a key scoped to one workspace; otherwise use printable ASCII without spaces. |
 | `CLAUDE_MODEL` | Claude adapter | `claude-opus-5-5` | |
 | `CLAUDE_EFFORT` | Claude adapter | `low` | Interactive latency first; raise it if quality needs it. |
 | `CLAUDE_REFUSAL_FALLBACK` | Claude adapter | `default` | `off` disables Anthropic's server-side refusal fallback. |

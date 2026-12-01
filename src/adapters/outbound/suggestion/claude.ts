@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { Config, ConfigProvider, Effect, Layer, Redacted, Schema } from "effect";
+import { Config, ConfigProvider, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { SuggestionGenerator, type GenerateRequest } from "../../../application/ports/suggestion-generator";
 import {
   GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, GeneratorUnavailable, InvalidGeneratorOutput,
@@ -10,6 +10,7 @@ import { buildPrompt } from "./prompt";
 export const defaultClaudeModel = "claude-opus-5-5";
 const settings = Config.all({
   key: Config.schema(Schema.Redacted(Schema.String.check(Schema.isPattern(/^\S+$/))), "ANTHROPIC_API_KEY"),
+  workspace: Config.schema(Schema.String.check(Schema.isPattern(/^[!-~]+$/)), "ANTHROPIC_WORKSPACE_ID").pipe(Config.option),
   model: Config.schema(Schema.NonEmptyString, "CLAUDE_MODEL").pipe(Config.withDefault(defaultClaudeModel)),
   effort: Config.schema(Schema.Literals(["low", "medium", "high", "xhigh", "max"]), "CLAUDE_EFFORT").pipe(Config.withDefault("low")),
   fallback: Config.schema(Schema.Literals(["default", "off"]), "CLAUDE_REFUSAL_FALLBACK").pipe(Config.withDefault("default")),
@@ -37,10 +38,7 @@ const hasTokenCounts = Schema.is(Schema.Struct({ input_tokens: Schema.Natural, o
 /** Keep the serving model and usage even if the paid response refused or its draft was invalid. */
 export function callClaude(request: GenerateRequest, fetch: typeof globalThis.fetch = globalThis.fetch) {
   return Effect.gen(function*() {
-    // fromEnv treats an empty string as absent; workspace must distinguish those cases.
-    const workspace = process.env.ANTHROPIC_WORKSPACE_ID;
-    if (workspace !== undefined && !/^\S+$/.test(workspace)) return yield* Effect.fail(new GeneratorMisconfigured());
-    const { key, model, effort, fallback, timeout } = yield* settings.parse(ConfigProvider.fromEnv()).pipe(
+    const { key, workspace, model, effort, fallback, timeout } = yield* settings.parse(ConfigProvider.fromEnv()).pipe(
       Effect.mapError(() => new GeneratorMisconfigured()),
     );
     const { system, user } = buildPrompt(request);
@@ -49,7 +47,7 @@ export function callClaude(request: GenerateRequest, fetch: typeof globalThis.fe
       try: async (signal) => {
         const client = new Anthropic({
           apiKey: Redacted.value(key), baseURL: "https://api.anthropic.com", fetch, fetchOptions: { redirect: "error" },
-          defaultHeaders: workspace ? { "anthropic-workspace-id": workspace } : undefined,
+          defaultHeaders: Option.isSome(workspace) ? { "anthropic-workspace-id": workspace.value } : undefined,
           maxRetries: 0, timeout, logLevel: "off", openTelemetry: false,
         });
         const body = {
