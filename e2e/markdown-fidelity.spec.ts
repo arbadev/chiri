@@ -11,8 +11,8 @@ async function open(page: Page) {
   return el;
 }
 
-async function paste(el: Locator, source: string) {
-  await el.press("ControlOrMeta+a");
+async function paste(el: Locator, source: string, replaceAll = true) {
+  if (replaceAll) await el.press("ControlOrMeta+a");
   await el.evaluate((e, md) => {
     const data = new DataTransfer();
     data.setData("text/plain", md);
@@ -97,6 +97,15 @@ test("an indented literal table row keeps its original bytes", async ({ page }) 
   await paste(el, table);
   await expect(el.locator("p")).toHaveJSProperty("textContent", table);
   await expect.poll(async () => (await record(page)).markdown).toBe(table);
+  await unchangedOnReload(page, el);
+});
+
+test("pasting an escaped heading at a table's start keeps the resulting literal paragraph", async ({ page }) => {
+  const el = await open(page), table = "| A | B |\n|---|---|\n | one | two |";
+  await paste(el, table);
+  await el.evaluate(e => (e as TiptapEditorHTMLElement).editor!.commands.setTextSelection(1));
+  await paste(el, "\\# Note", false);
+  await expect(el.locator("p")).toHaveJSProperty("textContent", "# Note" + table);
   await unchangedOnReload(page, el);
 });
 

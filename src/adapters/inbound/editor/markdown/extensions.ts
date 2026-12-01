@@ -4,7 +4,7 @@ import { Heading } from "@tiptap/extension-heading";
 import { isAllowedUri, Link } from "@tiptap/extension-link";
 import { BulletList, ListItem, OrderedList } from "@tiptap/extension-list";
 import { Paragraph } from "@tiptap/extension-paragraph";
-import { Markdown } from "@tiptap/markdown";
+import { Markdown, MarkdownManager } from "@tiptap/markdown";
 import { isHistoryTransaction } from "@tiptap/pm/history";
 import StarterKit from "@tiptap/starter-kit";
 
@@ -12,6 +12,7 @@ import { escapeBlockStarts, listItemToken, proseInline, proseToken, unmodeledHtm
 
 // Only neighbours affect the bullet, never the index of an unrelated paragraph elsewhere in the document.
 const bulletMarkers = new WeakMap<JSONContent, string>();
+const tableLexer = new MarkdownManager().instance;
 
 const bareAddress = /:\/\/|www\.|@/i;
 function withoutAutolinks(token: MarkdownToken): MarkdownToken {
@@ -107,9 +108,14 @@ export const extensions = [
       return this.parent!(proseToken(token), h);
     },
     renderMarkdown(node, h, ctx) {
-      const previous = ctx.previousNode?.type, markdown = this.parent!(node, h, ctx);
-      // Raw table rows share one text node, not the hardBreak nodes of editable prose.
-      if (node.content?.length === 1 && node.content[0]?.text?.includes("\n")) return markdown;
+      const previous = ctx.previousNode?.type, only = node.content?.length === 1 ? node.content[0] : undefined;
+      let markdown = this.parent!(node, h, ctx);
+      if (!only?.marks?.length && only?.text?.includes("\n")) {
+        // A paste at the table's edge can leave one multiline text node that is no longer a table.
+        const [table] = tableLexer.lexer(only.text);
+        if (table?.type === "table" && table.raw.trimEnd() === only.text) return only.text;
+        markdown = markdown.replaceAll("\n", "&#10;");
+      }
       return escapeBlockStarts(markdown, previous === "bulletList" || previous === "orderedList");
     },
   }),
