@@ -615,7 +615,7 @@ Final verification, run by the project lead:
 - Status: Done
 - Area: Tech · Council: engineer, skeptic (two passes) · First half of ENG-6; the route and the document menu follow
 - Acceptance: `DocumentRepository.list()` gives each stored document's id, title (domain rule: the text of the heading that opens it) and save time from `Clock`, newest first. Use cases create (empty or from given Markdown), list and open by id (a missing id is `DocumentNotFound`). The shared contract gains the listing cases for both adapters. A browser holding main's document lists it with the same id, revision and text. Use-case tests prove `DocumentMismatch` across documents. `openDocumentLibrary` in `src/composition/browser.ts` falls back to memory when the browser cannot store. Gate and secret scan pass with no lost tests.
-- Guardrails: nothing visible, no route, no server storage and no new dependency. Storage keys stay the same and there is no index. Records saved before this ticket keep their format and list without a save time.
+- Guardrails: nothing visible, no route, no server storage and no new dependency. Storage keys stay the same and there is no index. Records written before this ticket keep their exact format; once saved again, their save time sits beside them.
 
 ## Card 4 — Later: real-time co-editing (blocked)
 
