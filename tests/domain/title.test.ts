@@ -4,7 +4,7 @@ import { getSchema } from "@tiptap/react";
 import { expect, test } from "vitest";
 import { canonicalMarkdown } from "../../src/adapters/inbound/editor/markdown/blocks";
 import { extensions } from "../../src/adapters/inbound/editor/markdown/extensions";
-import { documentTitle } from "../../src/domain/document";
+import { documentTitle } from "../../src/domain/title";
 
 const schema = getSchema(extensions);
 const manager = new MarkdownManager({ extensions });

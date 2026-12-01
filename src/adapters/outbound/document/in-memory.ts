@@ -1,6 +1,6 @@
 import { Clock, Effect, Layer } from "effect";
 import { DocumentRepository, newestFirst } from "../../../application/ports/document-repository";
-import { documentTitle } from "../../../domain/document";
+import { documentTitle } from "../../../domain/title";
 import { DocumentAlreadyExists, DocumentNotFound, RevisionConflict } from "../../../domain/errors";
 import type { Document, DocumentId } from "../../../domain/model";
 

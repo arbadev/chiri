@@ -1,6 +1,6 @@
 import { Clock, Effect, Option, Schema } from "effect";
 import { newestFirst, type DocumentRepository } from "../../../application/ports/document-repository";
-import { documentTitle } from "../../../domain/document";
+import { documentTitle } from "../../../domain/title";
 import { DocumentAlreadyExists, DocumentNotFound, RepositoryError, RevisionConflict } from "../../../domain/errors";
 import { Document, DocumentId } from "../../../domain/model";
 
