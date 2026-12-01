@@ -63,11 +63,22 @@ test.each([
   }
 });
 
+test("an errored body cannot mask the provider's HTTP status", async () => {
+  const send: typeof fetch = async () => new Response(new ReadableStream({
+    start(controller) { controller.error(new Error(sentinel)); },
+  }), { status: 401 });
+  const failure = await Effect.runPromise(Effect.flip(generate(send)));
+  expect(failure._tag).toBe("GeneratorMisconfigured");
+  expect(failure.message).not.toContain(sentinel);
+});
+
 test.each([
   [canned.choiceError, "GeneratorRateLimited"],
   [{ choices: [{ ...canned.success.choices[0], finish_reason: "length" }] }, "InvalidGeneratorOutput"],
   [{ choices: [{ ...canned.success.choices[0], finish_reason: "refusal" }] }, "GeneratorRefused"],
   [{ choices: [{ ...canned.success.choices[0], native_finish_reason: "refusal" }] }, "GeneratorRefused"],
+  [{ choices: [{ ...canned.success.choices[0], native_finish_reason: "content_filter" }] }, "GeneratorRefused"],
+  [{ choices: [{ finish_reason: "stop", message: { refusal: {} } }] }, "InvalidGeneratorOutput"],
   [{ choices: [{ finish_reason: "stop" }] }, "InvalidGeneratorOutput"],
   [{ choices: [{ finish_reason: "error" }] }, "GeneratorUnavailable"],
   [{ choices: [] }, "InvalidGeneratorOutput"],

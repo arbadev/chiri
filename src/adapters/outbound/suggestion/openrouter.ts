@@ -16,7 +16,7 @@ const choice = Schema.Struct({
   finish_reason: Schema.optionalKey(Schema.Unknown),
   native_finish_reason: Schema.optionalKey(Schema.Unknown),
   message: Schema.optionalKey(Schema.NullOr(Schema.Struct({
-    content: Schema.optionalKey(Schema.Unknown), refusal: Schema.optionalKey(Schema.Unknown),
+    content: Schema.optionalKey(Schema.Unknown), refusal: Schema.optionalKey(Schema.NullOr(Schema.String)),
   }))),
 });
 const decodeCompletion = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
@@ -48,7 +48,7 @@ export function makeOpenRouterGenerator(send: typeof fetch): typeof SuggestionGe
             }),
           });
           if (!response.ok) {
-            await response.body?.cancel();
+            void response.body?.cancel().catch(() => undefined); // Cleanup must not mask the known HTTP status.
             return { status: response.status, text: null };
           }
           return { status: response.status, text: await response.text() };
@@ -61,7 +61,7 @@ export function makeOpenRouterGenerator(send: typeof fetch): typeof SuggestionGe
       const error = completion.error ?? first?.error;
       if (error) return yield* Effect.fail(statusFailure(error.code));
       if (first?.finish_reason === "content_filter" || first?.finish_reason === "refusal" ||
-          first?.native_finish_reason === "refusal" || first?.message?.refusal) return yield* Effect.fail(new GeneratorRefused());
+          first?.native_finish_reason === "refusal" || first?.native_finish_reason === "content_filter" || first?.message?.refusal) return yield* Effect.fail(new GeneratorRefused());
       if (first?.finish_reason === "error") return yield* Effect.fail(new GeneratorUnavailable());
       if (first?.finish_reason !== "stop" || typeof first.message?.content !== "string") return yield* Effect.fail(new InvalidGeneratorOutput());
       return yield* decodeDraft(first.message.content);
