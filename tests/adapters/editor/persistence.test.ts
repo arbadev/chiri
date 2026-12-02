@@ -6,7 +6,6 @@ import { documentRepositoryContract } from "../../contract/document-repository";
 import { document, otherId } from "../../fixtures/eng-2";
 import { createDocument, listDocuments, openDocument } from "../../../src/application/document-library";
 import { recordEdit } from "../../../src/application/documents";
-import type { DocumentRepository } from "../../../src/application/ports/document-repository";
 import { openCurrentDocument, openDocumentLibrary, openSessionDocument } from "../../../src/composition/browser";
 import { makeLocalStorageRepository, saveRecord } from "../../../src/adapters/outbound/document/local-storage";
 import { DocumentId, Revision } from "../../../src/domain/model";
@@ -188,8 +187,8 @@ test("backup failure leaves the pointer and original untouched", async () => {
   expect(storage.length).toBe(2);
 });
 
-const within = (library: { repository: Layer.Layer<DocumentRepository> }) =>
-  <A, E>(program: Effect.Effect<A, E, DocumentRepository>) => Effect.runPromise(program.pipe(Effect.provide(library.repository)));
+const within = <R>(library: { layer: Layer.Layer<R> }) =>
+  <A, E>(program: Effect.Effect<A, E, R>) => Effect.runPromise(program.pipe(Effect.provide(library.layer)));
 const contents = (storage: Storage) => Object.fromEntries(Array.from({ length: storage.length }, (_, i) => [storage.key(i)!, storage.getItem(storage.key(i)!)]));
 
 test("the document library creates, lists and opens documents in this browser's storage, for this page and the next", async () => {
@@ -203,28 +202,30 @@ test("the document library creates, lists and opens documents in this browser's 
     expect(yield* listDocuments()).toEqual([{ id: second.id, title: "Second", savedAt: 1000 }, { id: first.id, title: null, savedAt: 0 }]);
     expect((yield* Effect.flip(openDocument(otherId)))._tag).toBe("DocumentNotFound");
     return [first, second] as const;
-  }).pipe(Effect.provide(library.repository), Effect.provide(TestClock.layer())));
+  }).pipe(Effect.provide(library.layer), Effect.provide(TestClock.layer())));
   const reloaded = within(await Effect.runPromise(openDocumentLibrary(() => storage)));
   expect(await reloaded(openDocument(first.id))).toEqual(first);
   expect(await reloaded(openDocument(second.id))).toEqual(second);
   expect(storage.length).toBe(2);
 });
 
-test.each(["denied storage", "plain HTTP"])("with %s the library keeps this page's documents in memory and writes nothing", async mode => {
+test.each(["denied storage", "refused writes", "plain HTTP"])("with %s the library keeps this page's documents in memory and writes nothing", async mode => {
   const storage = freshStorage();
   const set = vi.spyOn(storage, "setItem");
+  if (mode === "refused writes") set.mockImplementation(() => { throw new DOMException("Full", "QuotaExceededError"); });
   if (mode === "plain HTTP") {
     vi.stubGlobal("navigator", {});
     Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true });
   }
   try {
-    const library = await Effect.runPromise(openDocumentLibrary(mode === "plain HTTP" ? () => storage : () => { throw Error("denied"); }));
+    const library = await Effect.runPromise(openDocumentLibrary(mode === "denied storage" ? () => { throw Error("denied"); } : () => storage));
     expect(library.unavailable).toBe(true);
     const run = within(library);
     const created = await run(createDocument("# Kept in memory"));
     expect(await run(listDocuments())).toEqual([{ id: created.id, title: "Kept in memory", savedAt: expect.any(Number) }]);
     expect(await run(openDocument(created.id))).toEqual(created);
-    expect(set).not.toHaveBeenCalled();
+    expect(storage.length).toBe(0);
+    if (mode !== "refused writes") expect(set).not.toHaveBeenCalled();
   } finally {
     vi.unstubAllGlobals();
     Reflect.deleteProperty(crypto, "randomUUID");
@@ -240,36 +241,36 @@ const storageFrom = (entries: Record<string, string>) => {
 };
 
 // Runs at a fixed time on the test clock.
-const at = (millis: number, repository: Layer.Layer<DocumentRepository>) => <A, E>(program: Effect.Effect<A, E, DocumentRepository>) =>
-  Effect.runPromise(TestClock.setTime(millis).pipe(Effect.andThen(program), Effect.provide(repository), Effect.provide(TestClock.layer())));
+const at = <R>(millis: number, layer: Layer.Layer<R>) => <A, E>(program: Effect.Effect<A, E, R>) =>
+  Effect.runPromise(TestClock.setTime(millis).pipe(Effect.andThen(program), Effect.provide(layer), Effect.provide(TestClock.layer())));
 
 test("main's single document lists with the same id, revision and text; the page opens it as before, and its next save gives it a time", async () => {
   const storage = storageFrom(main.single);
   const id = DocumentId.make(storage.getItem("chiri:current-document")!), key = `chiri:document:${id}`;
   const record = JSON.parse(storage.getItem(key)!);
-  const { repository } = await Effect.runPromise(openDocumentLibrary(() => storage));
-  expect(await at(1000, repository)(listDocuments())).toEqual([{ id, title: "A shelf for spare seeds", savedAt: null }]);
-  expect(await at(1000, repository)(openDocument(id))).toEqual(record);
+  const { layer } = await Effect.runPromise(openDocumentLibrary(() => storage));
+  expect(await at(1000, layer)(listDocuments())).toEqual([{ id, title: "A shelf for spare seeds", savedAt: null }]);
+  expect(await at(1000, layer)(openDocument(id))).toEqual(record);
   const page = await Effect.runPromise(openCurrentDocument("starter", () => storage, freshStorage));
   expect(page).toMatchObject({ document: record, draft: null, recovered: false, unavailable: false });
   const edited = await at(5000, page.repository)(recordEdit(page.document, `${record.markdown}\n\nWritten after the upgrade.`));
   expect(JSON.parse(storage.getItem(key)!)).toEqual(edited);
-  const created = await at(6000, repository)(createDocument());
-  expect(await at(6000, repository)(listDocuments())).toEqual([{ id: created.id, title: null, savedAt: 6000 }, { id, title: "A shelf for spare seeds", savedAt: 5000 }]);
+  const created = await at(6000, layer)(createDocument());
+  expect(await at(6000, layer)(listDocuments())).toEqual([{ id: created.id, title: null, savedAt: 6000 }, { id, title: "A shelf for spare seeds", savedAt: 5000 }]);
   await at(7000, page.repository)(recordEdit(edited, `${edited.markdown} Again.`));
-  expect((await at(7000, repository)(listDocuments())).map(entry => entry.savedAt)).toEqual([7000, 6000]);
+  expect((await at(7000, layer)(listDocuments())).map(entry => entry.savedAt)).toEqual([7000, 6000]);
   expect(storage.getItem("chiri:current-document")).toBe(id);
 });
 
 test("a document a tab on main saved again lists with a time once this version saves it", async () => {
   const storage = freshStorage();
-  const { repository } = await Effect.runPromise(openDocumentLibrary(() => storage));
-  const created = await at(1000, repository)(createDocument("# Shared"));
+  const { layer } = await Effect.runPromise(openDocumentLibrary(() => storage));
+  const created = await at(1000, layer)(createDocument("# Shared"));
   const fromMain = { ...created, markdown: "# Shared, saved on main", revision: Revision.make(1) };
   storage.setItem(`chiri:document:${created.id}`, JSON.stringify(fromMain));
-  expect(await at(2000, repository)(listDocuments())).toEqual([{ id: created.id, title: "Shared, saved on main", savedAt: null }]);
-  await at(3000, repository)(recordEdit(fromMain, "# Shared, saved here"));
-  expect(await at(3000, repository)(listDocuments())).toEqual([{ id: created.id, title: "Shared, saved here", savedAt: 3000 }]);
+  expect(await at(2000, layer)(listDocuments())).toEqual([{ id: created.id, title: "Shared, saved on main", savedAt: null }]);
+  await at(3000, layer)(recordEdit(fromMain, "# Shared, saved here"));
+  expect(await at(3000, layer)(listDocuments())).toEqual([{ id: created.id, title: "Shared, saved here", savedAt: 3000 }]);
 });
 
 test("opening a damaged record again keeps one backup of it", async () => {

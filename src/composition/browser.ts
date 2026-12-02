@@ -68,13 +68,20 @@ export function openSessionDocument(starter: string, getStorage = () => window.l
   });
 }
 
-// Where createDocument, listDocuments and openDocument run: this browser's storage, or, when it cannot store,
-// memory that lasts as long as the returned value, so keep one per page. That memory is not openSessionDocument's:
-// an editor opened by id must load through this repository to see the library's documents.
+// The layer createDocument, listDocuments and openDocument run in: this browser's storage when it grants a lock and a write,
+// otherwise memory that lasts as long as the returned value, so keep one per page. That memory is not openSessionDocument's:
+// an editor opened by id must load through this layer to see the library's documents.
 export function openDocumentLibrary(getStorage = () => window.localStorage) {
-  return withStorageLock("chiri:documents", storageIO(getStorage)).pipe(
-    Effect.map(storage => ({ repository: Layer.succeed(DocumentRepository, makeLocalStorageRepository(storage)), unavailable: false })),
-    Effect.orElseSucceed(() => ({ repository: Layer.succeed(DocumentRepository, makeInMemoryRepository()), unavailable: true })),
+  const library = (repository: typeof DocumentRepository.Service, unavailable: boolean) =>
+    ({ layer: Layer.merge(Layer.succeed(DocumentRepository, repository), SecureRandom.layerWebCrypto), unavailable });
+  return withStorageLock("chiri:documents", storageIO(() => {
+    const storage = getStorage();
+    storage.setItem("chiri:probe", "");
+    storage.removeItem("chiri:probe");
+    return storage;
+  })).pipe(
+    Effect.map(storage => library(makeLocalStorageRepository(storage), false)),
+    Effect.orElseSucceed(() => library(makeInMemoryRepository(), true)),
   );
 }
 

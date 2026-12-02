@@ -1,13 +1,13 @@
 {
   "commit": "a3da51e97cd9229a6d070a3cce9fff759537e16c",
   "single": {
-    "chiri:document:d6284b41-a9dd-4e05-ad56-409f579f1dc8": "{\"id\":\"d6284b41-a9dd-4e05-ad56-409f579f1dc8\",\"revision\":2,\"markdown\":\"# A shelf for spare seeds\\n\\nWe use the seed shelf by the kitchen door this spring.\"}",
-    "chiri:current-document": "d6284b41-a9dd-4e05-ad56-409f579f1dc8"
+    "chiri:document:5da04780-9037-442a-90fe-6c283bee1ec4": "{\"id\":\"5da04780-9037-442a-90fe-6c283bee1ec4\",\"revision\":2,\"markdown\":\"# A shelf for spare seeds\\n\\nWe use the seed shelf by the kitchen door this spring.\"}",
+    "chiri:current-document": "5da04780-9037-442a-90fe-6c283bee1ec4"
   },
   "misfiled": {
-    "chiri:current-document": "f053b12f-29bf-4077-b19a-0829650737b1",
+    "chiri:current-document": "d6a0ca2f-427c-416e-97cb-72a47e6519c6",
     "chiri:document:2f0d9d4e-0b8c-4c1e-9a43-6f4d1c2b7a10": "{\"id\":\"9b1c7e52-3d4a-4f6b-8e21-0c5d6a7f8b93\",\"revision\":4,\"markdown\":\"# Filed under the wrong key\"}",
-    "chiri:document:2f0d9d4e-0b8c-4c1e-9a43-6f4d1c2b7a10:backup:bcea8c76-f3a0-4dd2-816a-cb321692b92d": "{\"id\":\"9b1c7e52-3d4a-4f6b-8e21-0c5d6a7f8b93\",\"revision\":4,\"markdown\":\"# Filed under the wrong key\"}",
-    "chiri:document:f053b12f-29bf-4077-b19a-0829650737b1": "{\"id\":\"f053b12f-29bf-4077-b19a-0829650737b1\",\"revision\":1,\"markdown\":\"# Fresh draft\\n\\nWritten after recovery.\"}"
+    "chiri:document:2f0d9d4e-0b8c-4c1e-9a43-6f4d1c2b7a10:backup:ce6e3172-0e7d-4899-9f7b-fab2d168079f": "{\"id\":\"9b1c7e52-3d4a-4f6b-8e21-0c5d6a7f8b93\",\"revision\":4,\"markdown\":\"# Filed under the wrong key\"}",
+    "chiri:document:d6a0ca2f-427c-416e-97cb-72a47e6519c6": "{\"id\":\"d6a0ca2f-427c-416e-97cb-72a47e6519c6\",\"revision\":1,\"markdown\":\"# Fresh draft\\n\\nWritten after recovery.\"}"
   }
 }
