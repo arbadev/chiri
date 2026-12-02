@@ -77,8 +77,7 @@ export function openDocumentLibrary(getStorage = () => window.localStorage) {
     ({ layer: Layer.merge(Layer.succeed(DocumentRepository, repository), SecureRandom.layerWebCrypto), unavailable });
   return withStorageLock("chiri:documents", Effect.gen(function*() {
     const storage = yield* storageIO(getStorage), repository = makeLocalStorageRepository(storage);
-    const writes = yield* storageIO(() => { storage.setItem("chiri:probe", ""); storage.removeItem("chiri:probe"); })
-      .pipe(Effect.as(true), Effect.orElseSucceed(() => false));
+    const writes = yield* Effect.isSuccess(storageIO(() => { storage.setItem("chiri:probe", ""); storage.removeItem("chiri:probe"); }));
     return writes || (yield* repository.list()).length > 0 ? repository : null;
   })).pipe(
     Effect.orElseSucceed(() => null),
