@@ -36,7 +36,13 @@ export function transition(state: Session, event: SessionEvent): Session {
       if (event._tag === "ask") return { _tag: "prompting", target: event.target, focus: event.focus };
       break;
     case "prompting":
-      if (event._tag === "submit") return { _tag: "generating", attempt: { requestId: event.requestId, target: event.target ?? state.target, focus: state.focus, instruction: event.instruction, history: [] } };
+      if (event._tag === "submit") return { _tag: "generating", attempt: {
+        requestId: event.requestId,
+        target: event.target ?? state.target,
+        focus: state.focus,
+        instruction: event.instruction,
+        history: [],
+      } };
       if (event._tag === "cancel") return idle;
       break;
     case "generating":
@@ -52,20 +58,34 @@ export function transition(state: Session, event: SessionEvent): Session {
       if (event._tag === "documentChanged") return { ...state, _tag: "stale" };
       if (event._tag === "refine") {
         const { target, history, instruction, replacement } = state.suggestion;
-        return { _tag: "generating", attempt: { requestId: event.requestId, target, focus: state.focus, instruction: event.instruction,
-          history: [...history, { instruction, replacement }].slice(-MAX_HISTORY_TURNS), previous: state } };
+        return { _tag: "generating", attempt: {
+          requestId: event.requestId,
+          target,
+          focus: state.focus,
+          instruction: event.instruction,
+          history: [...history, { instruction, replacement }].slice(-MAX_HISTORY_TURNS),
+          previous: state,
+        } };
       }
       break;
     }
     case "stale":
       if (event._tag === "dismiss") return idle;
       if (event._tag === "regenerate") return { _tag: "generating", attempt: {
-        requestId: event.requestId, target: event.target, focus: state.focus, instruction: state.suggestion.instruction, history: event.resetHistory ? [] : state.suggestion.history,
+        requestId: event.requestId,
+        target: event.target,
+        focus: state.focus,
+        instruction: state.suggestion.instruction,
+        history: event.resetHistory ? [] : state.suggestion.history,
       } };
       break;
     case "failed":
-      if (event._tag === "retry") return { _tag: "generating", attempt: { ...state.attempt, requestId: event.requestId,
-        instruction: event.instruction ?? state.attempt.instruction, history: event.resetHistory ? [] : state.attempt.history } };
+      if (event._tag === "retry") return { _tag: "generating", attempt: {
+        ...state.attempt,
+        requestId: event.requestId,
+        instruction: event.instruction ?? state.attempt.instruction,
+        history: event.resetHistory ? [] : state.attempt.history,
+      } };
       if (event._tag === "dismiss") return state.attempt.previous ?? idle;
       break;
   }

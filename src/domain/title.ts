@@ -15,6 +15,7 @@ export function documentTitle(markdown: string): string | null {
   // The cut never keeps half of a character outside the Basic Multilingual Plane.
   const heading = (/^ {0,3}#{1,6}(?:[ \t]([^\n]*))?(?:\n|$)/.exec(markdown)?.[1] ?? "").slice(0, maxHeading).replace(/[\uD800-\uDBFF]$/, "");
   return heading.replace(/(?:^|[ \t])#+[ \t]*$/, "")
-    .replace(markup, (_, escaped?: string, _ticks?: string, code?: string, entity?: string) => escaped ?? (code === undefined ? entities[entity ?? ""] ?? "" : codeText(code)))
+    .replace(markup, (_, escaped?: string, _ticks?: string, code?: string, entity?: string) =>
+      escaped ?? (code === undefined ? entities[entity ?? ""] ?? "" : codeText(code)))
     .trim() || null;
 }

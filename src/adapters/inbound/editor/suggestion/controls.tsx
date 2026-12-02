@@ -19,14 +19,16 @@ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
   if (event.isComposing) return;
   const tag = flow.current()._tag, mod = event.metaKey || event.ctrlKey;
   // While saving is blocked the bar's first stop is the line that says why: typed there, nothing closes or lands in the text.
-  const focusBar = (selector: string) => (flow.bar.querySelector<HTMLElement>('[data-testid="save-blocked"]') ?? flow.bar.querySelector<HTMLElement>(selector))?.focus();
+  const focusBar = (selector: string) =>
+    (flow.bar.querySelector<HTMLElement>('[data-testid="save-blocked"]') ?? flow.bar.querySelector<HTMLElement>(selector))?.focus();
   if (mod && event.key.toLowerCase() === "k") {
     if (tag === "idle") flow.ask();
     else focusBar("input, button:not(:disabled)");
   }
   else if (mod && event.key === "Enter" && tag === "pending") flow.accept();
   else if (event.key === "Escape" && tag !== "idle") flow.close();
-  else if (event.key === "Tab" && !event.shiftKey && tag !== "idle" && event.target instanceof Element && event.target.closest("[contenteditable=true]") && !flow.bar.contains(event.target)) {
+  else if (event.key === "Tab" && !event.shiftKey && tag !== "idle" && event.target instanceof Element &&
+      event.target.closest("[contenteditable=true]") && !flow.bar.contains(event.target)) {
     focusBar(tag === "pending" || tag === "prompting" ? "input" : "button:not(:disabled)");
   } else return;
   event.preventDefault();
@@ -49,9 +51,11 @@ export function SuggestionControls({ editor, flow, session, blocked }: { editor:
   useLayoutEffect(() => { if (prompting || suggestion) flow.reveal(prompting); }, [flow, prompting, suggestion]);
   return <>
     {/* Each time the plugin builds its view it makes this wrapper a tab stop; with text selected, Tab goes straight to Ask AI. */}
-    <BubbleMenu ref={menu} pluginKey="selection-ask" editor={editor} updateDelay={0} options={{ placement: "top", offset: 8, onShow: () => { menu.current!.tabIndex = -1; } }}
+    <BubbleMenu ref={menu} pluginKey="selection-ask" editor={editor} updateDelay={0}
+      options={{ placement: "top", offset: 8, onShow: () => { menu.current!.tabIndex = -1; } }}
       // Focus on Ask AI itself also counts, as in Tiptap's own default: a late update must not hide the button under the writer's Tab.
-      shouldShow={({ view, state, element }) => flow.current()._tag === "idle" && (view.hasFocus() || element.contains(document.activeElement)) && !state.selection.empty && !!selectionTarget(editor)}>
+      shouldShow={({ view, state, element }) => flow.current()._tag === "idle" &&
+        (view.hasFocus() || element.contains(document.activeElement)) && !state.selection.empty && !!selectionTarget(editor)}>
       <button type="button" data-testid="ask" className={`primary ${styles.ask}`} title={copy["ask.open.tooltip"]} aria-keyshortcuts="Control+K Meta+K"
         onMouseDown={e => e.preventDefault()} onClick={flow.ask}>{copy["ask.open"]}<kbd aria-hidden="true">{copy["key.ask"]}</kbd></button>
     </BubbleMenu>
@@ -81,7 +85,8 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
   const button = (id: string, text: string, action: () => void, primary = false, disabled = false) => {
     const accept = id === "accept", escape = id === "cancel" || id === "reject" || id === "dismiss";
     return <button key={id} type="button" data-testid={id} className={primary ? "primary" : undefined} onClick={action} disabled={disabled}
-      aria-keyshortcuts={accept ? "Control+Enter Meta+Enter" : escape ? "Escape" : undefined} aria-describedby={described(accept && "suggestion-reason", disabled && "suggestion-blocked")}>
+      aria-keyshortcuts={accept ? "Control+Enter Meta+Enter" : escape ? "Escape" : undefined}
+      aria-describedby={described(accept && "suggestion-reason", disabled && "suggestion-blocked")}>
       {text}{(accept || escape) && <kbd aria-hidden="true">{copy[accept ? "key.accept" : "key.escape"]}</kbd>}
     </button>;
   };
@@ -89,7 +94,8 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
     aria-describedby={described(tag === "pending" && "suggestion-reason", tag === "failed" && "suggestion-message", waits && "suggestion-blocked")}
     placeholder={label} value={value} onChange={e => setValue(e.target.value)} autoFocus={tag === "prompting"} disabled={waits} />;
   // Space on the focused line would scroll the page away from the bar.
-  const why = waits && <p ref={line} id="suggestion-blocked" className={styles.rationale} data-testid="save-blocked" tabIndex={-1} onKeyDown={e => { if (e.key === " ") e.preventDefault(); }}>{copy["save.blocked"]}</p>;
+  const why = waits && <p ref={line} id="suggestion-blocked" className={styles.rationale} data-testid="save-blocked" tabIndex={-1}
+    onKeyDown={e => { if (e.key === " ") e.preventDefault(); }}>{copy["save.blocked"]}</p>;
   const show = "suggestion" in session && flow.arrivedQuietly(session.suggestion) && button("show", copy["pending.show"], flow.show);
   let controls;
   switch (tag) {
@@ -121,14 +127,18 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
     </div>; break;
     case "failed": controls = <form className="action-bar" onSubmit={submit}>
       <div role={session.error._tag === "NoChangeSuggested" ? "status" : "alert"}
-        aria-labelledby="suggestion-message" aria-describedby={session.error._tag === "NoChangeSuggested" && session.error.rationale ? "suggestion-reason" : undefined}
+        aria-labelledby="suggestion-message"
+        aria-describedby={session.error._tag === "NoChangeSuggested" && session.error.rationale ? "suggestion-reason" : undefined}
         className={styles.rationale}>
-        <p id="suggestion-message" data-testid="failure-message">{session.error._tag === "InvalidRequest" && session.error.field === "markdown" ? copy["error.documentTooLong"] : messages[session.error._tag]}</p>
+        <p id="suggestion-message" data-testid="failure-message">
+          {session.error._tag === "InvalidRequest" && session.error.field === "markdown" ? copy["error.documentTooLong"] : messages[session.error._tag]}
+        </p>
         {session.error._tag === "NoChangeSuggested" && session.error.rationale && <p id="suggestion-reason" className="caption">{session.error.rationale}</p>}
       </div>
       {why}
       {field("refine", copy["ask.placeholder"])}
-      <button type="submit" data-testid={retryable ? "retry" : undefined} disabled={!canSubmit} aria-describedby={described(waits && "suggestion-blocked")}>{retryable ? copy.retry : copy["ask.button"]}</button>
+      <button type="submit" data-testid={retryable ? "retry" : undefined} disabled={!canSubmit}
+        aria-describedby={described(waits && "suggestion-blocked")}>{retryable ? copy.retry : copy["ask.button"]}</button>
       {button("dismiss", copy["stale.dismiss"], flow.close)}
     </form>; break;
   }

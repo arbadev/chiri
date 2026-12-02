@@ -3,7 +3,9 @@ import { detectMarkerType, ORDERED_LIST_MARKER_PATTERN } from "@tiptap/extension
 
 export const bareAddress = /:\/\/|www\.|@/i;
 export function withoutAutolinks(token: MarkdownToken): MarkdownToken {
-  if (token.type === "link" && !token.raw!.startsWith("[") && !token.raw!.startsWith("<")) return { type: "text", text: token.raw!.replace(/\\([\\`*_[\]~])/g, "$1") };
+  if (token.type === "link" && !token.raw!.startsWith("[") && !token.raw!.startsWith("<")) {
+    return { type: "text", text: token.raw!.replace(/\\([\\`*_[\]~])/g, "$1") };
+  }
   return token.tokens ? { ...token, tokens: token.tokens.map(withoutAutolinks) } : token;
 }
 

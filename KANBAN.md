@@ -656,6 +656,13 @@ Final verification, run by the project lead:
 - Acceptance: (1) Ctrl/⌘ K keeps its default prevented while saving is blocked and nothing is open, so a Mac's Control K never deletes to the end of the paragraph; (2) with text selected, the next Tab stop is **Ask AI**, also after the menu's plugin registers again; (3) both reveal rules measure the bar where it comes to rest, so a reason that wraps never covers the first changed line; (4) a reply that finds the writer typing outside the passage leaves the page where it is, is announced, and offers **Show change**; one that finds the writer where they asked is revealed as before; (5) a passage that is gone gets its own notice, "The text this suggestion was for is gone."; (6) while saving is blocked, Accept, Refine, Regenerate and Try again wait, disabled, under "Saving is blocked; see the notice at the top.", and come back once saving works; a save that fails under them closes nothing. SPEC §3.7 and the user journey (J6.5, new J9.7, J10.8, J10.9) agree. Gate, secret scan and five browser runs pass.
 - Guardrails: no dependency; the Markdown modules, storage adapters and the out-of-date rule are unchanged; one CSS rule seats **Show change**; a prompt still closes when its own save fails.
 
+### ENG-R1 · Readability pass: the code a reviewer meets
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes) · From VAL-7 section 4
+- Acceptance: each attempt in `domain/session.ts` has one property per line; in both provider adapters the `return` after a long condition gets its own line, one comment names the threat behind refusing a draft that holds the key, and one says why usage comes back with the draft; `suggestion/flow.ts` gains a header giving the flow's order and what each piece of its state is for, and Accept's range-and-save computation becomes `suggestionToSave`; the demo generator gains a four-line header and declares `offset` before the closure that reads it; `words()` in `decorations.ts` gains a header; every owned source and script line over 160 characters is wrapped by hand (44 to 9; the rest are prompt text, GUIDE.md lines and patterns). No behaviour change: unit and browser counts equal before and after, gate and secret scan pass, three browser runs in a row.
+- Guardrails: comments, line breaks and the one extraction only, in `src/domain`, the outbound adapters, the editor's `suggestion/` and `markdown/` folders, the HTTP adapter and `scripts/`; no formatter, lint rule, renamed export, moved file or test change.
+
 ---
 
 ## Card 3 — Later: multiple documents (in progress)

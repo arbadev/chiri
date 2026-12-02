@@ -20,13 +20,17 @@ const settings = Config.all({
 
 function requestFailure(cause: unknown) {
   if (cause instanceof Anthropic.AuthenticationError || cause instanceof Anthropic.PermissionDeniedError ||
-      cause instanceof Anthropic.NotFoundError || cause instanceof Anthropic.BadRequestError || cause instanceof Anthropic.PaymentRequiredError) return new GeneratorMisconfigured();
+      cause instanceof Anthropic.NotFoundError || cause instanceof Anthropic.BadRequestError || cause instanceof Anthropic.PaymentRequiredError) {
+    return new GeneratorMisconfigured();
+  }
   if (cause instanceof Anthropic.RateLimitError) return new GeneratorRateLimited();
   if (cause instanceof SyntaxError) return new InvalidGeneratorOutput();
   return new GeneratorUnavailable();
 }
 
-function readDraft(message: Anthropic.Message | Anthropic.Beta.BetaMessage, privateField: (field: string) => boolean): Effect.Effect<SuggestionDraft, InvalidGeneratorOutput | GeneratorRefused> {
+function readDraft(
+  message: Anthropic.Message | Anthropic.Beta.BetaMessage, privateField: (field: string) => boolean,
+): Effect.Effect<SuggestionDraft, InvalidGeneratorOutput | GeneratorRefused> {
   if (message?.stop_reason === "refusal") return Effect.fail(new GeneratorRefused());
   if (message?.stop_reason !== "end_turn" || !Array.isArray(message.content)) return Effect.fail(new InvalidGeneratorOutput());
   const blocks = message.content.filter(block => block?.type === "text");
@@ -42,7 +46,9 @@ const isAttempt = Schema.is(Attempt);
 const isUsInference = Schema.is(Schema.Struct({ inference_geo: Schema.Literal("us") }));
 const claudeModel = /^claude-(?:[a-z]+-)?(?:preview|\d+(?:-\d+)*(?:-[a-z]+)?(?:-\d+)?)$/;
 
-function claudeUsage(message: { readonly model?: unknown; readonly stop_reason?: unknown; readonly usage?: unknown } | null, sent: (field: string) => boolean): Usage {
+function claudeUsage(
+  message: { readonly model?: unknown; readonly stop_reason?: unknown; readonly usage?: unknown } | null, sent: (field: string) => boolean,
+): Usage {
   const served = message?.model;
   const model = typeof served === "string" && served.length <= 200 && claudeModel.test(served) && !sent(served) ? served : "unavailable";
   const usage = message?.usage;
@@ -62,8 +68,10 @@ function claudeUsage(message: { readonly model?: unknown; readonly stop_reason?:
   };
 }
 
-/** Keep the serving model and usage even if the paid response refused or its draft was invalid. */
-export function callClaude(request: GenerateRequest, fetch: typeof globalThis.fetch = globalThis.fetch, privateField?: (field: string) => boolean, timeout = 60_000): Effect.Effect<Generation> {
+/** A paid call counts in the usage record even when its draft fails: keep the serving model and usage after a refusal or an invalid draft. */
+export function callClaude(
+  request: GenerateRequest, fetch: typeof globalThis.fetch = globalThis.fetch, privateField?: (field: string) => boolean, timeout = 60_000,
+): Effect.Effect<Generation> {
   return Effect.gen(function*() {
     const { key, workspace, model, effort, fallback } = yield* settings.parse(ConfigProvider.fromEnv()).pipe(
       Effect.mapError(() => new GeneratorMisconfigured()),
@@ -88,6 +96,7 @@ export function callClaude(request: GenerateRequest, fetch: typeof globalThis.fe
       },
       catch: requestFailure,
     }).pipe(Effect.timeoutOrElse({ duration: timeout, orElse: () => Effect.fail(new GeneratorUnavailable()) }));
+    // A proxy or provider that echoes request headers would hand the key or workspace back: never pass either to the browser or the log.
     const sent = (field: string) => field.includes(apiKey) || (Option.isSome(workspace) && field.includes(workspace.value));
     return { draft: yield* Effect.result(readDraft(message, field => privateField?.(field) || sent(field))), usage: claudeUsage(message, sent) };
   }).pipe(Effect.catch(error => Effect.succeed({ draft: Result.fail(error), usage: unreportedUsage })));

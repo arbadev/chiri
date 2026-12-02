@@ -35,8 +35,12 @@ export function blockRange(blocks: readonly MarkdownBlock[], selection: { from: 
   let last = from === to ? first : blocks.findLast(block => block.editorFrom < to);
   if (first && last && first !== last) {
     // Text selections can land inside the empty opening/closing tokens of nested blocks.
-    if (from > first.editorFrom && !first.node.textBetween(from - first.editorFrom - 1, first.node.content.size, "", "\uFFFC")) first = blocks[blocks.indexOf(first) + 1];
-    if (to < last.editorTo && !last.node.textBetween(0, to - last.editorFrom - 1, "", "\uFFFC")) last = blocks[blocks.indexOf(last) - 1];
+    if (from > first.editorFrom && !first.node.textBetween(from - first.editorFrom - 1, first.node.content.size, "", "\uFFFC")) {
+      first = blocks[blocks.indexOf(first) + 1];
+    }
+    if (to < last.editorTo && !last.node.textBetween(0, to - last.editorFrom - 1, "", "\uFFFC")) {
+      last = blocks[blocks.indexOf(last) - 1];
+    }
   }
   if (!first || !last || first.from >= last.to) return null;
   // Empty paragraphs can have nonempty storage markers, but aren't suggestion targets.

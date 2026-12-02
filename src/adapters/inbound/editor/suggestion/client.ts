@@ -1,11 +1,16 @@
 import { Effect, Schema } from "effect";
-import { GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, GeneratorUnavailable, InvalidGeneratorOutput, InvalidRequest, NoChangeSuggested, type SuggestionRequestError } from "../../../../domain/errors";
+import {
+  GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, GeneratorUnavailable, InvalidGeneratorOutput, InvalidRequest, NoChangeSuggested,
+  type SuggestionRequestError,
+} from "../../../../domain/errors";
 import type { SuggestionRequest } from "../../../../domain/request";
 import { FailureResponse, SuggestionResponse } from "../../http/contract";
 
 function requestError(error: typeof FailureResponse.Type.error): SuggestionRequestError {
   switch (error._tag) {
-    case "InvalidRequest": return new InvalidRequest({ field: InvalidRequest.fields.field.literals.find(field => `Invalid ${field}.` === error.message) ?? "body" });
+    case "InvalidRequest": return new InvalidRequest({
+      field: InvalidRequest.fields.field.literals.find(field => `Invalid ${field}.` === error.message) ?? "body",
+    });
     case "NoChangeSuggested": return new NoChangeSuggested({ rationale: error.rationale ?? "" });
     case "GeneratorMisconfigured": return new GeneratorMisconfigured();
     case "GeneratorRefused": return new GeneratorRefused();
@@ -33,7 +38,9 @@ export function postSuggestion(input: SuggestionRequest, signal: AbortSignal) {
     const { suggestion } = yield* Schema.decodeUnknownEffect(SuggestionResponse)(json).pipe(Effect.mapError(invalid));
     const { documentId, baseRevision, target, markdown } = input;
     if (suggestion.documentId !== documentId || suggestion.baseRevision !== baseRevision || suggestion.target.from !== target.from ||
-      suggestion.target.to !== target.to || suggestion.original !== markdown.slice(target.from, target.to)) return yield* invalid();
+        suggestion.target.to !== target.to || suggestion.original !== markdown.slice(target.from, target.to)) {
+      return yield* invalid();
+    }
     return suggestion;
   });
 }

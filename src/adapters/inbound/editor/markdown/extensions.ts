@@ -9,7 +9,9 @@ import { Markdown, MarkdownManager } from "@tiptap/markdown";
 import { isHistoryTransaction } from "@tiptap/pm/history";
 import StarterKit from "@tiptap/starter-kit";
 
-import { bareAddress, escapeBlockStarts, fencesPastItemText, listIndent, listItemToken, proseInline, proseToken, splitCodeSpans, unmodeledHtml, withoutAutolinks } from "./prose";
+import {
+  bareAddress, escapeBlockStarts, fencesPastItemText, listIndent, listItemToken, proseInline, proseToken, splitCodeSpans, unmodeledHtml, withoutAutolinks,
+} from "./prose";
 
 // Only neighbours affect the bullet, never the index of an unrelated paragraph elsewhere in the document.
 const bulletMarkers = new WeakMap<JSONContent, string>();
@@ -23,7 +25,9 @@ const imageInLink = (token: MarkdownToken): MarkdownToken => token.type === "ima
   : token.tokens ? { ...token, tokens: token.tokens.map(imageInLink) } : token;
 
 export const extensions = [
-  StarterKit.configure({ trailingNode: false, bulletList: false, orderedList: false, listItem: false, code: false, codeBlock: false, paragraph: false, heading: false, link: false }),
+  StarterKit.configure({
+    trailingNode: false, bulletList: false, orderedList: false, listItem: false, code: false, codeBlock: false, paragraph: false, heading: false, link: false,
+  }),
   // After the starter kit's marks, code is innermost and can share its text with bold, italic, strikethrough or a link.
   Code.extend({
     excludes: "",

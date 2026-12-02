@@ -1,3 +1,7 @@
+// The demo co-author: deterministic rules, so the app works with no key and the browser tests always see the same draft.
+// Text no rule recognises gets no suggestion (the original back, with a reason saying so) rather than an invented edit.
+// `formalPhrases` and `closingPhrase` were written for the starter document; the other phrases fit any English prose.
+// The instructions `noop` and `fail:<tag>` are a demo feature: type them in the prompt to see "no change" and each failure.
 import { Effect, Layer, Result } from "effect";
 import {
   SuggestionGenerator, unreportedUsage, type Draft, type GenerateRequest, type SuggestionGeneratorError,
@@ -103,6 +107,8 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
   const actions = new Set<string>();
   // shortcut: a list-looking line can split a title beside code. Protect spans found in either view, even if some ambiguous prose is skipped.
   const beforeSplit = context.replace(/[^\r\n]+(?:(?:\r\n?|\n)[^\r\n]+)+/g, chunk => chunk.replace(inlineMarkup, hide));
+  // Where the piece being emitted starts in `context`.
+  let offset = 0;
   function paragraph(block: string, from: number, to: number) {
     const text = block.slice(from, to);
     if (!text || text.includes("\0")) return text;
@@ -140,7 +146,6 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
   }
 
   let result = source.slice(0, span.from);
-  let offset = 0;
   function emit(piece: string, prose = false) {
     const from = Math.max(0, start - offset);
     const to = Math.min(piece.length, end - offset);

@@ -71,7 +71,9 @@ async function main() {
   const generator: typeof SuggestionGenerator.Service = provider === "fake" ? fakeSuggestionGenerator
     : { generate: request => call(request, undefined, flags.show ? forDisplay : undefined) };
   const mode = flags.live ? "live" : "mock";
-  console.log(flags.live ? `live: ${provider}, paid; each case below is one request` : "mock: deterministic fake, no network; tokens and cost are unavailable by design");
+  console.log(flags.live
+    ? `live: ${provider}, paid; each case below is one request`
+    : "mock: deterministic fake, no network; tokens and cost are unavailable by design");
 
   const cases = [];
   for (const name of selected) {

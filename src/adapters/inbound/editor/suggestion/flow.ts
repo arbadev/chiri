@@ -40,8 +40,27 @@ export function selectionTarget(editor: Editor, selection: TextRange = editor.st
   return { target, range: { from, to } };
 }
 
+// What Accept saves: the suggestion re-cut so that applying it to the stored Markdown gives exactly the Markdown the
+// transaction leaves. It reaches past its own target only as far as the transaction changed bytes there, such as a
+// separator or the list numbering beside the passage.
+function suggestionToSave(suggestion: Suggestion, markdown: string, accepted: string): Suggestion {
+  let start = 0, oldEnd = markdown.length, end = accepted.length;
+  while (start < suggestion.target.from && markdown[start] === accepted[start]) start++;
+  while (oldEnd > suggestion.target.to && end > start && markdown[oldEnd - 1] === accepted[end - 1]) { oldEnd--; end--; }
+  return { ...suggestion, target: { from: start, to: oldEnd }, original: markdown.slice(start, oldEnd), replacement: accepted.slice(start, end) };
+}
+
 type Notice = "stale.gone" | "ask.nothingToEdit" | null;
 
+// In order: ask() opens the prompt on the target blocks; request() lets pending saves finish, keeps its starting point in
+// `submitted` and moves the session to generating; the session's generate callback below posts the stored document and
+// dispatches the reply as received or as a failure; on arrival, and after every edit while it is shown, a suggestion is
+// carried onto the current revision while its passage reads the same, else it goes stale (or closes when the passage is
+// gone); accept() saves the writer's edits, carries it once more, then replaces the passage with its preview and saves.
+// Other state: `mapping` collects the edits made since the request, to draw a reply that could not be carried on the
+// current text; `previews` keeps each suggestion's parsed replacement, which Accept inserts as drawn; `typedElsewhere`
+// and `quiet` mark replies that found the writer typing outside the passage; `carriedBlocks` and `drawnSeams` say when
+// the shown diff must be carried or drawn again; `requestNumber` lets the session ignore a reply it has moved past.
 export function connectSuggestion(editor: Editor, documents: Documents, render: (session: Session) => void, notice: (message: Notice) => void) {
   editor.registerPlugin(overlayPlugin);
   editor.registerPlugin(focusPlugin);
@@ -84,7 +103,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       (state._tag === "generating" || state.attempt.previous._tag === "stale"));
     bar.classList.toggle("stale", dim);
     const tr = editor.state.tr;
-    if (event._tag === "ask" || state._tag === "idle") tr.setMeta(focusKey, event._tag === "ask" && range && event.focus ? { block: range, focus: event.focus } : false);
+    if (event._tag === "ask" || state._tag === "idle") {
+      tr.setMeta(focusKey, event._tag === "ask" && range && event.focus ? { block: range, focus: event.focus } : false);
+    }
     tr.setMeta(overlayKey, range && state._tag !== "idle" ? {
       range, diff: attempting && !state.attempt.previous ? DecorationSet.empty : diff,
       bar, mark: state._tag === "prompting" || state._tag === "generating", dim,
@@ -107,7 +128,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     try {
       const parsed = parse(raw.replacement);
       const replacement = canonicalMarkdown(parsed, editor.markdown!);
-      if (replacement === raw.original || parsed.content.eq(source.slice(range.from, range.to).content)) return session.dispatch({ _tag: "failure", requestId, error: new NoChangeSuggested({ rationale: raw.rationale }) });
+      if (replacement === raw.original || parsed.content.eq(source.slice(range.from, range.to).content)) {
+        return session.dispatch({ _tag: "failure", requestId, error: new NoChangeSuggested({ rationale: raw.rationale }) });
+      }
       const current = documents.current(), liveRange = overlay().range;
       if (!liveRange) return targetGone();
       const made = { ...raw, replacement }, carried = carry(made, current, liveRange);
@@ -182,20 +205,13 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     if (!ready || session.current() !== before) return;
     const { base, range } = ready, carried = Effect.runSync(Effect.result(carrySuggestion(before.suggestion, base, ready.target)));
     if (Result.isFailure(carried)) return session.dispatch({ _tag: "documentChanged" });
-    let suggestion = carried.success;
     const tr = closeHistory(editor.state.tr).setMeta("preventAutolink", true);
     const replacement = previews.get(before.suggestion)!;
     const joins = listJoins(tr.doc, range, replacement);
     tr.replaceWith(range.from, range.to, replacement);
     if (joins.right) tr.join(tr.mapping.map(range.to));
     if (joins.left && replacement.size) tr.join(tr.mapping.map(range.from));
-    const accepted = canonicalMarkdown(tr.doc, editor.markdown!);
-    const { markdown } = base;
-    // Include only the separators/list numbering that the scoped transaction also changed.
-    let start = 0, oldEnd = markdown.length, end = accepted.length;
-    while (start < suggestion.target.from && markdown[start] === accepted[start]) start++;
-    while (oldEnd > suggestion.target.to && end > start && markdown[oldEnd - 1] === accepted[end - 1]) { oldEnd--; end--; }
-    suggestion = { ...suggestion, target: { from: start, to: oldEnd }, original: markdown.slice(start, oldEnd), replacement: accepted.slice(start, end) };
+    const suggestion = suggestionToSave(carried.success, base.markdown, canonicalMarkdown(tr.doc, editor.markdown!));
     const { from, to } = editor.state.selection;
     if (from >= range.from && to <= range.to) tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(range.to)), -1));
     if (documents.accept(suggestion, tr.setMeta(acceptedEdit, true))) session.dispatch({ _tag: "accept" });
@@ -234,7 +250,8 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     if (!asked && "suggestion" in shown && quiet.has(shown.suggestion)) return;
     const scroll = () => {
       const { range } = overlay();
-      const line = ((prompting && editor.view.dom.querySelector("[data-selection-focus]")) || editor.view.dom.querySelector(prompting ? "mark" : "del, ins"))?.getClientRects()[0];
+      const line = ((prompting && editor.view.dom.querySelector("[data-selection-focus]")) ||
+        editor.view.dom.querySelector(prompting ? "mark" : "del, ins"))?.getClientRects()[0];
       if (!range || !line || !controls.isConnected) return;
       const top = Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
       const bottom = Math.min(window.innerHeight, controls.getBoundingClientRect().top);

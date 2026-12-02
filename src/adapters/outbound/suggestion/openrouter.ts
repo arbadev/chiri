@@ -2,7 +2,9 @@ import { Config, ConfigProvider, Effect, Layer, Predicate, Redacted, Result, Sch
 import {
   SuggestionGenerator, unreportedUsage, type GenerateRequest, type Generation, type Usage,
 } from "../../../application/ports/suggestion-generator";
-import { GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, GeneratorUnavailable, InvalidGeneratorOutput, type SuggestionGeneratorError } from "../../../domain/errors";
+import {
+  GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, GeneratorUnavailable, InvalidGeneratorOutput, type SuggestionGeneratorError,
+} from "../../../domain/errors";
 import { decodeDraft, type SuggestionDraft, suggestionDraftJsonSchema } from "./draft";
 import { estimateCost } from "./prices";
 import { buildPrompt } from "./prompt";
@@ -44,7 +46,8 @@ function openRouterUsage({ model: served, usage }: { readonly model?: unknown; r
   if (!isMetered(usage)) return { ...unreportedUsage, model };
   const details = usage.prompt_tokens_details;
   // Unreadable cache counts keep the token totals but rule out an estimate.
-  const cache = details == null ? { read: 0, write: 0 } : isCacheCounts(details) ? { read: details.cached_tokens ?? 0, write: details.cache_write_tokens ?? 0 } : undefined;
+  const cache = details == null ? { read: 0, write: 0 }
+    : isCacheCounts(details) ? { read: details.cached_tokens ?? 0, write: details.cache_write_tokens ?? 0 } : undefined;
   const cacheReadTokens = cache?.read ?? 0, cacheWriteTokens = cache?.write ?? 0;
   // A malformed reported cost is not replaced by a guess; with the writer's own provider key (BYOK) it is only OpenRouter's fee.
   const usd = usage.is_byok === true || (usage.cost != null && !isCost(usage.cost)) ? "unavailable" : isCost(usage.cost) ? usage.cost
@@ -60,7 +63,9 @@ function statusFailure(status: number, metadata?: unknown) {
   if (metadata && typeof metadata === "object") {
     const type = "error_type" in metadata && metadata.error_type;
     if (status === 403 && (type === "refusal" || type === "content_policy_violation" ||
-        ("reasons" in metadata && Array.isArray(metadata.reasons)) || ("patterns" in metadata && Array.isArray(metadata.patterns)))) return new GeneratorRefused();
+        ("reasons" in metadata && Array.isArray(metadata.reasons)) || ("patterns" in metadata && Array.isArray(metadata.patterns)))) {
+      return new GeneratorRefused();
+    }
     if (status === 400 && (type === "max_tokens_exceeded" || type === "context_length_exceeded")) return new InvalidGeneratorOutput();
     if (status === 402 && "limit_source" in metadata && metadata.limit_source === "openrouter_in_flight_budget") return new GeneratorRateLimited();
   }
@@ -90,17 +95,22 @@ async function readErrorMetadata(response: Response) {
   } catch { return; } finally { reader.releaseLock(); }
 }
 
-function readDraft(completion: typeof completionSchema.Type, privateField: (field: string) => boolean): Effect.Effect<SuggestionDraft, SuggestionGeneratorError> {
+function readDraft(
+  completion: typeof completionSchema.Type, privateField: (field: string) => boolean,
+): Effect.Effect<SuggestionDraft, SuggestionGeneratorError> {
   const first = completion.choices?.[0];
   const error = completion.error ?? first?.error;
   if (error) return Effect.fail(statusFailure(error.code, error.metadata));
   if (first?.finish_reason === "content_filter" || first?.finish_reason === "refusal" ||
-      first?.native_finish_reason === "refusal" || first?.native_finish_reason === "content_filter" || first?.message?.refusal) return Effect.fail(new GeneratorRefused());
+      first?.native_finish_reason === "refusal" || first?.native_finish_reason === "content_filter" || first?.message?.refusal) {
+    return Effect.fail(new GeneratorRefused());
+  }
   if (first?.finish_reason === "error") return Effect.fail(new GeneratorUnavailable());
   if (first?.finish_reason !== "stop" || typeof first.message?.content !== "string") return Effect.fail(new InvalidGeneratorOutput());
   return decodeDraft(first.message.content, privateField);
 }
 
+/** A paid call counts in the usage record even when its draft fails: keep the serving model and usage after a refusal or an invalid draft. */
 export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fetch, privateField?: (field: string) => boolean): Effect.Effect<Generation> {
   return Effect.gen(function*() {
     const { key, model } = yield* config.parse(ConfigProvider.fromEnv()).pipe(Effect.mapError(() => new GeneratorMisconfigured()));
@@ -129,10 +139,13 @@ export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fe
     if (response.failure) return yield* Effect.fail(response.failure);
     const json = yield* parseJson(response.text).pipe(Effect.mapError(() => new InvalidGeneratorOutput()));
     const completion = decodeCompletion(json);
+    // A proxy or provider that echoes request headers would hand the key back in its reply: never pass it to the browser or the log.
     const sent = (field: string) => field.includes(apiKey);
     // The call was paid even if the rest of the completion is malformed, so its usage is read either way.
     return {
-      draft: Result.isFailure(completion) ? Result.fail(new InvalidGeneratorOutput()) : yield* Effect.result(readDraft(completion.success, field => privateField?.(field) || sent(field))),
+      draft: Result.isFailure(completion)
+        ? Result.fail(new InvalidGeneratorOutput())
+        : yield* Effect.result(readDraft(completion.success, field => privateField?.(field) || sent(field))),
       usage: openRouterUsage(Predicate.isObject(json) ? json : {}, sent),
     };
   }).pipe(Effect.catch(error => Effect.succeed({ draft: Result.fail(error), usage: unreportedUsage })));

@@ -36,7 +36,9 @@ const encodeSuggestion = Schema.encodeSync(SuggestionResponse);
 // Each usage record leaves the server as one JSON line on stdout.
 const jsonLines = Logger.layer([Logger.consoleJson]);
 
-export function makeSuggestionHandler(generator: () => { readonly name: string; readonly layer: Layer.Layer<SuggestionGenerator> } | { _tag: "GeneratorMisconfigured"; message: string }) {
+export function makeSuggestionHandler(
+  generator: () => { readonly name: string; readonly layer: Layer.Layer<SuggestionGenerator> } | { _tag: "GeneratorMisconfigured"; message: string },
+) {
   return async function postSuggestion(request: Request): Promise<Response> {
     try {
       const result = Effect.gen(function*() {
