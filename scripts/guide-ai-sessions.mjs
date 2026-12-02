@@ -50,7 +50,8 @@ try {
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || a.path.localeCompare(b.path));
   if (!sessions.length) throw new Error('No session with a timestamp to guide');
   const lead = sessions.reduce((best, s) => s.own.length > best.own.length ? s : best);
-  for (const line of execFileSync('git', ['log', '--reverse', '--format=%h %cI'], { encoding: 'utf8' }).split('\n').filter(Boolean)) {
+  // Author dates: when a commit was written; rebasing onto main rewrote the commit dates.
+  for (const line of execFileSync('git', ['log', '--reverse', '--format=%h %aI'], { encoding: 'utf8' }).split('\n').filter(Boolean)) {
     const [hash, date] = line.split(' ');
     (sessions.findLast(s => Date.parse(s.start) <= Date.parse(date)) ?? sessions[0]).commits.push(hash);
   }
@@ -65,9 +66,9 @@ try {
     "## The owner's messages in the lead session", '',
     '| Line | Local time | First 80 characters |', '| --- | --- | --- |', ...lead.own, '',
     '## Sessions in order', '',
-    'The task is the first status file a session names; commits are those on this branch dated from its start to the next.', '',
-    '| Local start | Task | Session | Commits |', '| --- | --- | --- | --- |',
+    'The task is the first status file a session names (an orchestrator session names many); commits are those on this branch authored from its start to the next.', '',
+    '| Local start | First task named | Session | Commits |', '| --- | --- | --- | --- |',
     ...sessions.map(s => `| ${local(s.start)} | ${s === lead ? 'lead' : s.task} | \`${s.path}\` | ${commits(s.commits)} |`), '',
   ].join('\n'));
-  console.log(`Wrote ${join(archive, 'GUIDE.md')}: ${lead.own.length} owner message(s), ${sessions.length} session(s).`);
+  console.log(`Wrote ${join(archive, 'GUIDE.md')}: lead session ${lead.path}, ${lead.own.length} owner message(s), ${sessions.length} session(s).`);
 } catch (e) { console.error(e.message); process.exitCode = 1; }

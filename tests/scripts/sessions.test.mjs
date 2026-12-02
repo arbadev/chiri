@@ -43,13 +43,16 @@ test('masks home paths outside the project, account identifiers and listed names
   const hide = (masked, kind, value) => masked ? `[MASKED-${kind}]` : value;
   const session = m => [
     // Kept: the project's folders, the tools' folders named after them, and text that only resembles a home path.
-    { cwd: `${home}/work/chiri`, text: `see ${home}/work/chiri/src/a.ts, ~/work/chiri/README.md and ${home}/pool/3/chiri/x.` },
+    { cwd: `${home}/work/chiri`, text: `see ${home}/work/chiri/src/a.ts, ~/work/chiri/README.md and ${home}/pool/3/chiri/x.`, paren: `(see ${home}/work/chiri) or ${home}/work/chiri:12` },
     { tmp: `/private/tmp/t/${claude(`${home}/pool/3/chiri`)}/scratch/a.md`, pi: `${pi(`${home}/pool/3/chiri`)}/run.jsonl` },
     { text: `${home.slice(1)}/x, ${home}2/notes and ${home} itself are not home paths` },
     // Masked: every other home path, written in full, with ~, $HOME or ${HOME}, with spaces, or as a tool's folder name,
     // including one that follows a JSON escape or other text directly.
-    { text: `compare ${hide(m, 'PATH', `${home}/other/plan.md`)} with ${hide(m, 'PATH', '~/other/x.md')}, ${hide(m, 'PATH', '$HOME/other/y')} and ${hide(m, 'PATH', '${HOME}/other/z')}`,
-      link: `file://${hide(m, 'PATH', `${home}/other/f.html`)}`, list: `found:\n${hide(m, 'PATH', `${home}/other/a`)}\n~${hide(m, 'PATH', '~/other/b')}` },
+    // A path ends only at whitespace, a quote, a backtick or a backslash: a trailing comma goes with it, and a name
+    // with brackets or a UTF-8 letter holding byte A0 (à) stays whole.
+    { text: `compare ${hide(m, 'PATH', `${home}/other/plan.md`)} with ${hide(m, 'PATH', '~/other/x.md,')} ${hide(m, 'PATH', '$HOME/other/y')} and ${hide(m, 'PATH', '${HOME}/other/z')}`,
+      link: `file://${hide(m, 'PATH', `${home}/other/f.html`)}`, list: `found:\n${hide(m, 'PATH', `${home}/other/a`)}\n~${hide(m, 'PATH', '~/other/b')}`,
+      paren: `see ${hide(m, 'PATH', `${home}/Docs/Acme Corp (Legal)/contract.pdf`)} now`, accent: hide(m, 'PATH', '~/Docs/Voilà/secret-plan.md') },
     { text: `open ${hide(m, 'PATH', `${home}/My Drive/secret/plan.md`)} now; ${hide(m, 'PATH', '~/My Drive')}`, ls: `ls ${hide(m, 'PATH', 'My\\ Drive')}/` },
     { tmp: `/private/tmp/t/${hide(m, 'PATH', `${claude(`${home}/other/app`)}/scratch/spec.html`)}`, pi: `-${hide(m, 'PATH', `${pi(`${home}/other/app`).slice(1)}/run.jsonl`)}` },
     { type: 'session-owner', accountUuid: hide(m, 'ID', account), organizationUuid: hide(m, 'ID', org) },
@@ -71,9 +74,9 @@ test('masks home paths outside the project, account identifiers and listed names
   expect([homeless.status, homeless.stdout + homeless.stderr]).toEqual([0, 'Secret scan: 0 hit(s).\n']);
   put(join(home, 'lane/s.jsonl'), session(false));
   put(join(home, 'lane/other.txt'), other(false));
-  const values = [account, org, listed, 'My Drive', '/other/', 'Private', 'Northwind'];
+  const values = [account, org, listed, 'My Drive', '/other/', 'Private', 'Northwind', 'Acme', 'secret-plan'];
   const hits = [
-    ...[4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 11, 11, 11, 11, 11, 11].map(n => `ai-sessions/lane/s.jsonl:${n}: home path`),
+    ...[4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 11, 11, 11, 11, 11, 11].map(n => `ai-sessions/lane/s.jsonl:${n}: home path`),
     ...[7, 7, 9].map(n => `ai-sessions/lane/s.jsonl:${n}: account identifier`),
     ...[10, 10, 10].map(n => `ai-sessions/lane/s.jsonl:${n}: private name`),
     ...['account identifier', 'private name', 'home path'].map(kind => `ai-sessions/lane/other.txt:1: ${kind}`),
@@ -93,7 +96,7 @@ test('masks home paths outside the project, account identifiers and listed names
   const audit = readFileSync(at('MASKED.md'), 'utf8');
   expect(audit.trimEnd().split('\n').sort()).toEqual([
     'ai-sessions/lane/other.txt: account identifier (1)', 'ai-sessions/lane/other.txt: home path (1)', 'ai-sessions/lane/other.txt: private name (1)',
-    'ai-sessions/lane/s.jsonl: account identifier (3)', 'ai-sessions/lane/s.jsonl: home path (20)', 'ai-sessions/lane/s.jsonl: private name (3)',
+    'ai-sessions/lane/s.jsonl: account identifier (3)', 'ai-sessions/lane/s.jsonl: home path (22)', 'ai-sessions/lane/s.jsonl: private name (3)',
   ]);
   expect(values.filter(v => audit.includes(v))).toEqual([]);
   expect(run('secret-scan')).toEqual({ code: 0, output: 'Secret scan: 0 hit(s).\n' });
@@ -186,10 +189,10 @@ test('packs the masked, guided folder into one file that matches the manifest; g
   expect(git('status', '--porcelain', '--untracked-files=all').split('\n').filter(Boolean).sort()).toEqual([
     '?? .gitignore', '?? ai-sessions/CHECKSUMS.txt', '?? ai-sessions/GUIDE.md', '?? ai-sessions/SOURCES.md', '?? ai-sessions/ai-sessions.tar.gz.sha256',
   ]);
-  // A name added to the private list after the guide was built: masking removes the stale guide until it is rebuilt.
+  // A name added to the private list after packing: masking removes the stale guide, pack and record until rebuilt.
   put(join(repo, 'ai-sessions.private'), 'Nightjar');
   expect(run('secret-scan', '--mask', 'ai-sessions').code).toBe(0);
-  expect(existsSync(at('GUIDE.md'))).toBe(false);
+  expect([existsSync(at('GUIDE.md')), existsSync(pack), existsSync(at('ai-sessions.tar.gz.sha256'))]).toEqual([false, false, false]);
   expect(run('pack-ai-sessions')).toEqual({ code: 1, output: 'Run npm run guide-sessions before packing\n' });
   expect(run('guide-ai-sessions').code).toBe(0);
   put(at('lane/extra.txt'), 'not collected');

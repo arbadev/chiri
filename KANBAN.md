@@ -512,7 +512,7 @@ Final verification, run by the project lead:
 - Status: Done
 - Area: QA · Depends on: QA-3e · Council: skeptic, engineer (two passes)
 - Owns: `scripts/**`, `tests/scripts/**`, `ai-sessions/README.md`, `ai-sessions/SOURCES.md`, the script entries in `package.json`, `.gitignore`, the README's sentence on the sessions and this entry.
-- Acceptance: (1) masking also replaces home paths outside the project's folders, account and organization identifiers and the lead's private list, with kinds and counts in `MASKED.md`; (2) `npm run pack-sessions` packs the masked folder into one release file, verified against the manifest, and git tracks only the folder's notes; (3) `npm run guide-sessions` writes `GUIDE.md`: where to start, the owner's own messages, and every session in order with its task and commits; (4) made-up data only, in throwaway folders; gate and secret scan pass.
+- Acceptance: (1) masking also replaces home paths outside the project's folders, account and organization identifiers and the lead's private list, with kinds and counts in `MASKED.md`; (2) `npm run pack-sessions` packs the masked folder into one release file, verified against the manifest, and git tracks only the folder's notes; (3) `npm run guide-sessions` writes `GUIDE.md`: where to start, the owner's own messages, and every session in order with the first task it names and the commits authored before the next one started; (4) made-up data only, in throwaway folders; gate and secret scan pass.
 - Guardrails: never copy session text; no dependency, remote operation or application change; credential detection unchanged.
 
 ---

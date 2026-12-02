@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { archive, atomicWrite, files, metadata, scan, sha256 } from './secret-scan.mjs';
+import { archive, atomicWrite, files, metadata, pack, scan, sha256 } from './secret-scan.mjs';
 
-const pack = 'ai-sessions.tar.gz', record = join(archive, `${pack}.sha256`);
+const record = join(archive, `${pack}.sha256`);
 
 try {
   if (!existsSync(join(archive, 'GUIDE.md'))) throw new Error('Run npm run guide-sessions before packing');

@@ -5,9 +5,9 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 
-export const archive = 'ai-sessions';
+export const archive = 'ai-sessions', pack = 'ai-sessions.tar.gz';
 // The folder's own notes, written by hand or from masked files; never collected, checked for credentials only.
-export const metadata = ['README.md', 'SOURCES.md', 'CHECKSUMS.txt', 'MASKED.md', 'GUIDE.md', 'ai-sessions.tar.gz.sha256'];
+export const metadata = ['README.md', 'SOURCES.md', 'CHECKSUMS.txt', 'MASKED.md', 'GUIDE.md', `${pack}.sha256`];
 const privateList = 'ai-sessions.private';
 const marker = '[MASKED-SECRET]';
 const skBoundary = /(?<![A-Za-z0-9_-])|\\[bfnrt]|\\u[\da-fA-F]{4}|%[\da-fA-F]{2}/;
@@ -30,7 +30,9 @@ const patterns = [
 ];
 const placeholder = /^(?:\[MASKED-SECRET\]|<[^>]+>|\$\{?[A-Z_][A-Z_0-9]*\}?|(?:your[-_])?(?:(?:anthropic|openrouter)[-_])?(?:api[-_])?key[-_]here|your[-_](?:(?:anthropic|openrouter)[-_])?(?:api[-_])?key|placeholder|changeme|example|redacted|undefined|null)$/i;
 const beginPem = /-----BEGIN (PGP PRIVATE KEY BLOCK|(?:[A-Z0-9]+ )*PRIVATE KEY)-----/;
-const pathChar = `(?:[^\\s"'\`<>|;,:()[\\]{}\\\\]|\\\\+ )`, wordChar = `[^\\s"'\`<>|;,:()[\\]{}\\\\/]`;
+// A path ends only at ASCII whitespace, a quote, a backtick or a backslash, so a name with ( ) , ' : stays whole.
+// Never \s: in Latin-1 it matches byte A0, which sits inside UTF-8 letters such as à.
+const pathChar = '(?:[^\\t\\n\\v\\f\\r "`\\\\]|\\\\+ )', wordChar = '[^\\t\\n\\v\\f\\r "`\\\\/]';
 // A space continues a path when escaped, or when the words after it reach a slash: names with spaces.
 const pathTail = `${pathChar}+(?:(?: (?![~$])${wordChar}+)+(?=/)${pathChar}*)*`;
 // A literal after an odd backslash takes that backslash too: JSON stays valid and C:\Name is still masked.
@@ -52,9 +54,9 @@ export function sourceLists() {
 async function privacy(collected) {
   const home = homedir();
   const roots = (existsSync(join(archive, 'SOURCES.md')) ? sourceLists()[1] ?? [] : []).map(root => root.replace(/^~(?=\/)/, home));
-  const under = new RegExp(`^(?:${roots.map(root => RegExp.escape(root).replaceAll('\\*', '[^/]*')).join('|')})(?:/|[.!?]*$)`);
+  const under = new RegExp(`^(?:${roots.map(root => RegExp.escape(root).replaceAll('\\*', '[^/]*')).join('|')})(?:/|[^\\w/-][^/]*$|$)`);
   const named = new RegExp(`^(?:${roots.map(root => RegExp.escape(encode(root)).replaceAll('\\*', '.*')).join('|')})$`);
-  const encodedHome = [...home].map(c => /[A-Za-z0-9]/.test(c) ? c : '[^A-Za-z0-9/\\s]').join(''), inName = new RegExp(encodedHome);
+  const encodedHome = [...home].map(c => /[A-Za-z0-9]/.test(c) ? c : '[^A-Za-z0-9/\\t\\n\\v\\f\\r ]').join(''), inName = new RegExp(encodedHome);
   // Kept only when the whole match is one path inside the project: no '..' step out, no second home path in it.
   const nested = path => /\/\.\.(?:\/|$)|.(?:~|\$HOME|\$\{HOME\})\//.test(path) || path.includes(`${home}/`, 1)
     || path.split('/').some(part => inName.test(part) && !named.test(encode(part)));
@@ -67,7 +69,7 @@ async function privacy(collected) {
   // No left boundary: a path right after a JSON escape such as \n, or glued to other text, is still private.
   const kinds = [
     ['home path', new RegExp(`(?:${RegExp.escape(home)}|~|\\$HOME|\\$\\{HOME\\})/${pathTail}`, 'g'), '[MASKED-PATH]', keep],
-    ['home path', new RegExp(`${encodedHome}[^A-Za-z0-9/\\s]${pathTail}`, 'g'), '[MASKED-PATH]', keep],
+    ['home path', new RegExp(`${encodedHome}[^A-Za-z0-9/\\t\\n\\v\\f\\r ]${pathTail}`, 'g'), '[MASKED-PATH]', keep],
   ];
   const names = existsSync(privateList) ? readFileSync(privateList, 'utf8').split(/\r?\n/).map(s => s.trim()).filter(Boolean) : [];
   // A home folder named with a space is masked by name too, so no word of it survives a cut path.
@@ -270,8 +272,8 @@ export async function scan(mask = false) {
       if (updated !== manifest) await atomicWrite(sums, updated);
     }
   }
-  // The guide quotes the sessions, so any new mask makes it stale; it is rebuilt from the masked files.
-  if (mask && count) rmSync(join(archive, 'GUIDE.md'), { force: true });
+  // The guide quotes the sessions and the pack holds them, so any new mask makes both stale until rebuilt.
+  if (mask && count) for (const stale of [join(archive, 'GUIDE.md'), join(archive, `${pack}.sha256`), pack]) rmSync(stale, { force: true });
   console.log(`Secret scan: ${count} ${mask ? 'hit(s) masked' : 'hit(s)'}.`);
   return count;
 }

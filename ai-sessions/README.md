@@ -17,10 +17,11 @@ With `ai-sessions.tar.gz` downloaded to the repository root:
 ```sh
 shasum -a 256 -c ai-sessions/ai-sessions.tar.gz.sha256
 tar -xzf ai-sessions.tar.gz
+git diff --exit-code -- ai-sessions/CHECKSUMS.txt
 (cd ai-sessions && shasum -a 256 -c CHECKSUMS.txt)
 ```
 
-On Linux, use `sha256sum -c` in place of `shasum -a 256 -c`. The extracted files land beside these notes, and git ignores them.
+On Linux, use `sha256sum -c` in place of `shasum -a 256 -c`. Extracting writes the pack's copies of these notes over them; `git diff` shows that its `CHECKSUMS.txt` is the committed one, and git ignores the session files. Do not judge the archive by running `npm run secret-scan` on another machine: its path rules use that machine's home folder, so it would report this project's `~/` paths.
 
 ## What masking replaced
 
@@ -44,8 +45,8 @@ shasum -a 256 -c ai-sessions/ai-sessions.tar.gz.sha256
 
 1. **Collect** expands `~` and `*`, copies files including nested transcripts, compares the SHA-256 of each copy with its source, writes `CHECKSUMS.txt`, then runs the scan, which fails until step 3. It never deletes sources or overwrites a differing copy. A missing source, unreadable or protected file, unsupported link, or differing copy is an error, not a successful collection.
 2. **Scan** reports file, line and kind, never the matched text, and fails until the archive is masked. Path and identifier hits run to thousands of lines; `npm run secret-scan | grep -v -e 'home path' -e 'account identifier' -e 'private name'` shows the rest. Review the hits locally and never quote a credential in an issue.
-3. **Mask.** First write the names of other projects, people, accounts and services that must not be published to `ai-sessions.private` at the repository root, one per line. Matching is exact and case-sensitive, so list each spelling. Also list any file or folder name that holds an unescaped space at the end of a path, because a path is cut there. Git ignores that file and the scan fails if it is ever committed. Masking lists each affected file in `MASKED.md`, updates `CHECKSUMS.txt` and removes a `GUIDE.md` built earlier; sources are untouched. Do not recollect over masked copies; to start over, delete the collected folders, `CHECKSUMS.txt` and `MASKED.md`.
-4. **Guide** builds `GUIDE.md` from the masked files and refuses while the scan finds anything. Read it; if an excerpt shows something private, add it to the private list and repeat from step 3.
+3. **Mask.** First write the names of other projects, people, accounts and services that must not be published to `ai-sessions.private` at the repository root, one per line. Matching is exact and case-sensitive, so list each spelling. A path ends at whitespace, a quote, a backtick or a backslash, and a space continues it only when escaped or when a `/` follows, so also list any file or folder name that holds a space at the end of a path. Git ignores that file and the scan fails if it is ever committed. Masking lists each affected file in `MASKED.md`, updates `CHECKSUMS.txt` and removes any guide and pack built earlier; sources are untouched. Do not recollect over masked copies; to start over, delete the collected folders, `CHECKSUMS.txt` and `MASKED.md`. Start over the same way if masking was interrupted, since a second run finds identifiers only in fields it has not masked yet.
+4. **Guide** builds `GUIDE.md` from the masked files and refuses while the scan finds anything. Read it; if an excerpt shows something private, add it to the private list and repeat from step 3. If it refuses right after masking, mask once more: a listed name inside a project path can leave the rest of that path for a second pass.
 5. **Pack** refuses unless the scan is clean, the guide exists and every file matches `CHECKSUMS.txt`. It writes `ai-sessions.tar.gz`, extracts it into a temporary folder, checks every file there against `CHECKSUMS.txt` or the list of these notes, and records its SHA-256.
 6. **Verify** the pack against that record. Then commit these notes, not the collected files, which git ignores, and attach `ai-sessions.tar.gz` to the release.
 
