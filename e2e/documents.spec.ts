@@ -303,6 +303,21 @@ test("Back and Forward before a document is left end on the document the locatio
   await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toHaveCount(0);
   await tab(page, "Seed swap");
 
+  // The mark, then Back and Forward before its save lands: the writer came back, so the mark's way out is dropped.
+  await newDocument(holder, "Third");
+  await hold(false);
+  await caretAtEnd(words);
+  await page.keyboard.type(" More.");
+  await mark(page).click();
+  await page.goBack();
+  await page.goForward();
+  await release();
+  await expect.poll(async () => (await record(page, b))?.markdown).toContain(" More.");
+  await saved(page);
+  await expect(page).toHaveURL(`/d/${b}`);
+  await expect(editor(page).getByRole("heading", { level: 1 })).toHaveText("Seed swap");
+  await tab(page, "Seed swap");
+
   // The same, but the save then fails: having come back, the writer is not asked about leaving.
   await hold(true);
   await caretAtEnd(words);

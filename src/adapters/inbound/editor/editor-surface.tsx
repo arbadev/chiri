@@ -324,9 +324,10 @@ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, hom
         const { anchor, head } = editor.state.selection;
         places.set(initial.id, { anchor, head, scroll });
         const left = (unsaved: boolean): Left => ({ title: titleNow(), unsaved, suggestion: suggestionOpen() });
-        if (await flush()) return left(false);
-        // The location came back here while saving: there is nothing left to ask.
+        const kept = await flush();
+        // The location came back here while saving: the writer stays, whether or not the save went through.
         if (cancelled) return null;
+        if (kept) return left(false);
         return new Promise<Left | null>(resolve => setGuard({
           stay: asking = () => {
             asking = null;
