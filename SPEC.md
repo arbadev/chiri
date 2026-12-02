@@ -141,7 +141,7 @@ Transitions:
 - `failed` → `generating` on retry with the same or an edited instruction; dismiss restores the previous diff (stale if its passage changed), or returns to `idle`.
 - Every state but `idle` → `idle` when the passage is deleted, with the notice `stale.gone`.
 
-A reply that finds the writer typing outside the passage arrives quietly: the page does not scroll, the arrival is announced, and while its change is out of view the bar offers **Show change**, which goes once the change has been in view. While saving is blocked, Accept, Refine, Regenerate, Try again and Rephrase wait, disabled, under `save.blocked`, and come back once saving works. A save that fails under them closes nothing; an open prompt still closes when its save fails.
+A reply that finds the writer typing outside the passage arrives quietly: the page does not scroll, the arrival is announced, and while its change is out of view the bar offers **Show change**, which goes once the change has been in view. While saving is blocked (a conflict, or a save this browser refused; not memory mode), Accept, Refine, Regenerate, Try again and Rephrase wait, disabled, under `save.blocked`, and come back once saving works. A save that fails under them closes nothing; an open prompt still closes when its save fails.
 
 ### 3.4 Diff legibility
 

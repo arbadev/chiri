@@ -442,7 +442,7 @@ Final verification, run by the project lead:
 
 - A fresh clone passes `npm ci` and `npm run gate` with no `.env.local`.
 - The README meets every item of the assessment's submission list.
-- The session archive goes through the steps of `ai-sessions/README.md` in order (collect, scan, mask, guide, pack, verify), and `npm run secret-scan` is clean. The scan has no rule for the account's email or the connected services' labels, so a count that prints numbers only finds each of them zero times in the masked folder.
+- The session archive goes through the steps of `ai-sessions/README.md` in order (collect, scan, mask, guide, pack, verify), and `npm run secret-scan` is clean. The scan knows the account's email and the connected services' labels only as the private list spells them, so a count that ignores case, tries `%40` for `@` and prints numbers only finds each of them zero times in the masked folder.
 - The README's history line and risk numbers are measured again at the published head, and its links checked.
 - The repository is pushed.
 
