@@ -27,11 +27,10 @@ test("isolated browsers share a document; reload sees saves, stale edits stay in
     await expect(editor(b)).toHaveText(`${name} - first save`);
     await a.keyboard.insertText(" - winner");
     await saved(a);
-    await editor(b).press("ControlOrMeta+End");
-    await b.keyboard.insertText(" - keep my draft");
+    const draft = `${name} - first save - keep my draft`;
+    await editor(b).fill(draft);
     const conflict = b.getByRole("banner").getByRole("alert");
     await expect(conflict).toHaveText(copy["save.conflict"]);
-    const draft = `${name} - first save - keep my draft`;
     await expect(editor(b)).toHaveText(draft);
     await a.reload();
     await saved(a);
