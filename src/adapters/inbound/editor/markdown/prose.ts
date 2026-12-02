@@ -78,8 +78,9 @@ export function listIndent(list: string): string {
 export function fencesPastItemText(token: MarkdownToken): MarkdownToken {
   if (token.type === "list" && token.ordered) return { ...token, items: token.items!.map(fencesPastItemText) };
   if (token.type !== "list_item") return token;
-  const [marker, ...lines] = token.raw!.split("\n"), item = orderedItem.exec(marker!)!, first = item[4] ? 1 : 0;
-  const tokens = token.tokens!.map(fencesPastItemText), code = tokens[first];
+  const [marker, ...lines] = token.raw!.split("\n"), item = orderedItem.exec(marker!);
+  if (!item) return token; // marked built this item (an empty first line), already indented correctly
+  const first = item[4] ? 1 : 0, tokens = token.tokens!.map(fencesPastItemText), code = tokens[first];
   const fence = code?.type === "code" && code.text && /^(?:`{3,}|~{3,})/.test(code.raw!) ? code.raw!.split("\n")[0]! : "";
   const line = fence && lines.find(next => next.trimStart() === fence);
   const pad = line ? line.length - line.trimStart().length - item[1]!.length - item[2]!.length - 1 : 0;

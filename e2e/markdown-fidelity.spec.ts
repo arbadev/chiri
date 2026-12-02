@@ -181,16 +181,17 @@ for (const [shape, source] of [
 }
 
 test("this repository's live-check runbook pasted as plain text builds its blocks and reloads unchanged", async ({ page }) => {
-  const el = await open(page);
-  await paste(el, readFileSync("docs/live-checks.md", "utf8"));
-  await expect(el.locator(":scope > h1")).toHaveText("Live provider checks");
-  await expect(el.locator("strong code")).toHaveText(".env.local");
-  await expect(el.locator(":scope > p").filter({ hasText: /^# / })).toHaveCount(0);
+  const el = await open(page), source = readFileSync("docs/live-checks.md", "utf8");
+  await paste(el, source);
+  // Read from the file, so an edit to the runbook's wording does not break this test.
+  await expect(el.locator(":scope > h1")).toHaveText(source.split("\n")[0]!.replace(/^# /, ""));
+  if (/\*\*[^*\n]*`[^`\n]+`[^*\n]*\*\*/.test(source)) await expect(el.locator("strong code").first()).toBeVisible();
+  await expect(el.locator(":scope > p").filter({ hasText: /^(?:#{1,6} |> |```|\d+\. |- )/ })).toHaveCount(0);
   await unchangedOnReload(page, el);
 });
 
 const seeded = { id: "6f1c2a8e-3d4b-4c5a-9e7f-0a1b2c3d4e5f", revision: 3, markdown: "Setup\n=====\n\n* one\n* two" };
-async function seedNonCanonical(page: Page) {
+async function seedNonCanonical(page: Page, stored: typeof seeded = seeded) {
   await page.context().addInitScript(record => {
     if (!localStorage.getItem("chiri:current-document")) {
       localStorage.setItem("chiri:current-document", record.id);
@@ -202,7 +203,7 @@ async function seedNonCanonical(page: Page) {
       if (key.startsWith("chiri:document:")) writes.documentWrites++;
       write.call(this, key, value);
     };
-  }, seeded);
+  }, stored);
 }
 const documentWrites = (page: Page) => page.evaluate(() => (window as unknown as { documentWrites: number }).documentWrites);
 
@@ -245,4 +246,21 @@ test("a linked badge whose address holds & keeps its text and its link over thre
   await expect(badge).toHaveJSProperty("textContent", "![build](https://img.shields.io/b.svg?branch=main&event=push)");
   for (let i = 0; i < 3; i++) await unchangedOnReload(page, el);
   await expect(badge).toHaveJSProperty("textContent", "![build](https://img.shields.io/b.svg?branch=main&event=push)");
+});
+
+test("asking and accepting first on a record that is not in canonical form saves the next revision without a conflict", async ({ page }) => {
+  const stored = { ...seeded, markdown: "Notes\n=====\n\nWe utilize very clear words." };
+  await seedNonCanonical(page, stored);
+  const el = await open(page);
+  const sent = page.waitForRequest(request => request.url().endsWith("/api/suggestions"));
+  await el.getByText("We utilize very clear words.").click();
+  await el.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  expect((await sent).postDataJSON()).toMatchObject({ baseRevision: 3, markdown: "# Notes\n\nWe utilize very clear words." });
+  await expect(el).toHaveAttribute("data-session-state", "pending");
+  expect(await documentWrites(page)).toBe(0);
+  await page.getByTestId("accept").click();
+  await expect(el).toHaveAttribute("data-revision", "4");
+  await expect(el).toHaveAttribute("data-save-state", "saved");
+  expect(await record(page)).toEqual({ ...stored, revision: 4, markdown: "# Notes\n\nWe use clear words." });
 });

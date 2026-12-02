@@ -189,6 +189,16 @@ test.each([
   expect(codeBlocks(reload(source))).toEqual([code]);
 });
 
+test.each([
+  "1. outer\n\n   1.\n      foo", "1. outer\n\n   - a\n\n   2.\n      foo",
+])("a nested numbered item with an empty first line still parses and reloads unchanged: %j", source => {
+  const doc = schema.nodeFromJSON(manager.parse(source));
+  expect(() => doc.check()).not.toThrow();
+  expect(doc.textContent).toContain("foo");
+  const stored = canonicalMarkdown(doc, manager);
+  expect(reload(stored)).toBe(stored);
+});
+
 test("a target holding a numbered step with a code block maps to exactly its stored bytes", () => {
   const doc = schema.nodeFromJSON(manager.parse("# Setup\n\n1. Install:\n\n   ```sh\n   npm ci\n   ```\n\n2. Run it.\n\nDone."));
   const blocks = markdownBlocks(doc, manager), markdown = canonicalMarkdown(doc, manager);
