@@ -596,8 +596,24 @@ test("a reply that finds the writer typing elsewhere with its change still in vi
   // A few lines under the passage, in sight of it.
   await editor.getByRole("listitem").last().click();
   await page.keyboard.insertText(" Noted.");
+  // Where the writer types does not move as the reply arrives: every frame until 30 after it is pending.
+  await page.evaluate(() => {
+    const item = document.querySelector('[data-testid="editor"] li:last-child')!, state = document.querySelector('[data-testid="editor"]')!;
+    const sampled = { tops: [] as number[], done: false };
+    let after = 30;
+    const sample = () => {
+      sampled.tops.push(item.getBoundingClientRect().top);
+      if (state.getAttribute("data-session-state") !== "pending" || --after > 0) requestAnimationFrame(sample);
+      else sampled.done = true;
+    };
+    Object.assign(window, { sampled });
+    requestAnimationFrame(sample);
+  });
   release();
   await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await page.waitForFunction(() => (window as unknown as { sampled: { done: boolean } }).sampled.done);
+  const tops = await page.evaluate(() => (window as unknown as { sampled: { tops: number[] } }).sampled.tops);
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1);
   await expectFirstChangeReadable(page);
   await expect(page.getByTestId("show")).toBeHidden();
   await expect(page.getByRole("button", { name: copy["pending.show"] })).toHaveCount(0);

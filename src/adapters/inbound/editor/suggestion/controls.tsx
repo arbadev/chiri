@@ -105,14 +105,15 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
     if (waits && document.activeElement?.matches(":disabled") && flow.bar.contains(document.activeElement)) line.current?.focus();
   }, [waits, flow]);
   // A reply that found the writer elsewhere offers Show change while its change is out of view, until the change has been in
-  // view: judged where the bar comes to rest, then after each scroll. Until judged it holds its place hidden and disabled, so
-  // the bar does not grow under the writer; once the change has been seen it goes, and the bar can only shrink. When it goes,
-  // keyboard focus on it moves to the bar's first stop, as Ctrl/⌘ K would; a pointer's is let go, so no keyboard opens.
+  // view: judged as the bar takes its shape (the editor's state attribute, which the bar's layout follows; the 2px arrival
+  // animation is not waited for), then after each scroll. It appears only once judged, so a change already in view leaves
+  // the bar as it would be. When it goes, keyboard focus on it moves to the bar's first stop, as Ctrl/⌘ K would; a pointer's
+  // is let go, so no on-screen keyboard opens.
   const quiet = "suggestion" in session && flow.arrivedQuietly(session.suggestion);
-  const [away, setAway] = useState<boolean | null>(null);
+  const [away, setAway] = useState(false);
   useEffect(() => {
     if (!quiet) return;
-    const editor = flow.bar.closest(".ProseMirror"), controls = flow.bar.querySelector(".action-bar");
+    const editor = flow.bar.closest(".ProseMirror");
     let seen = false;
     const check = () => {
       if (seen) return;
@@ -124,15 +125,13 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
       }
       setAway(!seen);
     };
-    // As reveal() measures it: in the shape the editor's state attribute gives the bar, once its arrival animation ends.
-    const settle = () => void Promise.allSettled(controls?.getAnimations().map(animation => animation.finished) ?? []).then(check);
-    const rested = new MutationObserver(() => {
-      if (editor?.getAttribute("data-session-state") === tag) { rested.disconnect(); settle(); }
+    const shaped = new MutationObserver(() => {
+      if (editor?.getAttribute("data-session-state") === tag) { shaped.disconnect(); check(); }
     });
-    if (editor?.getAttribute("data-session-state") === tag) settle();
-    else if (editor) rested.observe(editor, { attributeFilter: ["data-session-state"] });
+    if (editor?.getAttribute("data-session-state") === tag) check();
+    else if (editor) shaped.observe(editor, { attributeFilter: ["data-session-state"] });
     document.addEventListener("scrollend", check);
-    return () => { seen = true; rested.disconnect(); document.removeEventListener("scrollend", check); };
+    return () => { seen = true; shaped.disconnect(); document.removeEventListener("scrollend", check); };
   }, [quiet, flow, tag]);
   const retryable = tag !== "failed" || (session.error._tag !== "GeneratorMisconfigured" && session.error._tag !== "InvalidRequest");
   const instruction = value.trim();
@@ -157,8 +156,7 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
   // Space on the focused line would scroll the page away from the bar.
   const why = waits && <p ref={line} id="suggestion-blocked" className={styles.rationale} data-testid="save-blocked" tabIndex={-1}
     onKeyDown={e => { if (e.key === " ") e.preventDefault(); }}>{copy["save.blocked"]}</p>;
-  const show = quiet && away !== false && <button type="button" data-testid="show" className={away ? undefined : styles.hidden}
-    disabled={!away} onClick={flow.show}>{copy["pending.show"]}</button>;
+  const show = away && <button type="button" data-testid="show" onClick={flow.show}>{copy["pending.show"]}</button>;
   let controls;
   switch (tag) {
     case "prompting": controls = <form className="action-bar" onSubmit={submit}>
