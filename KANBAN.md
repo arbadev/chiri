@@ -642,6 +642,13 @@ Final verification, run by the project lead:
 - Acceptance: (1) an audit of every surface in both existing themes at 1280px and 360px, with the taste skill's design read and dials; (2) the bar's frame before and after at 2x: an even slip tied to its passage by one pen line in the margin, and on a phone a dock with one pen edge; (3) rest, hover, pressed, focus and off for every control, with one stated rule each for spacing, corners and shadow; (4) a Theme menu in the masthead (System, Paper, Slate, Newsprint, Lamplight), remembered in this browser under its own key, applied before the first paint, kept for the visit when storage is blocked, operable by keyboard, and no taller masthead at 360px with room for a second menu; (5) the contrast and selection floors computed for every theme; (6) no existing test changed in behaviour, gate and secret scan pass; (7) `design.md`, SPEC §3 and the README picture agree with what ships.
 - Guardrails: no dependency, icon library, web font or image generation; nothing in `src/domain` or `src/application`; the stale rule, the session, the Markdown layer and the product's other copy stay as they were. Owns `src/design/**`, the editor's style sheets, the masthead markup and its theme module, `src/app/layout.tsx` for the first-paint script, their tests, `design.md`, SPEC §3 and this entry. Screenshots and review evidence stay outside the repository.
 
+### ENG-H8 · A heading's trailing number signs and a link address with spaces survive a reload
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes)
+- Acceptance: a heading whose text ends in a space and number signs ("C# ##", "Issue #"), typed or pasted, is stored with that run escaped (`# C# \##`) and reloads with the same text; pasted Markdown with a real closing sequence reads as before. A link address with a space, typed as `[text](<address>)`, pasted as that Markdown or pasted as rich HTML, is stored between angle brackets with `\`, `<` and `>` escaped, and reloads and copies as the same link. Round-trip and browser tests fail on main; opening never writes; gate and secret scan pass.
+- Guardrails: Markdown render hooks and the typed-link rule in `markdown/extensions.ts` only, each with a `shortcut:` note naming Tiptap 3.35.1's behaviour; no dependency, no Tiptap patch, no change to paste, copy, storage or the suggestion flow. Asked for during review: the Markdown browser tests' `propose()` helper waits for the scripted reply before it checks the session state.
+
 ---
 
 ## Card 3 — Later: multiple documents (in progress)
