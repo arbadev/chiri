@@ -60,23 +60,25 @@ One whole proposal in the text lets the writer decide or refine a near miss: no 
 - **Writing and Markdown.** One writer: two tabs detect conflicting saves but don’t merge them. A soft line break becomes a space. Task-list markers, footnotes, unsupported HTML, tables, images and most named entities, such as `&nbsp;`, stay visible as text. Paste Markdown source: from a rendered page, table cells run together and images drop, and a preformatted view becomes one code block. `<` and `>` in prose save and copy as `&lt;` and `&gt;`. Bare URLs and email addresses become explicit links; reference-style links and one-word footnotes become inline links, and unused definitions, such as a `[//]: #` comment, are dropped. Type a link whose address has spaces as `[text](<address>)`, but paste it as Markdown if it has a title or formatting marks in the address.
 - **Rare shapes that don’t reload exactly:** bold, italics or strikethrough on code with a letter beside it, formatting on part of a code span, a code span’s leading or trailing space, an empty bullet, a lone `<br>`, a URL inside an HTML block and some code in numbered steps.
 - **Suggestions.** A pending proposal survives edits elsewhere, but goes stale when the paragraph, list or quote it touches changes. If a selected word repeats in its paragraph, select more words. Past about 2,500 characters in one paragraph or code block, far-apart edits can show as one whole-block replacement, and very long lists diff slowly. A reply that arrives while you type elsewhere doesn’t scroll the page; Ctrl/⌘ K takes you to it.
-- **Demo mode.** A selection picks the sentence to edit, so changes can sit beside the selected words; a real model is asked to change only those. “Shorter” on one sentence and “more formal” use phrases written for the starter, and other text may get no suggestion.
+- **Demo mode.** A selection picks the sentence to edit, so changes can sit beside the selected words; a real model is asked to change only those. “Shorter” can drop later sentences and “more formal” uses a few fixed phrases. Text or requests the demo doesn’t recognise may get no suggestion.
 - **Running it.** The dev server’s network address shows no editor, so try another device with `npm run build && npm start`; without a secure context such as `localhost`, the draft lasts until you reload or close the tab.
 
 ## Evaluation: cost, latency and quality
 
 Each request that reaches a provider logs one JSON line with its model, outcome, latency, tokens and estimated cost; anything unreported reads `unavailable`, never 0, and no line holds document text or keys ([SPEC §5.7](SPEC.md#57-cost-and-latency)).
 
-Nine synthetic cases check that an edit follows its instruction and keeps its facts and Markdown; hard checks confirm that only the passage changes, nothing is stored before **Accept**, and an edited passage refuses the old suggestion. A valid response alone is not a pass.
+Thirteen synthetic cases check that an edit follows its instruction and keeps its facts and Markdown, including a heading, one list item, a two-turn refinement and a spelling request that needs no edit; hard checks confirm that only the passage changes, nothing is stored before **Accept**, and an edited passage refuses the old suggestion. A valid response alone is not a pass.
 
 ```sh
 npm run eval                                       # mock: the demo’s rules, no network, no key
 SUGGESTION_PROVIDER=claude npm run eval -- --live  # paid: one request per case
 ```
 
-**Mock, demo rules (sample size 9):** all 9 pass; tokens and cost are unavailable.
+**Mock, demo rules:** 13/13 pass; tokens and cost are unavailable. This is a test of the demo, not a model quality result.
 
-**Live, Claude at low effort (sample size 9 per model), 2026-12-01:** Opus 5.5, the default, against Haiku 5.5 at a list price 40 times lower; cost is estimated from the price table ([results files](docs/eval/)).
+**Live, 2026-12-02:** [Opus 5.5 at low effort](docs/eval/claude-opus-5-5-low-f1.json) passed **13/13**, including all nine original cases. Across 13 calls: 9,109 input / 1,538 output tokens, **$0.067196 estimated**, **2,263 ms mean**. It kept the meeting’s duration and the volunteers’ safety reason, softened only the selected list item and returned the correctly spelled passage untouched.
+
+**Archived comparison, Claude at low effort (sample size 9 per model), 2026-12-01:** Opus 5.5, the default, against Haiku 5.5 at a list price 40 times lower; cost is estimated from the price table ([results files](docs/eval/)).
 
 | Case | Quality, Opus 5.5 | Tokens in / out | Cost (USD) | Latency | Quality, Haiku 5.5 | Tokens in / out | Cost (USD) | Latency |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -91,7 +93,7 @@ SUGGESTION_PROVIDER=claude npm run eval -- --live  # paid: one request per case
 | selection-sentence | Pass | 734 / 122 | 0.005376 | 2,072 ms | Pass | 734 / 127 | 0.0001369 | 1,719 ms |
 | **Total, 9 calls each** | **9 of 9** | 6,078 / 1,219 | 0.048692 | mean 2,219 ms | **9 of 9** | 6,078 / 1,234 | 0.0012248 | mean 1,741 ms |
 
-Both pass every automated check, so the checks don’t separate them; Haiku cost about 1/40 as much and answered about half a second faster. Its clean-up paragraph drops the reason “to keep the day safe”: which model writes better is for the [human rubric](docs/eval-rubric.md), not scored yet. Nine calls support a mean, not a percentile. The OpenRouter check with the assessment’s key has not been run yet.
+Both passed the checks then in use. Rescoring those same drafts, without new calls, gives **Opus 9/9, Haiku 7/9**: Haiku dropped the meeting’s duration and the reason “to keep the day safe”. Haiku cost about 1/40 as much, but these samples don’t justify changing the default. The [human rubric](docs/eval-rubric.md) is unscored; small samples support a mean, not a percentile. OpenRouter has not been checked live with the assessment’s key.
 
 In production I’d watch cost per accepted edit (all generation and refinement spend, discarded attempts included, over accepted edits), with acceptance, rejection and refinement rates apart; acceptance shows usefulness, not correctness. Accepts happen in the browser and aren’t reported yet ([SPEC §5.9](SPEC.md#59-measuring-usefulness-in-production)).
 

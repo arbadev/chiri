@@ -22,7 +22,7 @@ Run these by hand from the project root **where the owner keeps `.env.local`**. 
    SUGGESTION_PROVIDER=openrouter npm run eval -- --live --only shorten --show
    ```
 
-   `--only` takes one fixture name (from `tests/fixtures/ai/` or `tests/fixtures/ai/eval/`, without the extension). An unknown or repeated selection is rejected before HTTP. Omit `--only` to send one request for each of the nine eval fixtures, or add `--contract` for the sixteen contract fixtures instead. The separate `--only near-limit` latency probe asks for all 19,910 characters back under the same 60-second deadline; run it only with explicit budget, preferably without `--show`. It is never part of the default run. With `--show`, each schema-valid decoded draft is printed as a JSON line, even on a structural failure so you can judge the edit. Check scope, voice, language, Markdown and the one-sentence reason. If either field contains a configured credential, the whole draft is withheld and the check fails. Invalid or truncated responses are never printed.
+   `--only` takes one fixture name (from `tests/fixtures/ai/` or `tests/fixtures/ai/eval/`, without the extension). An unknown or repeated selection is rejected before HTTP. Omit `--only` to send one request for each of the thirteen eval fixtures, or add `--contract` for the sixteen contract fixtures instead. The separate `--only near-limit` latency probe asks for all 19,910 characters back under the same 60-second deadline; run it only with explicit budget, preferably without `--show`. It is never part of the default run. With `--show`, each schema-valid decoded draft is printed as a JSON line, even on a structural failure so you can judge the edit. Check scope, voice, language, Markdown and the one-sentence reason. If either field contains a configured credential, the whole draft is withheld and the check fails. Invalid or truncated responses are never printed.
 
 3. **Record the result.** Every fixture must say `PASS`, and the command must exit 0. Keep the fixture lines: they show the provider, serving model, outcome, quality per dimension (`structure` for a contract fixture), hard checks, reported input/output tokens, cost in US dollars and latency. For Claude, itemized `usage.iterations` are summed across attempts (not added to the serving attempt a second time); otherwise top-level counts are used. Cost is `(estimate)` from the price table in `src/adapters/outbound/suggestion/prices.ts` or `(reported)` by OpenRouter, and `unavailable` when it cannot be known: a Claude refusal or a fallback that ran two models, cache tokens without a reported cost, OpenRouter with your own provider key (BYOK), or an unpriced model. Recorded on 2026-12-01 with the former `npm run ai:check`, whose lines had no outcome, quality, cost or latency:
 
@@ -58,18 +58,20 @@ Run these by hand from the project root **where the owner keeps `.env.local`**. 
 | `fail(...)` codes such as `not-shorter`, `expected-change`, `lost-fact` or `bullet-count` | A draft arrived but did not satisfy that fixture. Record the fixture and codes; do not count the run as a pass. |
 | `hard=fail(...)` | Applying, storing or the stale rule broke on this output. It fails the case whatever it cost; report it. |
 
-4. **Run the eval sample.** Nine requests per run. Write the results file where the README table is built from, and keep the drafts for the human rubric with `--show`:
+4. **Run the eval sample.** Thirteen requests per run. Use a new output filename so the dated comparisons are not overwritten. Keep the synthetic drafts for the human rubric with `--show`:
 
    ```sh
-   SUGGESTION_PROVIDER=claude CLAUDE_MODEL=claude-opus-5-5 CLAUDE_EFFORT=low npm run eval -- --live --show --out docs/eval/claude-opus-5-5-low.json
+   SUGGESTION_PROVIDER=claude CLAUDE_MODEL=claude-opus-5-5 CLAUDE_EFFORT=low npm run eval -- --live --show --out docs/eval/claude-opus-5-5-low-next.json
    ```
 
    The trade-off run changes only the model. Variables set on the command line win over `.env.local`:
 
    ```sh
-   SUGGESTION_PROVIDER=claude CLAUDE_MODEL=claude-haiku-5-5 CLAUDE_EFFORT=low npm run eval -- --live --show --out docs/eval/claude-haiku-5-5-low.json
+   SUGGESTION_PROVIDER=claude CLAUDE_MODEL=claude-haiku-5-5 CLAUDE_EFFORT=low npm run eval -- --live --show --out docs/eval/claude-haiku-5-5-low-next.json
    ```
 
    Once its key is in place, the same command with `SUGGESTION_PROVIDER=openrouter` measures the submission adapter. Score the drafts with [the human rubric](eval-rubric.md).
+
+**Recorded quality sample, 2026-12-02:** [Claude Opus 5.5, low effort](eval/claude-opus-5-5-low-f1.json), candidate `ed41d8336b33afb4316244dce4d3260ca1f0e93a`: **13/13** (12 edits, one `NoChangeSuggested`), 9,109 input + 1,538 output tokens, **$0.067196 estimated**, 29,420 ms total / **2,263 ms mean**. On just the original nine cases, the new run used 6,456 / 1,263 tokens, $0.051084 and 2,358 ms mean vs [6,078 / 1,219, $0.048692 and 2,219 ms](eval/claude-opus-5-5-low.json) before. All nine stayed green; one small run is not a latency or quality guarantee. Rescoring the two original low-effort archives on the stronger fact checks gives Opus 9/9 and [Haiku](eval/claude-haiku-5-5-low.json) 7/9 (lost meeting duration and safety purpose). The human rubric remains unscored. No new Haiku or OpenRouter run.
 
 **Back to demo:** unset `SUGGESTION_PROVIDER` or set it to `fake` in the app's configuration, then restart the app. `npm run e2e` starts the app on the fake. To preview the report without sending any requests, run `npm run eval` (the eval fixtures) or `npm run eval -- --contract` (the contract fixtures) without `--live`. The fake reports tokens and cost as unavailable, never zero, and can legitimately fail contract fixtures it does not implement; this preview is not a live check.

@@ -736,7 +736,7 @@ Final verification, run by the project lead:
 
 ### AI-F1 · How the co-author produces an edit
 
-- Status: In progress
+- Status: Done
 - Area: AI · Council: engineer, skeptic (two passes)
 - Definition: judge the tracked edit and its reason for Improve, Shorten, Fix tone, a typed request and a refinement, across a selection, cursor block, heading, list item and several blocks. Fix demonstrated failures, not the model by preference.
 - Acceptance: (1) report pass/fail and a note per fixture before and after; compare the lead’s new live sample with the archived Opus low nine, including tokens, cost and mean latency. (2) Keep all nine passing and cover missing promises: facts and Markdown, scope, latest draft, one-line reason, honest no-change/refusal and document instructions as data. (3) Free `npm run eval` and unit tests pass. (4) Retain the live results in `docs/eval/`; README, live checks and SPEC §5 match. (5) Gate and secret scan pass, with before/after counts and no removed, skipped or loosened test.

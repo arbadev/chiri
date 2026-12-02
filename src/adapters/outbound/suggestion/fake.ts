@@ -104,9 +104,10 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
   const start = target.from + span.from, end = target.from + span.to;
   // Parse the surrounding Markdown too: a selection can start in the middle of a code span or fence.
   const context = markdown.slice(0, target.from) + source + markdown.slice(target.to);
-  const shorten = /\b(?:short(?:er|en)?|concise|brief)\b/i.test(instruction);
-  const formal = /\b(?:fix tone|more formal)\b/i.test(instruction);
-  if (!shorten && !formal && !/^(?:improve\b|tighten\b|cut (?:the )?filler\b|(?:make|rewrite) .+? (?:less wordy|more direct)\b)/i.test(instruction.trim())) {
+  const intent = instruction.trim().replace(/^please[,\s]+/i, "");
+  const shorten = /^(?:make (?:it|this|your latest version) |give this a )?(?:short(?:er|en)?|concise|brief)\b/i.test(intent);
+  const formal = /^(?:fix tone|(?:make (?:it|this) )?more formal)\b/i.test(intent);
+  if (!shorten && !formal && !/^(?:improve|tighten|cut (?:the )?filler|(?:make|rewrite) .+? (?:less wordy|more direct))\b/i.test(intent)) {
     return { replacement: original, rationale: noSuggestion };
   }
   const actions = new Set<string>();

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { Effect } from "effect";
 import { describe, expect, test } from "vitest";
 import haiku from "../../../docs/eval/claude-haiku-5-5-low.json";
+import candidate from "../../../docs/eval/claude-opus-5-5-low-f1.json";
 import baseline from "../../../docs/eval/claude-opus-5-5-low.json";
 import { makeInMemoryRepository } from "../../../src/adapters/outbound/document/in-memory";
 import { FakeSuggestionGenerator } from "../../../src/adapters/outbound/suggestion/fake";
@@ -34,8 +35,9 @@ describe("eval fixtures", () => {
     }
   });
 
-  test("rescoring the saved drafts preserves all nine Opus passes and catches the two missing details in Haiku", () => {
-    for (const sample of [baseline, haiku]) for (const row of sample.cases) {
+  test("rescoring the saved drafts preserves all Opus passes and catches the two missing details in Haiku", () => {
+    expect(candidate.cases.map(row => row.case).sort()).toEqual(Object.keys(fixtures).sort());
+    for (const sample of [baseline, haiku, candidate]) for (const row of sample.cases) {
       const lost = sample === haiku && ["refine-shorter", "selection-paragraph"].includes(row.case);
       expect(scoreEval(fixtures[row.case]!, row.draft), row.case).toEqual({ ...pass, facts: lost ? ["lost-fact"] : [] });
     }
@@ -56,6 +58,8 @@ describe("eval fixtures", () => {
   test("a faithful rewrite is not failed for an abbreviation in its reason or a number written as a word", () => {
     expect(scoreEval(fixtures["facts-dense"]!, { replacement: rewrites["facts-dense"]!,
       rationale: "Cut the filler and kept Dr. Ana Ruiz, the address, both dates and the amount." })).toEqual(pass);
+    expect(scoreEval(fixtures["refine-shorter"]!, { replacement: rewrites["refine-shorter"]!.replace("90 minutes", "an hour and a half"),
+      rationale: "Kept the meeting duration." })).toEqual(pass);
     expect(scoreEval(fixtures["document-setup"]!, { replacement: rewrites["document-setup"]!.replace("0 network requests", "no network requests"),
       rationale: "Tightened the prose." })).toEqual(pass);
   });
@@ -90,6 +94,7 @@ describe("eval fixtures", () => {
     ["document-trip", (s: string) => s.replace("\n- Each", " Each"), { markdown: ["bullet-count"] }],
     ["document-setup", (s: string) => s.replace("npm run eval\n", "npm run evaluate\n"), { markdown: ["lost-detail"] }],
     ["refine-shorter", (s: string) => s.replace(", about 90 minutes", ""), { facts: ["lost-fact"] }],
+    ["refine-shorter", (s: string) => s.replace("90 minutes", "90 hours"), { facts: ["lost-fact"] }],
     ["refine-shorter", (s: string) => s.replace(" If absent, send comments beforehand.", ""), { facts: ["lost-fact"] }],
     ["selection-paragraph", (s: string) => s.replace("To keep the day safe, ", ""), { facts: ["lost-fact"] }],
     ["selection-list-links", (s: string) => s.replace("](https://example.org/tide-atlas)", "]"), { markdown: ["link-destination"] }],

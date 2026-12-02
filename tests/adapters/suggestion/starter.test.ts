@@ -39,8 +39,14 @@ test.each([
   });
 });
 
-test("the demo does not substitute a style edit for an unsupported instruction on editable prose", () => {
-  expect(ask("Translate the paragraph into French.")).toMatchObject({ replacement: original, rationale: expect.stringContaining("Demo mode has no suggestion") });
+test.each(["Translate the paragraph into French.", "Translate this short paragraph.", "Do not shorten it.", "What would more formal mean?"])(
+  "the demo does not substitute a style edit for %j", instruction => {
+    expect(ask(instruction)).toMatchObject({ replacement: original, rationale: expect.stringContaining("Demo mode has no suggestion") });
+  },
+);
+
+test("a polite request for a supported edit still works", () => {
+  expect(ask("Please improve the wording.")).toEqual(ask("Improve"));
 });
 
 test("the three cursor actions offer distinct drafts, and either refine example revises Improve", () => {
