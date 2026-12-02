@@ -11,6 +11,7 @@ const codeText = (code: string) => code.replace(/^ (.*[^ ].*) $/, "$1");
 const maxHeading = 1000;
 
 // The text of the heading that opens the document, as the editor's header shows it; null when it opens with anything else.
+// It names each document that list() returns, for the documents list card 3 is building; no screen shows that list yet.
 export function documentTitle(markdown: string): string | null {
   // The cut never keeps half of a character outside the Basic Multilingual Plane.
   const heading = (/^ {0,3}#{1,6}(?:[ \t]([^\n]*))?(?:\n|$)/.exec(markdown)?.[1] ?? "").slice(0, maxHeading).replace(/[\uD800-\uDBFF]$/, "");

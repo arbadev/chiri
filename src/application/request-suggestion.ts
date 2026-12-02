@@ -11,6 +11,7 @@ export function requestSuggestion(input: unknown) {
     const { markdown, target, instruction, history } = request;
     const original = markdown.slice(target.from, target.to);
     // Nothing that can throw runs after a paid call, so its usage is never lost.
+    // Not SecureRandom, which makes document ids: a suggestion id is never stored, so no caller has to provide it.
     const id = SuggestionId.make(crypto.randomUUID());
     const generator = yield* SuggestionGenerator;
     const { draft, usage } = yield* generator.generate({ ...request, original });

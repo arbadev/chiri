@@ -7,7 +7,8 @@ import { Document, DocumentId } from "../../../domain/model";
 const currentKey = "chiri:current-document";
 const documentPrefix = "chiri:document:";
 const documentKey = (id: DocumentId) => documentPrefix + id;
-const pendingKey = (id: DocumentId) => `chiri:pending:${id}`;
+const pendingPrefix = "chiri:pending:";
+const pendingKey = (id: DocumentId) => pendingPrefix + id;
 const decodeRecord = Schema.decodeUnknownOption(Schema.fromJsonString(Document));
 // The save time is read apart from the text, so a bad one never makes a document unreadable. Records main wrote have none.
 const decodeSavedAt = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ savedAt: Schema.Number })));
@@ -61,6 +62,41 @@ export const lastReadable = (storage: Storage, getTab: () => Storage) => storage
   if (draft) return { document: draft, draft };
   throw new RepositoryError();
 });
+
+// lastReadable for an address: the committed record, or this tab's draft of it when that differs. Nothing is written.
+export function readableAt(id: DocumentId, getStorage: () => Storage, getTab: () => Storage) {
+  return storageIO(() => {
+    const read = (get: () => Storage, key: string) => {
+      try {
+        const document = Option.getOrNull(decodeRecord(get().getItem(key)));
+        return document?.id === id ? document : null;
+      } catch { return null; }
+    };
+    const stored = read(getStorage, documentKey(id)), draft = read(getTab, pendingKey(id));
+    if (stored && (!draft || draft.markdown === stored.markdown)) return { document: stored, draft: null };
+    if (draft) return { document: draft, draft };
+    throw new Error("Nothing of this document can be read.");
+  });
+}
+
+// With no readable pointer, only this tab's single, valid checkpoint has an unambiguous owner.
+export function strandedDraft(getStorage: () => Storage, getTab: () => Storage) {
+  return storageIO(() => {
+    try { getStorage().getItem(currentKey); return null; } catch { /* The pointer is blocked. */ }
+    const tab = getTab();
+    const keys = Array.from({ length: tab.length }, (_, i) => tab.key(i))
+      .filter(key => key?.startsWith(pendingPrefix) && key.split(":").length === 3);
+    if (keys.length !== 1) return null;
+    const key = keys[0]!;
+    const draft = Option.getOrNull(decodeRecord(tab.getItem(key)));
+    return draft && key === pendingKey(draft.id) ? draft : null;
+  }).pipe(Effect.orElseSucceed(() => null));
+}
+
+// The id of the document this browser had open last, as stored; null when there is none or storage is blocked.
+export function lastOpened(getStorage = () => window.localStorage) {
+  try { return getStorage().getItem(currentKey); } catch { return null; }
+}
 
 // Page teardown may interrupt a Web Lock request. Keep the uncommitted bytes in this tab until saved.
 export function tabCheckpoint(storage: Storage, id: DocumentId) {

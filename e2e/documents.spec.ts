@@ -423,7 +423,10 @@ test("with this browser's storage blocked, an address says this browser's docume
   await page.goto(`/d/${randomUUID()}`);
   await expect(page.getByRole("main").getByRole("heading", { name: copy["documents.unreadable"] })).toBeVisible();
   await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toHaveCount(0);
-  await tab(page, copy["missing.short"]);
+  // The header and the tab give the sheet's own reason, and the line about the browser that wrote them is not it.
+  await expect(page.getByRole("banner").getByText(copy["documents.unreadable"], { exact: true })).toBeVisible();
+  await tab(page, copy["documents.unreadable"]);
+  await expect(page.getByRole("main")).not.toContainText(copy["missing.why"]);
   await expect(page.getByRole("banner").getByRole("alert")).toHaveCount(0);
 });
 
@@ -452,4 +455,115 @@ test("when the store refuses a new document, New document keeps it in this page'
   await page.goForward();
   await expect(editor(page)).toHaveText("Kept for this visit.");
   expect(await keys(page)).toEqual(before);
+});
+
+/** Saving this document fails from now on in this tab, as a full store would make it; leaving it then asks first. */
+const refuseSaves = (page: Page, id: string) => page.evaluate(id => {
+  const set = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (key: string, value: string) {
+    if (key === `chiri:document:${id}`) throw new DOMException("Full", "QuotaExceededError");
+    return set.call(this, key, value);
+  };
+}, id);
+
+test("Stay after Forward takes the tab back to the document's own entry: Back then reaches the page before it, and Forward still offers the one after", async ({ page, context }) => {
+  const b = await newDocument(page, "# Seed swap", "We utilize very clear words.");
+  const maker = await context.newPage();
+  const c = await newDocument(maker, "# Third");
+  await maker.close();
+  // The mark leads from B to C, the document this browser opened last; Back then returns to B with C ahead of it.
+  await mark(page).click();
+  await expect(page).toHaveURL(`/d/${c}`);
+  await saved(page);
+  await page.goBack();
+  await expect(page).toHaveURL(`/d/${b}`);
+  await saved(page);
+  const history = () => page.evaluate(() => ({ entries: navigation.entries().length, at: navigation.currentEntry!.index }));
+  const atB = await history();
+  await refuseSaves(page, b);
+  await caretAtEnd(editor(page).getByText("We utilize very clear words."));
+  await page.keyboard.type(" Mine.");
+  await expect(editor(page)).toHaveAttribute("data-save-state", "unavailable");
+  const guard = page.getByRole("banner").getByRole("group", { name: copy["leave.unsaved"] });
+  await page.goForward();
+  await guard.getByRole("button", { name: copy["leave.stay"] }).click();
+  await expect(guard).toHaveCount(0);
+  await expect(page).toHaveURL(`/d/${b}`);
+  await expect.poll(history).toEqual(atB);
+  await expect(editor(page)).toContainText("We utilize very clear words. Mine.");
+  // Back asks again, since B still cannot save, and leaving reaches the sheet B was made on, not C.
+  await page.goBack();
+  await guard.getByRole("button", { name: copy["leave.leave"] }).click();
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(`/d/${b}`);
+  await saved(page);
+  await page.goForward();
+  await expect(page).toHaveURL(`/d/${c}`);
+  await saved(page);
+  await expect(editor(page).getByRole("heading", { level: 1 })).toHaveText("Third");
+});
+
+test("while the question about leaving is up after Back, a long document stays where the writer was", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  const b = await newDocument(page, "# Seed swap");
+  const notes = Array.from({ length: 62 }, (_, i) => `Note ${i + 1} on the seed swap.`);
+  await editor(page).evaluate((el, md) => (el as TiptapEditorHTMLElement).editor!.commands.setContent(md, { contentType: "markdown" }),
+    ["# Seed swap", ...notes].join("\n\n"));
+  await expect.poll(async () => (await record(page, b))?.markdown).toContain(notes.at(-1)!);
+  await refuseSaves(page, b);
+  const last = editor(page).getByText(notes.at(-1)!);
+  await caretAtEnd(last);
+  await page.keyboard.type(" Bring envelopes.");
+  await expect(editor(page)).toHaveAttribute("data-save-state", "unavailable");
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+  // Where the writer's line stands on screen; scrollY itself moves with the masthead's question row (scroll anchoring).
+  const top = async () => (await last.boundingBox())!.y, before = await top();
+  const guard = page.getByRole("banner").getByRole("group", { name: copy["leave.unsaved"] });
+  await page.goBack();
+  await expect(guard).toBeVisible();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(Math.abs(await top() - before)).toBeLessThanOrEqual(2);
+  await guard.getByRole("button", { name: copy["leave.stay"] }).click();
+  await expect(guard).toHaveCount(0);
+  await expect(page).toHaveURL(`/d/${b}`);
+  expect(Math.abs(await top() - before)).toBeLessThanOrEqual(2);
+  await expect(last).toHaveText(`${notes.at(-1)} Bring envelopes.`);
+});
+
+test("the mark is the current page wherever it leads nowhere, and a plain link wherever it leads to another document", async ({ page, context }) => {
+  const current = () => mark(page).getAttribute("aria-current");
+  const a = await open(page);
+  await expect.poll(current).toBe("page");
+  // Another tab opens a document last: from A, the mark now leads there.
+  const maker = await context.newPage();
+  const b = await newDocument(maker, "# Seed swap");
+  await expect.poll(current).toBeNull();
+  await mark(page).click();
+  await expect(page).toHaveURL(`/d/${b}`);
+  await saved(page);
+  await expect.poll(current).toBe("page");
+  // Back opens A again, which makes it the last document opened.
+  await page.goBack();
+  await expect(page).toHaveURL(`/d/${a}`);
+  await saved(page);
+  await expect.poll(current).toBe("page");
+  // From an address with no document, the mark leads to the root.
+  await page.goto(`/d/${randomUUID()}`);
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+  await expect.poll(current).toBeNull();
+  await maker.close();
+});
+
+test("the sheet's heading is set like a document's title, not bold", async ({ page }) => {
+  await open(page);
+  const weight = await editor(page).getByRole("heading", { level: 1 }).evaluate(el => getComputedStyle(el).fontWeight);
+  await page.goto(`/d/${randomUUID()}`);
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toHaveCSS("font-weight", weight);
+});
+
+test("the page's own title, which the tab shows between two documents, reads like theirs, and the page describes itself", async ({ page }) => {
+  const html = await (await page.request.get("/")).text();
+  expect(/<title>(.*?)<\/title>/.exec(html)?.[1]).toBe("Chiri - Markdown editor");
+  expect(/<meta name="description" content="([^"]*)"/.exec(html)?.[1]).toMatch(/^.{40,}$/);
 });

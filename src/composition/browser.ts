@@ -6,7 +6,10 @@ import { usePathname } from "next/navigation";
 import { createElement } from "react";
 import { makeInMemoryRepository } from "../adapters/outbound/document/in-memory";
 import { EditorSurface } from "../adapters/inbound/editor/editor-surface";
-import { BackedUpRecord, lastReadable, makeLocalStorageRepository, readCurrentId, rememberCurrentId, saveRecord, storageIO, tabCheckpoint, withStorageLock } from "../adapters/outbound/document/local-storage";
+import {
+  BackedUpRecord, lastOpened, lastReadable, makeLocalStorageRepository, readableAt, readCurrentId, rememberCurrentId,
+  saveRecord, storageIO, strandedDraft, tabCheckpoint, withStorageLock,
+} from "../adapters/outbound/document/local-storage";
 import { createDocument, openDocument } from "../application/document-library";
 import { loadOrCreateDocument } from "../application/documents";
 import { DocumentRepository } from "../application/ports/document-repository";
@@ -14,9 +17,9 @@ import { DocumentNotFound, RepositoryError } from "../domain/errors";
 import { Document, DocumentId } from "../domain/model";
 
 type Repository = typeof DocumentRepository.Service;
-// New documents take their ids from one source, the use cases' SecureRandom.
+// New documents take their ids from one source, the use cases' SecureRandom; suggestion ids are made apart
+// (request-suggestion.ts says why).
 const withIds = (repository: Repository) => Layer.merge(Layer.succeed(DocumentRepository, repository), SecureRandom.layerWebCrypto);
-const decodeRecord = Schema.decodeUnknownOption(Schema.fromJsonString(Document));
 const decodeId = Schema.decodeUnknownOption(DocumentId);
 
 // Without `at`: the document this browser had open last, or a new one from the starter. With `at`: that document, which
@@ -52,35 +55,6 @@ export function openCurrentDocument(starter: string, getStorage = () => window.l
       return { ...readable, recovered: false, unavailable: true, repository, checkpoint: () => Effect.fail(error) };
     })));
   });
-}
-
-// lastReadable for an address: the committed record, or this tab's draft of it when that differs. Nothing is written.
-function readableAt(id: DocumentId, getStorage: () => Storage, getTab: () => Storage) {
-  return storageIO(() => {
-    const read = (get: () => Storage, key: string) => {
-      try {
-        const document = Option.getOrNull(decodeRecord(get().getItem(key)));
-        return document?.id === id ? document : null;
-      } catch { return null; }
-    };
-    const stored = read(getStorage, `chiri:document:${id}`), draft = read(getTab, `chiri:pending:${id}`);
-    if (stored && (!draft || draft.markdown === stored.markdown)) return { document: stored, draft: null };
-    if (draft) return { document: draft, draft };
-    throw new Error("Nothing of this document can be read.");
-  });
-}
-
-// With no readable pointer, only this tab's single, valid checkpoint has an unambiguous owner.
-function strandedDraft(getStorage: () => Storage, getTab: () => Storage) {
-  return storageIO(() => {
-    try { getStorage().getItem("chiri:current-document"); return null; } catch { /* The pointer is blocked. */ }
-    const tab = getTab();
-    const keys = Array.from({ length: tab.length }, (_, i) => tab.key(i)).filter(key => key?.startsWith("chiri:pending:") && key.split(":").length === 3);
-    if (keys.length !== 1) return null;
-    const key = keys[0]!;
-    const draft = Option.getOrNull(decodeRecord(tab.getItem(key)));
-    return draft && key === `chiri:pending:${draft.id}` ? draft : null;
-  }).pipe(Effect.orElseSucceed(() => null));
 }
 
 // Where a page keeps its documents, chosen once: this browser's storage, or one memory the editor and the library share.
@@ -154,9 +128,6 @@ const newDocument = () => Effect.flatMap(Effect.promise(thisPage), page => creat
   Effect.provide(page.layer), Effect.catch(() => createDocument().pipe(Effect.provide(withIds(page.memory))))));
 // The native History API: switching documents renders no route, so the editor decides when a document has been left.
 const go = (to: string | null, replace: boolean) => window.history[replace ? "replaceState" : "pushState"](null, "", to === null ? "/" : `/d/${to}`);
-const lastOpened = () => {
-  try { return window.localStorage.getItem("chiri:current-document"); } catch { return null; }
-};
 // `/d/<documentId>` is a document's address; `/` opens the one this browser had open last.
 const addressIn = (pathname: string) => /^\/d\/([^/]+)$/.exec(pathname)?.[1] ?? null;
 const here = () => addressIn(window.location.pathname);

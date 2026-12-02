@@ -349,3 +349,17 @@ test("the failed request explains an overlong document even when the selected pa
   await expect(page.getByTestId("failure-message")).toHaveText("This document is too long for suggestions. The limit is 100,000 characters.");
   await expect(page.getByTestId("retry")).toHaveCount(0);
 });
+
+test("routine saves stay quiet for a screen reader, and only a save that fails is announced", async ({ page }) => {
+  await open(page);
+  const header = page.getByRole("banner"), state = header.locator("[data-save]");
+  await typeAtEnd(page, "Leave a few seeds", " One");
+  await expect(page.getByTestId("editor")).toHaveAttribute("data-save-state", "saved");
+  await expect(state).toHaveText(copy["save.saved"]);
+  await expect(header.getByRole("status")).toHaveCount(0);
+  await expect(header.getByRole("alert")).toHaveCount(0);
+  await refuseSaves(page, true);
+  await typeAtEnd(page, "Leave a few seeds", " two");
+  await expect(header.getByRole("alert")).toHaveText(copy["save.unavailable"]);
+  await expect(state).toHaveAttribute("role", "alert");
+});

@@ -3,7 +3,9 @@ import { themeScript } from "../design/themes";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Chiri — Markdown editor",
+  title: "Chiri - Markdown editor",
+  description:
+    "A Markdown editor whose AI co-author proposes scoped edits as tracked changes to accept, reject or refine.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

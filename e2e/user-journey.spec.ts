@@ -148,7 +148,7 @@ test("Stage 2: write", async ({ page }) => {
   const enter = () => page.keyboard.press("Enter");
   await step("J2.1", async () => {
     // Keep every word the save state shows from here on: “Saving…” lasts a third of a second.
-    await header.getByRole("status").evaluate(el => {
+    await header.locator("[data-save]").evaluate(el => {
       const seen = [el.textContent];
       new MutationObserver(() => seen.push(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true });
       Object.assign(window, { seen });
@@ -1253,7 +1253,7 @@ test("Stage 12: documents by address", async ({ page, context }) => {
     await blocked.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Denied", "SecurityError"); } }));
     await blocked.goto(seedSwap);
     await expect(blocked.getByRole("main").getByRole("heading", { name: "Can't read documents in this browser." })).toBeVisible();
-    await expect(blocked.getByRole("main")).toContainText("Documents are kept in the browser that wrote them.");
+    await expect(blocked.getByRole("main")).not.toContainText("Documents are kept in the browser that wrote them.");
     await blocked.close();
   });
 });

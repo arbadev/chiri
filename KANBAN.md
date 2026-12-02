@@ -689,6 +689,13 @@ Final verification, run by the project lead:
 - Guardrails: the key handler line in `suggestion/controls.tsx`, `scripts/secret-scan.mjs`, their tests, `tests/design/contrast.test.ts`, the lock's `engines` lines and the new browser tests; README, SPEC and docs belong to the documentation ticket; no dependency.
 - Hand-off: for the documentation ticket, SPEC §3.6's Ctrl/⌘ Enter row can say that the key does nothing while any other bar is open (J2.4's "Ctrl/⌘ Enter leaves a code block" holds with no bar open), and README.md's first risk counts the secret scanner at 21 commits and 296 lines, now 26 and 303. For card 3's documents surface: while any bar is open, the page's capture listener takes Ctrl/⌘ Enter from every focused element, so a document link or a rename field would not get it; if the surface needs the key, narrow the non-pending case to keys pressed in the text, as the Tab rule does.
 
+### ENG-H10 · The editor shell reads in one pass, Stay keeps the tab's history, and the guide credits each commit to its session
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes) · From VAL-REV-2's S2, S3, S4, N1, N2, N3, N6 and N7, and PRD-4's findings 2, 4, 5 and 6
+- Acceptance: Stay after Forward returns the tab to the shown document's own history entry, so Back and Forward lead where they did; while the leave question is up the page stays where the writer was (`history.scrollRestoration = "manual"`); the wordmark is `aria-current="page"` where it leads nowhere. `EditorSurface` gains a header for the order of a move and its refs, the paste and copy handlers move unchanged into `markdown/clipboard.ts`, the lines over 160 characters are wrapped, and composition's storage readers move into the local-storage adapter. `npm run guide-sessions` lists each commit under the session whose own `git commit` line holds its subject, by time only when none does, and says so. From PRD-4: routine saves are not announced, a refused store names its own reason in the header and the tab, the page title takes a hyphen and a description, and the missing sheet's heading takes the title weight. Each behaviour has a test that fails on main; gate, secret scan and three browser runs pass.
+- Guardrails: no dependency; `suggestion/controls.tsx`, the scanner, README, SPEC and docs untouched; the documentation ticket takes risk 2's new line counts from the report.
+
 ---
 
 ## Card 3 — Later: multiple documents (in progress)
