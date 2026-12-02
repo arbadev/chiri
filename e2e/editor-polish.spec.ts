@@ -56,6 +56,19 @@ test("the selected Ask survives Cancel and Reject in development Strict Mode", a
   }
 });
 
+test("the floating button names its action and its shortcut, and draws no mark", async ({ page }) => {
+  const editor = await openDocument(page, "We utilize very clear words.");
+  await editor.click();
+  await editor.press("ControlOrMeta+a");
+  const ask = page.getByRole("button", { name: "Ask AI", exact: true });
+  await expect(ask).toBeVisible();
+  await expect(ask).toHaveAttribute("title", "Ask the AI co-author to edit the selected text");
+  await expect(ask).toHaveAttribute("aria-keyshortcuts", "Control+K Meta+K");
+  await expect(ask.locator("kbd")).toHaveText("Ctrl/⌘ K");
+  await expect(ask.locator("kbd")).toBeVisible();
+  expect(await ask.evaluate(el => ["::before", "::after"].map(p => getComputedStyle(el, p).content))).toEqual(["none", "none"]);
+});
+
 test("page shortcuts dismiss, focus the bar and accept even after clicking the header", async ({ page }) => {
   const editor = await openDocument(page, "We utilize very clear words.");
   const title = page.getByRole("banner").getByText("Chiri", { exact: true }), prompt = page.getByTestId("prompt");
@@ -359,6 +372,15 @@ test.describe("coarse pointer", () => {
     const rowOffset = await bar.evaluate(el => Math.abs(
       el.querySelector('[data-testid="accept"]')!.getBoundingClientRect().top - el.querySelector('[data-testid="reject"]')!.getBoundingClientRect().top));
     expect(rowOffset).toBeLessThan(0.5);
+  });
+
+  test("the floating button keeps its name and drops its printed shortcut", async ({ page }) => {
+    const editor = await openDocument(page, "We utilize very clear words.");
+    await editor.click();
+    await editor.press("ControlOrMeta+a");
+    const ask = page.getByRole("button", { name: "Ask AI", exact: true });
+    await expect(ask).toBeVisible();
+    await expect(ask.locator("kbd")).toBeHidden();
   });
 });
 

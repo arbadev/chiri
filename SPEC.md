@@ -65,7 +65,7 @@ A writer drafting a document: notes, a README, a post. They stay in the text. Th
 
 1. Open the page. The last saved document loads; on first run a starter document explains the flow in a few lines.
 2. Write. Markdown shortcuts format as you type (`#`, `-`, `**`, `` ` ``, `>`); the document is stored as Markdown.
-3. Select text to show Ask at the selection. With just a cursor, no control appears. `Ctrl/⌘ K` opens the prompt for the selection or, with just a cursor, for the current block.
+3. Select text to show **Ask AI** at the selection. With just a cursor, no control appears. `Ctrl/⌘ K` opens the prompt for the selection or, with just a cursor, for the current block.
 4. Pick a quick action (Improve, Shorten, Fix tone) or type an instruction.
 5. While the co-author works, the target is marked and the request can be cancelled.
 6. The suggestion arrives as a tracked change in place: removed words struck through, added words underlined, one line saying why, and three actions.
@@ -229,7 +229,7 @@ Target: WCAG 2.2 AA.
 
 - Text contrast at least 4.5:1 and non-text indicators at least 3:1, in both themes, measured.
 - The whole flow works from the keyboard. Controls have a 2px focus ring with a 3px offset and are at least 24 × 24 CSS px. In the writing area the text cursor is the focus indicator.
-- An arriving suggestion is announced politely; Accept and Refine in the named Chiri group also reference its rationale. Controls show their accept/escape keys in mono and expose active shortcuts to assistive technology. Request failures and unsaved conflict/unavailable states are alerts.
+- An arriving suggestion is announced politely; Accept and Refine in the named Chiri group also reference its rationale. Controls show their accept, escape and Ask keys in mono and expose active shortcuts to assistive technology. Request failures and unsaved conflict/unavailable states are alerts.
 - Insertions and deletions are exposed as such to assistive technology (`<ins>` and `<del>`, or equivalent labelling).
 - Focus returns to the editor with the selection unchanged after reject, dismiss or cancel; after accept, a selection inside the target collapses at the end of the accepted text, and a selection outside follows the editor's normal position mapping.
 - No information by colour alone; no motion under `prefers-reduced-motion`.
