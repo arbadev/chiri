@@ -1,0 +1,153 @@
+# User journey
+
+The whole flow of Chiri, in the order a writer meets it. Follow it with the app open: each step says what you do and what you then see. A step's identifier never changes and is never reused.
+
+- **Demo mode.** With nothing configured, `npm run dev` runs on fixed editing rules instead of a model. With a provider and key configured, `SUGGESTION_PROVIDER=fake npm run dev` does the same. Open the **localhost** address it prints.
+- **A fresh note for each stage.** Every stage starts from the untouched starter note, and its steps follow one another. A private window gives you a fresh note: close it and open a new one for the next stage.
+- **A suggestion is saved only when you accept it.** A pending suggestion is never saved; only **Accept** writes it into your draft.
+- **Two marks.** *(hard by hand)* marks a step demo mode will not show you on its own: it answers at once, with short reasons and no links, and a full or damaged browser store takes arranging. Read such a step and move on; the browser test that follows this journey arranges it. *(real model)* needs a provider row in `.env.local`, and that test does not walk it.
+
+Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is the one that starts “We are able to make use of the seed shelf”.
+
+## 1. Open it
+
+- **J1.1** Open the page. The header shows the **Chiri** mark, the title “A shelf for spare seeds”, the badge “Demo mode” and “Saved”.
+- **J1.2** Read the sheet. The starter note has that title, a paragraph of instructions, the seed-shelf paragraph and a list of two items.
+
+## 2. Write
+
+- **J2.1** Click at the end of the last list item, then type a space and “Thanks.” The header says “Saving…” and then “Saved”.
+- **J2.2** Reload the page. Your words are still there: the draft lives in this browser.
+- **J2.3** Replace the title with “Seed notes”, then delete it. The header title follows the heading at the top of the note as you type, and reads “Untitled document” once the note no longer starts with one.
+- **J2.4** Click at the end of the list and press Enter twice. On that empty line type `# `, `- `, `1. ` or `> ` before your words, or three backticks and Enter. The line turns into a heading, a list, a numbered list, a quote or a code block; Enter twice leaves a list or a quote, and Ctrl/⌘ Enter leaves a code block. `**bold**`, `*italic*` and `` `code` `` format the words they wrap. The header still reads “Untitled document”: only a heading at the very top titles the note.
+
+## 3. Ask
+
+- **J3.1** Select “A number of” in the seed-shelf paragraph. A small **Ask AI** button appears just above your selection, with its shortcut printed beside it, “Ctrl/⌘ K”; holding the pointer over it shows “Ask the AI co-author to edit the selected text”. With only a cursor there is no button.
+- **J3.2** Choose **Ask AI**. A bar opens under the paragraph, with the cursor in a field that reads “What should change?”, an **Ask** button, greyed out until you type, the quick actions **Improve**, **Shorten** and **Fix tone**, and **Cancel**. The paragraph is tinted; your words carry a solid underline.
+- **J3.3** Choose **Cancel** or press Esc. The bar closes, nothing has changed and your selection is still there.
+- **J3.4** *(hard by hand)* Choose **Ask AI** again, type “Improve” and press Enter. While the co-author works, the bar says “Working on it…” and offers **Cancel**.
+- **J3.5** *(hard by hand)* Press Esc while it works. The request stops, the bar closes and nothing has changed.
+- **J3.6** Click in the seed-shelf paragraph without selecting, then press Ctrl/⌘ K. The same bar opens and the whole paragraph is the passage. Press Esc and do the same in the list, then in a quote you type below it (Enter twice at the end of the list, then `> `): the whole list, and the whole quote, is the passage. Press Esc.
+- **J3.7** Press Enter at the end of the seed-shelf paragraph and, on that empty line, Ctrl/⌘ K. No bar opens; the header says “Nothing to edit here. Put the cursor in some text, or select a few words.” until you type or move the cursor.
+
+## 4. Read the change
+
+- **J4.1** Select “A number of”, choose **Ask AI**, then **Improve**. The suggestion arrives in place: “A number of” struck through on clay, then “Several” underlined on green. The bar gives the reason, “Demo mode: tightened the wording.”, a field that reads “Refine: shorter, more formal…”, **Accept** with the hint “Ctrl/⌘ Enter” and **Reject** with the hint “Esc”.
+- **J4.2** Read the rest of the paragraph. It is untouched: your selection kept the edit to its own sentence.
+- **J4.3** Choose **Reject**, click in the paragraph without selecting, press Ctrl/⌘ K and choose **Improve**. Now the whole paragraph is edited: “are able to make use of” becomes “can use”, and “in order” goes.
+- **J4.4** Look at the header while the suggestion waits. It still says “Saved”: the saved draft is your text without the suggestion.
+- **J4.5** *(hard by hand)* Ask again and get a long reason. It takes a full line above **Accept** and **Reject**; a short reason sits beside them.
+
+## 5. Decide
+
+- **J5.1** Select “A number of” and ask for **Improve**, as in J4.1. Then type “shorter” in the Refine field and press Enter. A new suggestion replaces the first on the same passage: “in small paper bags” is struck through as well, and the reason is “Demo mode: trimmed a closing phrase.”
+- **J5.2** Refine again with “more formal”. Now “left” becomes “contributed”, and the reason is “Demo mode: used more formal wording.” Refine as often as you like; nothing is saved meanwhile.
+- **J5.3** Choose **Accept**. The new words are in your text as one edit, the marks and the bar are gone, and the header says “Saved”.
+- **J5.4** Press Ctrl/⌘ Z once. All the old words are back, and “A number of” is selected again.
+- **J5.5** Ask for **Improve** once more, then choose **Reject**. The marks and the bar go, nothing was saved, and your selection is still there to ask again.
+- **J5.6** *(hard by hand)* Ask for **Improve** again, refine with “shorter” and press Esc while the co-author works. The request stops and the suggestion you had comes back, ready to accept.
+
+## 6. Keep writing
+
+- **J6.1** Click in the seed-shelf paragraph, press Ctrl/⌘ K and choose **Improve**. While the suggestion waits, click at the end of the list and type: the suggestion stays as it is, ready to accept, and your typing is saved as usual. Then type a word at the start of the seed-shelf paragraph itself. Now the suggestion is out of date: its marks fade to dotted lines, the bar says “This passage changed since the suggestion was made.”, **Accept** is greyed out, and **Regenerate** and **Dismiss** are offered.
+- **J6.2** Choose **Regenerate**. The co-author asks again on the text as it now is; the fresh suggestion's marks are solid again, and **Accept** is back.
+- **J6.3** Type in the seed-shelf paragraph again, then choose **Dismiss**. The suggestion closes and everything you typed stays.
+- **J6.4** *(hard by hand)* Ask for **Improve** on the seed-shelf paragraph again, and type in it while the co-author is still working. The suggestion arrives already out of date, with the same bar.
+- **J6.5** Ask for **Improve** on the seed-shelf paragraph once more, then select that whole paragraph and delete it. The suggestion closes, and a line above the text says “This passage changed since the suggestion was made.” until you type again.
+
+## 7. When it cannot help
+
+Each answer below leaves your text alone and keeps your instruction in the field, so you can change it and press Enter to ask again. **Dismiss** or Esc closes the bar (after a refine that fails it first brings the earlier suggestion back, as J7.9 shows): close it after each step. Demo mode never really fails, so the `fail:` instructions make it show each message; to send one, press Ctrl/⌘ K, type it and press Enter.
+
+- **J7.1** Click in the list, press Ctrl/⌘ K and choose **Improve**. The bar says “No change suggested.”, gives the reason “Demo mode has no suggestion for this text; an API key enables real suggestions.”, and offers **Try again** and **Dismiss**.
+- **J7.2** Select only the “of” after “A number”, choose **Ask AI**, then **Improve**. “No change suggested.” again, because “That text appears more than once here. Select a few more words, or say which one in your instruction.”
+- **J7.3** Click in the seed-shelf paragraph without selecting and send `noop`; then change it to “Improve” in the field and press Enter. First “No change suggested.”; then a suggestion for the same passage.
+- **J7.4** Send `fail:GeneratorUnavailable`. “Couldn't reach the model. Try again.”; **Try again** sends the same instruction once more.
+- **J7.5** Send `fail:GeneratorRateLimited`. “The model is busy. Try again in a moment.”, with **Try again**.
+- **J7.6** Send `fail:GeneratorRefused`. “The model declined this request.”, with **Try again**.
+- **J7.7** Send `fail:InvalidGeneratorOutput`. “The suggestion came back unreadable. Try again.”, with **Try again**.
+- **J7.8** Send `fail:GeneratorMisconfigured`. “Suggestions aren't working with this setup. Check the provider name, the key, the model and the provider credit in .env.local, then restart.” There is no **Try again**: the setup has to change first.
+- **J7.9** Click in the seed-shelf paragraph, press Ctrl/⌘ K and choose **Improve**; then type `fail:GeneratorUnavailable` in the Refine field and press Enter. The bar says “Couldn't reach the model. Try again.” and the first suggestion stays on the text. **Dismiss** puts that suggestion back, ready to accept; **Reject** then closes the bar.
+- **J7.10** Click at the end of the list, press Enter twice and paste the text of `SPEC.md` there. Select everything, more than 20,000 characters, and ask. “That selection can't be sent. Try a smaller one.”, with no **Try again**. Ask on the seed-shelf paragraph alone and it goes through.
+- **J7.11** Select everything and paste the text of `SPEC.md` three times over, more than 100,000 characters in all. Ask anywhere. “This document is too long for suggestions. The limit is 100,000 characters.”, with no **Try again**.
+
+## 8. Markdown in and out
+
+This stage uses a sample. Copy it as plain text, for example with the copy button GitHub shows on the block:
+
+````markdown
+# Field notes
+
+Bring **two** bottles and [a map](https://example.org/map).
+
+- Paper
+- Pencil
+
+1. Walk
+2. Rest
+
+> Watch the sky in order to plan.
+
+```ts
+const n = 2
+```
+````
+
+- **J8.1** Select everything and paste the sample. It becomes a heading, bold words, a link, lists, a quote and a code block, and is saved as the same Markdown.
+- **J8.2** Delete everything, then copy the sample from this file open in a code editor (VS Code) and paste it. The coloured source becomes the same blocks.
+- **J8.3** Double-click a word and copy. You get just that word; a bold one comes with its marks, as `**two**`.
+- **J8.4** Select the whole heading, or everything, and copy. You get Markdown: the heading as `# Field notes`, the document exactly as it is saved.
+- **J8.5** Select the line inside the code block and copy. You get the code alone, without its fences.
+- **J8.6** At the end of the first paragraph type a space, “www.example.org” and another space, then paste “https://example.org/trail”. Each becomes a link; an address pasted over selected words links those words instead. A click on a link in your text only places the cursor.
+- **J8.7** *(hard by hand)* Get a suggestion that adds a link and click the link. Nothing opens while the suggestion waits; after **Accept** it is an ordinary link in your text, saved with its address.
+
+## 9. Saving and tabs
+
+- **J9.1** Ask for **Improve** on the seed-shelf paragraph, then reload while the suggestion waits. Your text is as it was saved and the suggestion is gone: it was never saved.
+- **J9.2** *(hard by hand)* Type a space and “Kept.” at the end of the list and reload at once, while the header still says “Saving…”. Your last words are still there.
+- **J9.3** Open the page in a second tab, type in the first tab, then in the second. The second says “Another tab saved a newer version. Copy your edits before closing this tab.”, keeps its own words on screen, even after a reload (the browser first asks whether to leave), and no longer offers **Ask AI**. The saved draft is the first tab's and nothing is merged: close the second tab to get back to it.
+- **J9.4** Open the app where the browser cannot store: stop `npm run dev` (Ctrl C), run a production build in demo mode with `npm run build && SUGGESTION_PROVIDER=fake npm start` and open its network address, or open the app with site data blocked. The header says “Can't save in this browser. Copy your text before leaving.”; writing and suggestions work, and last until you reload or close the tab, which the browser asks you to confirm.
+- **J9.5** *(hard by hand)* Keep writing after the browser's storage fills up. The header shows that same sentence, your words stay on screen to copy, and **Ask AI** is no longer offered.
+- **J9.6** *(hard by hand)* Open the page when the stored draft cannot be read. The sheet says “The previous draft was unreadable. A backup was kept and a new draft opened.” above the starter note.
+
+## 10. Keys, long passages and small screens
+
+- **J10.1** Use only the keyboard: Tab enters the text, Ctrl/⌘ A selects it all, Ctrl/⌘ K opens the bar, “Improve” and Enter send, Tab moves to the Refine field. Esc backs out of whatever is open: it cancels, rejects or dismisses.
+- **J10.2** Send “Improve” again with a screen reader on. The writing area is named “Document text”, and the arriving suggestion is announced: “Suggestion ready: Demo mode: tightened the wording.”
+- **J10.3** Click the header, so the cursor leaves the text, and press Ctrl/⌘ K, then Ctrl/⌘ Enter. The keys work from anywhere on the page: the first moves to the open bar, the second accepts.
+- **J10.4** Narrow the window to a phone's width, click in the seed-shelf paragraph, press Ctrl/⌘ K and choose **Fix tone**. The title drops to a second header line, the bar docks to the bottom edge, and the passage with its changes stays in view above it.
+- **J10.5** Press Esc and widen the window again. Copy the seed-shelf paragraph and paste it at its end until the paragraph is taller than the window, a dozen times or so; then press Ctrl/⌘ K and choose **Shorten**. The bar stays at the foot of the window with the first change in view, and settles under the passage when you scroll to its end.
+- **J10.6** Switch your system between light and dark. The page follows.
+
+## 11. A real model
+
+- **J11.1** *(real model)* Put one provider row from the [README](../README.md#run-it) in `.env.local` and restart. The badge reads “Claude” or “OpenRouter”.
+- **J11.2** *(real model)* Mistype the provider's name and restart. The badge reads “Not set up”, and asking gives the setup message of J7.8.
+- **J11.3** *(real model)* Walk stages 3 to 6 again. The steps are the same; the reason is the model's own sentence, and a suggestion takes several seconds: long enough to read “Working on it…” and to cancel.
+
+## Limits on this journey
+
+The limits you can meet along the way (one writer, the demo's fixed rules, Markdown that stays plain text) are listed once, in the README: [Trade-offs and what I left out on purpose](../README.md#trade-offs-and-what-i-left-out-on-purpose).
+
+## How this journey is kept true
+
+`e2e/user-journey.spec.ts` walks every step above, except the *(real model)* ones, in a browser on the demo provider: one test per stage and one named step per identifier, so a failure names the step that broke. It asserts the words quoted here, the demo's own sentences among them. `tests/docs/user-journey.test.ts` fails when a step is here but not in the walk, or the reverse, when a step goes missing without its identifier being retired (unless it was the last of its stage), and when a label or message of the interface is not quoted here word for word.
+
+A change that alters a step changes this document and its test in the same commit. A step is never deleted silently.
+
+Retired identifiers: none.
+
+| Stage | Test in `e2e/user-journey.spec.ts` | Covered in more depth by |
+| --- | --- | --- |
+| 1 Open it | Stage 1: open it | `e2e/smoke.spec.ts`, `e2e/editor-polish.spec.ts` |
+| 2 Write | Stage 2: write | `e2e/save-states.spec.ts`, `e2e/markdown-fidelity.spec.ts`, `tests/adapters/editor/round-trip.test.ts` |
+| 3 Ask | Stage 3: ask | `e2e/editor-polish.spec.ts`, `e2e/selection-focus.spec.ts`, `e2e/suggestion-flow.spec.ts` |
+| 4 Read the change | Stage 4: read the change | `e2e/suggestion-flow.spec.ts`, `e2e/selection-focus.spec.ts`, `e2e/editor-polish.spec.ts` |
+| 5 Decide | Stage 5: decide | `e2e/first-run.spec.ts`, `e2e/core-flow.spec.ts`, `e2e/suggestion-flow.spec.ts` |
+| 6 Keep writing | Stage 6: keep writing | `e2e/stale-passage.spec.ts`, `e2e/core-flow.spec.ts`, `e2e/suggestion-flow.spec.ts`, `e2e/engineering-hardening.spec.ts` |
+| 7 When it cannot help | Stage 7: when it cannot help | `e2e/suggestion-flow.spec.ts`, `e2e/core-flow.spec.ts`, `e2e/save-states.spec.ts`, `e2e/selection-focus.spec.ts` |
+| 8 Markdown in and out | Stage 8: Markdown in and out | `e2e/markdown-io.spec.ts`, `e2e/markdown-fidelity.spec.ts`, `e2e/editor-polish.spec.ts` |
+| 9 Saving and tabs | Stage 9: saving and tabs | `e2e/save-states.spec.ts`, `e2e/engineering-hardening.spec.ts`, `e2e/core-flow.spec.ts` |
+| 10 Keys, long passages and small screens | Stage 10: keys, long passages and small screens | `e2e/accessibility.spec.ts`, `e2e/editor-polish.spec.ts`, `e2e/selection-focus.spec.ts` |
+| 11 A real model | Not walked: it needs your own provider setup | `tests/adapters/http/provider-switch.test.ts`, `docs/live-checks.md` |

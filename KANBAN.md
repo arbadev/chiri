@@ -64,6 +64,7 @@ Every ticket has a definition, acceptance criteria, the definition of done, the 
 7. The branch sits on current `main` with a clean tree, and the exact commit is reported.
 8. Nothing changed outside the ticket's owned paths, or each exception is listed with its reason.
 9. The ticket's Status line in this file is set to Done in the same branch.
+10. A change that alters a step of `docs/user-journey.md` changes that document and `e2e/user-journey.spec.ts` in the same commit; a step is never deleted silently.
 
 ### Guardrails
 
@@ -468,6 +469,14 @@ Final verification, run by the project lead:
 - Area: Product · Thinking: max · Council: experience, skeptic
 - Definition: check the one-page README against the running demo and the repository, including clipboard behaviour, limits, recorded model checks and how AI was used.
 - Acceptance: correct the starter’s key hint and retake the 1280 px demo picture; record the sixteen Claude fixture lines; correct only outdated spec and board wording. A fresh reader checks each claim and command in a clean copy. Gate, secret scan and test counts pass without a paid call or a change to app behaviour.
+
+### PRD-J1 · The user journey, written down and walked by a test
+
+- Status: Done
+- Area: Product / QA · Thinking: max · Council: experience, skeptic (two passes)
+- Owns: `docs/user-journey.md`, `e2e/user-journey.spec.ts`, `tests/docs/user-journey.test.ts`, one README sentence, line 10 of the definition of done and this entry.
+- Definition: write the whole flow as steps the owner can follow in demo mode, each with a stable identifier and the product’s own words, and bind every step to a browser test so that a regression names the step it broke.
+- Acceptance: each sentence verified in the running app (development, and the production build for saving); one browser test per stage with one named step per identifier, on the demo provider; a unit test that fails when the document and the walk disagree; a table from stage to tests; the walk shown to catch a changed label and a dead Accept. Gate and secret scan pass with no existing test or application code changed.
 
 ### QA-3 · Submission tooling
 

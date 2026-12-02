@@ -27,6 +27,8 @@ Stop the dev server with **Ctrl C**. Run `npx playwright install chromium` once,
 2. Select words and choose **Ask AI** for an edit to just those words, or press **Ctrl/⌘ K** to target the block containing the cursor (the whole list or quote if you’re in one). Type an instruction or pick a quick action. Read the tracked change and its reason in place. The preview isn’t saved.
 3. **Accept** replaces the touched blocks in one undoable edit. **Reject** keeps the original. **Refine** requests another version for the same passage.
 
+[The user journey](docs/user-journey.md) walks the whole flow step by step, and a browser test follows it.
+
 Dependencies point inward: **app → composition → adapters → application → domain**.
 
 - Tiptap and the HTTP route are the entry points. `SuggestionGenerator` has demo, Claude and OpenRouter adapters.
