@@ -47,6 +47,9 @@ test("isolated browsers share a document; reload sees saves, stale edits stay in
     await expect(rescue).toHaveValue(`# ${draft}`);
     await expect(rescue).not.toBeEditable();
     await expect(editor(b)).toHaveCount(0);
+    const id = new URL(a.url()).pathname.slice(3);
+    await b.goto(`/d/${id.toUpperCase()}`);
+    await expect(rescue).toHaveValue(`# ${draft}`);
   } finally { await isolated.close(); }
 });
 
@@ -73,6 +76,37 @@ test("failed shared creation leaves the current document with a visible notice",
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(copy["documents.createFailed"]);
   await expect(page).toHaveURL(from);
   await expect(editor(page)).toHaveText(text, { useInnerText: true });
+});
+
+test("leaving an unsaved draft does not discard edits typed while a shared creation waits", async ({ page, request }) => {
+  const id = randomUUID(), address = `/api/documents/${id}`;
+  expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: "# Source" } })).status()).toBe(201);
+  await page.goto(`/d/${id}`);
+  await saved(page);
+  expect((await request.put(address, { data: { document: { id, revision: 1, markdown: "# Winner" }, expectedRevision: 0 } })).status()).toBe(200);
+  await editor(page).fill("First unsaved text");
+  await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.conflict"]);
+  const hold = Promise.withResolvers<void>();
+  await page.route("**/api/documents", async route => {
+    if (route.request().method() === "POST") await hold.promise;
+    await route.continue();
+  });
+  await page.keyboard.press("ControlOrMeta+o");
+  const name = `New ${randomUUID()}`;
+  await page.getByRole("combobox").fill(name);
+  await page.getByRole("option", { name: copy["documents.newNamed"].replace("{title}", name) }).click();
+  const posting = page.waitForRequest(r => r.method() === "POST" && r.url().endsWith("/api/documents"));
+  await page.getByRole("button", { name: copy["leave.leave"] }).click();
+  await posting;
+  const latest = "Typed after leave permission";
+  await editor(page).fill(latest);
+  hold.resolve();
+  await page.getByRole("button", { name: copy["leave.stay"] }).click();
+  await expect(page).toHaveURL(new RegExp(`/d/${id}$`));
+  await expect(editor(page)).toHaveText(latest);
+  page.once("dialog", dialog => dialog.accept());
+  await page.reload();
+  await expect(editor(page)).toHaveText(latest);
 });
 
 test("a late response for an abandoned address cannot reset the last-opened pointer", async ({ page, request }) => {

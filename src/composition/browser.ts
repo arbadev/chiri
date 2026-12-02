@@ -141,7 +141,7 @@ const lastShared = () => lastOpened(undefined, sharedKey);
 const sharedTab = (id: DocumentId) => storageIO(() => tabCheckpoint(window.sessionStorage, id, "chiri:shared-pending:"));
 function openShared(starter: string, at: string | null, current: () => boolean) {
   const open = Effect.gen(function*() {
-    const id = Option.getOrNull(decodeId(at ?? lastShared()));
+    const id = Option.getOrNull(decodeId((at ?? lastShared())?.toLowerCase()));
     if (at !== null && !id) return yield* Effect.fail(new DocumentNotFound());
     const empty = { draft: null, recovered: false };
     const { draft, recovered } = id ? yield* sharedTab(id).pipe(Effect.flatMap(tab => tab.read), Effect.orElseSucceed(() => empty)) : empty;

@@ -604,7 +604,7 @@ Thirteen eval cases in `tests/fixtures/ai/eval/` cover the original nine (select
 |---|---|---|
 | Domain tests | The rules: apply, stale, mismatch, state machine | Gate |
 | Use-case tests on fakes | The use cases with no network and no browser | Gate |
-| Contract suite per port | Every adapter of a port behaves the same. The generator suite runs against Claude and OpenRouter with mocked HTTP; the repository suite against every repository adapter | Gate |
+| Contract suite per port | Every adapter of a port behaves the same. The generator suite runs against Claude and OpenRouter with mocked HTTP; the repository suite against every repository adapter | Gate except real PostgreSQL (`npm run test:postgres`, outside the gate) |
 | Architecture test | The dependency rule of §4.1 | Gate |
 | Browser e2e on the fake | The whole flow: accept, reject, refine, stale, failure, reload | Gate |
 | `npm run eval` | Fixture quality, hard checks and usage on the fake; with `--live`, real model output | On demand, by hand |

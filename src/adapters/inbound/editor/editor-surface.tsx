@@ -36,7 +36,7 @@ type OpenDocument = (starter: string, at: string | null, current: () => boolean)
 type SaveState = "opening" | "saved" | "saving" | "memory" | "unavailable" | "conflict";
 // A document that was left: its title, whether the writer left it without saving (drop then lets its edits go), and
 // whether a suggestion closed with it.
-type Left = { readonly title: string; readonly unsaved: boolean; readonly saved: boolean; readonly suggestion: boolean; readonly drop?: () => void };
+type Left = { readonly title: string; readonly unsaved: boolean; readonly saved: boolean; readonly suggestion: boolean; readonly changed?: () => boolean; readonly drop?: () => void };
 type Leave = () => Promise<Left | null>;
 // id is null for an address with no document, and title is then what its sheet says; serial tells the document on screen
 // from one already left.
@@ -313,7 +313,10 @@ function DocumentView({
         const { anchor, head } = editor.state.selection;
         places.set(initial.id, { anchor, head, scroll: window.scrollY });
         // Edits only memory holds were never saved: the header said so, and leaving does not claim otherwise.
-        const left = (unsaved: boolean): Left => ({ title: titleNow(), unsaved, saved: !unsaved && !memory, suggestion: suggestionOpen() });
+        const left = (unsaved: boolean): Left => {
+          const snapshot = editor.state.doc;
+          return { title: titleNow(), unsaved, saved: !unsaved && !memory, suggestion: suggestionOpen(), changed: () => editor.state.doc !== snapshot };
+        };
         const kept = await flush();
         // The location came back here while saving: the writer stays, whether or not the save went through.
         if (cancelled) return null;
@@ -558,9 +561,11 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, l
     const target = Effect.flatMap(blank, id => id ? Effect.succeed(id) : Effect.map(createDocument(markdown), made => made.id));
     void (exit.current?.() ?? Promise.resolve(nothingLeft)).then(async left => {
       const to = left && still() ? await Effect.runPromise(Effect.result(target)) : null;
+      // Permission to leave the older text does not cover edits typed while the server made the document.
+      const checked = to && Result.isSuccess(to) && still() && view.shared && left?.changed?.() ? await exit.current?.() : left;
       if (making.current?.mine === mine) making.current = null;
-      if (!left || !to || !still()) return;
-      if (Result.isSuccess(to)) move.current(to.success, left);
+      if (!checked || !to || !still()) return;
+      if (Result.isSuccess(to)) move.current(to.success, checked);
       else if (view.shared) setCreateFailed(true);
     });
   };
