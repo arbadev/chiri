@@ -237,7 +237,10 @@ async function* inspect(path, report, kinds) {
       hit('private key block');
       at += pem.index;
       const footer = `-----END ${pem[1]}-----`, start = at + pem[0].length;
-      const limit = (container || (record.includes('"') && isJson(record))) ? jsonStringEnd(record, at) : undefined;
+      let limit = (container || (record.includes('"') && isJson(record))) ? jsonStringEnd(record, at) : undefined;
+      // Cut off inside the header's string, as a session copied mid-write can be: the string, and the key, run to the record's end.
+      const rest = limit === undefined && container ? record.slice(start).replace(/\r?\n$/, '') : '';
+      if (rest.trim() && !/["\x00-\x1f]/.test(rest.replace(/\\[\s\S]/g, ''))) limit = start + rest.length;
       if (limit !== undefined) {
         const end = record.indexOf(footer, start);
         at = end >= 0 && end + footer.length <= limit ? end + footer.length : limit;

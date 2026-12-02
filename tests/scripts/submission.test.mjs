@@ -217,10 +217,10 @@ test('one record over 8 MiB holding a private-key header, whole or cut off insid
   // Session-like prose, JSON-escaped: a quote or a line end every few characters, all in one string.
   const prose = 'He said "keep the seed packets dry" and left.\n'.repeat(270_000), begin = '-----BEGIN ' + 'RSA PRIVATE KEY-----';
   const row = text => JSON.stringify({ text, keep: '☃' });
-  // A copy of a session still being written can stop before the string closes; the armor then takes the plain path.
+  // A copy of a session still being written can stop before the string closes; the key then runs to the record's end.
   const cut = `{"text":${JSON.stringify(prose + begin + ' and more').slice(0, -1)}`;
   const file = join(session(), 'long.jsonl');
-  for (const [record, masked] of [[row(prose + begin + ' and more'), row(prose + mask)], [cut, cut.replace(begin, mask)]]) {
+  for (const [record, masked] of [[row(prose + begin + ' and more'), row(prose + mask)], [cut, cut.slice(0, cut.indexOf(begin)) + mask]]) {
     put(file, record);
     expect(statSync(file).size).toBeGreaterThan(12 * 2 ** 20);
     for (const masking of [false, true]) {
