@@ -148,7 +148,8 @@ export const extensions = [
     },
     // shortcut: Tiptap 3.35.1's typed-link rule reads only a bare address, which cannot hold a space. A typed
     // `[text](<address>)` goes through that rule with a stand-in address, so its image, escape and code-span checks still
-    // apply, and the link gets the real address. Drop this when Tiptap's rule reads angle brackets.
+    // apply, and the link gets the real address. Like that rule it reads the typed text, so emphasis typed inside the
+    // address has already lost its markers; a title after `<address>` stays text. Drop this when Tiptap reads `<…>`.
     addInputRules() {
       return this.parent!().map(({ find, handler, undoable }) => new InputRule({ handler, undoable, find: text => {
         const bare = find as (text: string) => InputRuleMatch | null, angle = /\(<((?:\\.|[^\n<>\\])+)>\)$/.exec(text);

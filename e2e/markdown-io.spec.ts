@@ -548,3 +548,18 @@ test("a link whose address holds a space keeps it when typed, pasted as Markdown
   });
   expect(await clipboard(editor)).toEqual({ plain: "[the plan](<https://example.com/team plan.pdf>)", html: expect.stringContaining('href="https://example.com/team plan.pdf"') });
 });
+
+test("typed link syntax that must not become a link stays text, and an escaped bracket stays in the address", async ({ page }) => {
+  const editor = await start(page, "");
+  await editor.click();
+  const literal = ["![a](<b c>)", "\\[x](<a b>)", "`[x](<a b>)", "[x](<javascript:alert(1)>)"];
+  for (const [i, typed] of [...literal, "[x](<a b\\>c>)"].entries()) {
+    if (i) await editor.press("Enter");
+    await editor.pressSequentially(typed);
+  }
+  await expect(editor.locator(":scope > p")).toHaveText([...literal, "x"]);
+  await expect(editor.locator("a")).toHaveCount(1);
+  await expect(editor.locator("a")).toHaveAttribute("href", "a b>c");
+  await unchangedOnReload(page, editor, "!\\[a\\](&lt;b c&gt;)\n\n\\\\\\[x\\](&lt;a b&gt;)\n\n\\`\\[x\\](&lt;a b&gt;)\n\n\\[x\\](&lt;javascript:alert(1)&gt;)\n\n[x](<a b\\>c>)");
+  await expect(editor.locator("a")).toHaveAttribute("href", "a b>c");
+});
