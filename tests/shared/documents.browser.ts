@@ -82,7 +82,7 @@ test("a late response for an abandoned address cannot reset the last-opened poin
   await saved(page);
   await page.keyboard.press("ControlOrMeta+o");
   await page.getByRole("combobox").fill(b);
-  await page.getByRole("option").filter({ hasText: b }).first().click();
+  await page.getByRole("option").getByText(b, { exact: true }).click();
   await expect(editor(page)).toHaveText(b);
   const hold = Promise.withResolvers<void>();
   await page.route(`**/api/documents/${a}`, async route => { await hold.promise; await route.continue(); });
