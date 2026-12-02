@@ -4,7 +4,7 @@ import { Selection, TextSelection } from "@tiptap/pm/state";
 import { type Editor, type EditorEvents, EditorContent, useEditor } from "@tiptap/react";
 import { Effect, type Layer, Result } from "effect";
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { acceptSuggestion, recordEdit } from "../../../application/documents";
 import { applySuggestion, editDocument } from "../../../domain/document";
 import type { DocumentRepository, DocumentSummary } from "../../../application/ports/document-repository";
@@ -57,9 +57,9 @@ const leadsNowhere = (address: string | null, id: string | null, last: string | 
   address === null || (id !== null && last === id);
 
 function DocumentView({
-  starterMarkdown, openDocument, provider, at, serial, home, nowhere, documents, onOpened, onTitle,
+  starterMarkdown, openDocument, provider, at, serial, home, nowhere, documents, onOpened, onTitle, claimedEnter,
 }: {
-  starterMarkdown: string; openDocument: OpenDocument; provider: string | null; at: string | null; serial: number;
+  starterMarkdown: string; openDocument: OpenDocument; provider: string | null; at: string | null; serial: number; claimedEnter: RefObject<boolean>;
   home: () => void; nowhere: boolean; documents: Documents;
   onOpened: (opened: Opened) => void; onTitle: (serial: number, title: string) => void;
 }) {
@@ -97,13 +97,13 @@ function DocumentView({
   });
 
   useEffect(() => {
-    let claimedEnter = false;
     const keydown = (event: KeyboardEvent) => {
       if (event.isComposing || event.keyCode === 229) return;
       if (event.key === "Enter") {
-        // Releasing Ctrl before Enter must not turn a held Accept into new paragraphs after the bar closes.
-        if (event.repeat && claimedEnter) { event.preventDefault(); event.stopPropagation(); return; }
-        claimedEnter = commandKey(event) && !!flow && flow.current()._tag !== "idle";
+        // A held Send, Accept or Open must not start typing when focus moves to the manuscript.
+        if (event.repeat && claimedEnter.current) { event.preventDefault(); event.stopPropagation(); return; }
+        const control = event.target instanceof Element && event.target.closest("input, button");
+        claimedEnter.current = !!(plainKey(event) && control) || (commandKey(event) && !!flow && flow.current()._tag !== "idle");
       }
       if (flow) shortcut(event, flow);
       // On a Mac an unhandled Control K cuts the blocked draft to the end of the paragraph. Other targets keep their keys.
@@ -111,7 +111,7 @@ function DocumentView({
     };
     document.addEventListener("keydown", keydown, true);
     return () => document.removeEventListener("keydown", keydown, true);
-  }, [flow]);
+  }, [flow, claimedEnter]);
 
   // After a switch, focus goes to the sheet's words, not to New document, so a key meant for the text makes no document.
   useEffect(() => { if (missing && serial > 0) sheetHeading.current?.focus(); }, [missing, serial]);
@@ -429,6 +429,7 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, l
   // The location bar can run ahead of the document on screen (Back, Forward): that one is left first, which may ask the writer.
   const [shown, setShown] = useState({ key: 0, address });
   const [announcement, setAnnouncement] = useState("");
+  const claimedEnter = useRef(false); // The same key can stay down across a document switch.
   // Whether the wordmark leads nowhere, as home() judges it.
   const [nowhere, setNowhere] = useState(address === null);
   const now = useRef(shown), wanted = useRef(address), exit = useRef<Leave | null>(null), stay = useRef<(() => void) | null>(null);
@@ -560,7 +561,7 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, l
 
   return <>
     <DocumentView key={shown.key} {...view} at={shown.address} serial={shown.key} home={home} nowhere={nowhere}
-      documents={documents} onOpened={opens} onTitle={titles} />
+      documents={documents} onOpened={opens} onTitle={titles} claimedEnter={claimedEnter} />
     {/* Outside the manuscript and its masthead, so that it lasts from one document to the next. */}
     <p className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true" data-testid="announcement">{announcement}</p>
   </>;

@@ -22,7 +22,6 @@ const focusBar = (flow: SuggestionFlow, selector: string) =>
   (flow.bar.querySelector<HTMLElement>('[data-testid="save-blocked"]') ?? flow.bar.querySelector<HTMLElement>(selector))?.focus();
 
 export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
-  if (event.isComposing || event.keyCode === 229) return;
   const tag = flow.current()._tag, mod = commandKey(event);
   if (mod && event.key.toLowerCase() === "k") {
     if (!event.repeat) {

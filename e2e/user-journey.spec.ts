@@ -269,8 +269,13 @@ test("Stage 3: ask", async ({ page }) => {
     await step("J3.4", async () => {
       await ask.click();
       await page.keyboard.type("Improve");
-      await page.keyboard.press("Enter");
+      await page.keyboard.down("Enter");
       await state(editor, "generating");
+      await expect(editor).toBeFocused();
+      await page.keyboard.down("Enter");
+      await page.keyboard.up("Enter");
+      await expect(seed(editor)).toHaveText(seedShelf);
+      expect(await selected(page)).toBe("A number of");
       await expect(bar.getByRole("status")).toHaveText("Working on it…");
       await expect(page.getByTestId("cancel")).toBeVisible();
     });
@@ -1122,6 +1127,10 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
     await page.keyboard.press("ArrowUp");
     await expect(choice("Newsprint")).toBeChecked();
     expect((await look()).theme).toBe("newsprint");
+    for (const mod of ["Control", "Meta"]) {
+      await page.keyboard.press(`${mod}+Enter`);
+      await expect(choice("Newsprint")).toBeFocused();
+    }
     await page.keyboard.press("Enter");
     await expect(choice("Newsprint")).toBeHidden();
     await expect(theme).toBeFocused();
@@ -1328,12 +1337,15 @@ test("Stage 13: finding and making documents", async ({ page, context, browser }
     await expect(marked).toHaveText("New document");
   });
   await step("J13.2", async () => {
-    await page.keyboard.press("Enter");
+    await page.keyboard.down("Enter");
     await expect(page).not.toHaveURL(starter);
     await expect(editor).toHaveAttribute("data-save-state", "saved");
     seedSwap = address();
     expect(seedSwap).toMatch(/^\/d\/[0-9a-f-]{36}$/);
     await expect(editor).toBeFocused();
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect(editor.locator(":scope > *")).toHaveCount(1);
     const title = editor.getByRole("heading", { level: 1 });
     await expect(title).toHaveText("");
     expect(await title.evaluate(heading => getComputedStyle(heading).borderBottomStyle)).toBe("dashed");

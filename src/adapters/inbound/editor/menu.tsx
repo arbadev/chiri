@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import { plainKey } from "./keys";
 
 /** A masthead menu: a labelled button and its short list. The list takes radios, links or buttons. */
 export function Menu({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
@@ -26,7 +27,7 @@ export function Menu({ label, className, children }: { label: string; className?
       }}
       // Enter on a choice keeps it and closes the list; focus goes back to the button, which must not take the same key.
       onKeyDown={event => {
-        if (event.key !== "Enter" || (event.target as HTMLInputElement).type !== "radio") return;
+        if (event.key !== "Enter" || !plainKey(event) || event.nativeEvent.isComposing || event.keyCode === 229 || (event.target as HTMLInputElement).type !== "radio") return;
         event.preventDefault();
         event.currentTarget.hidePopover();
       }}>

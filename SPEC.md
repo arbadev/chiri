@@ -175,7 +175,7 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 | Key | Where | Does |
 |---|---|---|
 | `Ctrl/⌘ K` | Page | Open Ask on the selection or current block, or focus the open bar; explain when there is no target. Nothing while saving is blocked and no bar is open, or on a sheet with no document |
-| `Enter` | Instruction field | Submit the instruction for this target |
+| `Enter` | Instruction field | Submit the instruction for this target; holding Enter does not type into the document |
 | `Esc` | Anywhere while prompting or generating | Cancel |
 | `Ctrl/⌘ Enter` | Anywhere while a bar is open, except in the documents slip | Accept on a fresh press while pending; holding the key across a reply never accepts it |
 | `Esc` | Anywhere while pending, stale or failed | Reject or dismiss |
@@ -189,7 +189,7 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 | `Esc` | Theme list | Close the list, with focus back as for `Enter`; a pending suggestion is untouched. Focus moving anywhere else also closes the list |
 | `Ctrl/⌘ O` | Page | Open or close the documents slip, its field focused and the document the writer came from marked; nothing while the header asks about leaving. `Enter` or `Space` on the document's title in the header does the same |
 | `↑` `↓` | Documents slip | Move the mark through the documents and New document, wrapping |
-| `Enter` | Documents slip | Open the marked document or start the marked new one; nothing when nothing is marked or an input method is composing |
+| `Enter` | Documents slip | Open the marked document or start the marked new one; holding Enter does not write in it. Nothing when nothing is marked or an input method is composing |
 | `Esc` | Documents slip | Close it; focus goes back where it was, the writing with its caret, selection and scroll. A pending suggestion is untouched |
 | `Tab` | Documents slip | Close it and move on; on a phone, where the slip is a dock over the page, focus stays in it until it closes |
 
