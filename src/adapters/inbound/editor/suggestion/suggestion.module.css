@@ -6,7 +6,7 @@
 /* The decisions stay together at the end of their row, after the blocked line and before the reason where the row runs
    backwards; Show change, when offered, leads them. */
 .decisions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); order: 1; }
-/* Show change keeps its place while it is not offered, so the bar keeps its shape. */
+/* Show change holds its place while it is not yet judged, so the bar does not grow under the writer. */
 .hidden { visibility: hidden; }
 .promptLine ~ button:where(:not(:last-child)) { background: var(--surface); border-color: var(--border); }
 .promptLine ~ button:last-child, :global(.action-bar) > span[role="status"] + [data-testid="cancel"] { margin-inline-start: auto; }

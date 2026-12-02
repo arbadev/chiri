@@ -603,6 +603,31 @@ test("a reply that finds the writer typing elsewhere with its change still in vi
   await expect(page.getByRole("button", { name: copy["pending.show"] })).toHaveCount(0);
 });
 
+test("after a quiet reply, the out-of-date bar's keys still reach Regenerate: Tab and Ctrl/⌘ K skip a Show change not offered", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const editor = page.getByTestId("editor"), regenerate = page.getByTestId("regenerate");
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  const release = await holdReply(page);
+  await editor.getByRole("paragraph").filter({ hasText: "seed shelf" }).click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(editor).toHaveAttribute("data-session-state", "generating");
+  await editor.getByRole("listitem").last().click();
+  await page.keyboard.insertText(" Noted.");
+  release();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  // Typed inside the passage, the suggestion goes out of date; its change is in view, so Show change is not offered.
+  await editor.getByText("spring", { exact: false }).first().click();
+  await page.keyboard.insertText("x");
+  await expect(editor).toHaveAttribute("data-session-state", "stale");
+  await page.keyboard.press("Tab");
+  await expect(regenerate).toBeFocused();
+  await editor.getByText("spring", { exact: false }).first().click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(regenerate).toBeFocused();
+});
+
 for (const width of [1280, 360]) test.describe(`at ${width}px`, () => {
   test.use({ viewport: { width, height: 800 }, hasTouch: width === 360 });
   test("Show change sits with the decisions, on their row before Accept, never as the Refine field's button", async ({ page }) => {

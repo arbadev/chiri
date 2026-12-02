@@ -105,10 +105,11 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
     if (waits && document.activeElement?.matches(":disabled") && flow.bar.contains(document.activeElement)) line.current?.focus();
   }, [waits, flow]);
   // A reply that found the writer elsewhere offers Show change while its change is out of view, until the change has been in
-  // view: judged where the bar comes to rest, then after each scroll. Its slot stays, so the bar keeps its shape. When it goes,
+  // view: judged where the bar comes to rest, then after each scroll. Until judged it holds its place hidden and disabled, so
+  // the bar does not grow under the writer; once the change has been seen it goes, and the bar can only shrink. When it goes,
   // keyboard focus on it moves to the bar's first stop, as Ctrl/⌘ K would; a pointer's is let go, so no keyboard opens.
   const quiet = "suggestion" in session && flow.arrivedQuietly(session.suggestion);
-  const [away, setAway] = useState(false);
+  const [away, setAway] = useState<boolean | null>(null);
   useEffect(() => {
     if (!quiet) return;
     const editor = flow.bar.closest(".ProseMirror"), controls = flow.bar.querySelector(".action-bar");
@@ -156,8 +157,8 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
   // Space on the focused line would scroll the page away from the bar.
   const why = waits && <p ref={line} id="suggestion-blocked" className={styles.rationale} data-testid="save-blocked" tabIndex={-1}
     onKeyDown={e => { if (e.key === " ") e.preventDefault(); }}>{copy["save.blocked"]}</p>;
-  const show = quiet &&
-    <button type="button" data-testid="show" className={away ? undefined : styles.hidden} onClick={flow.show}>{copy["pending.show"]}</button>;
+  const show = quiet && away !== false && <button type="button" data-testid="show" className={away ? undefined : styles.hidden}
+    disabled={!away} onClick={flow.show}>{copy["pending.show"]}</button>;
   let controls;
   switch (tag) {
     case "prompting": controls = <form className="action-bar" onSubmit={submit}>
