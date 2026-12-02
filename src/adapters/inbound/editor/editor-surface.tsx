@@ -406,8 +406,8 @@ function DocumentView({
  * Refs: `now` is the document on screen, `opened` its id and `entry` its place in the tab's history; `exit` and `stay`
  * are its way out and its answer to a question still up; `wanted` is the address the location should end at; `parting`
  * the document just left, until the next is announced; `came` the last document left, which the slip offers first;
- * `choice` the writer's latest way out, which replaces one still waiting for its save; `making` the Markdown of a New
- * document under way; `title` and `product` the tab's names for the document and for the product; `move` goes to an
+ * `choice` the writer's latest way out, which replaces one still waiting for its save; `making` the New document under
+ * way, by its Markdown and its choice; `title` and `product` the tab's names for the document and for the product; `move` goes to an
  * address once the document on screen is left.
  */
 export function EditorSurface({ address, here, go, lastOpened, createDocument, listDocuments, ...view }: {
@@ -426,7 +426,7 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, l
   const now = useRef(shown), wanted = useRef(address), exit = useRef<Leave | null>(null), stay = useRef<(() => void) | null>(null);
   const opened = useRef<string | null>(null), entry = useRef<number | null>(null);
   const parting = useRef<Left | null>(null), came = useRef<string | null>(null), choice = useRef<object | null>(null);
-  const making = useRef<string | null>(null);
+  const making = useRef<{ readonly markdown: string; readonly mine: object } | null>(null);
   const title = useRef(""), product = useRef("");
   // Goes to an address once the document on screen is left; the effect below sets it.
   const move = useRef<(to: string | null, left?: Left) => void>(() => {});
@@ -533,17 +533,18 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, l
     if (!leadsNowhere(now.current.address, opened.current, lastOpened())) open(null);
   };
   // New document goes to the one empty document when there is one, and makes it otherwise; one named in the slip is made.
-  // Asked again while under way, the same New document is the same request; a different one takes its place.
+  // Asked again while under way and still the latest choice, the same New document is the same request; anything else
+  // takes its place.
   const create = (markdown = "") => {
-    if (making.current === markdown) return;
-    making.current = markdown;
+    if (making.current?.markdown === markdown && choice.current === making.current.mine) return;
     const from = wanted.current, mine = choice.current = {}, still = () => wanted.current === from && choice.current === mine;
+    making.current = { markdown, mine };
     const blank = markdown ? Effect.succeed(null)
       : Effect.map(listDocuments(), list => list.find(isBlank)?.id ?? null).pipe(Effect.orElseSucceed(() => null));
     const target = Effect.flatMap(blank, id => id ? Effect.succeed(id) : Effect.map(createDocument(markdown), made => made.id));
     void (exit.current?.() ?? Promise.resolve(nothingLeft)).then(async left => {
       const to = left && still() ? await Effect.runPromise(Effect.result(target)) : null;
-      if (making.current === markdown) making.current = null;
+      if (making.current?.mine === mine) making.current = null;
       if (left && to && Result.isSuccess(to) && still()) move.current(to.success, left);
     });
   };

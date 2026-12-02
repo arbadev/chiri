@@ -257,6 +257,20 @@ test("a second choice made while the first still waits for its save is the one t
   await expect(page).not.toHaveURL(`/d/${hedge}`);
   await saved(page);
   await expect(control(page)).toHaveText("Letter");
+  // A name asked for, then another document, then the same name again: the name is the latest choice and wins.
+  const letter = address(page).slice("/d/".length);
+  await holder.evaluate(id => { void navigator.locks.request(`chiri:document:${id}`, () => new Promise(resolve => { (window as { release?: unknown }).release = resolve; })); }, letter);
+  await page.keyboard.type(" Dear neighbours,");
+  for (const pick of ["Rota for May", "Seed swap", "Rota for May"]) {
+    await page.keyboard.press("ControlOrMeta+o");
+    await page.keyboard.type(pick);
+    await expect(pick === "Seed swap" ? marked(page) : slip(page).getByText(copy["documents.none"])).toBeVisible();
+    if (pick !== "Seed swap") await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+  }
+  await holder.evaluate(() => (window as unknown as { release: () => void }).release());
+  await expect(control(page)).toHaveText("Rota for May");
+  await saved(page);
   await holder.close();
 });
 
