@@ -37,7 +37,9 @@ const pathChar = '(?:[^\\t\\n\\v\\f\\r "`\\\\]|\\\\+ )', wordChar = '[^\\t\\n\\v
 const pathTail = `${pathChar}+(?:(?: (?![~$])${wordChar}+)+(?=/)${pathChar}*)*`;
 // A literal after an odd backslash takes that backslash too: JSON stays valid and C:\Name is still masked.
 const literal = list => new RegExp(
-  `(?<=(?:^|[^\\\\])(?:\\\\\\\\)*)\\\\?(?:${list.sort((a, b) => b.length - a.length).map(s => RegExp.escape(s)).join('|')})`, 'g');
+  `(?<=(?:^|[^\\\\])(?:\\\\\\\\)*)\\\\?(?:${list.sort((a, b) => b.length - a.length).map(s => RegExp.escape(s)).join('|')})`,
+  'g',
+);
 const idField = /\\*"(?:accountUuid|organizationUuid)\\*"\s*:\s*\\*"([^"\\]+)/g;
 // Claude Code and Pi name a session folder after the folder it ran in, every other character as '-'.
 const encode = path => path.replace(/[^A-Za-z0-9*]+/g, '-').replace(/^-|-$/g, '');

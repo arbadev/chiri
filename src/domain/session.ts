@@ -48,7 +48,9 @@ export function transition(state: Session, event: SessionEvent): Session {
     case "generating":
       if ((event._tag === "received" || event._tag === "failure") && event.requestId !== state.attempt.requestId) return state;
       if (event._tag === "received") return {
-        _tag: isStale(event.suggestion, event.document) ? "stale" : "pending", suggestion: event.suggestion, focus: state.attempt.focus,
+        _tag: isStale(event.suggestion, event.document) ? "stale" : "pending",
+        suggestion: event.suggestion,
+        focus: state.attempt.focus,
       };
       if (event._tag === "failure") return { _tag: "failed", attempt: state.attempt, error: event.error };
       if (event._tag === "cancel") return state.attempt.previous ?? idle;
