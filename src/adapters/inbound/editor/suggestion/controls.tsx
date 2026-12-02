@@ -55,9 +55,12 @@ function askAnchor(editor: Editor, button: HTMLElement) {
   return { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) };
 }
 
-// The first changed line is readable: below the masthead and above the bar, as reveal() leaves it.
+// The first changed line is readable: below the masthead and above the bar. A changed block counts by its first line of text.
 function changeInView(bar: HTMLElement) {
-  const line = bar.closest(".ProseMirror")?.querySelector("del, ins")?.getClientRects()[0], controls = bar.querySelector(".action-bar");
+  const change = bar.closest(".ProseMirror")?.querySelector("del, ins"), text = change && document.createTreeWalker(change, NodeFilter.SHOW_TEXT).nextNode();
+  const range = document.createRange();
+  if (text) range.selectNodeContents(text);
+  const line = (text ? range : change)?.getClientRects()[0], controls = bar.querySelector(".action-bar");
   if (!line || !controls) return false;
   const top = Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
   return line.top >= top && line.bottom <= Math.min(innerHeight, controls.getBoundingClientRect().top);
@@ -102,20 +105,34 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
     if (waits && document.activeElement?.matches(":disabled") && flow.bar.contains(document.activeElement)) line.current?.focus();
   }, [waits, flow]);
   // A reply that found the writer elsewhere offers Show change while its change is out of view, until the change has been in
-  // view; then focus that Show change held goes to the bar's first stop, as Ctrl/⌘ K would.
+  // view: judged where the bar comes to rest, then after each scroll. Its slot stays, so the bar keeps its shape. When it goes,
+  // keyboard focus on it moves to the bar's first stop, as Ctrl/⌘ K would; a pointer's is let go, so no keyboard opens.
   const quiet = "suggestion" in session && flow.arrivedQuietly(session.suggestion);
   const [away, setAway] = useState(false);
-  useLayoutEffect(() => { if (quiet && !changeInView(flow.bar)) setAway(true); }, [quiet, flow]);
   useEffect(() => {
-    if (!away) return;
-    const seen = () => {
-      if (!changeInView(flow.bar)) return;
-      if (document.activeElement?.matches('[data-testid="show"]')) focusBar(flow, 'input, button:not(:disabled):not([data-testid="show"])');
-      setAway(false);
+    if (!quiet) return;
+    const editor = flow.bar.closest(".ProseMirror"), controls = flow.bar.querySelector(".action-bar");
+    let seen = false;
+    const check = () => {
+      if (seen) return;
+      seen = changeInView(flow.bar);
+      const held = document.activeElement;
+      if (seen && held instanceof HTMLElement && held.matches('[data-testid="show"]')) {
+        if (held.matches(":focus-visible")) focusBar(flow, 'input, button:not(:disabled):not([data-testid="show"])');
+        else held.blur();
+      }
+      setAway(!seen);
     };
-    document.addEventListener("scrollend", seen);
-    return () => document.removeEventListener("scrollend", seen);
-  }, [away, flow]);
+    // As reveal() measures it: in the shape the editor's state attribute gives the bar, once its arrival animation ends.
+    const settle = () => void Promise.allSettled(controls?.getAnimations().map(animation => animation.finished) ?? []).then(check);
+    const rested = new MutationObserver(() => {
+      if (editor?.getAttribute("data-session-state") === tag) { rested.disconnect(); settle(); }
+    });
+    if (editor?.getAttribute("data-session-state") === tag) settle();
+    else if (editor) rested.observe(editor, { attributeFilter: ["data-session-state"] });
+    document.addEventListener("scrollend", check);
+    return () => { seen = true; rested.disconnect(); document.removeEventListener("scrollend", check); };
+  }, [quiet, flow, tag]);
   const retryable = tag !== "failed" || (session.error._tag !== "GeneratorMisconfigured" && session.error._tag !== "InvalidRequest");
   const instruction = value.trim();
   const canSubmit = !waits && !!instruction && (retryable || (tag === "failed" && instruction !== session.attempt.instruction));
@@ -139,7 +156,8 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
   // Space on the focused line would scroll the page away from the bar.
   const why = waits && <p ref={line} id="suggestion-blocked" className={styles.rationale} data-testid="save-blocked" tabIndex={-1}
     onKeyDown={e => { if (e.key === " ") e.preventDefault(); }}>{copy["save.blocked"]}</p>;
-  const show = away && button("show", copy["pending.show"], flow.show);
+  const show = quiet &&
+    <button type="button" data-testid="show" className={away ? undefined : styles.hidden} onClick={flow.show}>{copy["pending.show"]}</button>;
   let controls;
   switch (tag) {
     case "prompting": controls = <form className="action-bar" onSubmit={submit}>
@@ -167,7 +185,8 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
       {why}
       <div className={styles.decisions}>
         {show}<button data-testid="accept" type="button" disabled>{copy["pending.accept"]}<kbd aria-hidden="true">{copy["key.accept"]}</kbd></button>
-        {button("regenerate", copy["stale.regenerate"], () => void flow.request("regenerate"), true, waits)}{button("dismiss", copy["stale.dismiss"], flow.close)}
+        {button("regenerate", copy["stale.regenerate"], () => void flow.request("regenerate"), true, waits)}
+        {button("dismiss", copy["stale.dismiss"], flow.close)}
       </div>
     </div>; break;
     case "failed": controls = <form className="action-bar" onSubmit={submit}>

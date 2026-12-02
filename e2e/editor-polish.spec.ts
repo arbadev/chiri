@@ -488,9 +488,71 @@ test("a reply that finds the writer typing elsewhere leaves the page still, is a
   await expect(show).toBeInViewport({ ratio: 1 });
   await show.click();
   await expectFirstChangeReadable(page);
-  // Its work done, it goes, and the focus it held stays in the bar.
-  await expect(show).toHaveCount(0);
-  await expect(page.getByTestId("refine")).toBeFocused();
+  // Its work done, it is no longer offered.
+  await expect(show).toBeHidden();
+  await expect(page.getByRole("button", { name: copy["pending.show"] })).toHaveCount(0);
+});
+
+test("from the keyboard, Show change is one Tab after the Refine field, and then hands focus back to it", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const editor = await openDocument(page, belowTheFold), show = page.getByTestId("show"), refine = page.getByTestId("refine");
+  const release = await holdReply(page);
+  await editor.getByText("We utilize very clear words.").click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(editor).toHaveAttribute("data-session-state", "generating");
+  await editor.locator(":scope > p").first().click();
+  await page.keyboard.insertText("Still writing. ");
+  release();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await expect(show).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(refine).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(show).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expectFirstChangeReadable(page);
+  await expect(show).toBeHidden();
+  await expect(refine).toBeFocused();
+});
+
+test("a quiet reply that removes a block taller than the window is shown by its first line, and Show change then goes", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const tall = "A paragraph far taller than the window, which the reply removes whole. ".repeat(60).trim();
+  const editor = await openDocument(page, [...Array(30).fill("An unchanged paragraph above the passage."), "We utilize very clear words.", tall].join("\n\n"));
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  // The reply keeps the first paragraph as it is and removes the tall one, so the first change is a whole deleted block.
+  await page.route("**/api/suggestions", async route => {
+    await held;
+    const { suggestion } = await (await route.fetch()).json();
+    await route.fulfill({ json: { suggestion: { ...suggestion, replacement: "We utilize very clear words.", rationale: "Removed the long paragraph." } } });
+  }, { times: 1 });
+  await editor.evaluate(el => {
+    const tiptap = (el as TiptapEditorHTMLElement).editor!, doc = tiptap.state.doc;
+    const at = (index: number) => { let pos = 0; for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize; return pos; };
+    tiptap.chain().focus().setTextSelection({ from: at(30) + 1, to: at(32) - 1 }).run();
+  });
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(editor).toHaveAttribute("data-session-state", "generating");
+  await editor.locator(":scope > p").first().click();
+  await page.keyboard.insertText("Still writing. ");
+  release();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await expect(editor.locator("del:has(> p)")).toHaveCount(1);
+  const show = page.getByTestId("show");
+  await expect(show).toBeVisible();
+  await show.click();
+  await expect(show).toBeHidden();
+  const line = await editor.locator("del:has(> p)").evaluate(block => {
+    const range = document.createRange();
+    range.selectNodeContents(document.createTreeWalker(block, NodeFilter.SHOW_TEXT).nextNode()!);
+    const { top, bottom } = range.getClientRects()[0]!;
+    return { top, bottom, header: document.querySelector("header")!.getBoundingClientRect().bottom, bar: document.querySelector(".action-bar")!.getBoundingClientRect().top };
+  });
+  expect(line.top).toBeGreaterThanOrEqual(line.header);
+  expect(line.bottom).toBeLessThanOrEqual(line.bar);
 });
 
 test("dismissing a failed refinement while typing far below brings the suggestion back without moving the page", async ({ page }) => {
@@ -518,7 +580,7 @@ test("dismissing a failed refinement while typing far below brings the suggestio
   await page.keyboard.press("ControlOrMeta+k");
   await expect(page.getByTestId("refine")).toBeFocused();
   await expectFirstChangeReadable(page);
-  await expect(show).toHaveCount(0);
+  await expect(show).toBeHidden();
 });
 
 test("a reply that finds the writer typing elsewhere with its change still in view offers no Show change", async ({ page }) => {
@@ -537,7 +599,8 @@ test("a reply that finds the writer typing elsewhere with its change still in vi
   release();
   await expect(editor).toHaveAttribute("data-session-state", "pending");
   await expectFirstChangeReadable(page);
-  await expect(page.getByTestId("show")).toHaveCount(0);
+  await expect(page.getByTestId("show")).toBeHidden();
+  await expect(page.getByRole("button", { name: copy["pending.show"] })).toHaveCount(0);
 });
 
 for (const width of [1280, 360]) test.describe(`at ${width}px`, () => {

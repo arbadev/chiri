@@ -87,8 +87,8 @@ input:not(:disabled):is(:focus-visible, [data-preview="focus"]) { outline-offset
 /* A key that is off is a blank: hollow, framed by a quiet hairline, muted. It answers neither hover nor press. */
 button:disabled, input:disabled { color: var(--text-muted); border-color: var(--border); cursor: not-allowed; }
 button:disabled { background: transparent; }
-/* A field that is off shows the desk through it: there is no paper to write on. */
-input:disabled { background: var(--desk); }
+/* A field that is off is its paper veiled in ink: greyed toward the text in light and dark alike, its words still 4.5:1. */
+input:disabled { background: color-mix(in srgb, var(--text) 8%, var(--surface)); }
 .action-bar {
   display: flex;
   flex-wrap: wrap;
