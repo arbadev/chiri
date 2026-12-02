@@ -58,7 +58,7 @@ mark { --proof-ink: var(--text); background: var(--diff-target-bg); color: var(-
 [data-selection-focus] { border-bottom: 2px solid var(--accent); }
 .stale, [data-session-state]:has(.stale) :is(ins, del), .stale :is(ins, del) {
   --proof-ink: var(--diff-stale-text); --proof-wash: var(--selection-wash);
-  color: var(--proof-ink); background: transparent; text-decoration-style: dotted;
+  color: var(--proof-ink); background: transparent; text-decoration-style: dashed;
 }
 
 button, input, .action-bar, .caption, .state-name {

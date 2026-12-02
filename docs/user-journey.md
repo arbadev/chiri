@@ -50,7 +50,7 @@ Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is
 
 ## 6. Keep writing
 
-- **J6.1** Click in the seed-shelf paragraph, press Ctrl/⌘ K and choose **Improve**. While the suggestion waits, click at the end of the list and type: the suggestion stays as it is, ready to accept, and your typing is saved as usual. Then type a word at the start of the seed-shelf paragraph itself. Now the suggestion is out of date: its marks fade to dotted lines, the bar says “This passage changed since the suggestion was made.”, **Accept** is greyed out, and **Regenerate** and **Dismiss** are offered.
+- **J6.1** Click in the seed-shelf paragraph, press Ctrl/⌘ K and choose **Improve**. While the suggestion waits, click at the end of the list and type: the suggestion stays as it is, ready to accept, and your typing is saved as usual. Then type a word at the start of the seed-shelf paragraph itself. Now the suggestion is out of date: its marks fade to dashed lines, the bar says “This passage changed since the suggestion was made.”, **Accept** is greyed out, and **Regenerate** and **Dismiss** are offered.
 - **J6.2** Choose **Regenerate**. The co-author asks again on the text as it now is; the fresh suggestion's marks are solid again, and **Accept** is back.
 - **J6.3** Type in the seed-shelf paragraph again, then choose **Dismiss**. The suggestion closes and everything you typed stays.
 - **J6.4** *(hard by hand)* Ask for **Improve** on the seed-shelf paragraph again, and type in it while the co-author is still working. The suggestion arrives already out of date, with the same bar.

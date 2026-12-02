@@ -519,8 +519,8 @@ test("Stage 6: keep writing", async ({ page }) => {
     await expect(removed.first()).toHaveCSS("text-decoration-style", "solid");
     await typeInPassage(0, "Today ");
     await isOutOfDate();
-    await expect(removed.first()).toHaveCSS("text-decoration-style", "dotted");
-    await expect(added.first()).toHaveCSS("text-decoration-style", "dotted");
+    await expect(removed.first()).toHaveCSS("text-decoration-style", "dashed");
+    await expect(added.first()).toHaveCSS("text-decoration-style", "dashed");
     await expect.poll(async () => (await draft(page)).markdown).toContain("Today We are able to make use of");
   });
   await step("J6.2", async () => {
@@ -1022,13 +1022,31 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
       const mark = (await banner.getByText("Chiri", { exact: true }).boundingBox())!, title = (await banner.getByText("A shelf for spare seeds", { exact: true }).boundingBox())!;
       return title.y >= mark.y + mark.height - 1;
     }).toBe(true);
-    await caret(seed(editor));
-    await page.keyboard.press("ControlOrMeta+k");
-    await page.getByTestId("quick-tone").click();
-    await state(editor, "pending");
-    await expect(added).toHaveCount(3);
-    expect(await preview(seed(editor))).toBe("We can use the seed shelf adjacent to the kitchen door this spring. Several neighbors have contributed beans and peas in small paper bags. Collect a handful to start a row of your own.");
-    expect(await layout()).toEqual({ fixed: true, atFoot: true, fullWidth: true, firstChangeInView: true, passageInView: true });
+    // Once from where the page stands, and once with the paragraph already low on screen: as low as it can end while the
+    // bar asks without moving it, one gap above that bar, which the reply then makes taller.
+    let lowest = 0;
+    for (const low of [false, true]) {
+      if (low) {
+        await page.keyboard.press("Escape");
+        await state(editor, "idle");
+        await seed(editor).evaluate((el, end) => scrollBy(0, el.getBoundingClientRect().bottom - end), lowest - 1);
+      }
+      // Far across the line from the first click, which the editor would otherwise read as a double-click on a word.
+      await (low ? caretAtEnd(seed(editor)) : caret(seed(editor)));
+      const asked = await page.evaluate(() => scrollY);
+      await page.keyboard.press("ControlOrMeta+k");
+      await state(editor, "prompting");
+      if (low) expect(await page.evaluate(() => scrollY)).toBe(asked);
+      else lowest = await page.locator(".action-bar").evaluate(bar =>
+        bar.getBoundingClientRect().top - parseFloat(getComputedStyle(bar.closest(".ProseMirror-widget")!).marginBlockStart));
+      await page.getByTestId("quick-tone").click();
+      await state(editor, "pending");
+      await expect(added).toHaveCount(3);
+      expect(await preview(seed(editor))).toBe("We can use the seed shelf adjacent to the kitchen door this spring. Several neighbors have contributed beans and peas in small paper bags. Collect a handful to start a row of your own.");
+      expect(await layout()).toEqual({ fixed: true, atFoot: true, fullWidth: true, firstChangeInView: true, passageInView: true });
+    }
+    // The page moved only by the overlap: the last line now ends where the bar begins.
+    expect(await seed(editor).evaluate(el => document.querySelector(".action-bar")!.getBoundingClientRect().top - el.getBoundingClientRect().bottom)).toBeLessThan(1);
   });
   await step("J10.5", async () => {
     await page.keyboard.press("Escape");

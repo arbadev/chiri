@@ -696,6 +696,13 @@ Final verification, run by the project lead:
 - Acceptance: Stay after Forward returns the tab to the shown document's own history entry, so Back and Forward lead where they did; while the leave question is up the page stays where the writer was (`history.scrollRestoration = "manual"`); the wordmark is `aria-current="page"` where it leads nowhere. `EditorSurface` gains a header for the order of a move and its refs, the paste and copy handlers move unchanged into `markdown/clipboard.ts`, the lines over 160 characters are wrapped, and composition's storage readers move into the local-storage adapter. `npm run guide-sessions` lists each commit under the session whose own `git commit` line holds its subject, by time only when none does, and says so. From PRD-4: routine saves are not announced, but saving that works again after "Can't save" is, once; a refused store names its own reason in the header and the tab and leaves out the line about the browser that wrote them, the page title takes a hyphen and a description, and the missing sheet's heading takes the title weight. Each behaviour has a test that fails on main; gate, secret scan and three browser runs pass.
 - Guardrails: no dependency; `suggestion/controls.tsx`, the scanner, README, SPEC and docs untouched; the documentation ticket takes risk 2's new line counts from the report.
 
+### ENG-H11 · The phone dock and the stale strike
+
+- Status: Done
+- Area: Tech, with one look detail · Council: experience, skeptic (two passes) · From PRD-4's findings 1 and 7
+- Acceptance: (1) on a phone, with the passage already fully on screen low down (360 × 740 with touch, and a 360px window with a mouse), a reply leaves the passage's last line above the docked bar, scrolling only by the overlap; desktop behaviour is unchanged; J10.4's walk gains that case, which fails on main, and J10.4 still reads true. (2) A stale deletion reads as a broken strike at 1x in every theme: the stale marks are dashed, apart from a live deletion's solid strike on its wash; captures before and after in six looks; colours unchanged. (3) Gate, secret scan, three green browser runs, counts before and after.
+- Guardrails: the reveal rule in `suggestion/flow.ts`, the stale rule in `base.css`, J10.4 and its walk, new tests; authorised beside them, J6.1's sentence and walk and design.md's stale line now say dashed. No dependency; `controls.tsx`, `editor-surface.tsx`, composition, README.md and SPEC.md untouched.
+
 ---
 
 ## Card 3 — Later: multiple documents (in progress)

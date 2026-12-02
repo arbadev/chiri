@@ -266,11 +266,16 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       if (session.current()._tag !== "pending") return;
       // A whole pending change that fits between the header and the bar also brings its last line above the bar.
       const changes = Array.from(editor.view.dom.querySelectorAll("del, ins"), change => change.getBoundingClientRect());
-      const first = Math.min(...changes.map(change => change.top)), last = Math.max(...changes.map(change => change.bottom));
+      const first = Math.min(...changes.map(change => change.top));
       const barTop = Math.min(window.innerHeight, controls.getBoundingClientRect().top);
       // Past the overlap, the bar's own gap lets it rest in the page below the passage, where its slip edge meets it.
       const gap = parseFloat(getComputedStyle(bar).marginBlockStart) || 0;
-      if (last > barTop && last - first <= barTop - top) window.scrollBy(0, Math.min(Math.ceil(last - barTop + gap), Math.floor(first - top)));
+      // A docked bar stands over the page instead, and a reply can lengthen both: when everything from the first change to
+      // the passage's end fits, that end, one gap above the bar's empty place in the page, comes above it by the overlap alone.
+      const passageEnd = bar.getBoundingClientRect().top - gap;
+      const [last, past] = getComputedStyle(controls).position === "fixed" && passageEnd - first <= barTop - top
+        ? [passageEnd, 0] : [Math.max(...changes.map(change => change.bottom)), gap];
+      if (last > barTop && last - first <= barTop - top) window.scrollBy(0, Math.min(Math.ceil(last - barTop + past), Math.floor(first - top)));
     };
     if (prompting) return scroll();
     // Measure a suggestion's bar where it comes to rest: in the shape Tiptap gives it with the editor's state attribute,
