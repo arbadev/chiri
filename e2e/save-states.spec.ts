@@ -203,7 +203,7 @@ test("while storage refuses saves, a pending suggestion keeps its bar, says why,
   await page.keyboard.type("shorter please");
   expect(await scrolls).toBe(false);
   await expect(editor).toHaveAttribute("data-session-state", "pending");
-  await expect(first).toHaveText(/anything you accept\. Kept\.$/);
+  await expect(first).toHaveText(/asks about the whole paragraph\. Kept\.$/);
   await page.keyboard.press("ControlOrMeta+Enter");
   // Wait for the save that Accept tried, so it cannot land after storage is allowed again.
   await page.evaluate(() => navigator.locks.request(`chiri:document:${localStorage.getItem("chiri:current-document")}`, () => undefined));
@@ -222,7 +222,7 @@ test("while storage refuses saves, a pending suggestion keeps its bar, says why,
   await accept.click();
   await expect(editor).toHaveAttribute("data-session-state", "idle");
   const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem(`chiri:document:${localStorage.getItem("chiri:current-document")}`)!).markdown as string);
-  await expect.poll(stored).toContain("anything you accept. Kept. More. Again.\n\nWe can use the seed shelf");
+  await expect.poll(stored).toContain("asks about the whole paragraph. Kept. More. Again.\n\nWe can use the seed shelf");
 });
 
 test("a conflict found by Accept's own save keeps the suggestion, applies nothing and says why", async ({ page: a, context }) => {
