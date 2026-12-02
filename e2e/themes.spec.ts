@@ -326,6 +326,35 @@ test("a key that is off is a hollow blank, not a dashed box, and turning on or o
   expect((await look(retry)).width).toBe(again.width);
 });
 
+for (const theme of themes) {
+  test(`${theme}: a field that is off shows the desk instead of paper, not only a lighter edge, and its words stay readable`, async ({ page }) => {
+    if (theme !== "system") await page.addInitScript(([key, theme]) => localStorage.setItem(key!, theme!), [themeKey, theme]);
+    const editor = await pending(page), refine = page.getByTestId("refine");
+    await refine.fill("shorter");
+    const look = () => refine.evaluate(el => {
+      const luminance = (color: string) => {
+        const [r, g, b] = color.match(/[\d.]+/g)!.slice(0, 3).map(v => Number(v) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      const ratio = (a: string, b: string) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
+      const style = getComputedStyle(el), placeholder = getComputedStyle(el, "::placeholder").color;
+      return { fill: style.backgroundColor, edge: style.borderTopColor, words: ratio(style.color, style.backgroundColor), placeholder: ratio(placeholder, style.backgroundColor) };
+    });
+    const on = await look();
+    // Storage fills up and the next keystroke's save fails: the field waits.
+    await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("Full", "QuotaExceededError"); }; });
+    await editor.getByRole("listitem").last().click();
+    await page.keyboard.type(" Full.");
+    await expect(refine).toBeDisabled();
+    const off = await look();
+    expect(off.fill).toBe(await desk(page));
+    expect(off.fill).not.toBe(on.fill);
+    expect(off.edge).not.toBe(on.edge);
+    expect(off.words).toBeGreaterThanOrEqual(4.5);
+    expect(off.placeholder).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
 for (const pointer of ["fine", "coarse"] as const) {
   test.describe(`${pointer} pointer at 360px`, () => {
     test.use({ hasTouch: pointer === "coarse", viewport: { width: 360, height: 740 } });

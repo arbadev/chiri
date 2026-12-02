@@ -221,9 +221,10 @@ test("Stage 3: ask", async ({ page }) => {
     await expect(ask.locator("kbd")).toBeVisible();
     await expect(ask.locator("kbd")).toHaveText("Ctrl/⌘ K");
     await expect(ask).toHaveAttribute("title", "Ask the AI co-author to edit the selected text");
+    // In the margin right of the page, level with the selected line: off the sheet, it covers none of the text.
     await expect.poll(() => ask.evaluate(el => {
-      const button = el.getBoundingClientRect(), words = getSelection()!.getRangeAt(0).getBoundingClientRect();
-      return button.bottom <= words.top && words.top - button.bottom < 24 && button.left < words.right && button.right > words.left;
+      const button = el.getBoundingClientRect(), words = getSelection()!.getRangeAt(0).getClientRects()[0]!;
+      return button.left >= document.querySelector("main")!.getBoundingClientRect().right && button.top < words.bottom && button.bottom > words.top;
     })).toBe(true);
   });
   await step("J3.2", async () => {
@@ -1119,8 +1120,13 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
     expect(await layout()).toMatchObject({ firstChangeInView: false });
     await expect(show).toHaveText("Show change");
     await expect(show).toBeInViewport({ ratio: 1 });
+    // On the decisions' row, just before Accept.
+    const [offered, accept] = await Promise.all([show.boundingBox(), page.getByTestId("accept").boundingBox()]);
+    expect(Math.abs(offered!.y - accept!.y)).toBeLessThan(0.5);
+    expect(offered!.x + offered!.width).toBeLessThanOrEqual(accept!.x);
     await show.click();
     expect(await layout()).toMatchObject({ firstChangeInView: true });
+    await expect(show).toHaveCount(0);
   });
   await step("J10.9", async () => {
     await page.keyboard.press("Escape");

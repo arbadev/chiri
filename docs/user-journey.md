@@ -23,7 +23,7 @@ Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is
 
 ## 3. Ask
 
-- **J3.1** Select “A number of” in the seed-shelf paragraph. A small **Ask AI** button appears just above your selection, with its shortcut printed beside it, “Ctrl/⌘ K”; holding the pointer over it shows “Ask the AI co-author to edit the selected text”. With only a cursor there is no button.
+- **J3.1** Select “A number of” in the seed-shelf paragraph. A small **Ask AI** button appears in the margin to the right of the page, level with the line you selected, so it covers none of your text (in a window too narrow for that, it sits just above your selection). Its shortcut is printed beside it, “Ctrl/⌘ K”; holding the pointer over it shows “Ask the AI co-author to edit the selected text”. With only a cursor there is no button.
 - **J3.2** Choose **Ask AI**. A bar opens under the paragraph, with the cursor in a field that reads “What should change?”, an **Ask** button, greyed out until you type, the quick actions **Improve**, **Shorten** and **Fix tone**, and **Cancel**. The paragraph is tinted; your words carry a solid underline.
 - **J3.3** Choose **Cancel** or press Esc. The bar closes, nothing has changed and your selection is still there.
 - **J3.4** *(hard by hand)* Choose **Ask AI** again, type “Improve” and press Enter. While the co-author works, the bar says “Working on it…” and offers **Cancel**.
@@ -121,7 +121,7 @@ const n = 2
 - **J10.5** Press Esc and widen the window again. Copy the seed-shelf paragraph and paste it at its end until the paragraph is taller than the window, a dozen times or so; then press Ctrl/⌘ K and choose **Shorten**. The bar stays at the foot of the window with the first change in view, and settles under the passage when you scroll to its end.
 - **J10.6** With **Theme** on **System**, as it starts, switch your system between light and dark. The page follows.
 - **J10.7** Open **Theme** in the header. It lists **System**, **Paper**, **Slate**, **Newsprint** and **Lamplight**, with **System** chosen. Choose **Lamplight**: at once the page and the waiting suggestion take a deep blue desk and an amber pen. Reload, and the page opens that way. With the list open, the arrow keys try each look in turn, and Enter or Esc closes it. Choose **System** to follow your system again.
-- **J10.8** *(hard by hand)* Ask for **Shorten** on that long paragraph again and, while the co-author works, type at the end of the list. When the suggestion arrives the page stays where you are typing, and the bar offers **Show change**, which brings the first change into view.
+- **J10.8** *(hard by hand)* Ask for **Shorten** on that long paragraph again and, while the co-author works, type at the end of the list. When the suggestion arrives the page stays where you are typing, and the bar offers **Show change** beside **Accept** and **Reject**. It brings the first change into view and then goes, since the change is in sight.
 - **J10.9** Press Esc, click at the start of the instructions and select a few words with Shift and the arrow keys, then press Tab. The focus goes straight to **Ask AI**, and Enter opens the bar.
 
 ## 11. A real model

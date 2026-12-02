@@ -674,6 +674,13 @@ Final verification, run by the project lead:
 - Acceptance: the README says what the owner decided and when, what the agents did and how to check both, and glosses Pi, ponytail, hallmark, the taste skill, the council, Firstmate and the worktree pool; a short reflection and a map of what to read replace the roadmap; three risks are named, not fixed; the history and time statement rest on `git log` and the session guide; the gate's runtime, demo mode's `noop` and `fail:` instructions and the Markdown limits ENG-H6 and ENG-H8 left are stated, and `engines` and `.nvmrc` back Node.js 24. SPEC and KANBAN lines made false by the narrowed out-of-date rule, the release archive or landed work are corrected. The README stays within about ten per cent of its length, its links resolve (the session guide's once publishing generates it), and gate and secret scan pass.
 - Guardrails: owns README.md, SPEC.md, KANBAN.md, `ai-sessions/README.md` (only a false sentence), package.json's `engines` and `.nvmrc`. No source, test or generated session file; SPEC 9.3, 9.4 and card 4's tickets change only for the out-of-date rule; nothing private is quoted; history is never rewritten.
 
+### DSN-P4 · The controls around a suggestion, placed with care
+
+- Status: Done
+- Area: design · Method: taste skill, audit first · Council: experience, skeptic (two passes) · From DSN-P3's open decision 6, DSN-T1's open decision 3 and ENG-H7's open decisions 2 and 3
+- Acceptance: (1) **Ask AI** floats in the margin level with the first selected line (on the desk past the sheet's edge, in the sheet's own margin as the window narrows) and covers none of the document's glyphs at 1280px in every theme, for the owner's selection, README's "A number of", a heading and a list; on a phone it stays in reach, below the selection when the masthead is in the way, and covers none of the selected words; one Tab stop, name, tooltip and hint unchanged. (2) **Show change** leads the decisions on their row and is offered only while a quiet reply's change is out of view, going once the change has been in view, with its focus kept in the bar. (3) A field that is off shows the desk instead of paper behind its hairline, its words at 4.5:1 in every theme. (4) Captures before and after in six looks at 1280 and 360px, contrast, keyboard walk-through; J3.1 and J10.8 and their walk. (5) Gate, secret scan, three browser runs, counts before and after.
+- Guardrails: `suggestion/controls.tsx`, `suggestion/suggestion.module.css`, the off-field rule in `base.css`, design.md, the journey and the browser tests they change; no dependency, icon library or web font; `flow.ts` and `editor-surface.*` untouched.
+
 ---
 
 ## Card 3 — Later: multiple documents (in progress)

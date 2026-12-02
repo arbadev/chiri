@@ -1,6 +1,6 @@
 import type { Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
-import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SuggestionRequestError } from "../../../../domain/errors";
 import { MAX_INSTRUCTION_LENGTH } from "../../../../domain/limits";
@@ -15,24 +15,52 @@ const messages = {
   InvalidGeneratorOutput: copy["error.invalidOutput"], InvalidRequest: copy["error.invalidRequest"],
 } satisfies Record<SuggestionRequestError["_tag"], string>;
 
+// While saving is blocked the bar's first stop is the line that says why: typed there, nothing closes or lands in the text.
+const focusBar = (flow: SuggestionFlow, selector: string) =>
+  (flow.bar.querySelector<HTMLElement>('[data-testid="save-blocked"]') ?? flow.bar.querySelector<HTMLElement>(selector))?.focus();
+
 export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
   if (event.isComposing) return;
   const tag = flow.current()._tag, mod = event.metaKey || event.ctrlKey;
-  // While saving is blocked the bar's first stop is the line that says why: typed there, nothing closes or lands in the text.
-  const focusBar = (selector: string) =>
-    (flow.bar.querySelector<HTMLElement>('[data-testid="save-blocked"]') ?? flow.bar.querySelector<HTMLElement>(selector))?.focus();
   if (mod && event.key.toLowerCase() === "k") {
     if (tag === "idle") flow.ask();
-    else focusBar("input, button:not(:disabled)");
+    else focusBar(flow, "input, button:not(:disabled)");
   }
   else if (mod && event.key === "Enter" && tag === "pending") flow.accept();
   else if (event.key === "Escape" && tag !== "idle") flow.close();
   else if (event.key === "Tab" && !event.shiftKey && tag !== "idle" && event.target instanceof Element &&
       event.target.closest("[contenteditable=true]") && !flow.bar.contains(event.target)) {
-    focusBar(tag === "pending" || tag === "prompting" ? "input" : "button:not(:disabled)");
+    focusBar(flow, tag === "pending" || tag === "prompting" ? "input" : "button:not(:disabled)");
   } else return;
   event.preventDefault();
   event.stopPropagation();
+}
+
+// Ask AI floats beside the selection's first line and clear of the text: on the desk past the sheet's edge, sliding into the
+// sheet's own margin as the window narrows. Without room beside the text it sits above the selection, or below it when the
+// masthead is in the way; a selection taller than the window keeps it just under the masthead. Returns its top-left corner.
+function askAnchor(editor: Editor, button: HTMLElement) {
+  const { view } = editor, { from, to } = view.state.selection, gap = 8;
+  const first = view.coordsAtPos(from), last = view.coordsAtPos(to, -1), text = view.dom.getBoundingClientRect();
+  const page = document.documentElement.clientWidth, sheet = view.dom.closest("main")?.getBoundingClientRect() ?? text;
+  const top = (document.querySelector("header")?.getBoundingClientRect().bottom ?? 0) + gap;
+  const { offsetWidth: width, offsetHeight: height } = button;
+  let x = Math.min(sheet.right + gap, page - width - gap), y;
+  if (x >= text.right + gap) y = Math.max((first.top + first.bottom - height) / 2, Math.min(top, last.bottom - height));
+  else {
+    const above = first.top - gap - height, below = last.bottom + gap;
+    x = Math.max(gap, Math.min(first.left, page - width - gap));
+    y = above >= top ? above : below + height <= innerHeight ? below : top;
+  }
+  return { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) };
+}
+
+// The first changed line is readable: below the masthead and above the bar, as reveal() leaves it.
+function changeInView(bar: HTMLElement) {
+  const line = bar.closest(".ProseMirror")?.querySelector("del, ins")?.getClientRects()[0], controls = bar.querySelector(".action-bar");
+  if (!line || !controls) return false;
+  const top = Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
+  return line.top >= top && line.bottom <= Math.min(innerHeight, controls.getBoundingClientRect().top);
 }
 
 export function SuggestionControls({ editor, flow, session, blocked }: { editor: Editor; flow: SuggestionFlow; session: Session; blocked: boolean }) {
@@ -51,8 +79,8 @@ export function SuggestionControls({ editor, flow, session, blocked }: { editor:
   useLayoutEffect(() => { if (prompting || suggestion) flow.reveal(prompting); }, [flow, prompting, suggestion]);
   return <>
     {/* Each time the plugin builds its view it makes this wrapper a tab stop; with text selected, Tab goes straight to Ask AI. */}
-    <BubbleMenu ref={menu} pluginKey="selection-ask" editor={editor} updateDelay={0}
-      options={{ placement: "top", offset: 8, onShow: () => { menu.current!.tabIndex = -1; } }}
+    <BubbleMenu ref={menu} pluginKey="selection-ask" editor={editor} updateDelay={0} getReferencedVirtualElement={() => askAnchor(editor, menu.current!)}
+      options={{ placement: "bottom-start", offset: false, flip: false, shift: false, onShow: () => { menu.current!.tabIndex = -1; } }}
       // Focus on Ask AI itself also counts, as in Tiptap's own default: a late update must not hide the button under the writer's Tab.
       shouldShow={({ view, state, element }) => flow.current()._tag === "idle" &&
         (view.hasFocus() || element.contains(document.activeElement)) && !state.selection.empty && !!selectionTarget(editor)}>
@@ -73,6 +101,21 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
   useLayoutEffect(() => {
     if (waits && document.activeElement?.matches(":disabled") && flow.bar.contains(document.activeElement)) line.current?.focus();
   }, [waits, flow]);
+  // A reply that found the writer elsewhere offers Show change while its change is out of view, until the change has been in
+  // view; then focus that Show change held goes to the bar's first stop, as Ctrl/⌘ K would.
+  const quiet = "suggestion" in session && flow.arrivedQuietly(session.suggestion);
+  const [away, setAway] = useState(false);
+  useLayoutEffect(() => { if (quiet && !changeInView(flow.bar)) setAway(true); }, [quiet, flow]);
+  useEffect(() => {
+    if (!away) return;
+    const seen = () => {
+      if (!changeInView(flow.bar)) return;
+      if (document.activeElement?.matches('[data-testid="show"]')) focusBar(flow, 'input, button:not(:disabled):not([data-testid="show"])');
+      setAway(false);
+    };
+    document.addEventListener("scrollend", seen);
+    return () => document.removeEventListener("scrollend", seen);
+  }, [away, flow]);
   const retryable = tag !== "failed" || (session.error._tag !== "GeneratorMisconfigured" && session.error._tag !== "InvalidRequest");
   const instruction = value.trim();
   const canSubmit = !waits && !!instruction && (retryable || (tag === "failed" && instruction !== session.attempt.instruction));
@@ -96,7 +139,7 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
   // Space on the focused line would scroll the page away from the bar.
   const why = waits && <p ref={line} id="suggestion-blocked" className={styles.rationale} data-testid="save-blocked" tabIndex={-1}
     onKeyDown={e => { if (e.key === " ") e.preventDefault(); }}>{copy["save.blocked"]}</p>;
-  const show = "suggestion" in session && flow.arrivedQuietly(session.suggestion) && button("show", copy["pending.show"], flow.show);
+  const show = away && button("show", copy["pending.show"], flow.show);
   let controls;
   switch (tag) {
     case "prompting": controls = <form className="action-bar" onSubmit={submit}>
@@ -115,15 +158,17 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
       <span id="suggestion-reason" className={styles.rationale}>{session.suggestion.rationale}</span>
       {why}
       {field("refine", copy["pending.refine.placeholder"])}
-      {show}
-      {button("accept", copy["pending.accept"], flow.accept, true, waits)}{button("reject", copy["pending.reject"], flow.close)}
+      <div className={styles.decisions}>
+        {show}{button("accept", copy["pending.accept"], flow.accept, true, waits)}{button("reject", copy["pending.reject"], flow.close)}
+      </div>
     </form>; break;
     case "stale": controls = <div className="action-bar">
       <span data-testid="stale-notice" role="status" aria-label={copy["stale.notice"]} className={styles.rationale}>{copy["stale.notice"]}</span>
       {why}
-      {show}
-      <button data-testid="accept" type="button" disabled>{copy["pending.accept"]}<kbd aria-hidden="true">{copy["key.accept"]}</kbd></button>
-      {button("regenerate", copy["stale.regenerate"], () => void flow.request("regenerate"), true, waits)}{button("dismiss", copy["stale.dismiss"], flow.close)}
+      <div className={styles.decisions}>
+        {show}<button data-testid="accept" type="button" disabled>{copy["pending.accept"]}<kbd aria-hidden="true">{copy["key.accept"]}</kbd></button>
+        {button("regenerate", copy["stale.regenerate"], () => void flow.request("regenerate"), true, waits)}{button("dismiss", copy["stale.dismiss"], flow.close)}
+      </div>
     </div>; break;
     case "failed": controls = <form className="action-bar" onSubmit={submit}>
       <div role={session.error._tag === "NoChangeSuggested" ? "status" : "alert"}

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { TiptapEditorHTMLElement } from "@tiptap/react";
 import { copy } from "../src/adapters/inbound/editor/copy";
 import { MAX_INSTRUCTION_LENGTH } from "../src/domain/limits";
@@ -68,6 +68,55 @@ test("the floating button names its action and its shortcut, and draws no mark",
   await expect(ask.locator("kbd")).toHaveText("Ctrl/⌘ K");
   await expect(ask.locator("kbd")).toBeVisible();
   expect(await ask.evaluate(el => ["::before", "::after"].map(p => getComputedStyle(el, p).content))).toEqual(["none", "none"]);
+});
+
+/** Select from `start` to the end of `end` (or of the block) in the first block that holds `start`, as the editor's own selection. */
+const selectRun = (editor: Locator, start: string, end?: string) => editor.evaluate((el, { start, end }) => {
+  const tiptap = (el as TiptapEditorHTMLElement).editor!;
+  let range: { from: number; to: number } | undefined;
+  tiptap.state.doc.descendants((node, pos) => {
+    if (range || !node.isTextblock) return !range;
+    const text = node.textContent, at = text.indexOf(start);
+    if (at >= 0) range = { from: pos + 1 + at, to: pos + 1 + (end ? text.indexOf(end, at) + end.length : text.length) };
+    return false;
+  });
+  tiptap.chain().focus(null, { scrollIntoView: false }).setTextSelection(range!).run();
+}, { start, end });
+
+/** Where Ask AI sits: the document's characters under it, those of them selected, and whether its middle is itself. */
+const askPlacement = (page: Page) => page.getByTestId("ask").evaluate(button => {
+  const box = button.getBoundingClientRect(), selection = getSelection()!.getRangeAt(0), range = document.createRange();
+  const walker = document.createTreeWalker(document.querySelector('[data-testid="editor"]')!, NodeFilter.SHOW_TEXT);
+  let covered = "", selected = "";
+  while (walker.nextNode()) {
+    const text = walker.currentNode as Text;
+    for (let i = 0; i < text.length; i++) {
+      range.setStart(text, i);
+      range.setEnd(text, i + 1);
+      if (/\s/.test(text.data[i]!) || ![...range.getClientRects()].some(r => r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom)) continue;
+      covered += text.data[i];
+      if (selection.isPointInRange(text, i) && selection.isPointInRange(text, i + 1)) selected += text.data[i];
+    }
+  }
+  const line = selection.getClientRects()[0]!, sheet = document.querySelector("main")!.getBoundingClientRect();
+  return {
+    covered, selected, reachable: button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)),
+    offSheet: box.left >= sheet.right, level: Math.abs((box.top + box.bottom) / 2 - (line.top + line.bottom) / 2) <= 1,
+    below: box.top >= selection.getBoundingClientRect().bottom,
+  };
+});
+
+test("at 1280px Ask AI floats in the margin, level with the first selected line, over none of the text", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const editor = page.getByTestId("editor"), ask = page.getByTestId("ask");
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  // The owner's selection, README step 3's words, words in the heading and in a list, and a selection that starts a line.
+  for (const [start, end] of [[". Select a few words"], ["A number of", "of"], ["spare seeds", "seeds"], ["variety on the bag", "bag"], ["We are able"]] as const) {
+    await selectRun(editor, start, end);
+    await expect(ask).toBeVisible();
+    await expect.poll(() => askPlacement(page)).toMatchObject({ covered: "", offSheet: true, level: true, reachable: true });
+  }
 });
 
 test("with text selected, one Tab reaches Ask AI, also after the menu's plugin registers again", async ({ page }) => {
@@ -439,6 +488,9 @@ test("a reply that finds the writer typing elsewhere leaves the page still, is a
   await expect(show).toBeInViewport({ ratio: 1 });
   await show.click();
   await expectFirstChangeReadable(page);
+  // Its work done, it goes, and the focus it held stays in the bar.
+  await expect(show).toHaveCount(0);
+  await expect(page.getByTestId("refine")).toBeFocused();
 });
 
 test("dismissing a failed refinement while typing far below brings the suggestion back without moving the page", async ({ page }) => {
@@ -461,12 +513,54 @@ test("dismissing a failed refinement while typing far below brings the suggestio
   await settledBar(page);
   expect(Math.abs(await top() - before)).toBeLessThan(2);
   await expect(show).not.toBeInViewport();
-  // The bar is out of sight above: Ctrl/⌘ K brings it into view, and Show change the change itself.
+  // The bar is out of sight above: Ctrl/⌘ K brings it into view, and with it the one-line passage just above it, so
+  // Show change is no longer offered.
   await page.keyboard.press("ControlOrMeta+k");
   await expect(page.getByTestId("refine")).toBeFocused();
-  await expect(show).toBeInViewport({ ratio: 1 });
-  await show.click();
   await expectFirstChangeReadable(page);
+  await expect(show).toHaveCount(0);
+});
+
+test("a reply that finds the writer typing elsewhere with its change still in view offers no Show change", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const editor = page.getByTestId("editor");
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  const release = await holdReply(page);
+  await editor.getByRole("paragraph").filter({ hasText: "seed shelf" }).click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(editor).toHaveAttribute("data-session-state", "generating");
+  // A few lines under the passage, in sight of it.
+  await editor.getByRole("listitem").last().click();
+  await page.keyboard.insertText(" Noted.");
+  release();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await expectFirstChangeReadable(page);
+  await expect(page.getByTestId("show")).toHaveCount(0);
+});
+
+for (const width of [1280, 360]) test.describe(`at ${width}px`, () => {
+  test.use({ viewport: { width, height: 800 }, hasTouch: width === 360 });
+  test("Show change sits with the decisions, on their row before Accept, never as the Refine field's button", async ({ page }) => {
+    const editor = await openDocument(page, belowTheFold);
+    const release = await holdReply(page);
+    await editor.getByText("We utilize very clear words.").click();
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.getByTestId("quick-improve").click();
+    await expect(editor).toHaveAttribute("data-session-state", "generating");
+    await editor.locator(":scope > p").first().click();
+    await page.keyboard.insertText("Still writing. ");
+    release();
+    await expect(editor).toHaveAttribute("data-session-state", "pending");
+    await settledBar(page);
+    const box = (id: string) => page.getByTestId(id).evaluate(el => { const { top, bottom, left, right } = el.getBoundingClientRect(); return { top, bottom, left, right }; });
+    const [show, accept, reject, refine] = [await box("show"), await box("accept"), await box("reject"), await box("refine")];
+    expect(Math.abs(show.top - accept.top)).toBeLessThan(0.5);
+    expect(Math.abs(reject.top - accept.top)).toBeLessThan(0.5);
+    expect(show.right).toBeLessThanOrEqual(accept.left);
+    expect(show.top).toBeGreaterThanOrEqual(refine.bottom);
+  });
 });
 
 test("a reply for a writer who only scrolled away, without typing, still brings the change into view", async ({ page }) => {
@@ -500,6 +594,26 @@ test.describe("coarse pointer", () => {
     const rowOffset = await bar.evaluate(el => Math.abs(
       el.querySelector('[data-testid="accept"]')!.getBoundingClientRect().top - el.querySelector('[data-testid="reject"]')!.getBoundingClientRect().top));
     expect(rowOffset).toBeLessThan(0.5);
+  });
+
+  test("on a phone Ask AI stays in reach and off the selected words, also on a line just under the masthead", async ({ page }) => {
+    const editor = await openDocument(page, ["# A shelf for spare seeds", ...Array(24).fill("We are able to make use of the seed shelf by the kitchen door this spring."), "- Write the variety on the bag."].join("\n\n"));
+    const ask = page.getByTestId("ask");
+    for (const [start, end] of [["spare seeds", "seeds"], ["seed shelf", "spring."], ["variety on the bag", "bag"]] as const) {
+      await editor.getByText(start).first().scrollIntoViewIfNeeded();
+      await selectRun(editor, start, end);
+      await expect(ask).toBeVisible();
+      await expect.poll(() => askPlacement(page)).toMatchObject({ selected: "", reachable: true });
+    }
+    // Above that line is the masthead: the button goes below the selection instead.
+    const line = editor.locator(":scope > p").nth(12);
+    await line.evaluate(el => scrollBy(0, el.getBoundingClientRect().top - document.querySelector("header")!.getBoundingClientRect().bottom - 2));
+    await line.evaluate(el => {
+      const tiptap = (el.closest('[data-testid="editor"]') as TiptapEditorHTMLElement).editor!, from = tiptap.view.posAtDOM(el.firstChild!, 0);
+      tiptap.chain().focus(null, { scrollIntoView: false }).setTextSelection({ from, to: from + 6 }).run();
+    });
+    await expect(ask).toBeVisible();
+    await expect.poll(() => askPlacement(page)).toMatchObject({ selected: "", reachable: true, below: true });
   });
 
   test("the floating button keeps its name and drops its printed shortcut", async ({ page }) => {
