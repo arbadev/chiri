@@ -1,6 +1,6 @@
 import { Clock, Effect, Layer } from "effect";
 import { DocumentRepository, newestFirst } from "../../../application/ports/document-repository";
-import { documentTitle } from "../../../domain/title";
+import { documentOpening, documentTitle } from "../../../domain/title";
 import { DocumentAlreadyExists, DocumentNotFound, RevisionConflict } from "../../../domain/errors";
 import type { Document, DocumentId } from "../../../domain/model";
 
@@ -25,7 +25,7 @@ export function makeInMemoryRepository(): typeof DocumentRepository.Service {
       return Effect.succeed(document);
     }),
     list: () => Effect.sync(() => Array.from(documents.values(), ({ document: { id, markdown }, savedAt }) => ({
-      id, title: documentTitle(markdown), savedAt,
+      id, title: documentTitle(markdown), opening: documentOpening(markdown), savedAt,
     })).sort(newestFirst)),
   };
 }

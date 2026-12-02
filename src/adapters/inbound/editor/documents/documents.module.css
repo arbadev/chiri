@@ -1,0 +1,101 @@
+/* Hallmark · genre: editorial · shape: app screen · theme: custom (the proof desk) · posture: restrained */
+/* Critique: the name is the handle; the slip leaves as soon as a document is chosen. Tokens only. */
+
+/* The document's name in the masthead is the control: a compact button to the eye, a full target to the hand. */
+.doc { position: relative; display: flex; align-items: center; min-width: 0; }
+.control {
+  position: relative; display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%;
+  min-height: 0; block-size: var(--control-height-compact); padding-inline: var(--space-2);
+  font-size: var(--text-size-ui); font-weight: 550; color: var(--text);
+}
+.control::before { content: ""; position: absolute; inset: min(0px, calc((100% - var(--control-height)) / 2)) 0; }
+.name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.control[data-untitled] .name { font-style: italic; color: var(--text-muted); }
+/* A chevron, drawn as the saved tick is, turns over while the slip is open. */
+.control::after {
+  content: ""; flex: none; inline-size: 0.42em; block-size: 0.42em; margin-block-start: -0.2em;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+  transition: transform var(--duration-fast) var(--easing-standard);
+}
+.control[aria-expanded="true"] { background: var(--desk); border-color: var(--control-border); }
+.control[aria-expanded="true"]::after { transform: translateY(0.24em) rotate(-135deg); }
+
+/* The slip: a raised surface with the slip radius. It floats over words, as Ask AI does, so it casts the one shadow. */
+.slip {
+  position: absolute; z-index: 3; inset-block-start: calc(100% + var(--space-2)); inset-inline-start: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); inline-size: 27rem; padding: var(--space-3);
+  border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--surface-raised); box-shadow: var(--shadow-raised);
+  color: var(--text); font: var(--text-size-ui)/var(--line-height-ui) var(--font-ui);
+}
+.slip:focus { outline: none; }
+.scrim { display: none; }
+.head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); color: var(--text-muted); font-size: var(--text-size-small); }
+
+/* A row is as tall as a control; names are set in the manuscript face, on one line. */
+.here, .option {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
+  min-height: var(--control-height); padding: var(--space-1) var(--space-3); border: 1px solid transparent; border-radius: var(--radius-s);
+}
+.title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--text-size-note)/var(--line-height-ui) var(--font-prose); }
+.untitled { font-style: italic; }
+.opening { padding-inline-start: var(--space-2); }
+.when { flex: none; color: var(--text-muted); font-size: var(--text-size-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The document on screen heads the slip: a short pen stroke and the words "This document", never colour alone. */
+.here::before { content: ""; position: absolute; inset: var(--space-2) auto var(--space-2) 0; inline-size: 3px; background: var(--accent); }
+.here .title { font-weight: 600; }
+/* What leaving does, tied to the document on screen by the pen. */
+.note { padding-inline-start: var(--space-2); border-inline-start: 2px solid var(--accent); font-size: var(--text-size-small); }
+.line { padding-inline: var(--space-3); color: var(--text-muted); }
+
+.list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+/* Ten and a half rows, then scroll: the half row says there is more. One rule closes the list above New document. */
+.rows {
+  max-block-size: min(50svh, calc(10.5 * var(--control-height))); overflow-y: auto; overscroll-behavior: contain;
+  padding-block-end: var(--space-2); border-block-end: 1px solid var(--border); scrollbar-color: var(--control-border) transparent;
+}
+.rows:empty { display: none; }
+.option { cursor: pointer; transition: background-color var(--duration-fast) var(--easing-standard); }
+.option:hover { background: var(--desk); }
+.option[aria-selected="true"] { background: var(--diff-target-bg); border-color: var(--accent); }
+/* New document is a paper key, always last and always in view. */
+.new { background: var(--surface); border-color: var(--border); font-weight: 550; }
+.new span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.new kbd { flex: none; color: var(--text-muted); font-weight: 400; }
+/* While the list loads past 150 ms: three still rows in the shape of what is coming. */
+.skeleton { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--control-height); padding: var(--space-1) var(--space-3); }
+.skeleton span { block-size: 0.7em; border-radius: var(--radius-s); background: var(--border); }
+.skeleton span:first-child { inline-size: 58%; }
+.skeleton span:last-child { inline-size: 3.5em; }
+.skeleton:nth-child(2) span:first-child { inline-size: 44%; }
+.skeleton:nth-child(3) span:first-child { inline-size: 66%; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (pointer: coarse) { .head kbd, .new kbd { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .slip { animation: slip-in var(--duration-fast) var(--easing-standard); }
+  @keyframes slip-in { from { translate: 0 2px; } }
+}
+
+@media (width > 40rem) {
+  /* The divider before the name stays at text height. */
+  .doc::before { content: ""; flex: none; inline-size: 1px; block-size: 1.25rem; margin-inline-end: var(--space-2); background: var(--border); }
+}
+@media (max-width: 40rem) {
+  /* On the phone's second line the name keeps the line's height: its frame reaches past it without growing the masthead. */
+  .control {
+    block-size: auto; padding-block: var(--space-1); margin-block: calc(-1 * var(--space-1) - 1px);
+    margin-inline-start: calc(-1 * var(--space-2) - 1px); font-size: var(--text-size-small);
+  }
+  /* The slip docks to the bottom edge over the page, as the suggestion bar does. */
+  .slip {
+    position: fixed; inset: auto 0 0; inline-size: auto; max-block-size: 82dvh;
+    padding: var(--space-3) var(--space-3) max(var(--space-3), env(safe-area-inset-bottom));
+    border: 0; border-block-start: 2px solid var(--accent); border-radius: 0; box-shadow: none;
+  }
+  .rows { max-block-size: 46dvh; }
+  .scrim { display: block; position: fixed; z-index: 2; inset: 0; background: color-mix(in srgb, var(--desk) 72%, transparent); }
+  @media (prefers-reduced-motion: no-preference) {
+    .slip { animation-name: dock-in; }
+    @keyframes dock-in { from { translate: 0 8px; } }
+  }
+}

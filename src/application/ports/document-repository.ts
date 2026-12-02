@@ -5,6 +5,8 @@ import type { Document, DocumentId, Revision } from "../../domain/model";
 export interface DocumentSummary {
   readonly id: DocumentId;
   readonly title: string | null;
+  // The first words after the title (documentOpening), which tell an untitled document apart; "" when nothing follows it.
+  readonly opening: string;
   // Unix milliseconds from the Clock; null for a record saved before save times were kept.
   readonly savedAt: number | null;
 }

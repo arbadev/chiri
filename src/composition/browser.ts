@@ -10,7 +10,7 @@ import {
   BackedUpRecord, lastOpened, lastReadable, makeLocalStorageRepository, readableAt, readCurrentId, rememberCurrentId,
   saveRecord, storageIO, strandedDraft, tabCheckpoint, withStorageLock,
 } from "../adapters/outbound/document/local-storage";
-import { createDocument, openDocument } from "../application/document-library";
+import { createDocument, listDocuments, openDocument } from "../application/document-library";
 import { loadOrCreateDocument } from "../application/documents";
 import { DocumentRepository } from "../application/ports/document-repository";
 import { DocumentNotFound, RepositoryError } from "../domain/errors";
@@ -124,8 +124,10 @@ const openAt = (starter: string, at: string | null) => Effect.flatMap(Effect.pro
   return Option.isSome(id) ? openSessionDocument(starter, undefined, undefined, page, id.value) : Effect.fail(new DocumentNotFound());
 });
 // A full store refuses a new document; the page then keeps it in memory, as it does any document it cannot store.
-const newDocument = () => Effect.flatMap(Effect.promise(thisPage), page => createDocument().pipe(
-  Effect.provide(page.layer), Effect.catch(() => createDocument().pipe(Effect.provide(withIds(page.memory))))));
+const newDocument = (markdown?: string) => Effect.flatMap(Effect.promise(thisPage), page => createDocument(markdown).pipe(
+  Effect.provide(page.layer), Effect.catch(() => createDocument(markdown).pipe(Effect.provide(withIds(page.memory))))));
+// The documents the slip lists: the page's library, where New document makes them.
+const documents = () => Effect.flatMap(Effect.promise(thisPage), page => listDocuments().pipe(Effect.provide(page.layer)));
 // The native History API: switching documents renders no route, so the editor decides when a document has been left.
 const go = (to: string | null, replace: boolean) => window.history[replace ? "replaceState" : "pushState"](null, "", to === null ? "/" : `/d/${to}`);
 // `/d/<documentId>` is a document's address; `/` opens the one this browser had open last.
@@ -134,5 +136,7 @@ const here = () => addressIn(window.location.pathname);
 
 export function BrowserEditor(props: { starterMarkdown: string; provider: string | null }) {
   const address = addressIn(usePathname() ?? "");
-  return createElement(EditorSurface, { ...props, address, here, go, lastOpened, openDocument: openAt, createDocument: newDocument });
+  return createElement(EditorSurface, {
+    ...props, address, here, go, lastOpened, openDocument: openAt, createDocument: newDocument, listDocuments: documents,
+  });
 }

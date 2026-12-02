@@ -3,6 +3,7 @@ import { TestClock } from "effect/testing";
 import { describe, expect, test } from "vitest";
 import type { DocumentRepository } from "../../src/application/ports/document-repository";
 import { DocumentId, Revision } from "../../src/domain/model";
+import { documentOpening } from "../../src/domain/title";
 import { document, otherId } from "../fixtures/eng-2";
 
 type Repository = typeof DocumentRepository.Service;
@@ -26,7 +27,7 @@ export function documentRepositoryContract(name: string, make: () => Repository,
       const repo = make();
       yield* TestClock.adjust("1 second");
       yield* repo.create(document);
-      expect(yield* repo.list()).toEqual([{ id: document.id, title: "📝 Notes", savedAt: 1000 }]);
+      expect(yield* repo.list()).toEqual([{ id: document.id, title: "📝 Notes", opening: "Deadlines are very important.", savedAt: 1000 }]);
     })));
 
     test("several documents list newest save first, and a save moves its document to the front", () => timed(Effect.gen(function*() {
@@ -42,28 +43,45 @@ export function documentRepositoryContract(name: string, make: () => Repository,
       expect(yield* repo.get(document.id)).toEqual(next("# 📝 Notes, revised"));
     })));
 
-    test("the title changes when the opening heading changes, and is null without one", () => timed(Effect.gen(function*() {
+    test("the title changes when the opening heading changes, and is null without one; the opening follows the text", () => timed(Effect.gen(function*() {
       const repo = make();
       const renamed = next("# Field notes\n\nDeadlines are very important.");
       const untitled = next("Deadlines first.\n\n# A later heading", renamed);
       yield* repo.create(document);
       yield* repo.save(renamed, document.revision);
-      expect((yield* repo.list()).map(({ title }) => title)).toEqual(["Field notes"]);
+      expect((yield* repo.list()).map(({ title, opening }) => [title, opening])).toEqual([["Field notes", "Deadlines are very important."]]);
       yield* repo.save(untitled, renamed.revision);
-      expect((yield* repo.list()).map(({ title }) => title)).toEqual([null]);
+      expect((yield* repo.list()).map(({ title, opening }) => [title, opening])).toEqual([[null, "Deadlines first."]]);
+    })));
+
+    test("each document lists with its first words after the title, bounded, and an empty one with neither title nor words", () => timed(Effect.gen(function*() {
+      const repo = make();
+      const long = { ...third, markdown: `# Long\n\n${"Seed swap notes ".repeat(40)}` };
+      const empty = { ...document, id: otherId, markdown: "" };
+      yield* repo.create(long);
+      yield* repo.create(empty);
+      const listed = new Map((yield* repo.list()).map(summary => [summary.id, summary]));
+      expect(listed.get(empty.id)).toMatchObject({ title: null, opening: "" });
+      expect(listed.get(long.id)?.title).toBe("Long");
+      expect(listed.get(long.id)?.opening).toBe(documentOpening(long.markdown));
+      expect(listed.get(long.id)?.opening.length).toBeLessThanOrEqual(120);
+      expect(long.markdown).toContain(listed.get(long.id)!.opening);
     })));
 
     test("a document created or saved in another tab appears in this tab's next list", () => timed(Effect.gen(function*() {
       const [here, there] = openTwoTabs();
       yield* TestClock.adjust("1 second");
       yield* here.create(third);
-      expect(yield* here.list()).toEqual([{ id: third.id, title: null, savedAt: 1000 }]);
+      expect(yield* here.list()).toEqual([{ id: third.id, title: null, opening: "Notes without a heading.", savedAt: 1000 }]);
       yield* TestClock.adjust("1 second");
       yield* there.create(document);
-      expect(yield* here.list()).toEqual([{ id: document.id, title: "📝 Notes", savedAt: 2000 }, { id: third.id, title: null, savedAt: 1000 }]);
+      expect(yield* here.list()).toEqual([
+        { id: document.id, title: "📝 Notes", opening: "Deadlines are very important.", savedAt: 2000 },
+        { id: third.id, title: null, opening: "Notes without a heading.", savedAt: 1000 },
+      ]);
       yield* TestClock.adjust("1 second");
       yield* there.save(next("# Saved over there", third), third.revision);
-      expect((yield* here.list())[0]).toEqual({ id: third.id, title: "Saved over there", savedAt: 3000 });
+      expect((yield* here.list())[0]).toEqual({ id: third.id, title: "Saved over there", opening: "", savedAt: 3000 });
     })));
 
     test("create, get and save agree; other documents stay untouched", async () => {

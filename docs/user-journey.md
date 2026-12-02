@@ -143,6 +143,21 @@ Each document has an address of its own. Documents are kept in the browser that 
 - **J12.7** Choose the **Chiri** mark. It opens the document this browser had open last, “Seed swap” as the second tab saved it, ending in “Bring envelopes.”, at its own address. Close the second tab.
 - **J12.8** Block this site's data in the browser's settings and open the note's address in a new tab. The sheet says “Can't read documents in this browser.”: the page cannot tell whether a document is there. Allow the site's data again.
 
+## 13. Finding and making documents
+
+The title in the header is also the way to every other document this browser keeps: it opens a slip that finds one, or names a new one.
+
+- **J13.1** Look at the header: the title has a small chevron, and a screen reader calls it “Document, A shelf for spare seeds”. Click at the end of the seed-shelf paragraph and press Ctrl/⌘ O. A slip named “Documents” opens under the title with the cursor in its field, “Find a document, or name a new one”, beside the hint “Ctrl/⌘ O”. It names the note as “This document”, says “No other documents yet.” and offers **New document**, marked.
+- **J13.2** Press Enter. A blank sheet opens at an address of its own with the cursor on a dashed title line, and the header and the tab read “Untitled document”. Type “Seed swap”, press Enter and type “We utilize very clear words.”: the line you typed first is the title, “Seed swap”.
+- **J13.3** Press Ctrl/⌘ O. The slip lists “A shelf for spare seeds”, the note you came from, marked and saved “Just now”, in a list a screen reader calls “Other documents”. Press Enter: the note opens with the cursor where you left it, and a screen reader hears “Saved “Seed swap”.” and “Opened “A shelf for spare seeds”.”
+- **J13.4** Press Ctrl/⌘ O and type “SWAP”: capitals make no difference, nor do accents, and only “Seed swap” is listed, marked. Press Esc: the slip closes, nothing else has changed, and the cursor is back where it was.
+- **J13.5** Press Ctrl/⌘ O and type “Letter to the council”. The slip says “No document has that name.” and offers “New document “Letter to the council””, not marked, with the hint “↓ Enter”. Press Enter: nothing happens. Press ↓ and Enter: a sheet opens with that title and the cursor on the empty line below it.
+- **J13.6** Press Ctrl/⌘ O, ↑ and Enter: **New document** opens a blank sheet. Press Ctrl/⌘ O and Enter to go back to “Letter to the council”, then Ctrl/⌘ O, ↑ and Enter again: the same blank sheet opens at the same address. A document with nothing in it is never listed, and there is only ever one.
+- **J13.7** Go back to “Seed swap” and delete its title, then open “A shelf for spare seeds” from the slip and press Ctrl/⌘ O. The note you left is listed as “Untitled document” followed by its own first words, “We utilize very clear words.”, and typing “clear words” finds it. Press Esc.
+- **J13.8** Ask for **Improve** on the seed-shelf paragraph, then press Ctrl/⌘ O. The slip says “Leaving drops the suggestion. The text stays as it is.” Press Esc: the slip closes and the suggestion still waits. Press Esc again: the suggestion is rejected.
+- **J13.9** On a phone, tap the title. The slip docks to the bottom edge over the page with nothing marked, and its field waits for a tap, so the keyboard stays down. Tap the page above it to close it.
+- **J13.10** *(hard by hand)* A document last saved yesterday is listed as saved “Yesterday”, and one saved before this browser kept save times as “Earlier”. On an address with no document, in a browser that keeps none, the slip says “No documents yet.” When the list is slow to come, the slip shows three still rows after a moment and tells a screen reader “Loading documents”; when they cannot be read, it says “Can't read documents in this browser.” and still offers **New document**.
+
 ## Limits on this journey
 
 The limits you can meet along the way (one writer, the demo's fixed rules, Markdown that stays plain text) are listed once, in the README: [Trade-offs and what I left out on purpose](../README.md#trade-offs-and-what-i-left-out-on-purpose).
@@ -169,3 +184,4 @@ Retired identifiers: none.
 | 10 Keys, long passages and small screens | Stage 10: keys, long passages and small screens | `e2e/accessibility.spec.ts`, `e2e/editor-polish.spec.ts`, `e2e/selection-focus.spec.ts`, `e2e/themes.spec.ts` |
 | 11 A real model | Not walked: it needs your own provider setup | `tests/adapters/http/provider-switch.test.ts`, `docs/live-checks.md` |
 | 12 Documents by address | Stage 12: documents by address | `e2e/documents.spec.ts`, `tests/adapters/editor/addresses.test.ts` |
+| 13 Finding and making documents | Stage 13: finding and making documents | `e2e/document-menu.spec.ts`, `tests/adapters/editor/documents.test.ts`, `tests/domain/opening.test.ts` |

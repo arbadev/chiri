@@ -7,9 +7,12 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { acceptSuggestion, recordEdit } from "../../../application/documents";
 import { applySuggestion, editDocument } from "../../../domain/document";
-import type { DocumentRepository } from "../../../application/ports/document-repository";
+import type { DocumentRepository, DocumentSummary } from "../../../application/ports/document-repository";
 import type { Document } from "../../../domain/model";
+import { documentOpening, documentTitle } from "../../../domain/title";
 import { copy } from "./copy";
+import { isBlank, titledMarkdown } from "./documents/listing";
+import { type Documents, DocumentsMenu } from "./documents/menu";
 import styles from "./editor-surface.module.css";
 import { canonicalMarkdown } from "./markdown/blocks";
 import { clipboardProps } from "./markdown/clipboard";
@@ -50,10 +53,10 @@ const leadsNowhere = (address: string | null, id: string | null, last: string | 
   address === null || (id !== null && last === id);
 
 function DocumentView({
-  starterMarkdown, openDocument, provider, at, serial, home, nowhere, create, onOpened, onTitle,
+  starterMarkdown, openDocument, provider, at, serial, home, nowhere, documents, onOpened, onTitle,
 }: {
   starterMarkdown: string; openDocument: OpenDocument; provider: string | null; at: string | null; serial: number;
-  home: () => void; nowhere: boolean; create: () => void;
+  home: () => void; nowhere: boolean; documents: Documents;
   onOpened: (opened: Opened) => void; onTitle: (serial: number, title: string) => void;
 }) {
   const suggestions = useSuggestionSession();
@@ -70,6 +73,8 @@ function DocumentView({
   const [refused, setRefused] = useState(false);
   // What the sheet says in place of a document at an address that has none this page can open.
   const [missing, setMissing] = useState<string | null>(null);
+  // The id of the document on screen, once it has opened.
+  const [id, setId] = useState<string | null>(null);
   const sheetHeading = useRef<HTMLHeadingElement>(null);
   // While set, the masthead asks before leaving a draft whose edits are not saved.
   const [guard, setGuard] = useState<{ stay: () => void; leave: () => void } | null>(null);
@@ -159,14 +164,20 @@ function DocumentView({
     let conflict = unsaved !== null && unsaved.revision !== initial.revision;
     let saved = conflict && unsaved ? unsaved : initial;
     // After a switch, the writing takes the caret: where the writer was in this document in this tab, or its start.
-    const focus = serial > 0, place = focus ? places.get(initial.id) : undefined;
-    editor.chain().setMeta("addToHistory", false).setContent(unsaved?.markdown ?? saved.markdown, { contentType: "markdown", emitUpdate: false })
+    const focus = serial > 0, place = focus ? places.get(initial.id) : undefined, text = unsaved?.markdown ?? saved.markdown;
+    editor.chain().setMeta("addToHistory", false).setContent(text, { contentType: "markdown", emitUpdate: false })
       .command(({ tr }) => {
+        // An empty document opens on its title line. An empty heading is written as nothing, so this stays view state.
+        if (!text.trim() && tr.doc.firstChild?.type.name === "paragraph") tr.setNodeMarkup(0, editor.schema.nodes.heading, { level: 1 });
         const near = (position: number) => tr.doc.resolve(Math.min(position, tr.doc.content.size));
-        tr.setSelection(place ? TextSelection.between(near(place.anchor), near(place.head)) : Selection.atStart(tr.doc));
+        // A document created with a name opens on the empty line under its title.
+        const { firstChild: title, lastChild: body } = tr.doc;
+        const named = tr.doc.childCount === 2 && title?.type.name === "heading" && !!title.content.size && body?.type.name === "paragraph" && !body.content.size;
+        tr.setSelection(place ? TextSelection.between(near(place.anchor), near(place.head)) : named ? Selection.atEnd(tr.doc) : Selection.atStart(tr.doc));
         return true;
       }).run();
     updateTitle();
+    setId(initial.id);
     if (focus) {
       editor.view.focus();
       window.scrollTo(0, place?.scroll ?? 0);
@@ -322,6 +333,15 @@ function DocumentView({
     onOpened({ serial, id: initial.id, address, title: titleNow(), leave, stay });
   }
 
+  // What the documents slip knows of this document: as it stands now, the way list() names it.
+  const describe = () => {
+    if (!editor || !id || missing) return null;
+    const markdown = canonicalMarkdown(editor.state.doc, editor.markdown!);
+    return { id, title: documentTitle(markdown), opening: documentOpening(markdown) };
+  };
+  // Leaving closes a suggestion this document holds, or one being refined (the shell's announcement says so too).
+  const drops = "suggestion" in session || ("attempt" in session && !!session.attempt.previous);
+
   // The sheet precedes the masthead in the page so that the first Tab reaches the manuscript; CSS draws the masthead on top.
   return <>
     <main className={styles.sheet}>
@@ -335,7 +355,7 @@ function DocumentView({
         {/* shortcut: true while documents are kept in browser storage; reword or drop it when ENG-7 stores them on a
             server. Only a missing document's sheet says it: a refused store's heading gives its own reason. */}
         {missing === copy["missing.title"] && <p>{copy["missing.why"]}</p>}
-        <button type="button" className="primary" onClick={create}>{copy["documents.new"]}</button>
+        <button type="button" className="primary" onClick={() => documents.create()}>{copy["documents.new"]}</button>
       </div> : <EditorContent editor={editor} />}
       {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} blocked={blocked} />}
     </main>
@@ -344,7 +364,9 @@ function DocumentView({
           nowhere, it is the current page. */}
       <Link href="/" prefetch={false} className="wordmark" aria-current={nowhere ? "page" : undefined}
         onNavigate={event => { event.preventDefault(); home(); }}>{copy.wordmark}</Link>
-      <span className={`caption ${styles.title}`}>{title}</span>
+      <DocumentsMenu className={styles.title} name={title} untitled={title === copy["document.untitled"]} opened={id} documents={documents}
+        describe={describe} titled={name => titledMarkdown(name, editor!.schema, editor!.markdown!)} drops={drops} asking={guard !== null}
+        focusWriting={() => editor?.view.focus()} />
       <span className={`caption ${styles.provider}`}>
         {provider === "fake" ? copy["demo.badge"]
           : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`]
@@ -377,20 +399,23 @@ function DocumentView({
 
 /**
  * The documents of this page, one on screen at a time, each at its own address. A move starts with Back or Forward
- * (`pop`), the wordmark (`home`) or New document (`create`, through `move`). The document on screen is left first
- * (`exit`, its leave), which waits for a save in flight and asks when saving has failed; `settle` then shows the next
- * one, unless the location moved on or the writer stayed, and the next one reports itself open (`opens`).
+ * (`pop`), the wordmark (`home`), a document chosen in the documents slip (`open`) or New document (`create`). The
+ * document on screen is left first (`exit`, its leave), which waits for a save in flight and asks when saving has failed;
+ * `settle` then shows the next one, unless the location moved on or the writer stayed, and the next one reports itself
+ * open (`opens`).
  * Refs: `now` is the document on screen, `opened` its id and `entry` its place in the tab's history; `exit` and `stay`
  * are its way out and its answer to a question still up; `wanted` is the address the location should end at; `parting`
- * the document just left, until the next is announced; `creating` a New document under way; `title` and `product` the
- * tab's names for the document and for the product; `move` goes to an address once the document on screen is left.
+ * the document just left, until the next is announced; `came` the last document left, which the slip offers first;
+ * `creating` a New document under way; `title` and `product` the tab's names for the document and for the product;
+ * `move` goes to an address once the document on screen is left.
  */
-export function EditorSurface({ address, here, go, lastOpened, createDocument, ...view }: {
+export function EditorSurface({ address, here, go, lastOpened, createDocument, listDocuments, ...view }: {
   starterMarkdown: string; openDocument: OpenDocument; provider: string | null;
   // The address the router renders, and the one in the location bar now: a document's, or null for the root.
   address: string | null; here: () => string | null;
   go: (to: string | null, replace: boolean) => void; lastOpened: () => string | null;
-  createDocument: () => Effect.Effect<Document, { readonly _tag: string }>;
+  createDocument: (markdown?: string) => Effect.Effect<Document, { readonly _tag: string }>;
+  listDocuments: () => Effect.Effect<ReadonlyArray<DocumentSummary>, { readonly _tag: string }>;
 }) {
   // The location bar can run ahead of the document on screen (Back, Forward): that one is left first, which may ask the writer.
   const [shown, setShown] = useState({ key: 0, address });
@@ -399,7 +424,8 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, .
   const [nowhere, setNowhere] = useState(address === null);
   const now = useRef(shown), wanted = useRef(address), exit = useRef<Leave | null>(null), stay = useRef<(() => void) | null>(null);
   const opened = useRef<string | null>(null), entry = useRef<number | null>(null);
-  const parting = useRef<Left | null>(null), creating = useRef(false), title = useRef(""), product = useRef("");
+  const parting = useRef<Left | null>(null), came = useRef<string | null>(null), creating = useRef(false);
+  const title = useRef(""), product = useRef("");
   // Goes to an address once the document on screen is left; the effect below sets it.
   const move = useRef<(to: string | null, left?: Left) => void>(() => {});
   useLayoutEffect(() => { now.current = shown; }, [shown]);
@@ -429,6 +455,7 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, .
         }
         left.drop?.();
         parting.current = left;
+        came.current = opened.current ?? came.current;
         exit.current = stay.current = null;
         opened.current = null;
         title.current = "";
@@ -492,25 +519,36 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, .
     title.current = name;
     document.title = tabTitle(name);
   };
-  const home = () => {
-    if (leadsNowhere(now.current.address, opened.current, lastOpened())) return;
+  // Leaves the document on screen, then goes: the address changes only once the writer has left, so a Stay keeps the
+  // tab's history as it was.
+  const open = (to: string | null) => {
     const from = wanted.current;
     void (exit.current?.() ?? Promise.resolve(nothingLeft)).then(left => {
-      if (left && wanted.current === from) move.current(null, left);
+      if (left && wanted.current === from) move.current(to, left);
     });
   };
-  const create = () => {
+  const home = () => {
+    if (!leadsNowhere(now.current.address, opened.current, lastOpened())) open(null);
+  };
+  // New document goes to the one empty document when there is one, and makes it otherwise; one named in the slip is made.
+  const create = (markdown = "") => {
     if (creating.current) return;
     creating.current = true;
-    void Effect.runPromise(Effect.result(createDocument())).then(result => {
+    const from = wanted.current;
+    const blank = markdown ? Effect.succeed(null)
+      : Effect.map(listDocuments(), list => list.find(isBlank)?.id ?? null).pipe(Effect.orElseSucceed(() => null));
+    const target = Effect.flatMap(blank, id => id ? Effect.succeed(id) : Effect.map(createDocument(markdown), made => made.id));
+    void (exit.current?.() ?? Promise.resolve(nothingLeft)).then(async left => {
+      const to = left && wanted.current === from ? await Effect.runPromise(Effect.result(target)) : null;
       creating.current = false;
-      if (Result.isSuccess(result)) move.current(result.success.id);
+      if (left && to && Result.isSuccess(to) && wanted.current === from) move.current(to.success, left);
     });
   };
+  const documents: Documents = { list: listDocuments, open, create, cameFrom: () => came.current };
 
   return <>
     <DocumentView key={shown.key} {...view} at={shown.address} serial={shown.key} home={home} nowhere={nowhere}
-      create={create} onOpened={opens} onTitle={titles} />
+      documents={documents} onOpened={opens} onTitle={titles} />
     {/* Outside the manuscript and its masthead, so that it lasts from one document to the next. */}
     <p className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true" data-testid="announcement">{announcement}</p>
   </>;

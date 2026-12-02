@@ -1280,3 +1280,219 @@ test("Stage 12: documents by address", async ({ page, context }) => {
     await blocked.close();
   });
 });
+
+test("Stage 13: finding and making documents", async ({ page, context, browser }) => {
+  const editor = await open(page), header = page.getByRole("banner"), heard = page.getByTestId("announcement");
+  const control = header.getByRole("button", { name: /^Document, / });
+  const slip = page.getByRole("dialog", { name: "Documents", exact: true });
+  const list = slip.getByRole("listbox", { name: "Other documents" }), marked = list.getByRole("option", { selected: true });
+  const row = (words: string) => list.getByRole("option").filter({ hasText: words });
+  const address = () => new URL(page.url()).pathname, starter = address();
+  const caretNow = () => editor.evaluate(el => (el as TiptapEditorHTMLElement).editor!.state.selection.from);
+  const opened = async (at: string) => {
+    await expect(page).toHaveURL(at);
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+  };
+  let seedSwap = "", letter = "", blank = "", caretInNote = 0;
+  await step("J13.1", async () => {
+    await expect(header.getByRole("button", { name: "Document, A shelf for spare seeds", exact: true })).toHaveText("A shelf for spare seeds");
+    await caretAtEnd(seed(editor));
+    caretInNote = await caretNow();
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(slip.getByRole("combobox", { name: "Find a document, or name a new one" })).toBeFocused();
+    await expect(slip.getByText("Ctrl/⌘ O", { exact: true })).toBeVisible();
+    await expect(slip.getByText("A shelf for spare seeds", { exact: true })).toBeVisible();
+    await expect(slip.getByText("This document", { exact: true })).toBeVisible();
+    await expect(slip.getByText("No other documents yet.")).toBeVisible();
+    await expect(list.getByRole("option")).toHaveText(["New document"]);
+    await expect(marked).toHaveText("New document");
+  });
+  await step("J13.2", async () => {
+    await page.keyboard.press("Enter");
+    await expect(page).not.toHaveURL(starter);
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    seedSwap = address();
+    expect(seedSwap).toMatch(/^\/d\/[0-9a-f-]{36}$/);
+    await expect(editor).toBeFocused();
+    const title = editor.getByRole("heading", { level: 1 });
+    await expect(title).toHaveText("");
+    expect(await title.evaluate(heading => getComputedStyle(heading).borderBottomStyle)).toBe("dashed");
+    // The title line is drawn, not written: the new document is still empty at revision 0.
+    expect(await draft(page)).toMatchObject({ markdown: "", revision: 0 });
+    await expect(control).toHaveText("Untitled document");
+    await expect(page).toHaveTitle("Untitled document - Chiri");
+    await page.keyboard.type("Seed swap");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("We utilize very clear words.");
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    await expect(title).toHaveText("Seed swap");
+    await expect(control).toHaveText("Seed swap");
+    expect((await draft(page)).markdown).toBe("# Seed swap\n\nWe utilize very clear words.");
+  });
+  await step("J13.3", async () => {
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(list.getByRole("option")).toHaveText(["A shelf for spare seedsJust now", "New document"]);
+    await expect(marked).toHaveText("A shelf for spare seedsJust now");
+    await page.keyboard.press("Enter");
+    await opened(starter);
+    await expect(editor).toBeFocused();
+    expect(await caretNow()).toBe(caretInNote);
+    await expect(heard).toHaveText("Saved “Seed swap”. Opened “A shelf for spare seeds”.");
+  });
+  await step("J13.4", async () => {
+    const before = await draft(page);
+    await page.keyboard.press("ControlOrMeta+o");
+    await page.keyboard.type("SWAP");
+    await expect(list.getByRole("option").first()).toHaveText(/^Seed swap/);
+    await expect(row("Seed swap")).toHaveCount(1);
+    await expect(row("A shelf for spare seeds")).toHaveCount(0);
+    await expect(marked).toHaveText(/^Seed swap/);
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("swäp");
+    await expect(marked).toHaveText(/^Seed swap/);
+    await page.keyboard.press("Escape");
+    await expect(slip).toHaveCount(0);
+    await expect(editor).toBeFocused();
+    expect(await caretNow()).toBe(caretInNote);
+    expect(await draft(page)).toEqual(before);
+    await expect(page).toHaveURL(starter);
+  });
+  await step("J13.5", async () => {
+    await page.keyboard.press("ControlOrMeta+o");
+    await page.keyboard.type("Letter to the council");
+    await expect(slip.getByText("No document has that name.")).toBeVisible();
+    const named = list.getByRole("option", { name: "New document “Letter to the council”", exact: true });
+    await expect(named).toHaveAttribute("aria-selected", "false");
+    await expect(named.getByText("↓ Enter")).toBeVisible();
+    await page.keyboard.press("Enter");
+    await frames(page);
+    await expect(slip).toBeVisible();
+    await expect(page).toHaveURL(starter);
+    await page.keyboard.press("ArrowDown");
+    await expect(named).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Enter");
+    await expect(page).not.toHaveURL(starter);
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    letter = address();
+    await expect(editor.getByRole("heading", { level: 1 })).toHaveText("Letter to the council");
+    await expect(page).toHaveTitle("Letter to the council - Chiri");
+    expect(await editor.evaluate(el => {
+      const { selection: { $from }, doc } = (el as TiptapEditorHTMLElement).editor!.state;
+      return [doc.childCount, $from.index(0), $from.parent.type.name, $from.parent.content.size];
+    })).toEqual([2, 1, "paragraph", 0]);
+  });
+  await step("J13.6", async () => {
+    await page.keyboard.press("ControlOrMeta+o");
+    await page.keyboard.press("ArrowUp");
+    await expect(marked).toHaveText("New document");
+    await page.keyboard.press("Enter");
+    await expect(page).not.toHaveURL(letter);
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    blank = address();
+    await expect(control).toHaveText("Untitled document");
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(marked).toHaveText(/^Letter to the council/);
+    await expect(list.getByRole("option")).toHaveCount(4);
+    await page.keyboard.press("Enter");
+    await opened(letter);
+    await page.keyboard.press("ControlOrMeta+o");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    await opened(blank);
+    expect(await page.evaluate(() => Object.keys(localStorage).filter(key => /^chiri:document:[^:]+$/.test(key)).length)).toBe(4);
+  });
+  await step("J13.7", async () => {
+    await page.keyboard.press("ControlOrMeta+o");
+    await page.keyboard.type("Seed swap");
+    await page.keyboard.press("Enter");
+    await opened(seedSwap);
+    const title = editor.getByRole("heading", { level: 1 });
+    await caretAtEnd(title);
+    for (let left = "Seed swap".length; left > 0; left--) await page.keyboard.press("Backspace");
+    await expect(control).toHaveText("Untitled document");
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    await page.keyboard.press("ControlOrMeta+o");
+    await row("A shelf for spare seeds").click();
+    await opened(starter);
+    await page.keyboard.press("ControlOrMeta+o");
+    const untitled = row("We utilize very clear words.");
+    await expect(untitled).toContainText("Untitled document");
+    await expect(untitled).toHaveAccessibleName(/^Untitled document ?: We utilize very clear words\./);
+    await page.keyboard.type("clear words");
+    await expect(list.getByRole("option")).toHaveCount(2);
+    await expect(marked).toContainText("We utilize very clear words.");
+    await page.keyboard.press("Escape");
+    await expect(slip).toHaveCount(0);
+  });
+  await step("J13.8", async () => {
+    await caret(seed(editor));
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.getByTestId("quick-improve").click();
+    await state(editor, "pending");
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(slip.getByText("Leaving drops the suggestion. The text stays as it is.")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(slip).toHaveCount(0);
+    await state(editor, "pending");
+    await page.keyboard.press("Escape");
+    await state(editor, "idle");
+  });
+  await step("J13.9", async () => {
+    const phone = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+    const tab = await phone.newPage();
+    await open(tab);
+    await tab.getByRole("banner").getByRole("button", { name: /^Document, / }).tap();
+    const docked = tab.getByRole("dialog", { name: "Documents", exact: true });
+    await expect(docked).toBeFocused();
+    // Measured once the dock has arrived.
+    expect(await docked.evaluate(async el => {
+      await Promise.all(el.getAnimations().map(animation => animation.finished));
+      const box = el.getBoundingClientRect();
+      return [box.left, box.width, Math.round(box.bottom)];
+    })).toEqual([0, 360, 740]);
+    await expect(docked.getByRole("option", { selected: true })).toHaveCount(0);
+    await expect(docked.getByRole("combobox")).not.toBeFocused();
+    await tab.touchscreen.tap(180, 200);
+    await expect(docked).toHaveCount(0);
+    await phone.close();
+  });
+  await step("J13.10", async () => {
+    // As this browser keeps them: one saved yesterday, and one saved before save times were kept.
+    await page.evaluate(day => {
+      const record = (id: string, markdown: string) => ({ id, revision: 0, markdown });
+      localStorage.setItem("chiri:document:11111111-1111-4111-8111-111111111111",
+        JSON.stringify({ ...record("11111111-1111-4111-8111-111111111111", "# Seed order\n\nPeas."), savedAt: Date.now() - day }));
+      localStorage.setItem("chiri:document:22222222-2222-4222-8222-222222222222", JSON.stringify(record("22222222-2222-4222-8222-222222222222", "# Garden plan")));
+    }, 86_400_000);
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(row("Seed order")).toHaveText("Seed orderYesterday");
+    await expect(row("Garden plan")).toHaveText("Garden planEarlier");
+    await page.keyboard.press("Escape");
+    const empty = await browser.newPage();
+    await empty.goto(`/d/${starter.slice(3, -1)}${starter.endsWith("0") ? "1" : "0"}`);
+    await expect(empty.getByRole("main").getByRole("heading", { name: "There is no document at this address." })).toBeVisible();
+    await empty.keyboard.press("ControlOrMeta+o");
+    await expect(empty.getByRole("dialog", { name: "Documents", exact: true }).getByText("No documents yet.")).toBeVisible();
+    await empty.close();
+    // Slow to come: another tab holds this browser's documents while this page opens them.
+    const holder = await context.newPage();
+    await holder.goto(starter);
+    await expect(holder.getByTestId("editor")).toHaveAttribute("data-save-state", "saved");
+    await holder.evaluate(() => { void navigator.locks.request("chiri:documents", () => new Promise(resolve => { (window as { release?: unknown }).release = resolve; })); });
+    await page.reload();
+    await expect(editor).toHaveAttribute("data-save-state", "opening");
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(slip.getByRole("status").filter({ hasText: "Loading documents" })).toBeAttached();
+    await expect(list.locator("[aria-busy=true] > [aria-hidden=true]")).toHaveCount(3);
+    await holder.evaluate(() => (window as unknown as { release: () => void }).release());
+    await expect(row("A shelf for spare seeds")).toBeVisible();
+    await holder.close();
+    await page.keyboard.press("Escape");
+    // Unreadable: this browser refuses to name what its storage holds.
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    await page.evaluate(() => { Storage.prototype.key = () => { throw new DOMException("Denied", "SecurityError"); }; });
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(slip.getByText("Can't read documents in this browser.")).toBeVisible();
+    await expect(marked).toHaveText("New document");
+  });
+});

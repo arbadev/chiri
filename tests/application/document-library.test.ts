@@ -24,7 +24,7 @@ test("create starts an empty document, or one from given Markdown, each with a n
   const starter = yield* createDocument("# Starter\n\nSome text.");
   expect(starter).toMatchObject({ markdown: "# Starter\n\nSome text.", revision: 0 });
   expect(starter.id).not.toBe(empty.id);
-  expect(yield* listDocuments()).toEqual([{ id: starter.id, title: "Starter", savedAt: 1000 }, { id: empty.id, title: null, savedAt: 0 }]);
+  expect(yield* listDocuments()).toEqual([{ id: starter.id, title: "Starter", opening: "Some text.", savedAt: 1000 }, { id: empty.id, title: null, opening: "", savedAt: 0 }]);
   expect(yield* openDocument(empty.id)).toEqual(empty);
   expect(yield* openDocument(starter.id)).toEqual(starter);
 })));

@@ -1,6 +1,6 @@
 import { Clock, Effect, Option, Schema } from "effect";
 import { newestFirst, type DocumentRepository } from "../../../application/ports/document-repository";
-import { documentTitle } from "../../../domain/title";
+import { documentOpening, documentTitle } from "../../../domain/title";
 import { DocumentAlreadyExists, DocumentNotFound, RepositoryError, RevisionConflict } from "../../../domain/errors";
 import { Document, DocumentId } from "../../../domain/model";
 
@@ -143,7 +143,8 @@ const list = (storage: Storage) => storageIO(() => Array.from({ length: storage.
   const raw = key.startsWith(documentPrefix) ? storage.getItem(key) : null;
   const document = raw === null ? null : Option.getOrNull(decodeRecord(raw));
   if (raw === null || document === null || key !== documentKey(document.id)) return [];
-  return [{ id: document.id, title: documentTitle(document.markdown), savedAt: Option.getOrNull(decodeSavedAt(raw))?.savedAt ?? null }];
+  const { id, markdown } = document;
+  return [{ id, title: documentTitle(markdown), opening: documentOpening(markdown), savedAt: Option.getOrNull(decodeSavedAt(raw))?.savedAt ?? null }];
 }).sort(newestFirst));
 
 export function makeLocalStorageRepository(storage: Storage): typeof DocumentRepository.Service {
