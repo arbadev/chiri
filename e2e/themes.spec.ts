@@ -331,7 +331,9 @@ for (const theme of themes) {
     if (theme !== "system") await page.addInitScript(([key, theme]) => localStorage.setItem(key!, theme!), [themeKey, theme]);
     const editor = await pending(page), refine = page.getByTestId("refine");
     await refine.fill("shorter");
-    const look = () => refine.evaluate(el => {
+    // Read each state once its 140 ms fill has settled: mid-way, the colour is an interpolation in another space.
+    const look = () => refine.evaluate(async el => {
+      await Promise.all(el.getAnimations().map(animation => animation.finished));
       const luminance = (color: string) => {
         // A mixed colour computes as color(srgb r g b) on 0 to 1; a plain one as rgb(r, g, b) on 0 to 255.
         const scale = color.startsWith("color(") ? 1 : 255;
