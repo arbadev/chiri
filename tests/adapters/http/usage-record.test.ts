@@ -106,6 +106,7 @@ test("an unexpected failure after validation is recorded once, with a fixed resp
   const response = await POST(json(request));
   expect(await response.json()).toEqual({ error: { _tag: "UnexpectedFailure", message: "Couldn't generate a suggestion." } });
   expect(records()).toEqual([{ ...fakeRecord, outcome: "UnexpectedFailure", model: "unavailable" }]);
+  expect(JSON.stringify(console_.map(spy => spy.mock.calls))).not.toContain(original);
 });
 
 test("a paid Claude call records its serving model, tokens and estimated cost, including when it failed afterwards", async () => {
@@ -113,7 +114,8 @@ test("a paid Claude call records its serving model, tokens and estimated cost, i
   vi.stubEnv("ANTHROPIC_API_KEY", "test-only-key");
   for (const name of ["ANTHROPIC_WORKSPACE_ID", "CLAUDE_MODEL", "CLAUDE_EFFORT", "CLAUDE_REFUSAL_FALLBACK"]) vi.stubEnv(name, undefined);
   const unchanged = { ...message, content: [{ type: "text", text: JSON.stringify({ replacement: original, rationale: "Already clear." }) }] };
-  for (const body of [message, { ...message, stop_reason: "refusal" }, unchanged]) {
+  const unreadable = { ...message, content: [{ type: "text", text: "not JSON" }] };
+  for (const body of [message, { ...message, stop_reason: "refusal" }, unchanged, unreadable]) {
     vi.stubGlobal("fetch", async () => Response.json(body));
     await POST(json(request));
   }
@@ -122,6 +124,7 @@ test("a paid Claude call records its serving model, tokens and estimated cost, i
     { ...paid, outcome: "success", cost: { usd: 0.000968, source: "estimate" } },
     { ...paid, outcome: "GeneratorRefused", cost: "unavailable" },
     { ...paid, outcome: "NoChangeSuggested", cost: { usd: 0.000968, source: "estimate" } },
+    { ...paid, outcome: "InvalidGeneratorOutput", cost: { usd: 0.000968, source: "estimate" } },
   ]);
 });
 

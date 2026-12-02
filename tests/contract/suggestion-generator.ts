@@ -19,10 +19,11 @@ export type GeneratorScenarios = Record<keyof typeof expectedFailures, Scenario>
 
 export function suggestionGeneratorContract(name: string, make: (fetch: typeof globalThis.fetch) => typeof SuggestionGenerator.Service, scenarios: GeneratorScenarios) {
   describe(`${name}: SuggestionGenerator`, () => {
-    function generate(scenario: Scenario) {
+    function generation(scenario: Scenario) {
       const { markdown, target, instruction, history } = request;
-      return draftOf(make(scenario.fetch).generate({ markdown, target, original, instruction: scenario.instruction ?? instruction, history }));
+      return make(scenario.fetch).generate({ markdown, target, original, instruction: scenario.instruction ?? instruction, history });
     }
+    const generate = (scenario: Scenario) => draftOf(generation(scenario));
     test("success returns the decoded replacement and rationale", async () => {
       expect(await Effect.runPromise(generate(scenarios.success))).toEqual(scenarios.success.expected);
     });
@@ -33,5 +34,15 @@ export function suggestionGeneratorContract(name: string, make: (fetch: typeof g
         expect(failure.message).not.toContain(original);
       });
     }
+    test("usage is reported or unavailable, never invented: a request that got no answer reports nothing", async () => {
+      for (const key of ["success", ...Object.keys(expectedFailures)] as Array<keyof GeneratorScenarios>) {
+        const { usage } = await Effect.runPromise(generation(scenarios[key]));
+        for (const count of [usage.inputTokens, usage.outputTokens]) expect(count === "unavailable" || (Number.isInteger(count) && count >= 0)).toBe(true);
+        if (usage.cost !== "unavailable") expect(usage.cost.usd).toBeGreaterThanOrEqual(0);
+        if (["unauthorized401", "forbidden403", "rateLimited429", "provider5xx", "networkError", "timeout"].includes(key)) {
+          expect(usage).toMatchObject({ inputTokens: "unavailable", outputTokens: "unavailable", cost: "unavailable" });
+        }
+      }
+    });
   });
 }

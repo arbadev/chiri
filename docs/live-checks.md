@@ -61,13 +61,13 @@ Run these by hand from the project root **where the owner keeps `.env.local`**. 
 4. **Run the eval sample.** Nine requests per run. Write the results file where the README table is built from, and keep the drafts for the human rubric with `--show`:
 
    ```sh
-   SUGGESTION_PROVIDER=claude npm run eval -- --live --show --out docs/eval/claude-opus-5-5-low.json
+   SUGGESTION_PROVIDER=claude CLAUDE_MODEL=claude-opus-5-5 CLAUDE_EFFORT=low npm run eval -- --live --show --out docs/eval/claude-opus-5-5-low.json
    ```
 
-   The trade-off run changes only the model, through the existing variable:
+   The trade-off run changes only the model. Variables set on the command line win over `.env.local`:
 
    ```sh
-   SUGGESTION_PROVIDER=claude CLAUDE_MODEL=claude-haiku-5-5 npm run eval -- --live --show --out docs/eval/claude-haiku-5-5-low.json
+   SUGGESTION_PROVIDER=claude CLAUDE_MODEL=claude-haiku-5-5 CLAUDE_EFFORT=low npm run eval -- --live --show --out docs/eval/claude-haiku-5-5-low.json
    ```
 
    Once its key is in place, the same command with `SUGGESTION_PROVIDER=openrouter` measures the submission adapter. Score the drafts with [the human rubric](eval-rubric.md).

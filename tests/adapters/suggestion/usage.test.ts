@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { callClaude } from "../../../src/adapters/outbound/suggestion/claude";
 import { fakeSuggestionGenerator } from "../../../src/adapters/outbound/suggestion/fake";
@@ -103,13 +103,20 @@ describe("OpenRouter usage", () => {
     expect((await run({ ...success, usage: { ...cached, cost: 0.0002 } })).cost).toEqual({ usd: 0.0002, source: "reported" });
   });
 
+  test("a paid completion that fails to decode keeps the usage it reported", async () => {
+    const { draft, usage } = await Effect.runPromise(callOpenRouter(input, canned({ ...success, choices: "malformed", usage: { ...success.usage, cost: 0.00042 } })));
+    expect(Result.isFailure(draft) && draft.failure._tag).toBe("InvalidGeneratorOutput");
+    expect(usage).toEqual({ model: "anthropic/claude-sonnet-5.5", inputTokens: 90, outputTokens: 15, cost: { usd: 0.00042, source: "reported" } });
+  });
+
   test("with the writer's own provider key the reported fee is not the spend", async () => {
     expect((await run({ ...success, usage: { ...success.usage, cost: 0.00001, is_byok: true } })).cost).toBe("unavailable");
   });
 
   test("an unknown slug, a malformed cost or an echoed key is not guessed", async () => {
     expect((await run({ ...success, model: "test/served" })).cost).toBe("unavailable");
-    expect((await run({ ...success, usage: { ...success.usage, cost: -1 } }))).toEqual({ model: "anthropic/claude-sonnet-5.5", ...unavailable });
+    // A malformed reported cost is not replaced by an estimate, but the reported tokens stay.
+    expect(await run({ ...success, usage: { ...success.usage, cost: -1 } })).toEqual({ model: "anthropic/claude-sonnet-5.5", inputTokens: 90, outputTokens: 15, cost: "unavailable" });
     expect((await run({ ...success, model: `vendor/${openRouterKey}` })).model).toBe("unavailable");
     expect(await run({ error: { code: 502, message: "upstream" } })).toEqual({ model: "unavailable", ...unavailable });
   });

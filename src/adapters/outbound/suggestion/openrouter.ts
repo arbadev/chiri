@@ -1,4 +1,4 @@
-import { Config, ConfigProvider, Effect, Layer, Redacted, Result, Schema } from "effect";
+import { Config, ConfigProvider, Effect, Layer, Predicate, Redacted, Result, Schema } from "effect";
 import {
   SuggestionGenerator, unreportedUsage, type GenerateRequest, type Generation, type Usage,
 } from "../../../application/ports/suggestion-generator";
@@ -27,28 +27,29 @@ const completionSchema = Schema.Struct({
   error: apiError, choices: Schema.optionalKey(Schema.Array(choice)),
   model: Schema.optionalKey(Schema.Unknown), usage: Schema.optionalKey(Schema.Unknown),
 });
-const decodeCompletion = Schema.decodeUnknownEffect(Schema.fromJsonString(completionSchema));
+const parseJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
+const decodeCompletion = Schema.decodeUnknownResult(completionSchema);
 const tokens = Schema.optionalKey(Schema.NullOr(Schema.Natural));
 // Usage comes with every response (openrouter.ai/docs/use-cases/usage-accounting); cost is in credits, whose base currency is the US dollar.
 const isMetered = Schema.is(Schema.Struct({
   prompt_tokens: Schema.Natural, completion_tokens: Schema.Natural,
   prompt_tokens_details: Schema.optionalKey(Schema.NullOr(Schema.Struct({ cached_tokens: tokens, cache_write_tokens: tokens }))),
-  cost: Schema.optionalKey(Schema.NullOr(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)))),
-  is_byok: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
+  cost: Schema.optionalKey(Schema.Unknown), is_byok: Schema.optionalKey(Schema.Unknown),
 }));
+const isCost = Schema.is(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)));
 const slug = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*(?::[a-z0-9-]+)?$/i;
 
-function openRouterUsage({ model: served, usage }: typeof completionSchema.Type, sent: (field: string) => boolean): Usage {
+function openRouterUsage({ model: served, usage }: { readonly model?: unknown; readonly usage?: unknown }, sent: (field: string) => boolean): Usage {
   const model = typeof served === "string" && served.length <= 200 && slug.test(served) && !sent(served) ? served : "unavailable";
   if (!isMetered(usage)) return { ...unreportedUsage, model };
   const cacheReadTokens = usage.prompt_tokens_details?.cached_tokens ?? 0, cacheWriteTokens = usage.prompt_tokens_details?.cache_write_tokens ?? 0;
-  // With the writer's own provider key (BYOK), the reported cost is only OpenRouter's fee.
-  const usd = usage.is_byok === true ? "unavailable" : typeof usage.cost === "number" ? usage.cost
+  // A malformed reported cost is not replaced by a guess; with the writer's own provider key (BYOK) it is only OpenRouter's fee.
+  const usd = usage.is_byok === true || (usage.cost != null && !isCost(usage.cost)) ? "unavailable" : isCost(usage.cost) ? usage.cost
     : cacheReadTokens || cacheWriteTokens ? "unavailable" : estimateCost(model, usage.prompt_tokens, usage.completion_tokens);
   return {
     model, inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens,
     ...(cacheReadTokens ? { cacheReadTokens } : {}), ...(cacheWriteTokens ? { cacheWriteTokens } : {}),
-    cost: usd === "unavailable" ? usd : { usd, source: typeof usage.cost === "number" ? "reported" : "estimate" },
+    cost: usd === "unavailable" ? usd : { usd, source: isCost(usage.cost) ? "reported" : "estimate" },
   };
 }
 
@@ -123,9 +124,14 @@ export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fe
       catch: () => new GeneratorUnavailable(),
     });
     if (response.failure) return yield* Effect.fail(response.failure);
-    const completion = yield* decodeCompletion(response.text).pipe(Effect.mapError(() => new InvalidGeneratorOutput()));
+    const json = yield* parseJson(response.text).pipe(Effect.mapError(() => new InvalidGeneratorOutput()));
+    const completion = decodeCompletion(json);
     const sent = (field: string) => field.includes(apiKey);
-    return { draft: yield* Effect.result(readDraft(completion, field => privateField?.(field) || sent(field))), usage: openRouterUsage(completion, sent) };
+    // The call was paid even if the rest of the completion is malformed, so its usage is read either way.
+    return {
+      draft: Result.isFailure(completion) ? Result.fail(new InvalidGeneratorOutput()) : yield* Effect.result(readDraft(completion.success, field => privateField?.(field) || sent(field))),
+      usage: openRouterUsage(Predicate.isObject(json) ? json : {}, sent),
+    };
   }).pipe(Effect.catch(error => Effect.succeed({ draft: Result.fail(error), usage: unreportedUsage })));
 }
 
