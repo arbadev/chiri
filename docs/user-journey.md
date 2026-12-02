@@ -141,6 +141,7 @@ Each document has an address of its own. Documents are kept in the browser that 
 - **J12.5** Open this address in a second tab, type “Bring envelopes.” at the end of the line there, then type a word in the first tab. The first tab says “Another tab saved a newer version. Copy your edits before closing this tab.” Press Back: the note stays on screen and the header asks “This draft has edits that are not saved.”, with **Stay** and **Leave without saving**. Press Esc: you stay, and the address is the note's again.
 - **J12.6** Press Back again and choose **Leave without saving**. The sheet with no document comes back, and a screen reader hears “Left “Seed swap” without saving.” Your word is dropped.
 - **J12.7** Choose the **Chiri** mark. It opens the document this browser had open last, “Seed swap” as the second tab saved it, ending in “Bring envelopes.”, at its own address. Close the second tab.
+- **J12.8** Block this site's data in the browser's settings and open the note's address in a new tab. The sheet says “Can't read documents in this browser.”: the page cannot tell whether a document is there. Allow the site's data again.
 
 ## Limits on this journey
 

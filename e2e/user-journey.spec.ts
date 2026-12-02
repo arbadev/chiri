@@ -1242,4 +1242,12 @@ test("Stage 12: documents by address", async ({ page, context }) => {
     await expect(heard).toHaveText("Opened “Seed swap”.");
     await second!.close();
   });
+  await step("J12.8", async () => {
+    const blocked = await context.newPage();
+    await blocked.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Denied", "SecurityError"); } }));
+    await blocked.goto(seedSwap);
+    await expect(blocked.getByRole("main").getByRole("heading", { name: "Can't read documents in this browser." })).toBeVisible();
+    await expect(blocked.getByRole("main")).toContainText("Documents are kept in the browser that wrote them.");
+    await blocked.close();
+  });
 });

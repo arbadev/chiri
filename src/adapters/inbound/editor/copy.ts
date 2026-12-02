@@ -57,6 +57,7 @@ export const copy = {
   "missing.why": "Documents are kept in the browser that wrote them.",
   "missing.short": "Not found",
   "documents.new": "New document",
+  "documents.unreadable": "Can't read documents in this browser.",
   "leave.unsaved": "This draft has edits that are not saved.",
   "leave.stay": "Stay",
   "leave.leave": "Leave without saving",

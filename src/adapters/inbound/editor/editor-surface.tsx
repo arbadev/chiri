@@ -35,7 +35,8 @@ type SaveState = "opening" | "saved" | "saving" | "memory" | "unavailable" | "co
 type Left = { readonly title: string; readonly unsaved: boolean; readonly suggestion: boolean; readonly drop?: () => void };
 // scroll: where the page stood in this document, when the browser has already moved it (Back, Forward).
 type Leave = (scroll?: number) => Promise<Left | null>;
-// id is null for an address with no document; serial tells the document on screen from one already left.
+// id is null for an address with no document, and title is then what its sheet says; serial tells the document on screen
+// from one already left.
 // stay answers a question still on screen with Stay, once the location is back at this document.
 type Opened = { readonly serial: number; readonly id: string | null; readonly address: string | null; readonly title: string;
   readonly leave?: Leave; readonly stay?: () => void };
@@ -58,7 +59,9 @@ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, hom
   const [revision, setRevision] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [recovered, setRecovered] = useState(false);
-  const [missing, setMissing] = useState(false);
+  // What the sheet says in place of a document at an address that has none this page can open.
+  const [missing, setMissing] = useState<string | null>(null);
+  const sheetHeading = useRef<HTMLHeadingElement>(null);
   // While set, the masthead asks before leaving a draft whose edits are not saved.
   const [guard, setGuard] = useState<{ stay: () => void; leave: () => void } | null>(null);
   const sessionNow = useRef(session);
@@ -84,6 +87,9 @@ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, hom
     document.addEventListener("keydown", keydown, true);
     return () => document.removeEventListener("keydown", keydown, true);
   }, [flow]);
+
+  // After a switch, focus goes to the sheet's words, not to New document, so a key meant for the text makes no document.
+  useEffect(() => { if (missing && serial > 0) sheetHeading.current?.focus(); }, [missing, serial]);
 
   useEffect(() => {
     if (!guard) return;
@@ -173,13 +179,14 @@ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, hom
     const starter = canonicalMarkdown(editor.schema.nodeFromJSON(manager.parse(starterMarkdown)), manager);
     const loaded = await Effect.runPromise(Effect.result(openDocument(starter, at)));
     if (editor.isDestroyed) return;
-    // No document at the address, or none this page can read: a browser that refuses its storage also says it cannot save.
     if (Result.isFailure(loaded) && at !== null && (loaded.failure._tag === "DocumentNotFound" || loaded.failure._tag === "RepositoryError")) {
-      if (loaded.failure._tag === "RepositoryError") setSaveState("unavailable");
-      setMissing(true);
+      // shortcut: a refused read means this browser refuses its storage, which holds while documents live in browser
+      // storage; once ENG-7 stores them on a server, a network failure must not read as either sheet.
+      const sheet = loaded.failure._tag === "RepositoryError" ? copy["documents.unreadable"] : copy["missing.title"];
+      setMissing(sheet);
       setTitle(copy["missing.short"]);
       onTitle(serial, copy["missing.short"]);
-      return onOpened({ serial, id: null, address: at, title: copy["missing.short"] });
+      return onOpened({ serial, id: null, address: at, title: sheet });
     }
     editor.setEditable(true, false);
     let finishBeforeClose = () => false;
@@ -368,10 +375,10 @@ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, hom
         {session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => session.suggestion.rationale)}
       </span>
       {missing ? <div className={styles.missing}>
-        <h1>{copy["missing.title"]}</h1>
+        <h1 ref={sheetHeading} tabIndex={-1}>{missing}</h1>
         {/* shortcut: true while documents are kept in browser storage; reword or drop it when ENG-7 stores them on a server. */}
         <p>{copy["missing.why"]}</p>
-        <button type="button" className="primary" autoFocus={serial > 0} onClick={create}>{copy["documents.new"]}</button>
+        <button type="button" className="primary" onClick={create}>{copy["documents.new"]}</button>
       </div> : <EditorContent editor={editor} />}
       {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} blocked={blocked} />}
     </main>
@@ -470,7 +477,7 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, .
     if (key > 0) setAnnouncement([
       left?.unsaved ? copy["announce.leftUnsaved"].replace("{title}", () => left.title) : "",
       left?.suggestion ? copy["announce.suggestionClosed"].replace("{title}", () => left.title) : "",
-      id === null ? copy["missing.title"] : copy["announce.opened"].replace("{title}", () => name),
+      id === null ? name : copy["announce.opened"].replace("{title}", () => name),
     ].filter(Boolean).join(" "));
     if (to === now.current.address) return;
     // The root opened the last document, or a damaged one was replaced: show the address of the document on screen.

@@ -247,6 +247,7 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | `missing.why` | Documents are kept in the browser that wrote them. |
 | `missing.short` | Not found |
 | `documents.new` | New document |
+| `documents.unreadable` | Can't read documents in this browser. |
 | `leave.unsaved` | This draft has edits that are not saved. |
 | `leave.stay` | Stay |
 | `leave.leave` | Leave without saving |
@@ -578,7 +579,7 @@ Regression rule: no test is removed, skipped or loosened, the gate's configurati
 
 ## 8. Later: multiple documents (card 3)
 
-- **Flows:** create, list, open. One route per document: `/d/<documentId>`, which opens that document and never creates one; the tab is named after the document, then Chiri. `/` opens the document this browser had open last, at its address, and on a first visit creates the starter. An address with no document says so and offers New document, which creates an empty document; nothing is created without it.
+- **Flows:** create, list, open. One route per document: `/d/<documentId>`, which opens that document and never creates one; the tab is named after the document, then Chiri. `/` opens the document this browser had open last, at its address, and on a first visit creates the starter. An address with no document says so and offers New document, which creates an empty document; nothing is created without it. When this browser refuses its storage, the sheet says instead that it cannot read documents here.
 - **Safety:** IDs and revisions are already in every document and suggestion. A suggestion made in document A fails with `DocumentMismatch` anywhere else, and switching documents never carries a pending suggestion across: leaving a document closes it, since it was never saved, and says so. The owner may later prefer the suggestion that waits, as DSN-X1 prototyped.
 - **Leaving:** every way out of a document (Back and Forward between addresses, the wordmark) waits for a save in flight; when saving has failed it asks first, and Leave without saving drops this tab's copy of those edits. Back in the same tab, a document reopens with the caret and scroll where the writer left it; undo starts fresh.
 - **Storage or memory:** a page chooses once, by the library's rule, and the editor and the library share the choice and one memory. The starter only that memory holds stays at the root's address, since no address would find it after a reload; the root reopens it for as long as the page lives. A document New document makes in memory has its address only until the page closes.

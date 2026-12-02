@@ -111,6 +111,8 @@ test("an address with no document says so, creates nothing, and New document ope
   await page.goBack();
   await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
   await expect(announced(page)).toHaveText(copy["missing.title"]);
+  // Focus lands on the sheet's words, not on New document, so a key meant for the text makes no document.
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeFocused();
   await page.goForward();
   await saved(page);
   expect(addressOf(page)).toBe(id);
@@ -415,11 +417,13 @@ test("Forward and the mark also wait for a save in flight before the next docume
   expect((await record(page, b))?.markdown).toContain("Two.");
 });
 
-test("with this browser's storage blocked, an address says there is no document it can open, and that the browser cannot save", async ({ page }) => {
+test("with this browser's storage blocked, an address says this browser's documents cannot be read, not that there is none", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Denied", "SecurityError"); } }));
   await page.goto(`/d/${randomUUID()}`);
-  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
-  await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.unavailable"]);
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["documents.unreadable"] })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toHaveCount(0);
+  await tab(page, copy["missing.short"]);
+  await expect(page.getByRole("banner").getByRole("alert")).toHaveCount(0);
 });
 
 test("when the store refuses a new document, New document keeps it in this page's memory at its own address, and says it cannot save", async ({ page }) => {
