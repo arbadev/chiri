@@ -71,7 +71,8 @@ async function privacy(collected) {
   ];
   const names = existsSync(privateList) ? readFileSync(privateList, 'utf8').split(/\r?\n/).map(s => s.trim()).filter(Boolean) : [];
   // A home folder named with a space is masked by name too, so no word of it survives a cut path.
-  for (const [name, list, mark] of [['home path', readdirSync(home).filter(n => n.includes(' ')), '[MASKED-PATH]'],
+  const spaced = readdirSync(home).filter(n => n.includes(' ')).flatMap(n => [n, n.replaceAll(' ', '\\ '), n.replaceAll(' ', '\\\\ ')]);
+  for (const [name, list, mark] of [['home path', spaced, '[MASKED-PATH]'],
     ['account identifier', [...ids], '[MASKED-ID]'], ['private name', names, '[MASKED-PRIVATE]']]) {
     if (list.length) kinds.push([name, literal(list.map(s => Buffer.from(s).toString('latin1'))), mark]);
   }

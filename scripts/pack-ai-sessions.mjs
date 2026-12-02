@@ -13,11 +13,11 @@ try {
   const lines = readFileSync(join(archive, 'CHECKSUMS.txt'), 'utf8').split('\n').filter(Boolean);
   const manifest = new Map(lines.map(line => [line.slice(66), line.slice(0, 64)]));
   rmSync(pack, { force: true }); // Never write through a link left at the pack's path.
-  // System tar, no dependency. Plain ustar headers hold no extended attributes or macOS ._ metadata, which
-  // only pax carries; a path too long for ustar is left out by bsdtar, so the check below refuses the pack.
-  execFileSync('tar', ['--format=ustar', '-czf', pack, archive]);
   const copy = mkdtempSync(join(tmpdir(), 'ai-sessions-')), root = join(copy, archive);
   try {
+    // System tar, no dependency. Plain ustar headers hold no extended attributes or macOS ._ metadata, which
+    // only pax carries; a path too long for ustar is left out by bsdtar, so the check below refuses the pack.
+    execFileSync('tar', ['--format=ustar', '-czf', pack, archive]);
     execFileSync('tar', ['-xzf', pack, '-C', copy]);
     const packed = new Map();
     for (const file of files(root)) packed.set(relative(root, file), await sha256(file));

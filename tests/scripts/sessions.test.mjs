@@ -50,7 +50,7 @@ test('masks home paths outside the project, account identifiers and listed names
     // including one that follows a JSON escape or other text directly.
     { text: `compare ${hide(m, 'PATH', `${home}/other/plan.md`)} with ${hide(m, 'PATH', '~/other/x.md')}, ${hide(m, 'PATH', '$HOME/other/y')} and ${hide(m, 'PATH', '${HOME}/other/z')}`,
       link: `file://${hide(m, 'PATH', `${home}/other/f.html`)}`, list: `found:\n${hide(m, 'PATH', `${home}/other/a`)}\n~${hide(m, 'PATH', '~/other/b')}` },
-    { text: `open ${hide(m, 'PATH', `${home}/My Drive/secret/plan.md`)} now; ${hide(m, 'PATH', '~/My Drive')}` },
+    { text: `open ${hide(m, 'PATH', `${home}/My Drive/secret/plan.md`)} now; ${hide(m, 'PATH', '~/My Drive')}`, ls: `ls ${hide(m, 'PATH', 'My\\ Drive')}/` },
     { tmp: `/private/tmp/t/${hide(m, 'PATH', `${claude(`${home}/other/app`)}/scratch/spec.html`)}`, pi: `-${hide(m, 'PATH', `${pi(`${home}/other/app`).slice(1)}/run.jsonl`)}` },
     { type: 'session-owner', accountUuid: hide(m, 'ID', account), organizationUuid: hide(m, 'ID', org) },
     { type: 'session-owner', accountUuid: '<account-uuid>', organizationUuid: null },
@@ -64,7 +64,7 @@ test('masks home paths outside the project, account identifiers and listed names
       up: `cat ${hide(m, 'PATH', `${home}/work/chiri/../../Private/diary.md`)}`, drop: `open ${hide(m, 'PATH', '~/Downloads/Invoice\\ Northwind\\ Ltd.pdf')}`,
       ls: `ls /private/tmp/t/${hide(m, 'PATH', `${claude(`${home}/pool/3/chiri`)}/a && cat y/${claude(`${home}/Private/Acme`)}/z`)}` },
   ].map(row => JSON.stringify(row)).join('\r\n') + '\r\n';
-  const other = m => `the organization ${hide(m, 'ID', org)} again, C:${hide(m, 'PRIVATE', '\\tabular')}\\plan.docx`;
+  const other = m => `the organization ${hide(m, 'ID', org)} again, C:${hide(m, 'PRIVATE', '\\tabular')}\\plan.docx, ls ${hide(m, 'PATH', 'My\\ Drive')}/`;
   sources('~/lane');
   // With nothing collected, as in a fresh clone, the scan needs no home folder.
   const homeless = spawnSync(process.execPath, [join(scripts, 'secret-scan.mjs')], { cwd: repo, encoding: 'utf8', env: { ...env(), HOME: join(home, 'missing') } });
@@ -73,10 +73,10 @@ test('masks home paths outside the project, account identifiers and listed names
   put(join(home, 'lane/other.txt'), other(false));
   const values = [account, org, listed, 'My Drive', '/other/', 'Private', 'Northwind'];
   const hits = [
-    ...[4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 11, 11, 11, 11, 11, 11].map(n => `ai-sessions/lane/s.jsonl:${n}: home path`),
+    ...[4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 11, 11, 11, 11, 11, 11].map(n => `ai-sessions/lane/s.jsonl:${n}: home path`),
     ...[7, 7, 9].map(n => `ai-sessions/lane/s.jsonl:${n}: account identifier`),
     ...[10, 10, 10].map(n => `ai-sessions/lane/s.jsonl:${n}: private name`),
-    'ai-sessions/lane/other.txt:1: account identifier', 'ai-sessions/lane/other.txt:1: private name',
+    ...['account identifier', 'private name', 'home path'].map(kind => `ai-sessions/lane/other.txt:1: ${kind}`),
   ].sort();
   for (const result of [run('collect-ai-sessions'), run('secret-scan')]) {
     expect(result.code).toBe(1);
@@ -92,8 +92,8 @@ test('masks home paths outside the project, account identifiers and listed names
   expect(readFileSync(at('CHECKSUMS.txt'), 'utf8')).toBe(`${sha(other(true))}  lane/other.txt\n${sha(session(true))}  lane/s.jsonl\n`);
   const audit = readFileSync(at('MASKED.md'), 'utf8');
   expect(audit.trimEnd().split('\n').sort()).toEqual([
-    'ai-sessions/lane/other.txt: account identifier (1)', 'ai-sessions/lane/other.txt: private name (1)',
-    'ai-sessions/lane/s.jsonl: account identifier (3)', 'ai-sessions/lane/s.jsonl: home path (19)', 'ai-sessions/lane/s.jsonl: private name (3)',
+    'ai-sessions/lane/other.txt: account identifier (1)', 'ai-sessions/lane/other.txt: home path (1)', 'ai-sessions/lane/other.txt: private name (1)',
+    'ai-sessions/lane/s.jsonl: account identifier (3)', 'ai-sessions/lane/s.jsonl: home path (20)', 'ai-sessions/lane/s.jsonl: private name (3)',
   ]);
   expect(values.filter(v => audit.includes(v))).toEqual([]);
   expect(run('secret-scan')).toEqual({ code: 0, output: 'Secret scan: 0 hit(s).\n' });
