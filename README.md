@@ -21,6 +21,19 @@ For a real model, set one row privately in `.env.local` and restart; an organiza
 
 Stop the dev server (Ctrl C), run `npx playwright install chromium` once, then `npm run gate` (about 90 seconds on my machine) for typechecking, lint, unit and browser tests without a paid call.
 
+### Run with Docker
+
+From the repository root, build and run in demo mode at <http://localhost:3000>:
+
+```sh
+docker build -t chiri .
+docker run --rm -p 127.0.0.1:3000:3000 chiri
+```
+
+For a real model, put the provider and key settings from the table above in your private `.env.local`, then run `docker run --rm --env-file .env.local -p 127.0.0.1:3000:3000 chiri`. Docker reads the file at runtime; it is not copied into the image. To change the app port, set `-e PORT=3100` and publish `127.0.0.1:3100:3100` instead.
+
+Or run `docker compose up --build` (Compose 2.24 or newer). It uses `.env.local` if present and runs in demo mode without it. For a different port, run `PORT=3100 docker compose up --build`.
+
 ## What I built
 
 1. Markdown pasted from VS Code or as plain text becomes headings, lists and prose, and copies back as Markdown; a Theme menu offers five looks.

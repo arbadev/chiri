@@ -33,7 +33,7 @@ Required behaviour, from the assessment:
 - Code hosted on GitHub or GitLab.
 - A README covering how to run it, what was built, and what would be done differently with more time.
 - Raw, unedited AI session files, which the assessment asks to commit. At over 500 MB they ship as one archive attached to the repository's GitHub release, with its checksum and guide in the repository (`ai-sessions/`). The only permitted edit is masking secrets; §6 says what is masked.
-- Guidance: a focused 4–6 hours; no Docker, database or auth the app does not need.
+- Guidance: a focused 4–6 hours; no database or auth the app does not need. Docker is an optional way to run the same app (§7).
 
 ### 1.4 Decision log
 
@@ -599,7 +599,9 @@ Nine eval cases in `tests/fixtures/ai/eval/` measure quality: selected paragraph
 | Browser e2e on the fake | The whole flow: accept, reject, refine, stale, failure, reload | Gate |
 | `npm run eval` | Fixture quality, hard checks and usage on the fake; with `--live`, real model output | On demand, by hand |
 
-Commands: `npm run typecheck`, `npm run lint`, `npm test`, `npm run e2e`; `npm run check` is the first three; `npm run gate` is everything. The gate passes on a fresh clone with no key.
+Run the app with `npm run dev`, `npm run build && npm start`, or `docker compose up --build` (port 3000 by default). Docker runs one production app with browser-local documents. The build excludes `.env.local`; provider settings are optional and supplied only at runtime, as in [Run with Docker](README.md#run-with-docker).
+
+Checks: `npm run typecheck`, `npm run lint`, `npm test`, `npm run e2e`; `npm run check` is the first three; `npm run gate` is everything. The gate passes on a fresh clone without Docker or a key.
 
 Regression rule: no test is removed, skipped or loosened, the gate's configuration is not edited to make something pass, and the count of passing tests never drops.
 

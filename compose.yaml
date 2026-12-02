@@ -1,0 +1,10 @@
+services:
+  chiri:
+    build: .
+    env_file:
+      - path: .env.local
+        required: false
+    environment:
+      PORT: ${PORT:-3000}
+    ports:
+      - "127.0.0.1:${PORT:-3000}:${PORT:-3000}"
