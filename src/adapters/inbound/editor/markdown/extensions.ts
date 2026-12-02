@@ -1,4 +1,4 @@
-import { decodeHtmlEntities, Extension, type JSONContent } from "@tiptap/core";
+import { decodeHtmlEntities, Extension, type JSONContent, type MarkdownToken } from "@tiptap/core";
 import { Code } from "@tiptap/extension-code";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Heading } from "@tiptap/extension-heading";
@@ -17,17 +17,27 @@ const tableLexer = new MarkdownManager().instance;
 const orderedTokenizer = OrderedList.config.markdownTokenizer!;
 // A backslash escape, or an entity Tiptap decodes in text.
 const markdownTextEscape = /\\([!-/:-@[-`{-~])|&(?:#\d{1,7}|#[xX][\da-fA-F]{1,6}|lt|gt|quot|amp);/g;
+// Link text unescapes `\[` and `\]`, so a stored literal image reads back as an image: give it the text it was stored as.
+const imageInLink = (token: MarkdownToken): MarkdownToken => token.type === "image"
+  ? { ...token, raw: token.raw!.replace(markdownTextEscape, (match, char?: string) => char ?? decodeHtmlEntities(match)) }
+  : token.tokens ? { ...token, tokens: token.tokens.map(imageInLink) } : token;
 
 export const extensions = [
   StarterKit.configure({ trailingNode: false, bulletList: false, orderedList: false, listItem: false, code: false, codeBlock: false, paragraph: false, heading: false, link: false }),
   // After the starter kit's marks, code is innermost and can share its text with bold, italic, strikethrough or a link.
-  Code.extend({ excludes: "" }),
+  Code.extend({
+    excludes: "",
+    renderMarkdown(node, h, ctx) {
+      // A code piece split by splitCodeSpans picks its own fence and padding, not those of the whole run.
+      const text: unknown = node.attrs?.text;
+      return this.parent!(node, h, typeof text === "string" ? { ...ctx, meta: { ...ctx.meta, markText: text.trim() } } : ctx);
+    },
+  }),
   ...["table", "image"].map(name => Extension.create({
     name: `literal_${name}`, markdownTokenName: name,
     parseMarkdown(token, h) {
-      if (name === "table") return h.createNode("paragraph", {}, [h.createTextNode(token.raw!.trimEnd())]);
-      // Read the image as the text it stands for, as stored text reads back: link text turns `!\[` into an image again.
-      return h.createTextNode(token.raw!.trimEnd().replace(markdownTextEscape, (match, char?: string) => char ?? decodeHtmlEntities(match)));
+      const text = h.createTextNode(token.raw!.trimEnd());
+      return name === "table" ? h.createNode("paragraph", {}, [text]) : text;
     },
   })),
   Extension.create({
@@ -136,7 +146,7 @@ export const extensions = [
       next(transaction);
     },
     parseMarkdown(token, h) {
-      return isAllowedUri(token.href) ? this.parent!(token, h) : h.parseInline(token.tokens ?? []);
+      return isAllowedUri(token.href) ? this.parent!(imageInLink(token), h) : h.parseInline(token.tokens ?? []);
     },
   }).configure({
     markdownLinks: true, openOnClick: false,

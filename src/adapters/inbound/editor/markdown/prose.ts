@@ -88,13 +88,14 @@ export function fencesPastItemText(token: MarkdownToken): MarkdownToken {
 }
 
 // Tiptap's writer keeps a code span open while another mark opens or closes inside it, writing that mark's syntax into
-// the code. Giving each code piece its other marks as attributes makes the span close and reopen around them.
+// the code. Giving each code piece its other marks and its text as attributes makes the span close and reopen around
+// them, each piece with its own fence.
 export function splitCodeSpans(node: JSONContent): JSONContent {
   if (!node.content) return node;
   return { ...node, content: node.content.map(child => {
     const others = child.marks?.filter(mark => mark.type !== "code");
     return others && others.length < child.marks!.length
-      ? { ...child, marks: child.marks!.map(mark => mark.type === "code" ? { ...mark, attrs: { with: JSON.stringify(others) } } : mark) }
+      ? { ...child, marks: child.marks!.map(mark => mark.type === "code" ? { ...mark, attrs: { with: JSON.stringify(others), text: child.text } } : mark) }
       : child;
   }) };
 }

@@ -205,7 +205,7 @@ test.each([
   "Run **`npm run dev`** first.", "Set *`strict`* on.", "Drop ~~`flag`~~ now.", "Run **npm `run` dev** first.",
   "See [`useEditor`](https://example.com/api) for details.", "Read [**`setup`**](https://example.com/setup) first.",
   "Keep **where the owner keeps `.env.local`** private.", "Call [`api`](https://example.com/api)`()` now.",
-  "Use `npm`**`ci`** here.", "Type `Vec<`*`T`*`>` here.",
+  "Use `npm`**`ci`** here.", "Type `Vec<`*`T`*`>` here.", "## Run `npm`**`ci`** now",
 ] as const)("code inside another mark passes the paste check, innermost, with the same bytes: %s", source => {
   const doc = schema.nodeFromJSON(manager.parse(source));
   expect(() => doc.check()).not.toThrow();
@@ -218,6 +218,8 @@ test.each([
   ["bold over part of a code span", [["npm ", []], ["run", ["bold"]], [" dev", []]], "Run `npm` **`run`** `dev` now.", ["npm", "run", "dev"]],
   ["a link over part of a code span", [["Element", ["link"]], [".querySelector()", []]], "Run [`Element`](https://example.com/x)`.querySelector()` now.", ["Element", ".querySelector()"]],
   ["code over bold and plain words", [["npm", ["bold"]], [" run", []]], "Run **`npm`** `run` now.", ["npm", "run"]],
+  ["bold between backticks in code", [["`", []], ["npm", ["bold"]], ["`", []]], "Run `` ` ``**`npm`**`` ` `` now.", ["`", "npm", "`"]],
+  ["bold after a backtick in code", [["a`", []], ["b", ["bold"]]], "Run `` a` ``**`b`** now.", ["a`", "b"]],
 ] as const)("%s is written outside the code and reads back the same", (_shape, pieces, stored, code) => {
   const marks = (names: readonly string[]) => [...names.map(type => type === "link" ? { type, attrs: { href: "https://example.com/x" } } : { type }), { type: "code" }];
   const content = [{ type: "text", text: "Run " }, ...pieces.map(([text, names]) => ({ type: "text", text, marks: marks(names) })), { type: "text", text: " now." }];
@@ -264,6 +266,14 @@ test("a linked badge whose address holds & keeps its text and its link over relo
   const doc = schema.nodeFromJSON(manager.parse(stored));
   expect(doc.textContent).toBe("![build](https://img.shields.io/b.svg?branch=main&event=push)");
   expect(doc.firstChild!.firstChild!.marks.map(mark => mark.attrs.href)).toEqual(["https://ci.example.com"]);
+});
+
+test("an image line outside a link keeps its source text exactly, escapes and entities included", () => {
+  for (const source of ["![a\\*b](d.png)", "![Tom &amp; Jerry](d.png)"]) {
+    const doc = schema.nodeFromJSON(manager.parse(source));
+    expect(doc.textContent).toBe(source);
+    expect(schema.nodeFromJSON(manager.parse(reload(source))).textContent).toBe(source);
+  }
 });
 
 test("a written link beside a literal image keeps its address", () => {
