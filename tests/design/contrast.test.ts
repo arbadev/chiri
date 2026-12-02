@@ -3,6 +3,10 @@ import { expect, it } from "vitest";
 import { themes } from "../../src/design/themes";
 
 const css = readFileSync(new URL("../../src/design/tokens.css", import.meta.url), "utf8");
+// A field that is off is its paper veiled in ink: the share of --text that base.css mixes into --surface.
+const veil = readFileSync(new URL("../../src/design/base.css", import.meta.url), "utf8")
+  .match(/input:disabled \{ background: color-mix\(in srgb, var\(--text\) (\d+)%, var\(--surface\)\); \}/)?.[1];
+if (!veil) throw new Error("Missing the off field's veil in base.css");
 const pairs = [
   ["text", "surface", 4.5], ["text-muted", "surface", 4.5],
   ["diff-insert-text", "diff-insert-bg", 7], ["diff-delete-text", "diff-delete-bg", 7],
@@ -60,8 +64,8 @@ for (const theme of themes.filter(theme => theme !== "system")) {
     const rows = [];
     for (const [ink, ground, minimum] of pairs) rows.push({ ink, ground, minimum, ratio: ratio(token(ink), token(ground)) });
     const wash = token("selection-wash", 8), alpha = parseInt(wash.slice(6), 16) / 255;
-    const select = (base: string, opacity: number) => [0, 2, 4].map(i => {
-      const top = parseInt(wash.slice(i, i + 2), 16), bottom = parseInt(base.slice(i, i + 2), 16);
+    const select = (base: string, opacity: number, over = wash) => [0, 2, 4].map(i => {
+      const top = parseInt(over.slice(i, i + 2), 16), bottom = parseInt(base.slice(i, i + 2), 16);
       return Math.round(top * opacity + bottom * (1 - opacity)).toString(16).padStart(2, "0");
     }).join("");
     for (const ground of ["surface", "surface-raised", "diff-target-bg", "diff-insert-bg", "diff-delete-bg"]) {
@@ -77,6 +81,9 @@ for (const theme of themes.filter(theme => theme !== "system")) {
         rows.push({ ink, ground: `wash over ${ground}`, minimum: 4.5, ratio: ratio(token(ink), blended) });
       }
     }
+    // Its words and placeholder are muted ink on that veil.
+    const veiled = select(token("surface"), Number(veil) / 100, token("text"));
+    rows.push({ ink: "text-muted", ground: "veiled field", minimum: 4.5, ratio: ratio(token("text-muted"), veiled) });
     console.table(rows.map((row) => ({ ...row, ratio: row.ratio.toFixed(2) })));
     for (const row of rows) expect(row.ratio, `${row.ink} on ${row.ground}`).toBeGreaterThanOrEqual(row.minimum);
   });

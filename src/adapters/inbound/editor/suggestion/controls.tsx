@@ -26,7 +26,8 @@ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
     if (tag === "idle") flow.ask();
     else focusBar(flow, "input, button:not(:disabled)");
   }
-  else if (mod && event.key === "Enter" && tag === "pending") flow.accept();
+  // While a bar is open Ctrl/⌘ Enter is Accept or nothing, never Tiptap's line break over the selection.
+  else if (mod && event.key === "Enter" && tag !== "idle") { if (tag === "pending") flow.accept(); }
   else if (event.key === "Escape" && tag !== "idle") flow.close();
   else if (event.key === "Tab" && !event.shiftKey && tag !== "idle" && event.target instanceof Element &&
       event.target.closest("[contenteditable=true]") && !flow.bar.contains(event.target)) {

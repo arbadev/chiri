@@ -212,6 +212,21 @@ test('an incomplete PEM block does not hide another token later in the record or
   expect(readFileSync(file, 'utf8') === json(mask, mask) + '\r\n' + plain(mask, mask)).toBe(true);
 });
 
+test('one record over 8 MiB holding a private-key header is reported and masked without overflowing the stack', () => {
+  // Session-like prose, JSON-escaped: a quote or a line end every few characters, all in one string.
+  const prose = 'He said "keep the seed packets dry" and left.\n'.repeat(270_000);
+  const row = text => JSON.stringify({ text, keep: '☃' });
+  const file = join(session(), 'long.jsonl');
+  put(file, row(prose + '-----BEGIN ' + 'RSA PRIVATE KEY-----' + ' and more'));
+  expect(statSync(file).size).toBeGreaterThan(12 * 2 ** 20);
+  for (const masking of [false, true]) {
+    expect(masking ? scan('--mask', 'ai-sessions') : scan()).toEqual({
+      code: masking ? 0 : 1, output: `ai-sessions/long.jsonl:1: private key block\nSecret scan: 1 hit(s)${masking ? ' masked' : ''}.\n`,
+    });
+  }
+  expect(readFileSync(file, 'utf8') === row(prose + mask)).toBe(true);
+});
+
 test('masking preserves every surrounding byte, stream boundaries, CRLF and missing final newline', () => {
   const pem = '-----BEGIN ' + 'PRIVATE KEY-----\r\nZm9v\r\n-----END ' + 'PRIVATE KEY-----';
   const token = sk + 'ant-' + 'x'.repeat(32);
