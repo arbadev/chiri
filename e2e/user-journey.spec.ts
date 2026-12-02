@@ -1030,6 +1030,7 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
         await page.keyboard.press("Escape");
         await state(editor, "idle");
         await seed(editor).evaluate((el, end) => scrollBy(0, el.getBoundingClientRect().bottom - end), lowest - 1);
+        expect(Math.abs(await seed(editor).evaluate(el => el.getBoundingClientRect().bottom) - (lowest - 1))).toBeLessThan(1);
       }
       // Far across the line from the first click, which the editor would otherwise read as a double-click on a word.
       await (low ? caretAtEnd(seed(editor)) : caret(seed(editor)));
@@ -1037,8 +1038,11 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
       await page.keyboard.press("ControlOrMeta+k");
       await state(editor, "prompting");
       if (low) expect(await page.evaluate(() => scrollY)).toBe(asked);
-      else lowest = await page.locator(".action-bar").evaluate(bar =>
-        bar.getBoundingClientRect().top - parseFloat(getComputedStyle(bar.closest(".ProseMirror-widget")!).marginBlockStart));
+      else {
+        await settled(editor);
+        lowest = await page.locator(".action-bar").evaluate(bar =>
+          bar.getBoundingClientRect().top - parseFloat(getComputedStyle(bar.closest(".ProseMirror-widget")!).marginBlockStart));
+      }
       await page.getByTestId("quick-tone").click();
       await state(editor, "pending");
       await expect(added).toHaveCount(3);
