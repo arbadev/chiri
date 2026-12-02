@@ -106,22 +106,23 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
   }, [waits, flow]);
   // A reply that found the writer elsewhere offers Show change while its change is out of view, until the change has been in
   // view: judged as the bar takes its shape (the editor's state attribute, which the bar's layout follows; the 2px arrival
-  // animation is not waited for), then after each scroll. It appears only once judged, so a change already in view leaves
-  // the bar as it would be. When it goes, keyboard focus on it moves to the bar's first stop, as Ctrl/⌘ K would; a pointer's
-  // is let go, so no on-screen keyboard opens.
+  // animation is not waited for), after each scroll, and after Show change itself. It appears only once judged, so a change
+  // already in view leaves the bar as it would be. When it goes, keyboard focus on it moves to the bar's first stop, as
+  // Ctrl/⌘ K would; a pointer's moves to the bar itself, keeping a screen reader's place and opening no on-screen keyboard.
   const quiet = "suggestion" in session && flow.arrivedQuietly(session.suggestion);
   const [away, setAway] = useState(false);
+  const judge = useRef(() => {});
   useEffect(() => {
     if (!quiet) return;
     const editor = flow.bar.closest(".ProseMirror");
     let seen = false;
-    const check = () => {
+    const check = judge.current = () => {
       if (seen) return;
       seen = changeInView(flow.bar);
       const held = document.activeElement;
       if (seen && held instanceof HTMLElement && held.matches('[data-testid="show"]')) {
         if (held.matches(":focus-visible")) focusBar(flow, 'input, button:not(:disabled):not([data-testid="show"])');
-        else held.blur();
+        else flow.bar.querySelector<HTMLElement>('[role="group"]')?.focus({ preventScroll: true });
       }
       setAway(!seen);
     };
@@ -156,7 +157,9 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
   // Space on the focused line would scroll the page away from the bar.
   const why = waits && <p ref={line} id="suggestion-blocked" className={styles.rationale} data-testid="save-blocked" tabIndex={-1}
     onKeyDown={e => { if (e.key === " ") e.preventDefault(); }}>{copy["save.blocked"]}</p>;
-  const show = away && <button type="button" data-testid="show" onClick={flow.show}>{copy["pending.show"]}</button>;
+  // A change that came into view without a scroll is not scrolled to either: judge again once Show change has done its work.
+  const show = away && <button type="button" data-testid="show"
+    onClick={() => { flow.show(); requestAnimationFrame(() => judge.current()); }}>{copy["pending.show"]}</button>;
   let controls;
   switch (tag) {
     case "prompting": controls = <form className="action-bar" onSubmit={submit}>

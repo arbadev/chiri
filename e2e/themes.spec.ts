@@ -335,7 +335,8 @@ for (const theme of themes) {
     const look = () => refine.evaluate(async el => {
       await Promise.all(el.getAnimations().map(animation => animation.finished));
       const luminance = (color: string) => {
-        // A mixed colour computes as color(srgb r g b) on 0 to 1; a plain one as rgb(r, g, b) on 0 to 255.
+        // A mixed colour computes as color(srgb r g b) on 0 to 1; a plain one as rgb(r, g, b) on 0 to 255. Anything else is not read.
+        if (!/^(rgb\(|color\(srgb )/.test(color)) throw new Error(`unread colour ${color}`);
         const scale = color.startsWith("color(") ? 1 : 255;
         const [r, g, b] = color.match(/[\d.]+/g)!.slice(0, 3).map(v => Number(v) / scale).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
         return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;

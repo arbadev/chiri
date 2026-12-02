@@ -1126,7 +1126,7 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
     expect(offered!.x + offered!.width).toBeLessThanOrEqual(accept!.x);
     await show.click();
     expect(await layout()).toMatchObject({ firstChangeInView: true });
-    await expect(show).toBeHidden();
+    await expect(show).toHaveCount(0);
   });
   await step("J10.9", async () => {
     await page.keyboard.press("Escape");

@@ -489,8 +489,8 @@ test("a reply that finds the writer typing elsewhere leaves the page still, is a
   await show.click();
   await expectFirstChangeReadable(page);
   // Its work done, it is no longer offered.
-  await expect(show).toBeHidden();
-  await expect(page.getByRole("button", { name: copy["pending.show"] })).toHaveCount(0);
+  await expect(show).toHaveCount(0);
+  await expect(page.getByRole("group", { name: copy.wordmark })).toBeFocused();
 });
 
 test("from the keyboard, Show change is one Tab after the Refine field, and then hands focus back to it", async ({ page }) => {
@@ -512,8 +512,34 @@ test("from the keyboard, Show change is one Tab after the Refine field, and then
   await expect(show).toBeFocused();
   await page.keyboard.press("Enter");
   await expectFirstChangeReadable(page);
-  await expect(show).toBeHidden();
+  await expect(show).toHaveCount(0);
   await expect(refine).toBeFocused();
+});
+
+test("Show change that the writer's own edit brought into view goes when pressed, though nothing scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const editor = await openDocument(page, belowTheFold), show = page.getByTestId("show");
+  const release = await holdReply(page);
+  await editor.getByText("We utilize very clear words.").click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(editor).toHaveAttribute("data-session-state", "generating");
+  await editor.locator(":scope > p").first().click();
+  await page.keyboard.insertText("Still writing. ");
+  release();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await expect(show).toHaveCount(1);
+  // The writer removes the paragraphs between: the change comes into view, and nothing scrolls.
+  await editor.evaluate(el => {
+    const tiptap = (el as TiptapEditorHTMLElement).editor!, doc = tiptap.state.doc;
+    let to = doc.child(0).nodeSize;
+    for (let i = 1; i < 30; i++) to += doc.child(i).nodeSize;
+    tiptap.chain().focus(null, { scrollIntoView: false }).deleteRange({ from: doc.child(0).nodeSize, to }).run();
+  });
+  await expectFirstChangeReadable(page);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await show.click();
+  await expect(show).toHaveCount(0);
 });
 
 test("a quiet reply that removes a block taller than the window is shown by its first line, and Show change then goes", async ({ page }) => {
@@ -544,7 +570,7 @@ test("a quiet reply that removes a block taller than the window is shown by its 
   const show = page.getByTestId("show");
   await expect(show).toBeVisible();
   await show.click();
-  await expect(show).toBeHidden();
+  await expect(show).toHaveCount(0);
   const line = await editor.locator("del:has(> p)").evaluate(block => {
     const range = document.createRange();
     range.selectNodeContents(document.createTreeWalker(block, NodeFilter.SHOW_TEXT).nextNode()!);
@@ -574,13 +600,14 @@ test("dismissing a failed refinement while typing far below brings the suggestio
   await expect(editor).toHaveAttribute("data-session-state", "pending");
   await settledBar(page);
   expect(Math.abs(await top() - before)).toBeLessThan(2);
+  await expect(show).toHaveCount(1);
   await expect(show).not.toBeInViewport();
   // The bar is out of sight above: Ctrl/⌘ K brings it into view, and with it the one-line passage just above it, so
   // Show change is no longer offered.
   await page.keyboard.press("ControlOrMeta+k");
   await expect(page.getByTestId("refine")).toBeFocused();
   await expectFirstChangeReadable(page);
-  await expect(show).toBeHidden();
+  await expect(show).toHaveCount(0);
 });
 
 test("a reply that finds the writer typing elsewhere with its change still in view offers no Show change", async ({ page }) => {
@@ -615,8 +642,7 @@ test("a reply that finds the writer typing elsewhere with its change still in vi
   const tops = await page.evaluate(() => (window as unknown as { sampled: { tops: number[] } }).sampled.tops);
   expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1);
   await expectFirstChangeReadable(page);
-  await expect(page.getByTestId("show")).toBeHidden();
-  await expect(page.getByRole("button", { name: copy["pending.show"] })).toHaveCount(0);
+  await expect(page.getByTestId("show")).toHaveCount(0);
 });
 
 test("after a quiet reply, the out-of-date bar's keys still reach Regenerate: Tab and Ctrl/⌘ K skip a Show change not offered", async ({ page }) => {
