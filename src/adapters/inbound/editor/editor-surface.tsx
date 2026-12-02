@@ -365,7 +365,7 @@ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, hom
       <div className={styles.tools}><ThemeMenu /></div>
       {suggestions.notice === "ask.nothingToEdit" && <span className="caption" style={{ gridColumn: "1 / -1", contain: "inline-size" }} role="status">{copy["ask.nothingToEdit"]}</span>}
       {guard && <div className={styles.guard} role="group" aria-labelledby="leave-unsaved">
-        <p id="leave-unsaved" role="alert">{copy["leave.unsaved"]}</p>
+        <p id="leave-unsaved" className="caption" role="alert">{copy["leave.unsaved"]}</p>
         <button type="button" className="primary" aria-keyshortcuts="Escape" autoFocus onClick={guard.stay}>
           {copy["leave.stay"]}<kbd aria-hidden="true">{copy["key.escape"]}</kbd>
         </button>

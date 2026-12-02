@@ -176,6 +176,8 @@ p.notice { margin-block-end: var(--space-4); color: var(--warning); }
   .save { grid-column: 3; grid-row: 2; justify-self: end; }
   .save:is([data-save="conflict"], [data-save="unavailable"]) { grid-column: 1 / -1; grid-row: auto; justify-self: start; }
   .tools { grid-column: 3; grid-row: 1; justify-self: end; }
+  /* The two choices stay together, under the sentence. */
+  .guard p { flex-basis: 100%; }
   /* Room for a second menu: here a menu is its mark alone, and keeps its name for assistive technology. */
   .tools :global(.menu-button) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   main.sheet { width: 100%; min-height: calc(100svh - var(--space-8)); margin: 0; padding-block: var(--space-6) var(--space-7); border: 0; }
