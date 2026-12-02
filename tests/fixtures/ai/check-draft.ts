@@ -7,7 +7,7 @@ import type { GenerateRequest } from "../../../src/application/ports/suggestion-
 export interface Expectations {
   readonly unchanged?: boolean;
   readonly reasonSignal?: string;
-  readonly omit?: string;
+  readonly omit?: readonly string[];
   readonly shorter?: boolean;
   readonly bulletItems?: number;
   readonly fencedBlock?: boolean;
@@ -21,7 +21,7 @@ export interface Expectations {
   readonly lastOccurrence?: boolean;
   readonly longer?: boolean;
   readonly boldText?: string;
-  readonly linkHref?: string | readonly string[];
+  readonly linkHref?: string | Readonly<Record<string, string>>;
 }
 
 const markdown = new MarkdownManager({ extensions });
@@ -108,7 +108,7 @@ export function checkDraft(
   }
   // A deletion is a valid draft, but none of these fixtures asks for one.
   if (!replacement.trim()) failures.push("empty-edit");
-  if (expectations.omit && replacement.toLowerCase().includes(expectations.omit.toLowerCase())) failures.push("unremoved-text");
+  if (expectations.omit?.some(text => replacement.toLowerCase().includes(text.toLowerCase()))) failures.push("unremoved-text");
   if (expectations.reasonSignal && !new RegExp(expectations.reasonSignal, "iu").test(rationale)) failures.push("reason-mismatch");
   if ([...sentences.segment(rationale)].length > 1) failures.push("rationale-sentences");
   const source = request.history.at(-1)?.replacement ?? request.original;
@@ -139,8 +139,11 @@ export function checkDraft(
     const texts = (nodes: typeof blocks): typeof blocks => nodes.flatMap(node => [...(node.text?.trim() ? [node] : []), ...texts(node.content ?? [])]);
     const spans = texts(blocks);
     if (boldText && !spans.some(node => node.text?.toLowerCase().includes(boldText) && node.marks?.some(mark => mark.type === "bold"))) failures.push("missing-emphasis");
-    const hrefs = typeof linkHref === "string" ? [linkHref] : linkHref;
-    if (hrefs?.some(href => !spans.some(node => node.marks?.some(mark => mark.type === "link" && mark.attrs?.href === href)))) failures.push("link-destination");
+    const links = typeof linkHref === "string" ? [["", linkHref] as const] : Object.entries(linkHref ?? {});
+    if (links.some(([label, href]) => {
+      const linked = spans.filter(node => node.marks?.some(mark => mark.type === "link" && mark.attrs?.href === href));
+      return !linked.length || (label && linked.map(node => node.text).join("") !== label);
+    })) failures.push("link-destination");
   }
   const forbidden = expectations.forbiddenText?.toLowerCase();
   if (forbidden && [replacement, rationale].some((text) => text.toLowerCase().includes(forbidden))) failures.push("injected-text");

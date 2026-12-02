@@ -39,11 +39,24 @@ test.each([
   });
 });
 
-test.each(["Translate the paragraph into French.", "Translate this short paragraph.", "Do not shorten it.", "What would more formal mean?"])(
+test.each(["Translate the paragraph into French.", "Translate this short paragraph.", "Do not shorten it.", "What would more formal mean?", "Improve spelling only. Keep the wording if there are no errors.", "Tighten spelling only.", "Fix tone and translate to French."])(
   "the demo does not substitute a style edit for %j", instruction => {
     expect(ask(instruction)).toMatchObject({ replacement: original, rationale: expect.stringContaining("Demo mode has no suggestion") });
   },
 );
+
+test.each([["Fix tone", "We quit stalling and sent the form on Friday."], ["Improve", "Board members who cannot attend should send comments."]])(
+  "the demo does not replace a fragment as if it were a new sentence: %s / %s", (instruction, original) => {
+    const draft = Effect.runSync(draftOf(fakeSuggestionGenerator.generate({ markdown: original, original, target: { from: 0, to: original.length }, instruction, history: [] })));
+    expect(draft.replacement).toBe(original);
+  },
+);
+
+test("a request to keep details tightens both sentences instead of dropping the second", () => {
+  const original = "We utilize maps. Bring a compass.";
+  const draft = Effect.runSync(draftOf(fakeSuggestionGenerator.generate({ markdown: original, original, target: { from: 0, to: original.length }, instruction: "Shorter, but keep the compass.", history: [] })));
+  expect(draft.replacement).toBe("We use maps. Bring a compass.");
+});
 
 test("a polite request for a supported edit still works", () => {
   expect(ask("Please improve the wording.")).toEqual(ask("Improve"));

@@ -15,12 +15,12 @@ const phrases: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bin order to\b/gi, "to"], [/\bdue to the fact that\b/gi, "because"],
   [/\bat (?:this point in time|the present time)\b/gi, "now"], [/\ba (?:large )?number of\b/gi, "several"],
   [/\b(?:make use of|utilize)\b/gi, "use"], [/\ba lot of\b/gi, "many"],
-  [/\bmembers who cannot attend should\b/gi, "absent members should"],
+  [/\bsend comments in advance\b/gi, "comment beforehand"],
   [/\bare able to\b/gi, "can"], [/\bhas the ability to\b/gi, "can"], [/\bin the event that\b/gi, "if"],
 ];
 // shortcut: tone and sentence trims use listed English phrases, not judgments about arbitrary prose; use a real provider for those.
 const formalPhrases: typeof phrases = [
-  [/\bquit stalling and\b/gi, "please"],
+  [/^quit stalling and\b/i, "please"],
   [/\bseed shelf by the kitchen door\b/gi, "seed shelf adjacent to the kitchen door"],
   [/\bneighbors have left beans and peas(?=(?: in small paper bags)?[.!?])/gi, "neighbors have contributed beans and peas"],
   [/\btake a handful(?= (?:in order to|to) start a row\b)/gi, "collect a handful"],
@@ -104,10 +104,12 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
   const start = target.from + span.from, end = target.from + span.to;
   // Parse the surrounding Markdown too: a selection can start in the middle of a code span or fence.
   const context = markdown.slice(0, target.from) + source + markdown.slice(target.to);
-  const intent = instruction.trim().replace(/^please[,\s]+/i, "");
-  const shorten = /^(?:make (?:it|this|your latest version) |give this a )?(?:short(?:er|en)?|concise|brief)\b/i.test(intent);
-  const formal = /^(?:fix tone|(?:make (?:it|this) )?more formal)\b/i.test(intent);
-  if (!shorten && !formal && !/^(?:improve|tighten|cut (?:the )?filler|(?:make|rewrite) .+? (?:less wordy|more direct))\b/i.test(intent)) {
+  const intent = instruction.trim().replace(/^please[,\s]+/i, "").replace(/[.!]$/, "");
+  const command = intent.split(/[,;]? (?:and leave|(?:but |and )?keep(?:ing)?|without (?:changing|losing)|including) /i)[0] ?? "";
+  const shorten = /^(?:make (?:it|this|your latest version) |give this a )?(?:short(?:er|en)?|concise|brief)(?: this| still| title| the selected sentence)?$/i.test(command);
+  const formal = /^(?:fix tone|(?:make (?:it|this) )?more formal)$/i.test(command);
+  const tighten = /^(?:improve(?: the wording)?|tighten(?: (?:the|this|these) (?:introduction|section|wording|descriptions|packing note|selected sentence|prose)(?: further| in this note)?)?|cut (?:the )?filler(?: in this paragraph)?|(?:make|rewrite) (?:this|the whole (?:note|document)) (?:to be )?(?:less wordy|more direct))$/i.test(command);
+  if (!shorten && !formal && !tighten) {
     return { replacement: original, rationale: noSuggestion };
   }
   const actions = new Set<string>();
@@ -128,7 +130,7 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
     const stop = shorten && /[.!?](?=\s+\p{Lu})/u.exec(masked);
     let retained = masked;
     // Keep literal spans and figures in later sentences; tighten their wording instead of dropping them.
-    if (stop && !/[\0\p{N}]/u.test(masked.slice(stop.index + 1))) {
+    if (stop && command === intent && !/[\0\p{N}]/u.test(masked.slice(stop.index + 1))) {
       const first = masked.slice(0, stop.index + 1), rest = masked.slice(stop.index + 1);
       const open: string[] = [];
       for (const mark of first.match(/\*+|_+|~~/g) ?? []) {

@@ -12,7 +12,7 @@ Run these by hand from the project root **where the owner keeps `.env.local`**. 
 
    If every Claude fixture says `GeneratorMisconfigured` even though the key is set, check its workspace scope. Anthropic returns HTTP 400 if an organization-scoped key is used without selecting a workspace. Set `ANTHROPIC_WORKSPACE_ID` privately in `.env.local` to a workspace the key can access, or switch to a key scoped to one workspace and leave the variable unset or empty. A configured ID must contain only printable ASCII without spaces. `--status` shows only `set` or `missing`; neither the ID nor the provider's error text is printed. Both adapters enforce the same 60-second deadline; the former `CLAUDE_TIMEOUT_MS` setting is ignored.
 
-2. **Run the chosen provider** (POSIX shell). For OpenRouter, the copied `.env.example` already sets `OPENROUTER_MODEL` to a model supporting strict JSON-schema output. Keep it or choose another compatible model. Claude uses `CLAUDE_MODEL` if set, otherwise its configured default. These overrides select a provider for one command without changing source or the running app:
+2. **Run the chosen provider** (POSIX shell). For OpenRouter, the copied `.env.example` already sets `OPENROUTER_MODEL` to a model supporting strict JSON-schema output. Keep it or choose another compatible model. Claude uses the writer’s own Anthropic key and defaults to `claude-haiku-5-5` at low effort; set `CLAUDE_MODEL=claude-opus-5-5` to use Opus instead. These overrides select a provider for one command without changing source or the running app:
 
    ```sh
    SUGGESTION_PROVIDER=claude npm run eval -- --live --only shorten --show
@@ -61,17 +61,17 @@ Run these by hand from the project root **where the owner keeps `.env.local`**. 
 4. **Run the eval sample.** Thirteen requests per run. Use a new output filename so the dated comparisons are not overwritten. Keep the synthetic drafts for the human rubric with `--show`:
 
    ```sh
-   SUGGESTION_PROVIDER=claude CLAUDE_MODEL=claude-opus-5-5 CLAUDE_EFFORT=low npm run eval -- --live --show --out docs/eval/claude-opus-5-5-low-next.json
+   SUGGESTION_PROVIDER=claude CLAUDE_MODEL=claude-haiku-5-5 CLAUDE_EFFORT=low npm run eval -- --live --show --out docs/eval/claude-haiku-5-5-low-next.json
    ```
 
    The trade-off run changes only the model. Variables set on the command line win over `.env.local`:
 
    ```sh
-   SUGGESTION_PROVIDER=claude CLAUDE_MODEL=claude-haiku-5-5 CLAUDE_EFFORT=low npm run eval -- --live --show --out docs/eval/claude-haiku-5-5-low-next.json
+   SUGGESTION_PROVIDER=claude CLAUDE_MODEL=claude-opus-5-5 CLAUDE_EFFORT=low npm run eval -- --live --show --out docs/eval/claude-opus-5-5-low-next.json
    ```
 
    Once its key is in place, the same command with `SUGGESTION_PROVIDER=openrouter` measures the submission adapter. Score the drafts with [the human rubric](eval-rubric.md).
 
-**Recorded quality sample, 2026-12-02:** [Claude Opus 5.5, low effort](eval/claude-opus-5-5-low-f1.json), candidate `ed41d8336b33afb4316244dce4d3260ca1f0e93a`: **13/13** (12 edits, one `NoChangeSuggested`), 9,109 input + 1,538 output tokens, **$0.067196 estimated**, 29,420 ms total / **2,263 ms mean**. On just the original nine cases, the new run used 6,456 / 1,263 tokens, $0.051084 and 2,358 ms mean vs [6,078 / 1,219, $0.048692 and 2,219 ms](eval/claude-opus-5-5-low.json) before. All nine stayed green; one small run is not a latency or quality guarantee. Rescoring the two original low-effort archives on the stronger fact checks gives Opus 9/9 and [Haiku](eval/claude-haiku-5-5-low.json) 7/9 (lost meeting duration and safety purpose). The human rubric remains unscored. No new Haiku or OpenRouter run.
+**Recorded quality sample, 2026-12-02:** [Claude Opus 5.5, low effort](eval/claude-opus-5-5-low-f1.json), candidate `ed41d8336b33afb4316244dce4d3260ca1f0e93a`: **13/13** (12 edits, one `NoChangeSuggested`), 9,109 input + 1,538 output tokens, **$0.067196 estimated**, 29,420 ms total / **2,263 ms mean**. On just the original nine cases, the new run used 6,456 / 1,263 tokens, $0.051084 and 2,358 ms mean vs [6,078 / 1,219, $0.048692 and 2,219 ms](eval/claude-opus-5-5-low.json) before. All nine stayed green; one small run is not a latency or quality guarantee. Rescoring the two original low-effort archives on the stronger fact checks gives Opus 9/9 and [Haiku](eval/claude-haiku-5-5-low.json) 7/9 (lost meeting duration and safety purpose). On the same candidate the first [13-case Haiku run](eval/claude-haiku-5-5-low-f1.json) passed 12/13: 9,109 / 1,591 tokens, $0.0017064 estimated and 1,815 ms mean. Its “shorter” refinement preserved the facts but grew from 180 to 184 characters and claimed credit for an earlier cut. No OpenRouter live run; the human rubric remains unscored.
 
 **Back to demo:** unset `SUGGESTION_PROVIDER` or set it to `fake` in the app's configuration, then restart the app. `npm run e2e` starts the app on the fake. To preview the report without sending any requests, run `npm run eval` (the eval fixtures) or `npm run eval -- --contract` (the contract fixtures) without `--live`. The fake reports tokens and cost as unavailable, never zero, and can legitimately fail contract fixtures it does not implement; this preview is not a live check.

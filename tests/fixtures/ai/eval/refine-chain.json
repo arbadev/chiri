@@ -10,7 +10,7 @@
     ]
   },
   "expectations": {
-    "instruction": { "shorter": true, "outsideTarget": "Keep the path clear" },
+    "instruction": { "shorter": true, "outsideTarget": "Keep the path clear", "omit": ["North Gate", "Monday"] },
     "facts": ["South Gate", "Tuesday", "trolley"],
     "markdown": { "blocks": ["paragraph"] }
   }

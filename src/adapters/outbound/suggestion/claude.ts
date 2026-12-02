@@ -13,7 +13,7 @@ import { buildPrompt } from "./prompt";
 const settings = Config.all({
   key: Config.schema(Schema.Redacted(Schema.String.check(Schema.isPattern(/^\S+$/))), "ANTHROPIC_API_KEY"),
   workspace: Config.schema(Schema.String.check(Schema.isPattern(/^[!-~]+$/)), "ANTHROPIC_WORKSPACE_ID").pipe(Config.option),
-  model: Config.schema(Schema.NonEmptyString, "CLAUDE_MODEL").pipe(Config.withDefault("claude-opus-5-5")),
+  model: Config.schema(Schema.NonEmptyString, "CLAUDE_MODEL").pipe(Config.withDefault("claude-haiku-5-5")),
   effort: Config.schema(Schema.Literals(["low", "medium", "high", "xhigh", "max"]), "CLAUDE_EFFORT").pipe(Config.withDefault("low")),
   fallback: Config.schema(Schema.Literals(["default", "off"]), "CLAUDE_REFUSAL_FALLBACK").pipe(Config.withDefault("default")),
 });
@@ -76,7 +76,7 @@ export function callClaude(
     const { key, workspace, model, effort, fallback } = yield* settings.parse(ConfigProvider.fromEnv()).pipe(
       Effect.mapError(() => new GeneratorMisconfigured()),
     );
-    const { system, user } = buildPrompt(request);
+    const { system, user } = buildPrompt(request, model);
     const apiKey = Redacted.value(key);
     // The SDK timer stops at response headers; the same deadline must cover the JSON body too.
     const message = yield* Effect.tryPromise({

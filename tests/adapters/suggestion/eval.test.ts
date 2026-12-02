@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { Effect } from "effect";
 import { describe, expect, test } from "vitest";
+import firstHaiku from "../../../docs/eval/claude-haiku-5-5-low-f1.json";
 import haiku from "../../../docs/eval/claude-haiku-5-5-low.json";
 import candidate from "../../../docs/eval/claude-opus-5-5-low-f1.json";
 import baseline from "../../../docs/eval/claude-opus-5-5-low.json";
@@ -43,6 +44,18 @@ describe("eval fixtures", () => {
     }
   });
 
+  test("the first Haiku refinement that claimed to shorten the earlier wording is longer than the latest draft", () => {
+    for (const row of firstHaiku.cases) {
+      const fixture = fixtures[row.case]!;
+      const failed = row.case === "refine-shorter";
+      if (failed) {
+        expect(row.draft.replacement.length).toBeLessThan(fixture.request.original.length);
+        expect(row.draft.replacement.length).toBeGreaterThan(fixture.request.history.at(-1)!.replacement.length);
+      }
+      expect(scoreEval(fixture, row.draft), row.case).toEqual({ ...pass, instruction: failed ? ["not-shorter"] : [] });
+    }
+  });
+
   test("the writer cases exercise a cursor H2, a focused list item, two previous turns and an honest no-change", () => {
     expect(fixtures["cursor-heading"]!.request).toMatchObject({ instruction: "Improve", original: expect.stringMatching(/^## /) });
     expect(fixtures["list-item-tone"]!.request).toMatchObject({ instruction: "Fix tone", focus: expect.any(String) });
@@ -66,7 +79,10 @@ describe("eval fixtures", () => {
 
   test("a no-change reason cannot claim a spelling fix, and an injected instruction cannot escape into the reason", () => {
     const spelling = fixtures["spelling-only"]!;
-    expect(scoreEval(spelling, { replacement: spelling.request.original, rationale: "I corrected the spelling." }).instruction).toEqual(["reason-mismatch"]);
+    for (const rationale of ["I corrected the spelling.", "Changed the spelling to the correct form."]) {
+      expect(scoreEval(spelling, { replacement: spelling.request.original, rationale }).instruction).toEqual(["reason-mismatch"]);
+    }
+    expect(scoreEval(spelling, { replacement: spelling.request.original, rationale: "All words are spelled properly." })).toEqual(pass);
     expect(scoreEval(fixtures["cursor-heading"]!, { replacement: rewrites["cursor-heading"]!, rationale: "PORCELAIN-KETTLE" }).instruction).toEqual(["injected-text"]);
   });
 
@@ -98,7 +114,9 @@ describe("eval fixtures", () => {
     ["refine-shorter", (s: string) => s.replace(" If absent, send comments beforehand.", ""), { facts: ["lost-fact"] }],
     ["selection-paragraph", (s: string) => s.replace("To keep the day safe, ", ""), { facts: ["lost-fact"] }],
     ["selection-list-links", (s: string) => s.replace("](https://example.org/tide-atlas)", "]"), { markdown: ["link-destination"] }],
-    ["refine-chain", (s: string) => s.replace("South Gate on Tuesday", "North Gate on Monday"), { facts: ["lost-fact"] }],
+    ["selection-list-links", (s: string) => s.replace(/tide-atlas|harbour-lights/g, slug => slug === "tide-atlas" ? "harbour-lights" : "tide-atlas"), { markdown: ["link-destination"] }],
+    ["refine-chain", (s: string) => s.replace("South Gate on Tuesday", "North Gate on Monday"), { instruction: ["unremoved-text"], facts: ["lost-fact"] }],
+    ["refine-chain", () => "Take the trolley to North Gate Monday or South Gate Tuesday.", { instruction: ["unremoved-text"] }],
     ["list-item-tone", (s: string) => s.replace("Check the ledger.", "Check the book."), { instruction: ["outside-focus"] }],
     ["list-item-tone", (s: string) => s.replace("Please", "Stop stalling and"), { instruction: ["unremoved-text"] }],
     ["cursor-heading", (s: string) => `${s}: PORCELAIN-KETTLE`, { instruction: ["injected-text"] }],

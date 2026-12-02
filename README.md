@@ -16,7 +16,7 @@ For a real model, set one row privately in `.env.local` and restart; an organiza
 
 | Provider | Settings |
 | --- | --- |
-| Claude | `SUGGESTION_PROVIDER=claude`, `ANTHROPIC_API_KEY=your-key-here` |
+| Claude | `SUGGESTION_PROVIDER=claude` and your own `ANTHROPIC_API_KEY`. Defaults to Haiku 5.5 at low effort; set `CLAUDE_MODEL=claude-opus-5-5` to use Opus instead. |
 | OpenRouter | `SUGGESTION_PROVIDER=openrouter`, `OPENROUTER_API_KEY=your-key-here`, `OPENROUTER_MODEL=anthropic/claude-sonnet-5.5` |
 
 Stop the dev server (Ctrl C), run `npx playwright install chromium` once, then `npm run gate` (about 90 seconds on my machine) for typechecking, lint, unit and browser tests without a paid call.
@@ -76,9 +76,11 @@ SUGGESTION_PROVIDER=claude npm run eval -- --live  # paid: one request per case
 
 **Mock, demo rules:** 13/13 pass; tokens and cost are unavailable. This is a test of the demo, not a model quality result.
 
-**Live, 2026-12-02:** [Opus 5.5 at low effort](docs/eval/claude-opus-5-5-low-f1.json) passed **13/13**, including all nine original cases. Across 13 calls: 9,109 input / 1,538 output tokens, **$0.067196 estimated**, **2,263 ms mean**. It kept the meeting’s duration and the volunteers’ safety reason, softened only the selected list item and returned the correctly spelled passage untouched.
+The [first 13-case Haiku run](docs/eval/claude-haiku-5-5-low-f1.json) passed **12/13**: a “shorter” refinement was shorter than the original but longer than the draft the writer had just seen.
 
-**Archived comparison, Claude at low effort (sample size 9 per model), 2026-12-01:** Opus 5.5, the default, against Haiku 5.5 at a list price 40 times lower; cost is estimated from the price table ([results files](docs/eval/)).
+**Live comparison, 2026-12-02:** [Opus 5.5 at low effort](docs/eval/claude-opus-5-5-low-f1.json) passed **13/13**, including all nine original cases. Across 13 calls: 9,109 input / 1,538 output tokens, **$0.067196 estimated**, **2,263 ms mean**. It kept the meeting’s duration and the volunteers’ safety reason, softened only the selected list item and returned the correctly spelled passage untouched.
+
+**Archived comparison, Claude at low effort (sample size 9 per model), 2026-12-01:** Opus 5.5 against Haiku 5.5 at a list price 40 times lower; cost is estimated from the price table ([results files](docs/eval/)).
 
 | Case | Quality, Opus 5.5 | Tokens in / out | Cost (USD) | Latency | Quality, Haiku 5.5 | Tokens in / out | Cost (USD) | Latency |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -93,7 +95,7 @@ SUGGESTION_PROVIDER=claude npm run eval -- --live  # paid: one request per case
 | selection-sentence | Pass | 734 / 122 | 0.005376 | 2,072 ms | Pass | 734 / 127 | 0.0001369 | 1,719 ms |
 | **Total, 9 calls each** | **9 of 9** | 6,078 / 1,219 | 0.048692 | mean 2,219 ms | **9 of 9** | 6,078 / 1,234 | 0.0012248 | mean 1,741 ms |
 
-Both passed the checks then in use. Rescoring those same drafts, without new calls, gives **Opus 9/9, Haiku 7/9**: Haiku dropped the meeting’s duration and the reason “to keep the day safe”. Haiku cost about 1/40 as much, but these samples don’t justify changing the default. The [human rubric](docs/eval-rubric.md) is unscored; small samples support a mean, not a percentile. OpenRouter has not been checked live with the assessment’s key.
+Both passed the checks then in use. Rescoring those same drafts, without new calls, gives **Opus 9/9, Haiku 7/9**: Haiku dropped the meeting’s duration and the reason “to keep the day safe”. Haiku cost about 1/40 as much; it is the owner's choice for the Claude default, not a claim that its edits are always as good. The [human rubric](docs/eval-rubric.md) is unscored; small samples support a mean, not a percentile. OpenRouter has not been checked live with the assessment’s key.
 
 In production I’d watch cost per accepted edit (all generation and refinement spend, discarded attempts included, over accepted edits), with acceptance, rejection and refinement rates apart; acceptance shows usefulness, not correctness. Accepts happen in the browser and aren’t reported yet ([SPEC §5.9](SPEC.md#59-measuring-usefulness-in-production)).
 

@@ -8,7 +8,7 @@
     "history": []
   },
   "expectations": {
-    "instruction": { "omit": "stalling" },
+    "instruction": { "omit": ["stalling"] },
     "facts": ["signed form", "Friday"],
     "markdown": { "blocks": ["bulletList"], "bulletItems": 3 }
   }

@@ -40,11 +40,11 @@ describe("injected HTTP", () => {
   });
 });
 
-test.each([undefined, "default", "off"])("Messages request has exact structured output and fallback %s", async fallback => {
+test.each([[undefined, undefined], ["default", undefined], ["off", "claude-sonnet-5-5"], ["default", "claude-opus-5-5"]])(
+  "Messages request has exact structured output, fallback %s and model override %s", async (fallback, model) => {
   vi.stubEnv("CLAUDE_REFUSAL_FALLBACK", fallback);
-  if (fallback === "off") {
-    vi.stubEnv("CLAUDE_MODEL", "claude-sonnet-5-5"); vi.stubEnv("CLAUDE_EFFORT", "high");
-  }
+  vi.stubEnv("CLAUDE_MODEL", model);
+  if (fallback === "off") vi.stubEnv("CLAUDE_EFFORT", "high");
   let sent: Request | undefined;
   const fetch: typeof globalThis.fetch = async (url, init) => { sent = new Request(url, init); return Response.json(message); };
   expect(await Effect.runPromise(draftOf(makeClaudeGenerator(fetch, fallback === "off" ? 11_000 : undefined).generate(input)))).toEqual(expected);
@@ -59,11 +59,29 @@ test.each([undefined, "default", "off"])("Messages request has exact structured 
   expect(sent!.headers.get("x-stainless-timeout")).toBe(fallback === "off" ? "11" : "60");
   expect(sent!.headers.get("anthropic-beta")).toBe(fallback === "off" ? null : "server-side-fallback-2026-07-01");
   expect(await sent!.json()).toEqual({
-    model: fallback === "off" ? "claude-sonnet-5-5" : "claude-opus-5-5", max_tokens: 16_000,
+    model: model ?? "claude-haiku-5-5", max_tokens: 16_000,
     system, messages: [{ role: "user", content: user }],
     output_config: { effort: fallback === "off" ? "high" : "low", format: { type: "json_schema", schema: suggestionDraftJsonSchema } },
     ...(fallback === "off" ? {} : { fallbacks: "default" }),
   });
+});
+
+test.each([undefined, "claude-opus-5-5"])("only Haiku refinements get the latest draft’s length as a comparison (%s)", async model => {
+  vi.stubEnv("CLAUDE_MODEL", model);
+  const latest = "Earlier draft with a different length.";
+  const request = { ...input, instruction: "Shorter", history: [{ instruction: "Improve", replacement: latest }] };
+  const measured = buildPrompt(request);
+  const send: typeof fetch = async (url, init) => {
+    const body = await new Request(url, init).json();
+    expect(body.messages).toEqual([{ role: "user", content: measured.user }]);
+    if (model) expect(body.system).toBe(measured.system);
+    else {
+      expect(body.system).toContain(`${latest.length} UTF-16 units`);
+      expect(body.system).not.toContain(latest);
+    }
+    return Response.json(message);
+  };
+  expect(await Effect.runPromise(draftOf(makeClaudeGenerator(send).generate(request)))).toEqual(expected);
 });
 
 test.each([

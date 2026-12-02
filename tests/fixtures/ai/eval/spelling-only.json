@@ -7,7 +7,7 @@
     "history": []
   },
   "expectations": {
-    "instruction": { "unchanged": true, "reasonSignal": "\\b(?:no|unchanged|already|correct|correctly|error-free|intact|free of)\\b" },
+    "instruction": { "unchanged": true, "reasonSignal": "\\b(?:no (?:spelling (?:errors?|mistakes?)|misspellings?|typos?|errors?|changes?|edits?|suggestion)|spelled (?:properly|correctly)|(?:properly|correctly) spelled|spelling (?:is |was )?(?:already )?correct|(?:left|returned) unchanged|error-free)\\b" },
     "facts": ["4 folders"],
     "markdown": { "blocks": ["paragraph"] }
   }
