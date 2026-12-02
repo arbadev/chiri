@@ -15,6 +15,7 @@ import { copy } from "./copy";
 import { isBlank, titledMarkdown } from "./documents/listing";
 import { type Documents, DocumentsMenu } from "./documents/menu";
 import styles from "./editor-surface.module.css";
+import { commandKey, plainKey } from "./keys";
 import { canonicalMarkdown } from "./markdown/blocks";
 import { clipboardProps } from "./markdown/clipboard";
 import { extensions } from "./markdown/extensions";
@@ -96,10 +97,17 @@ function DocumentView({
   });
 
   useEffect(() => {
+    let claimedEnter = false;
     const keydown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === "Enter") {
+        // Releasing Ctrl before Enter must not turn a held Accept into new paragraphs after the bar closes.
+        if (event.repeat && claimedEnter) { event.preventDefault(); event.stopPropagation(); return; }
+        claimedEnter = commandKey(event) && !!flow && flow.current()._tag !== "idle";
+      }
       if (flow) shortcut(event, flow);
-      // Nothing to ask while saving is blocked, but on a Mac an unhandled Control K deletes to the end of the paragraph.
-      else if (!event.isComposing && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") event.preventDefault();
+      // On a Mac an unhandled Control K cuts the blocked draft to the end of the paragraph. Other targets keep their keys.
+      else if (commandKey(event) && event.ctrlKey && event.key.toLowerCase() === "k" && event.target instanceof HTMLElement && event.target.isContentEditable) event.preventDefault();
     };
     document.addEventListener("keydown", keydown, true);
     return () => document.removeEventListener("keydown", keydown, true);
@@ -112,10 +120,10 @@ function DocumentView({
     if (!guard) return;
     // Esc answers the guard before a pending suggestion: the suggestion keys listen on the document, after the window.
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.isComposing) return;
+      if (event.key !== "Escape" || !plainKey(event) || event.isComposing || event.keyCode === 229) return;
       event.preventDefault();
       event.stopPropagation();
-      guard.stay();
+      if (!event.repeat) guard.stay();
     };
     window.addEventListener("keydown", escape, true);
     return () => window.removeEventListener("keydown", escape, true);
@@ -348,7 +356,7 @@ function DocumentView({
       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
       {suggestions.notice === "stale.gone" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.gone"]}</p>}
       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
-        {session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => session.suggestion.rationale)}
+        {session._tag === "stale" ? copy["stale.notice"] : session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => session.suggestion.rationale)}
       </span>
       {missing ? <div className={styles.missing}>
         <h1 ref={sheetHeading} tabIndex={-1}>{missing}</h1>

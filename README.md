@@ -38,7 +38,7 @@ Or run `docker compose up --build` (Compose 2.24 or newer). It uses `.env.local`
 
 1. Markdown pasted from VS Code or as plain text becomes headings, lists and prose, and copies back as Markdown; a Theme menu offers five looks.
 2. Select words and choose **Ask AI**, or press **Ctrl/⌘ K** for the block holding the cursor. Type an instruction or pick a quick action, then read the tracked change and its reason in place. The model sees the whole document but edits only that passage; the preview isn’t saved.
-3. **Accept** replaces the touched blocks in one undoable edit, **Reject** keeps the original, and **Refine** asks again for the same passage.
+3. **Accept** replaces the touched blocks in one edit; **Ctrl/⌘ Z** takes it back and **Ctrl/⌘ Shift Z** restores it. **Reject** keeps the original. To refine instead, type a follow-up in the bar and press **Enter**.
 4. Each document saves in this browser at its own address, and its title in the header opens the others (**Ctrl/⌘ O**): find one by name, go back to the one you came from, or start a new one, named or blank ([journey stage 13](docs/user-journey.md#13-finding-and-making-documents)). Every way out asks before dropping unsaved edits (**Stay** keeps your place and the tab’s history; [stage 12](docs/user-journey.md#12-documents-by-address)).
 
 Dependencies point inward, so the [rules](SPEC.md#42-domain-model) don’t depend on the editor, storage or provider: **app → composition → adapters → application → domain**. `SuggestionGenerator` has demo, Claude and OpenRouter adapters; `DocumentRepository` uses local storage, or memory when storage can’t open; `CollaborationTransport` is planned, not shipped.

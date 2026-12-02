@@ -2,6 +2,7 @@ import { Effect, Result } from "effect";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { DocumentSummary } from "../../../../application/ports/document-repository";
 import { copy } from "../copy";
+import { commandKey, plainKey } from "../keys";
 import styles from "./documents.module.css";
 import { type Current, type Found, arriving, isBlank, listing, savedWhen } from "./listing";
 
@@ -14,8 +15,8 @@ export type Documents = {
 };
 
 // keyed: opened from a key or a mouse, so the field takes focus and a row is marked; a tap leaves both alone, so a phone
-// keeps its keyboard down. docked: the phone's slip, a dock over the page that keeps keyboard focus.
-type Slip = { readonly keyed: boolean; readonly docked: boolean; readonly current: Current; readonly cameFrom: string | null };
+// keeps its keyboard down.
+type Slip = { readonly keyed: boolean; readonly current: Current; readonly cameFrom: string | null };
 
 // An untitled document is told apart by its own first words, in full ink; the colon is for a screen reader.
 const label = ({ title, opening }: NonNullable<Current>): ReactNode => title ?? <>
@@ -66,7 +67,7 @@ export function DocumentsMenu({ name, untitled, documents, describe, titled, dro
       else if (from instanceof HTMLElement && from.isConnected && from !== document.body) from.focus({ preventScroll: true });
       else button.current?.focus({ preventScroll: true });
     };
-    setSlip({ keyed: byKey, docked: matchMedia("(max-width: 40rem)").matches, current: describe(), cameFrom: documents.cameFrom() });
+    setSlip({ keyed: byKey, current: describe(), cameFrom: documents.cameFrom() });
     setQuery("");
     setTyped(false);
     setMoved(null);
@@ -103,18 +104,19 @@ export function DocumentsMenu({ name, untitled, documents, describe, titled, dro
   });
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
-      const { show, close, open, asking } = latest.current, mod = event.metaKey || event.ctrlKey;
+      const { show, close, open, asking } = latest.current, mod = commandKey(event);
       const inside = (target: EventTarget | null) => target instanceof Node && !!dialog.current?.contains(target);
-      if (event.isComposing) return;
-      if (mod && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "o") {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (mod && event.key.toLowerCase() === "o") {
         event.preventDefault(); // Never the browser's Open File, nor a Mac's line opened in the text.
+        if (event.repeat) return;
         if (open) close(true);
         else show(true);
-      } else if (open && !asking && (event.key === "Escape" || (mod && event.key === "Enter" && inside(event.target)))) {
+      } else if (open && !asking && ((plainKey(event) && event.key === "Escape") || (mod && event.key === "Enter" && inside(event.target)))) {
         // Ctrl/⌘ Enter typed in the slip is the slip's, and accepts nothing out of sight.
         event.preventDefault();
         event.stopPropagation();
-        if (event.key === "Escape") close(true);
+        if (event.key === "Escape" && !event.repeat) close(true);
       }
     };
     // A press elsewhere, focus moving elsewhere or a move through history closes the slip where things stand.
@@ -174,7 +176,7 @@ export function DocumentsMenu({ name, untitled, documents, describe, titled, dro
           onChange={event => { setQuery(event.target.value); setTyped(true); setMoved(null); }}
           onKeyDown={event => {
             // An input method's own Enter is not the slip's: Safari ends the composition first and sends key code 229.
-            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+            if (event.nativeEvent.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || (event.shiftKey && event.key !== "Tab")) return;
             const count = others.length + 1, down = event.key === "ArrowDown", step = down || event.key === "ArrowUp";
             // Before the list arrives a key could only reach New document: it waits for the rows instead.
             if ((step || event.key === "Enter") && arriving(list)) event.preventDefault();
@@ -184,10 +186,10 @@ export function DocumentsMenu({ name, untitled, documents, describe, titled, dro
               setMoved(mark === null ? (down ? 0 : count - 1) : (mark + (down ? 1 : count - 1)) % count);
             } else if (event.key === "Enter") {
               event.preventDefault();
-              if (mark !== null) choose(mark);
+              if (mark !== null && !event.repeat) choose(mark);
             } else if (event.key === "Tab") {
               // On a phone the slip keeps focus until it closes; elsewhere Tab closes it and moves on.
-              if (slip.docked) event.preventDefault();
+              if (matchMedia("(max-width: 40rem)").matches) event.preventDefault();
               else close(false);
             }
           }} />

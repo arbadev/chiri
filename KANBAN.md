@@ -688,6 +688,14 @@ Final verification, run by the project lead:
 - Acceptance: (1) **Ask AI** is on the paper beside the first selected line at 1280, 1512 and 1728px, and wherever the sheet's margin can hold it, clear of the text. Its label is always visible; keep the printed shortcut where it fits, and keep it in the tooltip and accessible description. (2) Where the margin cannot fit the button, it sits above the selection or below it when the masthead is in the way; the phone dock is unchanged. (3) The writing measure stays fixed; show any change to the sheet margins before and after. (4) One Tab still reaches Ask AI; Ctrl/⌘ K still works; the visible focus ring and button contrast are checked in every look. (5) Placement tests cover all three desktop widths and keep the 360px test. No other test removed, skipped or weakened. (6) Capture before and after in every look, with a selection, at those four widths. (7) Update SPEC, design.md, J3.1 and its walk; keep `docs/suggestion.png` unless it shows the floating button. (8) Gate, secret scan and test counts before and after.
 - Guardrails: owns the Ask AI anchor, button and styles, the sheet margin styles, the placement tests, the named docs and J3.1's walk. No change to the suggestion flow or bar, the masthead, Markdown modules or session scripts; no new dependency, icon library or web font.
 
+### DSN-F1 · Final product walk: gestures, keys and the writer’s next step
+
+- Status: Done
+- Area: Design · Method: Hallmark app-screen audit and first-time production walk on the demo · Council: experience, skeptic (two passes)
+- Definition: walk the thirteen-stage guide after the documents slip and margin Ask AI landed. At 1280px with a mouse and at 360px with touch, in light and dark, check selection, pending edits and scrolling, every §3.6 shortcut (Control and Meta), decision order, messages, printed hints and announcements. Stage 11 is human-only; do not call a model.
+- Acceptance: (1) Report each finding’s area, severity, reproduction and fix commit or reason open. (2) Fix blockers and should-fix items within scope; test changed behaviour. (3) Update the guide and its browser walk together; pass their drift check. (4) Capture visible fixes before and after at both widths, measure contrast, and pass the rendered Hallmark app floor. (5) `npm run gate` and `npm run secret-scan` pass; show counts before and after. No test removed, skipped or weakened.
+- Guardrails: editor UI, design system, starter instructions, design.md, SPEC §§2–3, README usage, journey, e2e and this entry only. Keep the seed-shelf example and list, providers, prompt, evaluator and Docker untouched. No dependency, icon library, web font or paid request. Report out-of-scope work rather than doing it.
+
 ### ENG-H9 · Ctrl/⌘ Enter only accepts, and the secret scan reads a long record
 
 - Status: Done

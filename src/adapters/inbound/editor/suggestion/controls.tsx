@@ -1,11 +1,13 @@
 import type { Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
-import { type FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type FormEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SuggestionRequestError } from "../../../../domain/errors";
 import { MAX_INSTRUCTION_LENGTH } from "../../../../domain/limits";
+import type { Suggestion } from "../../../../domain/model";
 import type { Session } from "../../../../domain/session";
 import { copy } from "../copy";
+import { commandKey, plainKey } from "../keys";
 import { selectionTarget, type SuggestionFlow } from "./flow";
 import styles from "./suggestion.module.css";
 
@@ -20,16 +22,18 @@ const focusBar = (flow: SuggestionFlow, selector: string) =>
   (flow.bar.querySelector<HTMLElement>('[data-testid="save-blocked"]') ?? flow.bar.querySelector<HTMLElement>(selector))?.focus();
 
 export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
-  if (event.isComposing) return;
-  const tag = flow.current()._tag, mod = event.metaKey || event.ctrlKey;
+  if (event.isComposing || event.keyCode === 229) return;
+  const tag = flow.current()._tag, mod = commandKey(event);
   if (mod && event.key.toLowerCase() === "k") {
-    if (tag === "idle") flow.ask();
-    else focusBar(flow, "input, button:not(:disabled)");
+    if (!event.repeat) {
+      if (tag === "idle") flow.ask();
+      else focusBar(flow, "input, button:not(:disabled)");
+    }
   }
   // While a bar is open Ctrl/⌘ Enter is Accept or nothing, never Tiptap's line break over the selection.
-  else if (mod && event.key === "Enter" && tag !== "idle") { if (tag === "pending") flow.accept(); }
-  else if (event.key === "Escape" && tag !== "idle") flow.close();
-  else if (event.key === "Tab" && !event.shiftKey && tag !== "idle" && event.target instanceof Element &&
+  else if (mod && event.key === "Enter" && tag !== "idle") { if (tag === "pending" && !event.repeat) flow.accept(); }
+  else if (plainKey(event) && event.key === "Escape" && tag !== "idle") { if (!event.repeat) flow.close(); }
+  else if (plainKey(event) && event.key === "Tab" && tag !== "idle" && event.target instanceof Element &&
       event.target.closest("[contenteditable=true]") && !flow.bar.contains(event.target)) {
     focusBar(flow, tag === "pending" || tag === "prompting" ? "input" : "button:not(:disabled)");
   } else return;
@@ -82,7 +86,7 @@ export function SuggestionControls({ editor, flow, session, blocked }: { editor:
   const { _tag: tag } = session;
   const idle = tag === "idle", prompting = tag === "prompting";
   const suggestion = "suggestion" in session ? session.suggestion : null;
-  const menu = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null), lastSeen = useRef<Suggestion | null>(null);
   useLayoutEffect(() => {
     // Keep one plugin: a remount's delayed Strict Mode cleanup can remove the new menu.
     if (!idle) editor.commands.setMeta("selection-ask", "hide");
@@ -104,11 +108,11 @@ export function SuggestionControls({ editor, flow, session, blocked }: { editor:
         title={`${copy["ask.open.tooltip"]} (${copy["key.ask"]})`} aria-keyshortcuts="Control+K Meta+K"
         onMouseDown={e => e.preventDefault()} onClick={flow.ask}>{copy["ask.open"]}<kbd aria-hidden="true">{copy["key.ask"]}</kbd></button>
     </BubbleMenu>
-    {!idle && createPortal(<Actions key={tag} session={session} flow={flow} blocked={blocked} />, flow.bar)}
+    {!idle && createPortal(<Actions key={tag} session={session} flow={flow} blocked={blocked} lastSeen={lastSeen} />, flow.bar)}
   </>;
 }
 
-function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag: "idle" }>; flow: SuggestionFlow; blocked: boolean }) {
+function Actions({ session, flow, blocked, lastSeen }: { session: Exclude<Session, { _tag: "idle" }>; flow: SuggestionFlow; blocked: boolean; lastSeen: RefObject<Suggestion | null> }) {
   const { _tag: tag } = session;
   const [value, setValue] = useState(tag === "failed" ? session.attempt.instruction : "");
   // What saves or sends would fail while saving is blocked: it waits here. A prompt keeps closing as before.
@@ -123,16 +127,17 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
   // animation is not waited for), after each scroll, and after Show change itself. It appears only once judged, so a change
   // already in view leaves the bar as it would be. When it goes, keyboard focus on it moves to the bar's first stop, as
   // Ctrl/⌘ K would; a pointer's moves to the bar itself, keeping a screen reader's place and opening no on-screen keyboard.
-  const quiet = "suggestion" in session && flow.arrivedQuietly(session.suggestion);
+  const quiet = "suggestion" in session && flow.arrivedQuietly(session.suggestion) ? session.suggestion : null;
   const [away, setAway] = useState(false);
   const judge = useRef(() => {});
   useEffect(() => {
-    if (!quiet) return;
+    if (!quiet || quiet === lastSeen.current) return;
     const editor = flow.bar.closest(".ProseMirror");
     let seen = false;
     const check = judge.current = () => {
       if (seen) return;
       seen = changeInView(flow.bar);
+      if (seen) lastSeen.current = quiet; // A different bar for this suggestion (e.g. stale) must not offer it again.
       const held = document.activeElement;
       if (seen && held instanceof HTMLElement && held.matches('[data-testid="show"]')) {
         if (held.matches(":focus-visible")) focusBar(flow, 'input, button:not(:disabled):not([data-testid="show"])');
@@ -147,7 +152,7 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
     else if (editor) shaped.observe(editor, { attributeFilter: ["data-session-state"] });
     document.addEventListener("scrollend", check);
     return () => { seen = true; shaped.disconnect(); document.removeEventListener("scrollend", check); };
-  }, [quiet, flow, tag]);
+  }, [quiet, flow, tag, lastSeen]);
   const retryable = tag !== "failed" || (session.error._tag !== "GeneratorMisconfigured" && session.error._tag !== "InvalidRequest");
   const instruction = value.trim();
   const canSubmit = !waits && !!instruction && (retryable || (tag === "failed" && instruction !== session.attempt.instruction));
@@ -165,7 +170,7 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
       {text}{(accept || escape) && <kbd aria-hidden="true">{copy[accept ? "key.accept" : "key.escape"]}</kbd>}
     </button>;
   };
-  const field = (id: string, label: string) => <input name="instruction" maxLength={MAX_INSTRUCTION_LENGTH} data-testid={id} aria-label={label}
+  const field = (id: string, label: string) => <input name="instruction" enterKeyHint="send" maxLength={MAX_INSTRUCTION_LENGTH} data-testid={id} aria-label={label}
     aria-describedby={described(tag === "pending" && "suggestion-reason", tag === "failed" && "suggestion-message", waits && "suggestion-blocked")}
     placeholder={label} value={value} onChange={e => setValue(e.target.value)} autoFocus={tag === "prompting"} disabled={waits} />;
   // Space on the focused line would scroll the page away from the bar.
@@ -197,7 +202,7 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
       </div>
     </form>; break;
     case "stale": controls = <div className="action-bar">
-      <span data-testid="stale-notice" role="status" aria-label={copy["stale.notice"]} className={styles.rationale}>{copy["stale.notice"]}</span>
+      <p data-testid="stale-notice" className={styles.rationale}>{copy["stale.notice"]}</p>
       {why}
       <div className={styles.decisions}>
         {show}<button data-testid="accept" type="button" disabled>{copy["pending.accept"]}<kbd aria-hidden="true">{copy["key.accept"]}</kbd></button>

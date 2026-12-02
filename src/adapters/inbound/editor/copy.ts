@@ -24,7 +24,7 @@ export const copy = {
   noChange: "No change suggested.",
   "error.unavailable": "Couldn't reach the model. Try again.",
   "error.rateLimited": "The model is busy. Try again in a moment.",
-  "error.refused": "The model declined this request.",
+  "error.refused": "The model declined this request. Try a different instruction.",
   "error.invalidOutput": "The suggestion came back unreadable. Try again.",
   "error.misconfigured": "Suggestions aren't working with this setup. Check the provider name, the key, the model and the provider credit in .env.local, then restart.",
   "error.documentTooLong": `This document is too long for suggestions. The limit is ${MAX_MARKDOWN_LENGTH.toLocaleString("en-US")} characters.`,

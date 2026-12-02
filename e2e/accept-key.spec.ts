@@ -35,17 +35,73 @@ test("while the co-author works on selected words, Ctrl/⌘ Enter leaves them an
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(paragraph).toContainText("A number of neighbors");
   const reply = replied(page);
+  await page.keyboard.down("Control");
+  await page.keyboard.down("Enter");
   release();
   await reply;
   // Had the key changed the passage, the reply would have arrived out of date.
   await state(editor, "pending");
   await expect(paragraph.getByRole("insertion").filter({ hasText: "Several" })).toBeVisible();
   expect(await stored(page)).toEqual(before);
-  // Once pending, the same key accepts.
+  // An auto-repeat is not fresh consent to a reply that just arrived.
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await page.keyboard.up("Control");
+  await state(editor, "pending");
+  expect(await stored(page)).toEqual(before);
+  // Once pending, a fresh press accepts.
   await page.keyboard.press("ControlOrMeta+Enter");
   await state(editor, "idle");
   await expect.poll(async () => (await stored(page)).revision).toBe(before.revision + 1);
   expect((await stored(page)).markdown).toContain("Several neighbors");
+});
+
+for (const mod of ["Control", "Meta"] as const) test(`${mod} shortcuts need the exact chord and one press accepts one change`, async ({ page }) => {
+  await page.goto("/");
+  const editor = page.getByTestId("editor");
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  const before = await stored(page);
+  await editor.getByRole("paragraph").filter({ hasText: "seed shelf" }).click();
+  // Dispatch reserved browser keys without sending the runner to another tab; true means the browser kept its default.
+  const unclaimed = (key: string, extra: KeyboardEventInit) => page.evaluate(({ key, mod, extra }) =>
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: mod === "Control", metaKey: mod === "Meta", ...extra, bubbles: true, cancelable: true })), { key, mod, extra });
+  expect(await unclaimed("k", { shiftKey: true })).toBe(true);
+  expect(await unclaimed("k", { keyCode: 229 })).toBe(true);
+  await state(editor, "idle");
+  await page.keyboard.down(mod);
+  await page.keyboard.down("k");
+  await expect(page.getByTestId("prompt")).toBeFocused();
+  await page.getByTestId("cancel").click({ modifiers: [] }); // Control-click on macOS opens a context menu.
+  await state(editor, "idle");
+  await page.keyboard.down("k");
+  await state(editor, "idle");
+  await page.keyboard.up("k");
+  await page.keyboard.up(mod);
+  await page.keyboard.press(`${mod}+k`);
+  await page.getByTestId("quick-improve").click();
+  await state(editor, "pending");
+  expect(await unclaimed("Tab", {})).toBe(true);
+  expect(await unclaimed("Enter", { altKey: true })).toBe(true);
+  expect(await unclaimed("Enter", { shiftKey: true })).toBe(true);
+  await state(editor, "pending");
+  expect(await stored(page)).toEqual(before);
+  await page.keyboard.down(mod);
+  await page.keyboard.down("Enter");
+  await state(editor, "idle");
+  await expect.poll(async () => (await stored(page)).revision).toBe(before.revision + 1);
+  const accepted = await stored(page);
+  await page.keyboard.down("Enter");
+  await page.keyboard.up(mod);
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(editor.locator(":scope > p")).toHaveCount(2);
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  expect(await stored(page)).toEqual(accepted);
+  await page.keyboard.press(`${mod}+z`);
+  await expect.poll(async () => (await stored(page)).markdown).toBe(before.markdown);
+  await page.keyboard.press(`${mod}+Shift+z`);
+  await expect.poll(async () => (await stored(page)).markdown).toBe(accepted.markdown);
+  expect((await stored(page)).revision).toBe(before.revision + 3);
 });
 
 test("on a suggestion that went out of date, Ctrl/⌘ Enter inserts no line break", async ({ page }) => {

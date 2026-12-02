@@ -12,7 +12,7 @@ Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is
 ## 1. Open it
 
 - **J1.1** Open the page. The header shows the **Chiri** mark, the title “A shelf for spare seeds”, the badge “Demo mode”, “Saved” and **Theme**.
-- **J1.2** Read the sheet. The starter note has that title, a paragraph of instructions, the seed-shelf paragraph and a list of two items.
+- **J1.2** Read the sheet. The starter note has that title, instructions for trying **Ask AI** and **Improve** on the three words before “neighbors”, the seed-shelf paragraph and a list of two items. It tells you how to send a refinement: type it and press Enter.
 
 ## 2. Write
 
@@ -44,8 +44,8 @@ Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is
 - **J5.1** Select “A number of” and ask for **Improve**, as in J4.1. Then type “shorter” in the Refine field and press Enter. A new suggestion replaces the first on the same passage: “in small paper bags” is struck through as well, and the reason is “Demo mode: trimmed a closing phrase.”
 - **J5.2** Refine again with “more formal”. Now “left” becomes “contributed”, and the reason is “Demo mode: used more formal wording.” Refine as often as you like; nothing is saved meanwhile.
 - **J5.3** Choose **Accept**. The new words are in your text as one edit, the marks and the bar are gone, and the header says “Saved”.
-- **J5.4** Press Ctrl/⌘ Z once. All the old words are back, and “A number of” is selected again.
-- **J5.5** Ask for **Improve** once more, then choose **Reject**. The marks and the bar go, nothing was saved, and your selection is still there to ask again.
+- **J5.4** Press Ctrl/⌘ Z once. All the old words are back, and “A number of” is selected again. Ctrl/⌘ Shift Z redoes that one edit. Undo once more before the next step.
+- **J5.5** Select “A number of” and ask for **Improve** once more, then choose **Reject**. The marks and the bar go, nothing was saved, and your selection is still there to ask again.
 - **J5.6** *(hard by hand)* Ask for **Improve** again, refine with “shorter” and press Esc while the co-author works. The request stops and the suggestion you had comes back, ready to accept.
 
 ## 6. Keep writing
@@ -53,7 +53,7 @@ Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is
 - **J6.1** Click in the seed-shelf paragraph, press Ctrl/⌘ K and choose **Improve**. While the suggestion waits, click at the end of the list and type: the suggestion stays as it is, ready to accept, and your typing is saved as usual. Then type a word at the start of the seed-shelf paragraph itself. Now the suggestion is out of date: its marks fade to dashed lines, the bar says “This passage changed since the suggestion was made.”, **Accept** is greyed out, and **Regenerate** and **Dismiss** are offered.
 - **J6.2** Choose **Regenerate**. The co-author asks again on the text as it now is; the fresh suggestion's marks are solid again, and **Accept** is back.
 - **J6.3** Type in the seed-shelf paragraph again, then choose **Dismiss**. The suggestion closes and everything you typed stays.
-- **J6.4** *(hard by hand)* Ask for **Improve** on the seed-shelf paragraph again, and type in it while the co-author is still working. The suggestion arrives already out of date, with the same bar.
+- **J6.4** *(hard by hand)* Ask for **Improve** on the seed-shelf paragraph again, and type in it while the co-author is still working. The suggestion arrives already out of date, with the same bar. A screen reader gets the passage-changed notice, not a ready-to-accept announcement.
 - **J6.5** Ask for **Improve** on the seed-shelf paragraph once more, then select that whole paragraph and delete it. The suggestion closes, and a line above the text says “The text this suggestion was for is gone.” until you type again.
 
 ## 7. When it cannot help
@@ -65,7 +65,7 @@ Each answer below leaves your text alone and keeps your instruction in the field
 - **J7.3** Click in the seed-shelf paragraph without selecting and send `noop`; then change it to “Improve” in the field and press Enter. First “No change suggested.”; then a suggestion for the same passage.
 - **J7.4** Send `fail:GeneratorUnavailable`. “Couldn't reach the model. Try again.”; **Try again** sends the same instruction once more.
 - **J7.5** Send `fail:GeneratorRateLimited`. “The model is busy. Try again in a moment.”, with **Try again**.
-- **J7.6** Send `fail:GeneratorRefused`. “The model declined this request.”, with **Try again**.
+- **J7.6** Send `fail:GeneratorRefused`. “The model declined this request. Try a different instruction.” Edit the field before choosing **Try again**.
 - **J7.7** Send `fail:InvalidGeneratorOutput`. “The suggestion came back unreadable. Try again.”, with **Try again**.
 - **J7.8** Send `fail:GeneratorMisconfigured`. “Suggestions aren't working with this setup. Check the provider name, the key, the model and the provider credit in .env.local, then restart.” There is no **Try again**: the setup has to change first.
 - **J7.9** Click in the seed-shelf paragraph, press Ctrl/⌘ K and choose **Improve**; then type `fail:GeneratorUnavailable` in the Refine field and press Enter. The bar says “Couldn't reach the model. Try again.” and the first suggestion stays on the text. **Dismiss** puts that suggestion back, ready to accept; **Reject** then closes the bar.
@@ -116,12 +116,12 @@ const n = 2
 
 - **J10.1** Use only the keyboard: Tab enters the text, Ctrl/⌘ A selects it all, Ctrl/⌘ K opens the bar, “Improve” and Enter send, Tab moves to the Refine field. Esc backs out of whatever is open: it cancels, rejects or dismisses.
 - **J10.2** Send “Improve” again with a screen reader on. The writing area is named “Document text”, and the arriving suggestion is announced: “Suggestion ready: Demo mode: tightened the wording.”
-- **J10.3** Click the header, so the cursor leaves the text, and press Ctrl/⌘ K, then Ctrl/⌘ Enter. The keys work from anywhere on the page: the first moves to the open bar, the second accepts.
+- **J10.3** Click the header, so the cursor leaves the text, and press Ctrl/⌘ K, then Ctrl/⌘ Enter. The keys work from the page: the first moves to the open bar, the second accepts. It takes a fresh press after the suggestion arrives; holding the key while waiting does not accept it.
 - **J10.4** Narrow the window to a phone's width, click in the seed-shelf paragraph, press Ctrl/⌘ K and choose **Fix tone**. The title drops to a second header line, the bar docks to the bottom edge, and the passage with its changes stays in view above it.
 - **J10.5** Press Esc and widen the window again. Copy the seed-shelf paragraph and paste it at its end until the paragraph is taller than the window, a dozen times or so; then press Ctrl/⌘ K and choose **Shorten**. The bar stays at the foot of the window with the first change in view, and settles under the passage when you scroll to its end.
 - **J10.6** With **Theme** on **System**, as it starts, switch your system between light and dark. The page follows.
 - **J10.7** Open **Theme** in the header. It lists **System**, **Paper**, **Slate**, **Newsprint** and **Lamplight**, with **System** chosen. Choose **Lamplight**: at once the page and the waiting suggestion take a deep blue desk and an amber pen. Reload, and the page opens that way. With the list open, the arrow keys try each look in turn, and Enter or Esc closes it. Choose **System** to follow your system again.
-- **J10.8** *(hard by hand)* Ask for **Shorten** on that long paragraph again and, while the co-author works, type at the end of the list. When the suggestion arrives the page stays where you are typing, and the bar offers **Show change** beside **Accept** and **Reject**. It brings the first change into view and then goes, since the change is in sight.
+- **J10.8** *(hard by hand)* Ask for **Shorten** on that long paragraph again and, while the co-author works, type at the end of the list. When the suggestion arrives the page stays where you are typing, and the bar offers **Show change** beside **Accept** and **Reject**. It brings the first change into view and then goes. Edit the end of that same paragraph: the bar changes to **Regenerate** and **Dismiss**, without offering to show the change a second time.
 - **J10.9** Press Esc, click at the start of the instructions and select a few words with Shift and the arrow keys, then press Tab. The focus goes straight to **Ask AI**, and Enter opens the bar.
 
 ## 11. A real model

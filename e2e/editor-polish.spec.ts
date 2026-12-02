@@ -117,7 +117,7 @@ for (const width of [1280, 1512, 1728]) {
     const editor = page.getByTestId("editor"), ask = page.getByTestId("ask");
     await expect(editor).toHaveAttribute("data-save-state", "saved");
     // The owner's selection, README step 3's words, words in the heading and in a list, and a selection that starts a line.
-    for (const [start, end] of [[". Select a few words"], ["A number of", "of"], ["spare seeds", "seeds"], ["variety on the bag", "bag"], ["We are able"]] as const) {
+    for (const [start, end] of [[". Select the three words"], ["A number of", "of"], ["spare seeds", "seeds"], ["variety on the bag", "bag"], ["We are able"]] as const) {
       await selectRun(editor, start, end);
       await expect(ask).toBeVisible();
       await expect.poll(() => askPlacement(page)).toMatchObject({ covered: "", inMargin: true, level: true, reachable: true });

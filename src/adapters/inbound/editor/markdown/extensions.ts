@@ -28,6 +28,14 @@ export const extensions = [
   StarterKit.configure({
     trailingNode: false, bulletList: false, orderedList: false, listItem: false, code: false, codeBlock: false, paragraph: false, heading: false, link: false,
   }),
+  // The editor promises both keys; StarterKit binds history only to the platform's Mod.
+  Extension.create({
+    name: "historyKeys",
+    addKeyboardShortcuts() {
+      const undo = () => this.editor.commands.undo(), redo = () => this.editor.commands.redo();
+      return { "Ctrl-z": undo, "Meta-z": undo, "Shift-Ctrl-z": redo, "Shift-Meta-z": redo };
+    },
+  }),
   // After the starter kit's marks, code is innermost and can share its text with bold, italic, strikethrough or a link.
   Code.extend({
     excludes: "",

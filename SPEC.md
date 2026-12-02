@@ -177,11 +177,12 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 | `Ctrl/⌘ K` | Page | Open Ask on the selection or current block, or focus the open bar; explain when there is no target. Nothing while saving is blocked and no bar is open, or on a sheet with no document |
 | `Enter` | Instruction field | Submit the instruction for this target |
 | `Esc` | Anywhere while prompting or generating | Cancel |
-| `Ctrl/⌘ Enter` | Anywhere while a bar is open, but in the documents slip | Accept when pending; nothing in any other state |
+| `Ctrl/⌘ Enter` | Anywhere while a bar is open, except in the documents slip | Accept on a fresh press while pending; holding the key across a reply never accepts it |
 | `Esc` | Anywhere while pending, stale or failed | Reject or dismiss |
 | `Esc` | Anywhere while the header asks about leaving | Stay. Esc reaches this question first, then the documents slip, then the suggestion bar |
 | `Tab` | Text, while a bar is open | Move into the bar: its field when prompting or pending, otherwise its first enabled button; while saving is blocked, the line that says why (in a pending, stale or failed bar) |
 | `Ctrl/⌘ Z` | Editor, after accept | Undo the whole accepted change |
+| `Ctrl/⌘ Shift Z` | Editor, after undo | Redo the same change |
 | `Enter` or `Space` | Theme button | Open or close the list; focus goes to the chosen theme |
 | `↑` `↓` | Theme list | Move to and wear the next theme, one step per press |
 | `Enter` | Theme list | Keep the theme and close the list; focus goes back to where it was when the list opened (its button, from the keyboard) |
@@ -221,7 +222,7 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | `noChange` | No change suggested. |
 | `error.unavailable` | Couldn't reach the model. Try again. |
 | `error.rateLimited` | The model is busy. Try again in a moment. |
-| `error.refused` | The model declined this request. |
+| `error.refused` | The model declined this request. Try a different instruction. |
 | `error.invalidOutput` | The suggestion came back unreadable. Try again. |
 | `error.misconfigured` | Suggestions aren't working with this setup. Check the provider name, the key, the model and the provider credit in .env.local, then restart. |
 | `error.documentTooLong` | This document is too long for suggestions. The limit is 100,000 characters. |
@@ -287,7 +288,7 @@ Target: WCAG 2.2 AA.
 - In every theme, measured: body text at least 7:1 and other text at least 4.5:1 on their grounds; non-text indicators (control edges, the focus ring, a selection against the paper) at least 3:1; insert and delete washes at least 1.2:1 from the paper, with changed words at least 7:1 on their wash, also under a selection.
 - The whole flow works from the keyboard. Controls have a 2px focus ring, offset by 3px on a button, worn on its own edge by a field and inset on a menu row, and are at least 24 × 24 CSS px. In the writing area the text cursor is the focus indicator. A button that is off is hollow and framed by a hairline, not only paler; a field that is off is its paper veiled in ink, behind the same hairline. Both keep their size.
 - The Theme menu is a button with an accessible name and a list of radio buttons, so the chosen theme is exposed as the checked one.
-- An arriving suggestion is announced politely; Accept and Refine in the named Chiri group also reference its rationale. Controls print their shortcuts in mono and expose them to assistive technology. The bar leaves those hints off on a coarse pointer; Ask AI leaves it off when only the label fits in the paper margin or on a coarse pointer at phone widths. Its tooltip, also its accessible description, always includes the key. Request failures and unsaved conflict/unavailable states are alerts. Routine saves are not announced; saving that works again after a refusal is announced once, politely. A move to another document is announced politely: how the last one was left, whether its suggestion closed, then what opened.
+- An arriving suggestion is announced politely. If its passage changed, the same live region announces the stale notice instead; Accept and Refine in the named Chiri group reference a pending suggestion's rationale. Controls print their shortcuts in mono and expose them to assistive technology. The bar leaves those hints off on a coarse pointer; Ask AI leaves it off when only the label fits in the paper margin or on a coarse pointer at phone widths. Its tooltip, also its accessible description, always includes the key. Request failures and unsaved conflict/unavailable states are alerts. Routine saves are not announced; saving that works again after a refusal is announced once, politely. A move to another document is announced politely: how the last one was left, whether its suggestion closed, then what opened.
 - Insertions and deletions are exposed as such to assistive technology (`<ins>` and `<del>`, or equivalent labelling).
 - Focus returns to the editor with the selection unchanged after reject, dismiss or cancel; after accept, a selection inside the target collapses at the end of the accepted text, and a selection outside follows the editor's normal position mapping.
 - No information by colour alone; no motion under `prefers-reduced-motion`.

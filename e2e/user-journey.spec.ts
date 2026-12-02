@@ -138,7 +138,9 @@ test("Stage 1: open it", async ({ page }) => {
   });
   await step("J1.2", async () => {
     await expect(editor.getByRole("heading", { level: 1 })).toHaveText("A shelf for spare seeds");
-    await expect(editor.locator(":scope > p")).toHaveText([/Select a few words in the seed-shelf paragraph and choose Ask AI:/, seedShelf]);
+    await expect(editor.locator(":scope > p")).toHaveText([
+      "Try the draft below. Select the three words before “neighbors” in the next paragraph. Choose Ask AI, then Improve. Your AI co-author marks a change. Accept it, Reject it, or type “shorter” and press Enter to refine. Undo takes back an accepted edit. With just a cursor, Ctrl/⌘ K asks about the whole paragraph.", seedShelf,
+    ]);
     await expect(editor.getByRole("listitem")).toHaveText(items);
   });
 });
@@ -354,6 +356,7 @@ test("Stage 4: read the change", async ({ page }) => {
     expect(marks).toEqual({ removed: { line: "line-through", warm: true, green: false }, added: { line: "underline", warm: false, green: true }, addedFollows: "INS" });
     await expect(reason).toHaveText("Demo mode: tightened the wording.");
     await expect(page.getByTestId("refine")).toHaveAttribute("placeholder", "Refine: shorter, more formal…");
+    await expect(page.getByTestId("refine")).toHaveAttribute("enterkeyhint", "send");
     for (const [name, hint] of [["Accept", "Ctrl/⌘ Enter"], ["Reject", "Esc"]] as const) {
       const printed = bar.getByRole("button", { name, exact: true }).locator("kbd");
       await expect(printed).toBeVisible();
@@ -454,14 +457,19 @@ test("Stage 5: decide", async ({ page }) => {
     await expect.poll(() => selected(page)).toBe("A number of");
     await expect.poll(() => draft(page)).toEqual({ ...start, revision: start.revision + 2 });
     await expect(saved).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect.poll(() => draft(page)).toEqual({ ...start, revision: start.revision + 3, markdown: start.markdown.replace(seedShelf, formal) });
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(() => draft(page)).toEqual({ ...start, revision: start.revision + 4 });
   });
   await step("J5.5", async () => {
+    await drag(page, seed(editor), "A number of");
     await askToImprove();
     await page.getByTestId("reject").click();
     await state(editor, "idle");
     await expect(editor.locator("ins, del, .action-bar")).toHaveCount(0);
     await expect(seed(editor)).toHaveText(seedShelf);
-    expect(await draft(page)).toEqual({ ...start, revision: start.revision + 2 });
+    expect(await draft(page)).toEqual({ ...start, revision: start.revision + 4 });
     expect(await selected(page)).toBe("A number of");
     await expect(page.getByTestId("ask")).toBeVisible();
   });
@@ -480,7 +488,7 @@ test("Stage 5: decide", async ({ page }) => {
     await expect(removed).toHaveText("A number of");
     await expect(added).toHaveText("Several");
     await expect(page.getByTestId("accept")).toBeEnabled();
-    expect(await draft(page)).toEqual({ ...start, revision: start.revision + 2 });
+    expect(await draft(page)).toEqual({ ...start, revision: start.revision + 4 });
   });
 });
 
@@ -501,6 +509,7 @@ test("Stage 6: keep writing", async ({ page }) => {
   const isOutOfDate = async () => {
     await state(editor, "stale");
     await expect(bar.getByTestId("stale-notice")).toHaveText(outOfDate);
+    await expect(page.getByRole("main").locator('[role="status"][aria-live="polite"]')).toHaveText(outOfDate);
     await expect(accept).toBeDisabled();
     await expect(page.getByTestId("regenerate")).toHaveText("Regenerate");
     await expect(page.getByTestId("dismiss")).toHaveText(/^Dismiss/);
@@ -648,8 +657,13 @@ test("Stage 7: when it cannot help", async ({ page }) => {
     await close();
   });
   await step("J7.6", async () => {
-    await fails("fail:GeneratorRefused", "The model declined this request.");
+    await fails("fail:GeneratorRefused", "The model declined this request. Try a different instruction.");
     await expect(again).toBeEnabled();
+    await field.fill("Improve");
+    await again.click();
+    await state(editor, "pending");
+    await expect(seed(editor).getByRole("insertion")).toHaveText(["can use", "Several"]);
+    expect(await draft(page)).toEqual(start);
     await close();
   });
   await step("J7.7", async () => {
@@ -1149,6 +1163,12 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
     expect(offered!.x + offered!.width).toBeLessThanOrEqual(accept!.x);
     await show.click();
     expect(await layout()).toMatchObject({ firstChangeInView: true });
+    await expect(show).toHaveCount(0);
+    await caretAtEnd(seed(editor));
+    await page.keyboard.type(" Edited.");
+    await state(editor, "stale");
+    await frames(page);
+    expect(await layout()).toMatchObject({ firstChangeInView: false });
     await expect(show).toHaveCount(0);
   });
   await step("J10.9", async () => {

@@ -410,6 +410,28 @@ test.describe("on a phone", () => {
   });
 });
 
+test("a held shortcut opens one slip; Tab follows the slip's current width, not the width where it opened", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  await page.keyboard.down("Control");
+  await page.keyboard.down("o");
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.down("o");
+  await page.keyboard.up("o");
+  await page.keyboard.up("Control");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.keyboard.press("Tab");
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.press("Meta+o");
+  await expect(slip(page)).toHaveCount(0);
+  await page.keyboard.press("Meta+o");
+  await expect(field(page)).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.keyboard.press("Tab");
+  await expect(slip(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: copy["theme.label"], exact: true })).toBeFocused();
+});
+
 test("the slip closes where things stand when the writer clicks elsewhere, tabs on, goes Back, or Ctrl/⌘ K takes focus to a bar", async ({ page }) => {
   await open(page);
   await page.keyboard.press("ControlOrMeta+o");
