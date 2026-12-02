@@ -138,7 +138,7 @@ test("in one tab, leaving a document closes its suggestion, a suggestion for ano
   await state(page, "pending");
   const place = await selection(page);
   // The reply is revealed once its bar comes to rest; scrolling before that would let the reveal move the page after us.
-  await page.locator(".action-bar").evaluate(bar => Promise.all(bar.getAnimations().map(animation => animation.finished)).then(() => undefined));
+  await page.locator(".action-bar").evaluate(bar => Promise.allSettled(bar.getAnimations().map(animation => animation.finished)).then(() => undefined));
   await page.evaluate(() => window.scrollTo(0, 120));
   const scrolled = await page.evaluate(() => window.scrollY);
   expect(scrolled).toBeGreaterThan(0);
@@ -529,13 +529,23 @@ test("Stay after Forward takes the tab back to the document's own entry: Back th
   await expect(editor(page).getByRole("heading", { level: 1 })).toHaveText("Third");
 });
 
-test("while the question about leaving is up after Back, a long document stays where the writer was", async ({ page }) => {
+test("while the question about leaving is up after Back or Forward, a long document stays where the writer was", async ({ page, context }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   const b = await newDocument(page, "# Seed swap");
   const notes = Array.from({ length: 62 }, (_, i) => `Note ${i + 1} on the seed swap.`);
   await editor(page).evaluate((el, md) => (el as TiptapEditorHTMLElement).editor!.commands.setContent(md, { contentType: "markdown" }),
     ["# Seed swap", ...notes].join("\n\n"));
   await expect.poll(async () => (await record(page, b))?.markdown).toContain(notes.at(-1)!);
+  // Another tab opens C last, so the mark leads from B to C; Back then returns to B with C ahead of it.
+  const maker = await context.newPage();
+  const c = await newDocument(maker, "# Third");
+  await maker.close();
+  await mark(page).click();
+  await expect(page).toHaveURL(`/d/${c}`);
+  await saved(page);
+  await page.goBack();
+  await expect(page).toHaveURL(`/d/${b}`);
+  await saved(page);
   await refuseSaves(page, b);
   const last = editor(page).getByText(notes.at(-1)!);
   await caretAtEnd(last);
@@ -545,14 +555,17 @@ test("while the question about leaving is up after Back, a long document stays w
   // Where the writer's line stands on screen; scrollY itself moves with the masthead's question row (scroll anchoring).
   const top = async () => (await last.boundingBox())!.y, before = await top();
   const guard = page.getByRole("banner").getByRole("group", { name: copy["leave.unsaved"] });
-  await page.goBack();
-  await expect(guard).toBeVisible();
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  expect(Math.abs(await top() - before)).toBeLessThanOrEqual(2);
-  await guard.getByRole("button", { name: copy["leave.stay"] }).click();
-  await expect(guard).toHaveCount(0);
-  await expect(page).toHaveURL(`/d/${b}`);
-  expect(Math.abs(await top() - before)).toBeLessThanOrEqual(2);
+  for (const away of ["Forward", "Back"]) {
+    if (away === "Forward") await page.goForward();
+    else await page.goBack();
+    await expect(guard).toBeVisible();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect(Math.abs(await top() - before), away).toBeLessThanOrEqual(2);
+    await guard.getByRole("button", { name: copy["leave.stay"] }).click();
+    await expect(guard).toHaveCount(0);
+    await expect(page).toHaveURL(`/d/${b}`);
+    expect(Math.abs(await top() - before), away).toBeLessThanOrEqual(2);
+  }
   await expect(last).toHaveText(`${notes.at(-1)} Bring envelopes.`);
 });
 
