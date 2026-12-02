@@ -200,7 +200,10 @@ test("every way to another document leaves through the document: a save in fligh
     await expect(guard(page).getByRole("button", { name: copy["leave.stay"] })).toBeFocused();
     // The question answers first: neither the key nor a press on the title opens the slip over it, and Esc stays.
     await page.keyboard.press("ControlOrMeta+o");
+    await frames(page);
+    await expect(slip(page)).toHaveCount(0);
     await control(page).click();
+    await frames(page);
     await expect(slip(page)).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(guard(page)).toHaveCount(0);
