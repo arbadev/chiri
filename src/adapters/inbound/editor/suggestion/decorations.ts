@@ -122,8 +122,9 @@ export function diffDecorations(doc: Node, range: TextRange, replacement: Fragme
   }
   // Draws inline changes as <del> decorations and <ins> widgets; Accept inserts the preview, never these. A pure
   // insertion or deletion bordered by equal text, formatting included, is the same edit in several places: it moves to
-  // whole-word edges where it can, and an equal sentence ending stays with the first sentence. A word slide crosses only
-  // basic-plane letters, digits, whitespace and punctuation, never a neighbouring change or a seam inside a grapheme.
+  // whole-word edges where it can, and an equal sentence ending stays with the first sentence. Neither move passes a
+  // neighbouring change. The word slide also crosses only basic-plane letters, digits, whitespace and punctuation and
+  // never a seam inside a grapheme; whatever moved, every drawn range is then widened to whole graphemes.
   function words(before: Node, after: Node, offset: number, edits: readonly Change[]) {
     const ranges: { fromA: number; toA: number; fromB: number; toB: number }[] = [];
     const shared = (a: number, b: number) => before.slice(a, a + 1).eq(after.slice(b, b + 1)) ? before.textBetween(a, a + 1) : "";

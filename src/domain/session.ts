@@ -93,7 +93,10 @@ export function transition(state: Session, event: SessionEvent): Session {
   }
   // A cancelled or failed refinement must not re-enable Accept on a superseded draft.
   if (event._tag === "documentChanged" && (state._tag === "generating" || state._tag === "failed") && state.attempt.previous?._tag === "pending") {
-    return { ...state, attempt: { ...state.attempt, previous: { ...state.attempt.previous, _tag: "stale" } } };
+    return { ...state, attempt: {
+      ...state.attempt,
+      previous: { ...state.attempt.previous, _tag: "stale" },
+    } };
   }
   return state;
 }

@@ -59,8 +59,9 @@ type Notice = "stale.gone" | "ask.nothingToEdit" | null;
 // gone); accept() saves the writer's edits, carries it once more, then replaces the passage with its preview and saves.
 // Other state: `mapping` collects the edits made since the request, to draw a reply that could not be carried on the
 // current text; `previews` keeps each suggestion's parsed replacement, which Accept inserts as drawn; `typedElsewhere`
-// and `quiet` mark replies that found the writer typing outside the passage; `carriedBlocks` and `drawnSeams` say when
-// the shown diff must be carried or drawn again; `requestNumber` lets the session ignore a reply it has moved past.
+// says the writer edited outside the passage since the request, and `quiet` holds the replies that arrived so;
+// `carriedBlocks` and `drawnSeams` say when the shown diff must be carried or drawn again; `requestNumber` lets the
+// session ignore a reply it has moved past.
 export function connectSuggestion(editor: Editor, documents: Documents, render: (session: Session) => void, notice: (message: Notice) => void) {
   editor.registerPlugin(overlayPlugin);
   editor.registerPlugin(focusPlugin);
