@@ -177,7 +177,7 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 | `Ctrl/⌘ K` | Page | Open Ask on the selection or current block, or focus the open bar; explain when there is no target. Nothing while saving is blocked and no bar is open, or on a sheet with no document |
 | `Enter` | Instruction field | Submit the instruction for this target; holding Enter does not type into the document |
 | `Esc` | Anywhere while prompting or generating | Cancel |
-| `Ctrl/⌘ Enter` | Anywhere while a bar is open, except in the documents slip | Accept on a fresh press while pending; holding the key across a reply never accepts it |
+| `Ctrl/⌘ Enter` | Anywhere while a bar is open, except in the documents slip | Accept on a fresh press while pending; holding the key across a reply never accepts it. A press in the documents slip accepts nothing and does not type into the text when the slip closes |
 | `Esc` | Anywhere while pending, stale or failed | Reject or dismiss |
 | `Esc` | Anywhere while the header asks about leaving | Stay. Esc reaches this question first, then the documents slip, then the suggestion bar |
 | `Tab` | Text, while a bar is open | Move into the bar: its field when prompting or pending, otherwise its first enabled button; while saving is blocked, the line that says why (in a pending, stale or failed bar) |

@@ -115,8 +115,8 @@ export function DocumentsMenu({ name, untitled, documents, describe, titled, dro
       } else if (open && !asking && ((plainKey(event) && event.key === "Escape") || (mod && event.key === "Enter" && inside(event.target)))) {
         // Ctrl/⌘ Enter typed in the slip is the slip's, and accepts nothing out of sight.
         event.preventDefault();
-        event.stopPropagation();
-        if (event.key === "Escape" && !event.repeat) close(true);
+        // Let the page remember that this Enter was claimed, even if Esc returns focus before keyup.
+        if (event.key === "Escape") { event.stopPropagation(); if (!event.repeat) close(true); }
       }
     };
     // A press elsewhere, focus moving elsewhere or a move through history closes the slip where things stand.

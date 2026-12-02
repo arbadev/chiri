@@ -1466,8 +1466,16 @@ test("Stage 13: finding and making documents", async ({ page, context, browser }
     await state(editor, "pending");
     await page.keyboard.press("ControlOrMeta+o");
     await expect(slip.getByText("Leaving drops the suggestion. The text stays as it is.")).toBeVisible();
+    const original = await draft(page), blocks = await editor.locator(":scope > p").count();
+    await page.keyboard.down("Control");
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Control");
     await page.keyboard.press("Escape");
     await expect(slip).toHaveCount(0);
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect(editor.locator(":scope > p")).toHaveCount(blocks);
+    expect(await draft(page)).toEqual(original);
     await state(editor, "pending");
     await page.keyboard.press("Escape");
     await state(editor, "idle");

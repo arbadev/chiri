@@ -103,8 +103,9 @@ function DocumentView({
         // A held Send, Accept or Open must not start typing when focus moves to the manuscript.
         if (event.repeat && claimedEnter.current) { event.preventDefault(); event.stopPropagation(); return; }
         const control = event.target instanceof Element && event.target.closest("input, button");
-        claimedEnter.current = !!(plainKey(event) && control) || (commandKey(event) && !!flow && flow.current()._tag !== "idle");
+        claimedEnter.current = event.defaultPrevented || !!(plainKey(event) && control) || (commandKey(event) && !!flow && flow.current()._tag !== "idle");
       }
+      if (event.defaultPrevented) return;
       if (flow) shortcut(event, flow);
       // On a Mac an unhandled Control K cuts the blocked draft to the end of the paragraph. Other targets keep their keys.
       else if (commandKey(event) && event.ctrlKey && event.key.toLowerCase() === "k" && event.target instanceof HTMLElement && event.target.isContentEditable) event.preventDefault();
