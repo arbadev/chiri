@@ -327,8 +327,9 @@ interface DocumentRepository {
   create(document: Document): Effect<Document, DocumentAlreadyExists | RepositoryError>
   save(document: Document, expectedRevision: Revision):
     Effect<Document, RevisionConflict | DocumentNotFound | RepositoryError>
-  // card 3 adds list()
+  list(): Effect<ReadonlyArray<DocumentSummary>, RepositoryError>   // card 3; newest save first
 }
+interface DocumentSummary { id: DocumentId; title: string | null; savedAt: number | null }   // §8
 
 // Card 4. Defined when co-editing is built, after the sync decision (§9).
 interface CollaborationTransport { /* connect(documentId): send updates, receive updates, presence */ }
@@ -535,7 +536,8 @@ Regression rule: no test is removed, skipped or loosened, the gate's configurati
 
 - **Flows:** create, list, open. One route per document: `/d/<documentId>`.
 - **Safety:** IDs and revisions are already in every document and suggestion. A suggestion made in document A fails with `DocumentMismatch` anywhere else, and switching documents never carries a pending suggestion across.
-- **Contract:** the repository gains `list()`; the shared contract suite runs against every adapter.
+- **Contract:** `list()` returns every stored document's id, title and save time, newest save first. Adapters take the save time from Effect's `Clock` on every create and save and keep it in the record; a record written before card 3 lists without one until it is saved again. The shared contract suite runs against every adapter.
+- **Title:** the text of the heading that opens the document, the rule the editor's header uses, so the list and the header agree; a document that opens with anything else is untitled.
 - **Storage steps:** local or in-memory first. Then a PostgreSQL adapter reached only through a connection string (`DATABASE_URL`), which therefore targets standalone Postgres and Supabase-hosted Postgres alike.
 - **Table:** `documents(id uuid primary key, title text, markdown text, revision integer, created_at, updated_at)`. Save is `UPDATE … WHERE id = $1 AND revision = $2`; zero rows updated is `RevisionConflict`.
 - **Runtime shift:** when storage moves to the server, document routes are added as inbound adapters, and the browser keeps the same use cases behind an HTTP repository adapter.

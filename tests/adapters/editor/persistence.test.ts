@@ -267,7 +267,7 @@ test("main's single document lists with the same id, revision and text; the page
   const page = await Effect.runPromise(openCurrentDocument("starter", () => storage, freshStorage));
   expect(page).toMatchObject({ document: record, draft: null, recovered: false, unavailable: false });
   const edited = await at(5000, page.repository)(recordEdit(page.document, `${record.markdown}\n\nWritten after the upgrade.`));
-  expect(JSON.parse(storage.getItem(key)!)).toEqual(edited);
+  expect(JSON.parse(storage.getItem(key)!)).toEqual({ ...edited, savedAt: 5000 });
   const created = await at(6000, layer)(createDocument());
   expect(await at(6000, layer)(listDocuments())).toEqual([{ id: created.id, title: null, savedAt: 6000 }, { id, title: "A shelf for spare seeds", savedAt: 5000 }]);
   await at(7000, page.repository)(recordEdit(edited, `${edited.markdown} Again.`));

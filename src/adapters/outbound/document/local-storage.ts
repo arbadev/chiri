@@ -7,14 +7,10 @@ import { Document, DocumentId } from "../../../domain/model";
 const currentKey = "chiri:current-document";
 const documentPrefix = "chiri:document:";
 const documentKey = (id: DocumentId) => documentPrefix + id;
-const savedAtKey = (id: DocumentId) => `chiri:saved-at:${id}`;
 const pendingKey = (id: DocumentId) => `chiri:pending:${id}`;
 const decodeRecord = Schema.decodeUnknownOption(Schema.fromJsonString(Document));
-// Save times are read apart from the text, so a bad time never makes a document unreadable.
-const decodeStamp = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ savedAt: Schema.Number })));
-const decodeTime = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Number));
-const savedAtOf = (storage: Storage, id: DocumentId, raw: string) =>
-  Option.getOrNull(decodeStamp(raw))?.savedAt ?? Option.getOrNull(decodeTime(storage.getItem(savedAtKey(id))));
+// The save time is read apart from the text, so a bad one never makes a document unreadable. Records main wrote have none.
+const decodeSavedAt = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ savedAt: Schema.Number })));
 const decodeId = Schema.decodeUnknownOption(DocumentId);
 export class BackedUpRecord extends RepositoryError {}
 
@@ -86,30 +82,24 @@ export function tabCheckpoint(storage: Storage, id: DocumentId) {
   };
 }
 
-const write = (storage: Storage, document: Document, savedAt: number | null) => storageIO(() => {
-  storage.setItem(documentKey(document.id), JSON.stringify(savedAt === null ? document : { ...document, savedAt }));
+const write = (storage: Storage, document: Document, savedAt: number) => storageIO(() => {
+  storage.setItem(documentKey(document.id), JSON.stringify({ ...document, savedAt }));
   return document;
 });
-const read = (storage: Storage, id: DocumentId) => Effect.gen(function*() {
+const get = (storage: Storage, id: DocumentId) => Effect.gen(function*() {
   const key = documentKey(id);
   const raw = yield* storageIO(() => storage.getItem(key));
   if (raw === null) return yield* Effect.fail(new DocumentNotFound());
   const decoded = decodeRecord(raw);
-  if (Option.isSome(decoded) && decoded.value.id === id) return { document: decoded.value, raw };
+  if (Option.isSome(decoded) && decoded.value.id === id) return decoded.value;
   yield* storageIO(() => backup(storage, key, raw));
   return yield* Effect.fail(new BackedUpRecord());
 });
 
 export const saveRecord = (storage: Storage, document: Document, expectedRevision: Document["revision"]) => Effect.gen(function*() {
-  const current = yield* read(storage, document.id);
-  if (current.document.revision !== expectedRevision || document.revision <= expectedRevision) return yield* Effect.fail(new RevisionConflict());
-  const savedAt = yield* Clock.currentTimeMillis;
-  if (Option.isSome(decodeStamp(current.raw))) return yield* write(storage, document, savedAt);
-  // A record from before save times keeps its exact format (e2e/core-flow.spec.ts compares it whole); its time goes beside it,
-  // best effort once the text is safe, so a full store never reports a written save as failed.
-  yield* write(storage, document, null);
-  yield* storageIO(() => storage.setItem(savedAtKey(document.id), JSON.stringify(savedAt))).pipe(Effect.ignore);
-  return document;
+  const current = yield* get(storage, document.id);
+  if (current.revision !== expectedRevision || document.revision <= expectedRevision) return yield* Effect.fail(new RevisionConflict());
+  return yield* write(storage, document, yield* Clock.currentTimeMillis);
 });
 
 // Every readable record under its own key; backups, misfiled and unreadable records are left as they are.
@@ -117,12 +107,12 @@ const list = (storage: Storage) => storageIO(() => Array.from({ length: storage.
   const raw = key.startsWith(documentPrefix) ? storage.getItem(key) : null;
   const document = raw === null ? null : Option.getOrNull(decodeRecord(raw));
   if (raw === null || document === null || key !== documentKey(document.id)) return [];
-  return [{ id: document.id, title: documentTitle(document.markdown), savedAt: savedAtOf(storage, document.id, raw) }];
+  return [{ id: document.id, title: documentTitle(document.markdown), savedAt: Option.getOrNull(decodeSavedAt(raw))?.savedAt ?? null }];
 }).sort(newestFirst));
 
 export function makeLocalStorageRepository(storage: Storage): typeof DocumentRepository.Service {
   return {
-    get: id => Effect.map(read(storage, id), ({ document }) => document),
+    get: id => get(storage, id),
     create: document => withStorageLock(documentKey(document.id), Effect.gen(function*() {
       const raw = yield* storageIO(() => storage.getItem(documentKey(document.id)));
       if (raw !== null) return yield* Effect.fail(new DocumentAlreadyExists());

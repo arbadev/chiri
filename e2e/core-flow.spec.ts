@@ -32,7 +32,8 @@ async function saved(page: Page, paragraph: string, rev: number) {
     const current = localStorage.getItem("chiri:current-document");
     return JSON.parse(localStorage.getItem(`chiri:document:${current}`) ?? "null") as unknown;
   });
-  expect(document).toEqual(record(paragraph, rev));
+  // Every save writes its time into the record; the seeded revision was written by main and has none.
+  expect(document).toEqual(rev === revision ? record(paragraph, rev) : { ...record(paragraph, rev), savedAt: expect.any(Number) });
 }
 
 test.beforeEach(async ({ context, page }) => {
