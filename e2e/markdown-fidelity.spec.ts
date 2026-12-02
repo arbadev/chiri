@@ -219,7 +219,7 @@ test("opening a record that is not in canonical form writes nothing in two tabs 
   await page.keyboard.insertText("!");
   await expect(first).toHaveAttribute("data-revision", "4");
   await expect(first).toHaveAttribute("data-save-state", "saved");
-  expect(await record(page)).toEqual({ ...seeded, revision: 4, markdown: "# Setup\n\n- one!\n- two" });
+  expect(await record(page)).toEqual({ ...seeded, revision: 4, markdown: "# Setup\n\n- one!\n- two", savedAt: expect.any(Number) });
   expect(await documentWrites(other)).toBe(0);
 });
 
@@ -262,5 +262,5 @@ test("asking and accepting first on a record that is not in canonical form saves
   await page.getByTestId("accept").click();
   await expect(el).toHaveAttribute("data-revision", "4");
   await expect(el).toHaveAttribute("data-save-state", "saved");
-  expect(await record(page)).toEqual({ ...stored, revision: 4, markdown: "# Notes\n\nWe use clear words." });
+  expect(await record(page)).toEqual({ ...stored, revision: 4, markdown: "# Notes\n\nWe use clear words.", savedAt: expect.any(Number) });
 });
