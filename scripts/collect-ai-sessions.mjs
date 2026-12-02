@@ -1,9 +1,7 @@
 import { constants, copyFileSync, existsSync, globSync, lstatSync, mkdirSync, readFileSync, realpathSync, unlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import { archive, atomicWrite, files, regular, scan, sha256 } from './secret-scan.mjs';
-
-const metadata = ['README.md', 'SOURCES.md', 'CHECKSUMS.txt', 'MASKED.md'];
+import { archive, atomicWrite, files, metadata, regular, scan, sha256, sourceLists } from './secret-scan.mjs';
 
 // Check each ancestor before an error about a missing child could expose its name.
 function checkParents(path) {
@@ -15,11 +13,7 @@ function checkParents(path) {
 
 async function collect() {
   regular(archive, true);
-  const sources = join(archive, 'SOURCES.md');
-  regular(sources);
-  const blocks = [...readFileSync(sources, 'utf8').matchAll(/^```[^`\r\n]*\r?\n([\s\S]*?)^```[ \t]*\r?$/gm)];
-  if (blocks.length !== 1) throw new Error('SOURCES.md must contain exactly one fenced block');
-  const patterns = blocks[0][1].split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const [patterns] = sourceLists();
   if (!patterns.length) throw new Error('SOURCES.md has no source paths');
   const folders = new Map();
   const output = realpathSync(archive);

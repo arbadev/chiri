@@ -62,4 +62,4 @@ Claude Code wrote ticket briefs; Pi teams on GPT-6.2 Astra worked in parallel, e
 
 Claude Opus 5.5 and Claude Fable independently audited the first build. Two waves of tickets addressed their findings. The same validators found more on a second pass; a third wave fixed paste, demo and layout problems.
 
-The raw session files are in [ai-sessions/](ai-sessions/); its README explains how they were collected and checked.
+The raw session files are in `ai-sessions.tar.gz`, attached to this repository's GitHub release; [ai-sessions/](ai-sessions/) explains how they were collected, masked and can be verified, and its guide lists my own messages.

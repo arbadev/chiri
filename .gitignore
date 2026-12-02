@@ -17,6 +17,17 @@ test-results/
 playwright-report/
 blob-report/
 
+# AI sessions ship as one release file; only the folder's notes are tracked. The private list never leaves this machine.
+/ai-sessions/*
+!/ai-sessions/README.md
+!/ai-sessions/SOURCES.md
+!/ai-sessions/CHECKSUMS.txt
+!/ai-sessions/MASKED.md
+!/ai-sessions/GUIDE.md
+!/ai-sessions/ai-sessions.tar.gz.sha256
+/ai-sessions.tar.gz
+/ai-sessions.private
+
 # Tooling
 *.tsbuildinfo
 next-env.d.ts

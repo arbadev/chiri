@@ -1,10 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { createReadStream, existsSync, lstatSync, readdirSync, realpathSync, renameSync, rmSync } from 'node:fs';
+import { createReadStream, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 
 export const archive = 'ai-sessions';
+// The folder's own notes, written by hand or from masked files; never collected, checked for credentials only.
+export const metadata = ['README.md', 'SOURCES.md', 'CHECKSUMS.txt', 'MASKED.md', 'GUIDE.md', 'ai-sessions.tar.gz.sha256'];
+const privateList = 'ai-sessions.private';
 const marker = '[MASKED-SECRET]';
 const skBoundary = /(?<![A-Za-z0-9_-])|\\[bfnrt]|\\u[\da-fA-F]{4}|%[\da-fA-F]{2}/;
 // At the first slash of a run, check at most three preceding octal bytes; JSON nesting doubles their slashes.
@@ -26,6 +30,49 @@ const patterns = [
 ];
 const placeholder = /^(?:\[MASKED-SECRET\]|<[^>]+>|\$\{?[A-Z_][A-Z_0-9]*\}?|(?:your[-_])?(?:(?:anthropic|openrouter)[-_])?(?:api[-_])?key[-_]here|your[-_](?:(?:anthropic|openrouter)[-_])?(?:api[-_])?key|placeholder|changeme|example|redacted|undefined|null)$/i;
 const beginPem = /-----BEGIN (PGP PRIVATE KEY BLOCK|(?:[A-Z0-9]+ )*PRIVATE KEY)-----/;
+const pathChar = `[^\\s"'\`<>|;,:()[\\]{}\\\\]`, wordChar = `[^\\s"'\`<>|;,:()[\\]{}\\\\/]`;
+// A space continues a path only when the words after it reach a slash: folder names with spaces.
+const pathTail = `${pathChar}+(?:(?: (?![~$])${wordChar}+)+(?=/)${pathChar}*)*`;
+const literal = list => new RegExp(list.sort((a, b) => b.length - a.length).map(s => RegExp.escape(s)).join('|'), 'g');
+const idField = /\\*"(?:accountUuid|organizationUuid)\\*"\s*:\s*\\*"([^"\\]+)/g;
+// Claude Code and Pi name a session folder after the folder it ran in, every other character as '-'.
+const encode = path => path.replace(/[^A-Za-z0-9*]+/g, '-').replace(/^-|-$/g, '');
+
+// SOURCES.md holds one fenced block of session sources and, optionally, one of this project's folders.
+export function sourceLists() {
+  const path = join(archive, 'SOURCES.md');
+  regular(path);
+  const blocks = [...readFileSync(path, 'utf8').matchAll(/^```[^`\r\n]*\r?\n([\s\S]*?)^```[ \t]*\r?$/gm)];
+  if (!blocks.length || blocks.length > 2) throw new Error('SOURCES.md must contain one or two fenced blocks');
+  return blocks.map(block => block[1].split(/\r?\n/).map(s => s.trim()).filter(Boolean));
+}
+
+// Private but not credentials: home paths outside this project, account identifiers and the lead's private list.
+async function privacy(collected) {
+  const home = homedir();
+  const roots = (existsSync(join(archive, 'SOURCES.md')) ? sourceLists()[1] ?? [] : []).map(root => root.replace(/^~(?=\/)/, home));
+  const under = new RegExp(`^(?:${roots.map(root => RegExp.escape(root).replaceAll('\\*', '[^/]*')).join('|')})(?:/|[.!?]*$)`);
+  const named = new RegExp(`^(?:${roots.map(root => RegExp.escape(encode(root)).replaceAll('\\*', '.*')).join('|')})$`);
+  const keep = path => roots.length > 0 && (under.test(path.replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/)/, home))
+    || path.split('/').some(part => named.test(encode(part))));
+  const ids = new Set();
+  for (const path of collected) for await (const line of lines(path)) {
+    for (const [, id] of line.matchAll(idField)) if (/^[A-Za-z0-9._-]{20,}$/.test(id) && !placeholder.test(id)) ids.add(id);
+  }
+  const encodedHome = [...home].map(c => /[A-Za-z0-9]/.test(c) ? c : '[^A-Za-z0-9/\\s]').join('');
+  // No left boundary: a path right after a JSON escape such as \n, or glued to other text, is still private.
+  const kinds = [
+    ['home path', new RegExp(`(?:${RegExp.escape(home)}|~|\\$HOME|\\$\\{HOME\\})/${pathTail}`, 'g'), '[MASKED-PATH]', keep],
+    ['home path', new RegExp(`${encodedHome}[^A-Za-z0-9/\\s]${pathTail}`, 'g'), '[MASKED-PATH]', keep],
+  ];
+  const names = existsSync(privateList) ? readFileSync(privateList, 'utf8').split(/\r?\n/).map(s => s.trim()).filter(Boolean) : [];
+  // A home folder named with a space is masked by name too, so no word of it survives a cut path.
+  for (const [name, list, mark] of [['home path', readdirSync(home).filter(n => n.includes(' ')), '[MASKED-PATH]'],
+    ['account identifier', [...ids], '[MASKED-ID]'], ['private name', names, '[MASKED-PRIVATE]']]) {
+    if (list.length) kinds.push([name, literal(list.map(s => Buffer.from(s).toString('latin1'))), mark]);
+  }
+  return kinds;
+}
 
 // Refuse rather than follow links or silently omit a protected file.
 export function regular(path, directory = false) {
@@ -80,20 +127,21 @@ async function* lines(path, start = 0, firstLine = '') {
   if (tail) yield tail;
 }
 
-function redact(text, hit) {
+function redact(text, hit, kinds = patterns) {
   const spans = [];
-  for (const [name, regex] of patterns) {
+  for (const [name, regex, mark = marker, keep] of kinds) {
     for (const m of text.matchAll(regex)) {
       const value = m.slice(1).find(v => v !== undefined) ?? m[0];
       if (m.length > 1 && (!/^[A-Za-z0-9._-]{20,}$/.test(value) || placeholder.test(value))) continue;
+      if (keep?.(value)) continue;
       const start = m.index + m[0].lastIndexOf(value);
-      spans.push([start, start + value.length]);
+      spans.push([start, start + value.length, mark]);
       hit(name);
     }
   }
   let result = '', end = 0;
-  for (const [a, b] of spans.sort((x, y) => x[0] - y[0])) {
-    if (a >= end) result += text.slice(end, a) + marker;
+  for (const [a, b, mark] of spans.sort((x, y) => x[0] - y[0])) {
+    if (a >= end) result += text.slice(end, a) + mark;
     end = Math.max(end, b);
   }
   return result + text.slice(end);
@@ -156,7 +204,7 @@ async function plainArmorEnd(path, start, suffix, footer) {
   return inBody ? offset : bodyEnd;
 }
 
-async function* inspect(path, report) {
+async function* inspect(path, report, kinds) {
   let offset = 0, skipTo = 0, number = 0, depth = 0;
   for await (const record of lines(path)) {
     number++;
@@ -166,8 +214,8 @@ async function* inspect(path, report) {
     let at = Math.max(0, skipTo - offset), result = '';
     while (at < record.length) {
       const line = record.slice(at), pem = beginPem.exec(line);
-      if (!pem) { result += redact(line, hit); break; }
-      result += redact(line.slice(0, pem.index), hit) + marker;
+      if (!pem) { result += redact(line, hit, kinds); break; }
+      result += redact(line.slice(0, pem.index), hit, kinds) + marker;
       hit('private key block');
       at += pem.index;
       const footer = `-----END ${pem[1]}-----`, start = at + pem[0].length;
@@ -188,24 +236,27 @@ async function* inspect(path, report) {
 export async function scan(mask = false) {
   const paths = new Set(!mask && !lstatSync(archive, { throwIfNoEntry: false }) ? [] : files(archive));
   if (!mask) {
-    const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-    for (const path of tracked.split('\0').filter(Boolean)) paths.add(path);
+    const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
+    if (tracked.includes(privateList)) throw new Error(`${privateList} must never be committed`);
+    for (const path of tracked) paths.add(path);
   }
+  const collected = path => path.startsWith(archive + sep) && !metadata.includes(relative(archive, path));
+  const all = [...patterns, ...await privacy([...paths].filter(collected))];
   const audit = join(archive, 'MASKED.md'), sums = join(archive, 'CHECKSUMS.txt');
   let count = 0;
   for (const path of paths) {
     regular(path);
     if (realpathSync(path) !== resolve(path)) throw new Error(`Refusing linked path: ${path}`);
-    const names = new Set();
+    const kinds = collected(path) ? all : patterns, names = new Map();
     for await (const chunk of inspect(path, (line, name) => {
       count++;
       console.log(`${path}:${line}: ${name}`);
-      names.add(name);
-    })) { void chunk; }
+      names.set(name, (names.get(name) ?? 0) + 1);
+    }, kinds)) { void chunk; }
     if (!mask || !names.size) continue;
-    await atomicWrite(path, inspect(path, () => {}));
+    await atomicWrite(path, inspect(path, () => {}, kinds));
     const log = existsSync(audit) ? await readFile(audit) : Buffer.alloc(0);
-    await atomicWrite(audit, Buffer.concat([log, Buffer.from([...names].map(n => `${path}: ${n}\n`).join(''))]));
+    await atomicWrite(audit, Buffer.concat([log, Buffer.from([...names].map(([n, c]) => `${path}: ${n} (${c})\n`).join(''))]));
     if (existsSync(sums) && path !== sums) {
       const suffix = `  ${relative(archive, path)}`;
       const hash = await sha256(path);

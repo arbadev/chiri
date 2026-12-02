@@ -193,7 +193,7 @@ test('private armor stops at its JSON string, plain body boundary or EOF; subseq
   }
   expect(fixtures.filter(([name, , expected]) => !readFileSync(join(session(), name)).equals(Buffer.from(expected))).map(([name]) => name)).toEqual([]);
   expect(readFileSync(join(session(), 'CHECKSUMS.txt'), 'utf8') === manifest(2)).toBe(true);
-  expect(readFileSync(join(session(), 'MASKED.md'), 'utf8').trimEnd().split('\n').sort()).toEqual(fixtures.map(([name]) => `ai-sessions/${name}: private key block`).sort());
+  expect(readFileSync(join(session(), 'MASKED.md'), 'utf8').trimEnd().split('\n').sort()).toEqual(fixtures.map(([name, , , numbers]) => `ai-sessions/${name}: private key block (${numbers.length})`).sort());
   expect(scan().code).toBe(0);
 });
 
