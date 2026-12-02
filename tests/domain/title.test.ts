@@ -82,6 +82,7 @@ test("a heading the editor writes keeps its text through the title, whatever mar
 
 test("a heading is read up to its first 1,000 characters, so a long run of backticks stays cheap", () => {
   expect(documentTitle(`# ${"a".repeat(5000)}`)).toBe("a".repeat(1000));
+  expect(documentTitle(`# ${"a".repeat(999)}😀`)).toBe("a".repeat(999));
   const started = performance.now();
   expect(documentTitle(`# ${"`".repeat(100_000)}`)).toBe("`".repeat(1000));
   expect(performance.now() - started).toBeLessThan(250);

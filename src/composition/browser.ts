@@ -68,20 +68,21 @@ export function openSessionDocument(starter: string, getStorage = () => window.l
   });
 }
 
-// The layer createDocument, listDocuments and openDocument run in: this browser's storage when it grants a lock and a write,
-// otherwise memory that lasts as long as the returned value, so keep one per page. That memory is not openSessionDocument's:
-// an editor opened by id must load through this layer to see the library's documents.
+// The layer createDocument, listDocuments and openDocument run in: this browser's storage, or memory that lasts as long as
+// the returned value (keep one per page) when storage cannot be reached or locked, or takes no write while it holds no
+// document. Like the page, a full store keeps serving its documents. That memory is not openSessionDocument's: an editor
+// opened by id must load through this layer to see the library's documents.
 export function openDocumentLibrary(getStorage = () => window.localStorage) {
   const library = (repository: typeof DocumentRepository.Service, unavailable: boolean) =>
     ({ layer: Layer.merge(Layer.succeed(DocumentRepository, repository), SecureRandom.layerWebCrypto), unavailable });
-  return withStorageLock("chiri:documents", storageIO(() => {
-    const storage = getStorage();
-    storage.setItem("chiri:probe", "");
-    storage.removeItem("chiri:probe");
-    return storage;
+  return withStorageLock("chiri:documents", Effect.gen(function*() {
+    const storage = yield* storageIO(getStorage), repository = makeLocalStorageRepository(storage);
+    const writes = yield* storageIO(() => { storage.setItem("chiri:probe", ""); storage.removeItem("chiri:probe"); })
+      .pipe(Effect.as(true), Effect.orElseSucceed(() => false));
+    return writes || (yield* repository.list()).length > 0 ? repository : null;
   })).pipe(
-    Effect.map(storage => library(makeLocalStorageRepository(storage), false)),
-    Effect.orElseSucceed(() => library(makeInMemoryRepository(), true)),
+    Effect.orElseSucceed(() => null),
+    Effect.map(repository => repository ? library(repository, false) : library(makeInMemoryRepository(), true)),
   );
 }
 

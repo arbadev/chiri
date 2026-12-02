@@ -240,6 +240,19 @@ const storageFrom = (entries: Record<string, string>) => {
   return storage;
 };
 
+test("a full store keeps serving the documents it holds, and refuses a new one with a typed failure", async () => {
+  const storage = storageFrom(main.single), before = contents(storage);
+  const id = DocumentId.make(storage.getItem("chiri:current-document")!);
+  vi.spyOn(storage, "setItem").mockImplementation(() => { throw new DOMException("Full", "QuotaExceededError"); });
+  const library = await Effect.runPromise(openDocumentLibrary(() => storage));
+  expect(library.unavailable).toBe(false);
+  const run = within(library);
+  expect((await run(listDocuments())).map(entry => entry.id)).toEqual([id]);
+  expect(await run(openDocument(id))).toEqual(JSON.parse(before[`chiri:document:${id}`]!));
+  expect((await run(Effect.flip(createDocument())))._tag).toBe("RepositoryError");
+  expect(contents(storage)).toEqual(before);
+});
+
 // Runs at a fixed time on the test clock.
 const at = <R>(millis: number, layer: Layer.Layer<R>) => <A, E>(program: Effect.Effect<A, E, R>) =>
   Effect.runPromise(TestClock.setTime(millis).pipe(Effect.andThen(program), Effect.provide(layer), Effect.provide(TestClock.layer())));
