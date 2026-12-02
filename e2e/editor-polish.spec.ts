@@ -493,6 +493,34 @@ test("a reply that finds the writer typing elsewhere leaves the page still, is a
   await expect(page.getByRole("group", { name: copy.wordmark })).toBeFocused();
 });
 
+test("after a pointer press, Show change leaves focus on the bar, where Space does not scroll the change away", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const editor = await openDocument(page, [...Array(30).fill("An unchanged paragraph above the passage."), "We utilize very clear words.",
+    ...Array(30).fill("An unchanged paragraph below the passage.")].join("\n\n"));
+  const release = await holdReply(page);
+  await editor.getByText("We utilize very clear words.").click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(editor).toHaveAttribute("data-session-state", "generating");
+  await editor.locator(":scope > p").first().click();
+  await page.keyboard.insertText("Still writing. ");
+  release();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await page.getByTestId("show").click();
+  await expectFirstChangeReadable(page);
+  await expect(page.getByRole("group", { name: copy.wordmark })).toBeFocused();
+  // The page has room below, so Space there would scroll the change just shown away, smoothly, a screen down.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - scrollY - innerHeight)).toBeGreaterThan(400);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const scrolls = page.evaluate(() => new Promise<boolean>(resolve => {
+    addEventListener("scroll", () => resolve(true), { once: true });
+    setTimeout(() => resolve(false), 1000);
+  }));
+  await page.keyboard.press("Space");
+  expect(await scrolls).toBe(false);
+  await expectFirstChangeReadable(page);
+});
+
 test("from the keyboard, Show change is one Tab after the Refine field, and then hands focus back to it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const editor = await openDocument(page, belowTheFold), show = page.getByTestId("show"), refine = page.getByTestId("refine");

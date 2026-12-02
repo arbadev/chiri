@@ -208,6 +208,8 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
       {button("dismiss", copy["stale.dismiss"], flow.close)}
     </form>; break;
   }
-  // Chromium otherwise flattens a noneditable group inside the document textbox.
-  return <div role="group" aria-label={copy.wordmark} tabIndex={-1}>{controls}</div>;
+  // Chromium otherwise flattens a noneditable group inside the document textbox. Space on the group itself, where a pointer's
+  // focus lands when Show change goes, would scroll the page away from the change just shown.
+  return <div role="group" aria-label={copy.wordmark} tabIndex={-1}
+    onKeyDown={e => { if (e.key === " " && e.target === e.currentTarget) e.preventDefault(); }}>{controls}</div>;
 }
