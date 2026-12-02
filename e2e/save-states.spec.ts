@@ -14,6 +14,9 @@ async function noAsk(page: Page) {
   await first.dblclick();
   await expect(page.getByTestId("ask")).not.toBeVisible();
   const text = (await first.textContent())!;
+  expect(await editor.evaluate(el => ["ctrlKey", "metaKey"].map(mod => el.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "k", [mod]: true, bubbles: true, cancelable: true }),
+  )))).toEqual([false, false]);
   await editor.press("ControlOrMeta+k");
   // On a Mac, Control K is also the native "delete to the end of the paragraph", with a selection and at the caret.
   await editor.press("Control+k");

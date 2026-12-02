@@ -1224,6 +1224,9 @@ test("Stage 12: documents by address", async ({ page, context }) => {
     await expect(main).toContainText("Documents are kept in the browser that wrote them.");
     await expect(header.getByText("Not found", { exact: true })).toBeVisible();
     await expect(page).toHaveTitle("Not found - Chiri");
+    expect(await missingSheet.evaluate(el => ["ctrlKey", "metaKey"].map(mod => el.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "k", [mod]: true, bubbles: true, cancelable: true }),
+    )))).toEqual([true, true]);
     expect(await page.evaluate(() => Object.keys(localStorage).sort())).toEqual(before);
   });
   await step("J12.3", async () => {
@@ -1298,6 +1301,16 @@ test("Stage 12: documents by address", async ({ page, context }) => {
     await expect(header.getByText("Seed swap", { exact: true })).toBeVisible();
     await expect(line).toHaveText("We utilize very clear words. Bring envelopes.");
     await expect(heard).toHaveText("Opened “Seed swap”.");
+    const original = await draft(page), blocks = await editor.locator(":scope > *").count();
+    await page.goto(missing);
+    await expect(missingSheet).toBeVisible();
+    await header.getByRole("link", { name: "Chiri", exact: true }).focus();
+    await page.keyboard.down("Enter");
+    await expect(editor).toBeFocused();
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect(editor.locator(":scope > *")).toHaveCount(blocks);
+    expect(await draft(page)).toEqual(original);
     await second!.close();
   });
   await step("J12.8", async () => {
@@ -1497,6 +1510,18 @@ test("Stage 13: finding and making documents", async ({ page, context, browser }
     await expect(docked.getByRole("combobox")).not.toBeFocused();
     await tab.touchscreen.tap(180, 200);
     await expect(docked).toHaveCount(0);
+    const text = tab.getByTestId("editor"), original = await draft(tab), blocks = await text.locator(":scope > *").count();
+    await text.locator(":scope > p").first().tap();
+    await tab.getByRole("banner").getByRole("button", { name: /^Document, / }).tap();
+    await expect(docked).toBeFocused();
+    await tab.keyboard.down("Enter");
+    await expect(docked.getByRole("combobox")).toBeFocused();
+    await tab.keyboard.press("Escape");
+    await expect(text).toBeFocused();
+    await tab.keyboard.down("Enter");
+    await tab.keyboard.up("Enter");
+    await expect(text.locator(":scope > *")).toHaveCount(blocks);
+    expect(await draft(tab)).toEqual(original);
     await phone.close();
   });
   await step("J13.10", async () => {

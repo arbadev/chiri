@@ -102,17 +102,17 @@ function DocumentView({
       if (event.key === "Enter") {
         // A held Send, Accept or Open must not start typing when focus moves to the manuscript.
         if (event.repeat && claimedEnter.current) { event.preventDefault(); event.stopPropagation(); return; }
-        const control = event.target instanceof Element && event.target.closest("input, button");
+        const control = event.target instanceof Element && event.target.closest('input, button, a[href], [role="dialog"]');
         claimedEnter.current = event.defaultPrevented || !!(plainKey(event) && control) || (commandKey(event) && !!flow && flow.current()._tag !== "idle");
       }
       if (event.defaultPrevented) return;
       if (flow) shortcut(event, flow);
-      // On a Mac an unhandled Control K cuts the blocked draft to the end of the paragraph. Other targets keep their keys.
-      else if (commandKey(event) && event.ctrlKey && event.key.toLowerCase() === "k" && event.target instanceof HTMLElement && event.target.isContentEditable) event.preventDefault();
+      // Keep the blocked sheet's Ask shortcut inert (Mac Control K cuts text). Missing sheets have no shortcut.
+      else if (blocked && commandKey(event) && event.key.toLowerCase() === "k") event.preventDefault();
     };
     document.addEventListener("keydown", keydown, true);
     return () => document.removeEventListener("keydown", keydown, true);
-  }, [flow, claimedEnter]);
+  }, [flow, blocked, claimedEnter]);
 
   // After a switch, focus goes to the sheet's words, not to New document, so a key meant for the text makes no document.
   useEffect(() => { if (missing && serial > 0) sheetHeading.current?.focus(); }, [missing, serial]);
