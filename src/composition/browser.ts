@@ -138,17 +138,21 @@ const here = () => addressIn(window.location.pathname);
 const sharedLayer = withIds(makeHttpRepository());
 const sharedKey = "chiri:shared-current";
 const lastShared = () => lastOpened(undefined, sharedKey);
-function openShared(starter: string, at: string | null) {
+const sharedTab = (id: DocumentId) => storageIO(() => tabCheckpoint(window.sessionStorage, id, "chiri:shared-pending:"));
+function openShared(starter: string, at: string | null, current: () => boolean) {
   const open = Effect.gen(function*() {
     const id = Option.getOrNull(decodeId(at ?? lastShared()));
     if (at !== null && !id) return yield* Effect.fail(new DocumentNotFound());
-    const document = at !== null && id ? yield* openDocument(id) : yield* loadOrCreateDocument(id, starter);
-    // Only a pointer and unsaved tab text live here. A blocked browser store cannot switch the remote repository.
-    yield* storageIO(() => window.localStorage).pipe(Effect.flatMap(storage => rememberCurrentId(storage, document.id, sharedKey)), Effect.ignore);
-    const tab = storageIO(() => tabCheckpoint(window.sessionStorage, document.id, "chiri:shared-pending:"));
-    const { draft, recovered } = yield* tab.pipe(Effect.flatMap(checkpoint => checkpoint.read), Effect.orElseSucceed(() => ({ draft: null, recovered: false })));
+    const empty = { draft: null, recovered: false };
+    const { draft, recovered } = id ? yield* sharedTab(id).pipe(Effect.flatMap(tab => tab.read), Effect.orElseSucceed(() => empty)) : empty;
+    // With a pending draft even the root must not replace a missing document with a starter.
+    const document = id && (at !== null || draft) ? yield* openDocument(id).pipe(
+      Effect.mapError(error => ({ _tag: error._tag, draft: draft?.markdown ?? null })),
+    ) : yield* loadOrCreateDocument(id, starter);
+    // The next address may already have opened while this response was on the wire.
+    if (current()) yield* storageIO(() => window.localStorage).pipe(Effect.flatMap(storage => rememberCurrentId(storage, document.id, sharedKey)), Effect.ignore);
     return { document, draft, recovered, repository: sharedLayer, unavailable: false, address: document.id,
-      checkpoint: (draft: Document | null) => Effect.flatMap(tab, checkpoint => checkpoint.write(draft)) };
+      checkpoint: (draft: Document | null) => Effect.flatMap(sharedTab(document.id), tab => tab.write(draft)) };
   }).pipe(Effect.provide(sharedLayer));
   // Two first visits from the same browser should not both create a starter.
   return at === null && navigator.locks ? withStorageLock(sharedKey, open) : open;

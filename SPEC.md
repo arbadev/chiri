@@ -243,6 +243,7 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | `document.label` | Document text |
 | `save.conflict` | Another tab saved a newer version. Copy your edits before closing this tab. |
 | `save.unavailable` | Can't save in this browser. Copy your text before leaving. |
+| `save.copyDraft` | This tab has unsaved text. Copy it before closing. |
 | `save.sharedUnavailable` | Can't save to this server. Copy your text before leaving. |
 | `save.recovered` | The previous draft was unreadable. A backup was kept and a new draft opened. |
 | `theme.label` | Theme |
@@ -258,6 +259,7 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | `missing.short` | Not found |
 | `documents.new` | New document |
 | `documents.unreadable` | Can't read documents in this browser. |
+| `documents.createFailed` | Couldn't create the document on this server. Try again. |
 | `documents.sharedUnreadable` | Can't read documents from this server. |
 | `documents.control` | Document, {title} |
 | `documents.label` | Documents |
@@ -627,7 +629,7 @@ Regression rule: no test is removed, skipped or loosened, the gate's configurati
 - **Opening:** the first words after the title, read as the title is (`documentOpening` beside `documentTitle`): the words of the first block that has any, its lines and list items kept apart, cut at a word near 120 characters, and "" when nothing follows the title. Local adapters derive it when listing. PostgreSQL derives and stores it beside the title on create/save so listing need not fetch full manuscripts.
 - **Shared storage:** Compose runs PostgreSQL 18.6 on a private network and keeps its named volume across `down` (not `down -v`). The only connection setting is server `DATABASE_URL` (PostgreSQL protocol, independent of hosting). An app with no `DATABASE_URL` uses browser storage as before; documents are not migrated between the two.
 - **Table:** the server creates `documents` on startup if missing: UUID key, Markdown, integer revision (`bigint`), title, opening and creation/update timestamps. One parameterized statement checks the expected revision and that the new revision advances, updates the row and distinguishes a missing id from a lost race.
-- **Sharing:** browsers on the same server use the same document use cases through an HTTP `DocumentRepository`. The last-opened pointer and each tab's unsaved checkpoint remain in that browser under separate shared-mode keys. A reload sees committed edits; a stale save leaves the writer's text to copy rather than merging. There are no accounts or access controls; anyone with access to the server has access to the whole library.
+- **Sharing:** browsers on the same server use the same document use cases through an HTTP `DocumentRepository`. The last-opened pointer and each tab's unsaved checkpoint remain in that browser under separate shared-mode keys. A reload sees committed edits; a stale save leaves the writer's text to copy rather than merging. If reopening fails, any pending tab draft is shown read-only to copy, never claimed saved. Only a still-current open updates the last-opened pointer. If creating fails, the sheet stays put and explains why. There are no accounts or access controls; anyone with access to the server has access to the whole library.
 - **Supabase:** a separate Supabase adapter is added only if Supabase's API or Realtime is actually used.
 - `postgres` 3.4.8 (Postgres.js) supplies bound parameters, pooling and TypeScript declarations in one dependency. `npm run test:postgres` runs the repository contract in a temporary database schema; `npm run e2e:shared` runs against a supplied Compose URL. Neither is part of the database-free gate.
 

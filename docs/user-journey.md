@@ -160,7 +160,7 @@ The title in the header is also the way to every other document this browser kee
 
 ## Limits on this journey
 
-This walk uses browser storage. With [Docker Compose](../README.md#run-with-docker), open the same document address in a second profile: it reads the same saved text. Reload to see later saves. There is no live merge; a stale edit stays in its tab to copy. A missing address says “This document isn't stored on this server.” If storage cannot be reached the sheet or list says “Can't read documents from this server.” A refused save says “Can't save to this server. Copy your text before leaving.”
+This walk uses browser storage. With [Docker Compose](../README.md#run-with-docker), open the same document address in a second profile: it reads the same saved text. Reload to see later saves. There is no live merge; a stale edit stays in its tab to copy. A missing address says “This document isn't stored on this server.” If storage cannot be reached the sheet or list says “Can't read documents from this server.” A refused save says “Can't save to this server. Copy your text before leaving.” If the server can't reopen the document, a draft still in that tab appears read-only: “This tab has unsaved text. Copy it before closing.” A delayed response for an address you left can't change which document `/` reopens. When creating fails, the document stays on screen with “Couldn't create the document on this server. Try again.”
 
 The limits you can meet along the way (one writer, the demo's fixed rules, Markdown that stays plain text) are listed once, in the README: [Trade-offs and what I left out on purpose](../README.md#trade-offs-and-what-i-left-out-on-purpose).
 

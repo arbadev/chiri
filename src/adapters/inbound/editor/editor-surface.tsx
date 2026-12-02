@@ -26,13 +26,13 @@ import { ThemeMenu } from "./theme-menu";
 const saveDelay = 300;
 
 // `at` is the document's address, or null at the root, which opens the document this browser had open last.
-type OpenDocument = (starter: string, at: string | null) => Effect.Effect<{
+type OpenDocument = (starter: string, at: string | null, current: () => boolean) => Effect.Effect<{
   document: Document; recovered: boolean; unavailable: boolean; repository: Layer.Layer<DocumentRepository>;
   saveOnLeave?: (next: Document, expected: Document["revision"]) => Effect.Effect<Document, { readonly _tag: string }>;
   draft: Document | null; checkpoint: (draft: Document | null) => Effect.Effect<void, { readonly _tag: string }>;
   // Where the document opens from now on: its own address, or null to keep the root's.
   address: string | null;
-}, { readonly _tag: string }>;
+}, { readonly _tag: string; readonly draft?: string | null }>;
 type SaveState = "opening" | "saved" | "saving" | "memory" | "unavailable" | "conflict";
 // A document that was left: its title, whether the writer left it without saving (drop then lets its edits go), and
 // whether a suggestion closed with it.
@@ -57,10 +57,10 @@ const leadsNowhere = (address: string | null, id: string | null, last: string | 
   address === null || (id !== null && last === id);
 
 function DocumentView({
-  starterMarkdown, openDocument, provider, at, serial, home, nowhere, documents, onOpened, onTitle, claimedEnter, shared = false,
+  starterMarkdown, openDocument, provider, at, serial, home, nowhere, documents, onOpened, onTitle, claimedEnter, createFailed, shared = false,
 }: {
   starterMarkdown: string; openDocument: OpenDocument; provider: string | null; at: string | null; serial: number; claimedEnter: RefObject<boolean>;
-  home: () => void; nowhere: boolean; documents: Documents; shared?: boolean;
+  home: () => void; nowhere: boolean; documents: Documents; createFailed: boolean; shared?: boolean;
   onOpened: (opened: Opened) => void; onTitle: (serial: number, title: string) => void;
 }) {
   const suggestions = useSuggestionSession();
@@ -77,6 +77,7 @@ function DocumentView({
   const [refused, setRefused] = useState(false);
   // What the sheet says in place of a document at an address that has none this page can open.
   const [missing, setMissing] = useState<string | null>(null);
+  const [copyable, setCopyable] = useState<string | null>(null);
   // The id of the document on screen, once it has opened.
   const [id, setId] = useState<string | null>(null);
   const sheetHeading = useRef<HTMLHeadingElement>(null);
@@ -143,13 +144,14 @@ function DocumentView({
       onTitle(serial, name);
     };
     const starter = canonicalMarkdown(editor.schema.nodeFromJSON(manager.parse(starterMarkdown)), manager);
-    const loaded = await Effect.runPromise(Effect.result(openDocument(starter, at)));
+    const loaded = await Effect.runPromise(Effect.result(openDocument(starter, at, () => !editor.isDestroyed)));
     if (editor.isDestroyed) return;
     if (Result.isFailure(loaded) && (shared || (at !== null && (loaded.failure._tag === "DocumentNotFound" || loaded.failure._tag === "RepositoryError")))) {
       const unreadable = loaded.failure._tag !== "DocumentNotFound";
       const sheet = unreadable ? copy[shared ? "documents.sharedUnreadable" : "documents.unreadable"] : copy["missing.title"];
       const name = unreadable ? sheet : copy["missing.short"];
       setMissing(sheet);
+      setCopyable(loaded.failure.draft ?? null);
       setTitle(name);
       onTitle(serial, name);
       return onOpened({ serial, id: null, address: at, title: sheet });
@@ -351,6 +353,7 @@ function DocumentView({
   // The sheet precedes the masthead in the page so that the first Tab reaches the manuscript; CSS draws the masthead on top.
   return <>
     <main className={styles.sheet}>
+      {createFailed && <p className={`caption ${styles.notice}`} role="alert">{copy["documents.createFailed"]}</p>}
       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
       {suggestions.notice === "stale.gone" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.gone"]}</p>}
       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
@@ -359,6 +362,7 @@ function DocumentView({
       {missing ? <div className={styles.missing}>
         <h1 ref={sheetHeading} tabIndex={-1}>{missing}</h1>
         {missing === copy["missing.title"] && <p>{copy[shared ? "missing.shared" : "missing.why"]}</p>}
+        {copyable !== null && <label>{copy["save.copyDraft"]}<textarea readOnly value={copyable} /></label>}
         <button type="button" className="primary" onClick={() => documents.create()}>{copy["documents.new"]}</button>
       </div> : <EditorContent editor={editor} />}
       {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} blocked={blocked} />}
@@ -425,6 +429,7 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, l
   // The location bar can run ahead of the document on screen (Back, Forward): that one is left first, which may ask the writer.
   const [shown, setShown] = useState({ key: 0, address });
   const [announcement, setAnnouncement] = useState("");
+  const [createFailed, setCreateFailed] = useState(false);
   const claimedEnter = useRef(false); // The same key can stay down across a document switch.
   // Whether the wordmark leads nowhere, as home() judges it.
   const [nowhere, setNowhere] = useState(address === null);
@@ -468,6 +473,7 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, l
         title.current = "";
         document.title = product.current;
         setNowhere(to === null); // As home() judges it while the next document opens.
+        setCreateFailed(false);
         setShown(({ key }) => ({ key: key + 1, address: to }));
       });
     };
@@ -544,20 +550,23 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, l
     if (making.current?.markdown === markdown && choice.current === making.current.mine) return;
     const from = wanted.current, mine = choice.current = {}, still = () => wanted.current === from && choice.current === mine;
     making.current = { markdown, mine };
+    if (view.shared) setCreateFailed(false);
     const blank = markdown ? Effect.succeed(null)
       : Effect.map(listDocuments(), list => list.find(isBlank)?.id ?? null).pipe(Effect.orElseSucceed(() => null));
     const target = Effect.flatMap(blank, id => id ? Effect.succeed(id) : Effect.map(createDocument(markdown), made => made.id));
     void (exit.current?.() ?? Promise.resolve(nothingLeft)).then(async left => {
       const to = left && still() ? await Effect.runPromise(Effect.result(target)) : null;
       if (making.current?.mine === mine) making.current = null;
-      if (left && to && Result.isSuccess(to) && still()) move.current(to.success, left);
+      if (!left || !to || !still()) return;
+      if (Result.isSuccess(to)) move.current(to.success, left);
+      else if (view.shared) setCreateFailed(true);
     });
   };
   const documents: Documents = { list: listDocuments, open, create, cameFrom: () => came.current };
 
   return <>
     <DocumentView key={shown.key} {...view} at={shown.address} serial={shown.key} home={home} nowhere={nowhere}
-      documents={documents} onOpened={opens} onTitle={titles} claimedEnter={claimedEnter} />
+      documents={documents} onOpened={opens} onTitle={titles} claimedEnter={claimedEnter} createFailed={createFailed} />
     {/* Outside the manuscript and its masthead, so that it lasts from one document to the next. */}
     <p className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true" data-testid="announcement">{announcement}</p>
   </>;

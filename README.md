@@ -36,7 +36,7 @@ docker run --rm -p 127.0.0.1:3000:3000 chiri
 
 For a real model, put the provider and key settings from the table above in your private `.env.local`, then run `docker run --rm --env-file .env.local -p 127.0.0.1:3000:3000 chiri`. Docker reads the file at runtime; it is not copied into the image. To change the app port, set `-e PORT=3100` and publish `127.0.0.1:3100:3100` instead.
 
-Shared checks (outside the setup-free gate): `npm run test:postgres` uses `DATABASE_URL` and a fresh temporary schema per test. `SHARED_BASE_URL=http://127.0.0.1:3100 npm run e2e:shared` runs the two-browser proof against a running disposable Compose stack on that port; it creates documents.
+Shared checks (outside the setup-free gate): `npm run test:postgres` uses `DATABASE_URL` and a fresh temporary schema per test. `npm run test:postgres:race` uses two actual database sessions; point `DATABASE_URL` at a disposable database named `chiri_race_test` (the check leaves one document there). `SHARED_BASE_URL=http://127.0.0.1:3100 npm run e2e:shared` runs the two-browser proof against a running disposable Compose stack on that port; it creates documents.
 
 ## What I built
 
