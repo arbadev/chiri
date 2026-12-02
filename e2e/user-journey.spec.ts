@@ -1487,8 +1487,11 @@ test("Stage 13: finding and making documents", async ({ page, context, browser }
     await page.keyboard.press("ControlOrMeta+o");
     await expect(slip.getByRole("status").filter({ hasText: "Loading documents" })).toBeAttached();
     await expect(list.locator("[aria-busy=true] > [aria-hidden=true]")).toHaveCount(3);
+    await expect(marked).toHaveCount(0);
     await holder.evaluate(() => (window as unknown as { release: () => void }).release());
-    await expect(row("A shelf for spare seeds")).toBeVisible();
+    // Once the list and this note are in, the others show, and the note itself is not among them.
+    await expect(row("Garden plan")).toBeVisible();
+    await expect(row("A shelf for spare seeds")).toHaveCount(0);
     await holder.close();
     await page.keyboard.press("Escape");
     // Unreadable: this browser refuses to name what its storage holds.

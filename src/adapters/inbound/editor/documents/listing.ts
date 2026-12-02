@@ -10,6 +10,8 @@ export type Current = (Named & { readonly id: string }) | null;
 // Before the list arrives the slip shows nothing of it; past 150 ms, that it is loading.
 export type Found = ReadonlyArray<DocumentSummary> | "waiting" | "loading" | "unreadable";
 
+// The list is on its way: before 150 ms, then while it shows that it is loading.
+export const arriving = (found: Found) => found === "waiting" || found === "loading";
 // Case and accents aside: "cafe" finds "Café".
 export const fold = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 // An empty document is the one blank sheet: never listed, and New document goes back to it.
@@ -36,10 +38,11 @@ export function listing(found: Found, current: Current, cameFrom: string | null,
     : here ? copy["documents.noOthers"] : copy["documents.empty"];
   // Enter switches back, goes to the document whose name was typed whole, or starts the one new document there is to
   // start. A typed name that matches nothing marks nothing, so a new document from it takes a deliberate arrow key; the
-  // open document's own name marks nothing, since Enter has nowhere to go; and nothing is marked before the list arrives.
+  // open document's own name marks nothing, since Enter has nowhere to go; and nothing is marked until the list is in,
+  // so Ctrl/⌘ O and a quick Enter never start a document in place of switching back.
   const exact = others.findIndex(document => fold(shown(document)) === asked);
   const itself = !!asked && exact < 0 && current !== null && fold(shown(current)) === asked;
-  const mark = found === "waiting" || (asked && !others.length) || itself ? null : Math.max(0, exact);
+  const mark = arriving(found) || (asked && !others.length) || itself ? null : Math.max(0, exact);
   return { others, named, here, line, mark };
 }
 

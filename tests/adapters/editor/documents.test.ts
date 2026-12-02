@@ -62,7 +62,7 @@ test("the line says what there is: no others, nothing at all, a list that cannot
   expect(listing([blank], blank, null, "")).toMatchObject({ here: false, line: copy["documents.empty"], mark: 0 });
   expect(listing([], null, null, "")).toMatchObject({ line: copy["documents.empty"], mark: 0 });
   expect(listing("unreadable", seeds, null, "")).toMatchObject({ others: [], line: copy["documents.unreadable"], mark: 0 });
-  expect(listing("loading", seeds, null, "")).toMatchObject({ others: [], line: copy["documents.loading"], mark: 0 });
+  expect(listing("loading", seeds, null, "")).toMatchObject({ others: [], line: copy["documents.loading"], mark: null });
   // Before the list arrives nothing is marked, so a quick Enter cannot start a document in place of switching back.
   expect(listing("waiting", seeds, null, "")).toMatchObject({ others: [], line: null, mark: null });
 });

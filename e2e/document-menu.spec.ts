@@ -378,7 +378,9 @@ test.describe("on a phone", () => {
     const masthead = await page.getByRole("banner").evaluate(banner => banner.getBoundingClientRect().height);
     await control(page).tap();
     await expect(slip(page)).toBeFocused();
-    await expect(slip(page)).toHaveAttribute("aria-modal", "true");
+    // Not aria-modal: a screen reader can still reach the expanded title, which closes the dock.
+    await expect(slip(page)).not.toHaveAttribute("aria-modal");
+    await expect(control(page)).toHaveAttribute("aria-expanded", "true");
     await expect(marked(page)).toHaveCount(0);
     // Measured once the dock has arrived.
     expect(await slip(page).evaluate(async el => {
@@ -457,7 +459,13 @@ test("past 150 ms a slow list shows three still rows and says it is loading; a l
   await expect(slip(page).getByRole("status")).toHaveText(copy["documents.loading"]);
   await expect(slip(page).getByText(copy["documents.loading"])).toHaveCSS("clip-path", "inset(50%)");
   await expect(list(page).locator("[aria-busy=true] > [aria-hidden=true]")).toHaveCount(3);
-  await expect(marked(page)).toHaveText(copy["documents.new"]);
+  // Nothing is marked and keys wait until the list is in: Ctrl/⌘ O and a quick Enter never start a document.
+  await expect(marked(page)).toHaveCount(0);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await frames(page);
+  await expect(slip(page)).toBeVisible();
+  await expect(marked(page)).toHaveCount(0);
   await holder.evaluate(() => (window as unknown as { release: () => void }).release());
   await expect(slip(page).getByText(copy["documents.noOthers"])).toBeVisible();
   await expect(list(page).locator("[aria-busy=true]")).toHaveCount(0);

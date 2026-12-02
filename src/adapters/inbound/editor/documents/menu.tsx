@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } f
 import type { DocumentSummary } from "../../../../application/ports/document-repository";
 import { copy } from "../copy";
 import styles from "./documents.module.css";
-import { type Current, type Found, isBlank, listing, savedWhen } from "./listing";
+import { type Current, type Found, arriving, isBlank, listing, savedWhen } from "./listing";
 
 // The shell's ways to this page's documents. open and create leave the document on screen first, which may ask the writer.
 export type Documents = {
@@ -14,7 +14,7 @@ export type Documents = {
 };
 
 // keyed: opened from a key or a mouse, so the field takes focus and a row is marked; a tap leaves both alone, so a phone
-// keeps its keyboard down. docked: the phone's slip, a dock over the page that holds focus.
+// keeps its keyboard down. docked: the phone's slip, a dock over the page that keeps keyboard focus.
 type Slip = { readonly keyed: boolean; readonly docked: boolean; readonly current: Current; readonly cameFrom: string | null };
 
 // An untitled document is told apart by its own first words, in full ink; the colon is for a screen reader.
@@ -48,9 +48,11 @@ export function DocumentsMenu({ name, untitled, documents, describe, titled, dro
   // How the control was last pressed, and what had focus before the press took it.
   const tapped = useRef(false), before = useRef<Element | null>(null);
 
-  // A slip opened while the page was still opening learns of the document once it has (describe is null until then).
+  // A slip opened while the page was still opening learns of the document once it has (describe is null until then);
+  // till then the list stays on its way, since none of its rows can be told from the document on screen.
   const current = slip && slip.current === null ? describe() : slip?.current ?? null;
-  const { others, named, here, line, mark: first } = listing(found, current, slip?.cameFrom ?? null, query);
+  const list = !name && typeof found !== "string" ? "loading" : found;
+  const { others, named, here, line, mark: first } = listing(list, current, slip?.cameFrom ?? null, query);
   const keyed = !!slip && (slip.keyed || typed);
   const mark = !keyed ? null : moved ?? first;
   const optionId = (index: number | null) => index === null ? undefined : `${id}-${others[index]?.id ?? "new"}`;
@@ -152,8 +154,8 @@ export function DocumentsMenu({ name, untitled, documents, describe, titled, dro
     </button>
     {slip && <>
       <div className={styles.scrim} onClick={() => close(true)} />
-      <div ref={dialog} id={id} role="dialog" aria-label={copy["documents.label"]} aria-modal={slip.docked || undefined}
-        tabIndex={-1} className={styles.slip}
+      {/* Not aria-modal even as a phone's dock: a screen reader keeps the expanded title, which closes it. */}
+      <div ref={dialog} id={id} role="dialog" aria-label={copy["documents.label"]} tabIndex={-1} className={styles.slip}
         onKeyDown={event => {
           // Opened by a tap, the slip itself holds focus; the first key from a keyboard goes on to the field.
           if (event.target !== event.currentTarget || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -175,7 +177,7 @@ export function DocumentsMenu({ name, untitled, documents, describe, titled, dro
             if (event.nativeEvent.isComposing || event.keyCode === 229) return;
             const count = others.length + 1, down = event.key === "ArrowDown", step = down || event.key === "ArrowUp";
             // Before the list arrives a key could only reach New document: it waits for the rows instead.
-            if ((step || event.key === "Enter") && found === "waiting") event.preventDefault();
+            if ((step || event.key === "Enter") && arriving(list)) event.preventDefault();
             else if (step) {
               event.preventDefault();
               setTyped(true);
@@ -196,11 +198,11 @@ export function DocumentsMenu({ name, untitled, documents, describe, titled, dro
         </p>}
         {drops && <p id={`${id}-drops`} className={styles.note} role="status">{copy["leave.drops"]}</p>}
         {/* Mounted with the slip, so a screen reader hears the words that come into it later. */}
-        <p id={`${id}-line`} className={line && found !== "loading" ? styles.line : styles.srOnly} role="status">{line}</p>
+        <p id={`${id}-line`} className={line && list !== "loading" ? styles.line : styles.srOnly} role="status">{line}</p>
         <div id={`${id}-list`} role="listbox" aria-label={copy["documents.others"]} className={styles.list}
           onMouseDown={event => event.preventDefault()}>
-          <div className={styles.rows} aria-busy={found === "loading" || undefined}>
-            {found === "loading" ? [0, 1, 2].map(row => <div key={row} className={styles.skeleton} aria-hidden="true"><span /><span /></div>)
+          <div className={styles.rows} aria-busy={list === "loading" || undefined}>
+            {list === "loading" ? [0, 1, 2].map(row => <div key={row} className={styles.skeleton} aria-hidden="true"><span /><span /></div>)
               : others.map((other, index) => <div key={other.id} id={optionId(index)} role="option" aria-selected={mark === index}
                 className={styles.option} onClick={() => choose(index)}>
                 <span className={styles.title}>{label(other)}</span>
