@@ -63,7 +63,7 @@ for (const mod of ["Control", "Meta"] as const) test(`${mod} shortcuts need the 
   const before = await stored(page);
   await editor.getByRole("paragraph").filter({ hasText: "seed shelf" }).click();
   // Dispatch reserved browser keys without sending the runner to another tab; true means the browser kept its default.
-  const unclaimed = (key: string, extra: KeyboardEventInit) => page.evaluate(({ key, mod, extra }) =>
+  const unclaimed = (key: string, extra: Pick<KeyboardEventInit, "altKey" | "shiftKey" | "keyCode">) => page.evaluate(({ key, mod, extra }) =>
     document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: mod === "Control", metaKey: mod === "Meta", ...extra, bubbles: true, cancelable: true })), { key, mod, extra });
   expect(await unclaimed("k", { shiftKey: true })).toBe(true);
   expect(await unclaimed("k", { keyCode: 229 })).toBe(true);
