@@ -145,9 +145,9 @@ function DocumentView({
     };
     const starter = canonicalMarkdown(editor.schema.nodeFromJSON(manager.parse(starterMarkdown)), manager);
     // The location changes before Tiptap destroys the abandoned view.
-    const current = () => !editor.isDestroyed && (!shared || here() === at);
-    const loaded = await Effect.runPromise(Effect.result(openDocument(starter, at, current)));
-    if (!current()) return;
+    const stillHere = () => !editor.isDestroyed && (!shared || here() === at);
+    const loaded = await Effect.runPromise(Effect.result(openDocument(starter, at, stillHere)));
+    if (!stillHere()) return;
     if (Result.isFailure(loaded) && (shared || (at !== null && (loaded.failure._tag === "DocumentNotFound" || loaded.failure._tag === "RepositoryError")))) {
       const unreadable = loaded.failure._tag !== "DocumentNotFound";
       const sheet = unreadable ? copy[shared ? "documents.sharedUnreadable" : "documents.unreadable"] : copy["missing.title"];
