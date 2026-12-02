@@ -486,6 +486,32 @@ test("past 150 ms a slow list shows three still rows and says it is loading; a l
   await expect(control(page)).toHaveText(copy["document.untitled"]);
 });
 
+test("a slip opened while the page is still opening its document shows no rows until it is in, so the document on screen is never offered", async ({ page, context }) => {
+  await open(page);
+  await keep(page, [{ markdown: "# Seed swap" }]);
+  // The document waits behind another tab's lock on the pointer to the last document; the list does not.
+  const holder = await context.newPage();
+  await holder.goto("/d/00000000-0000-4000-8000-000000000000");
+  await holder.evaluate(() => { void navigator.locks.request("chiri:current-document", () => new Promise(resolve => { (window as { release?: unknown }).release = resolve; })); });
+  await page.reload();
+  await expect(editor(page)).toHaveAttribute("data-save-state", "opening");
+  await page.keyboard.press("ControlOrMeta+o");
+  await expect(field(page)).toBeFocused();
+  // The list from this browser's storage is in within milliseconds; the document still is not, and so no row is offered.
+  await page.waitForTimeout(500);
+  await expect(editor(page)).toHaveAttribute("data-save-state", "opening");
+  await expect(slip(page).getByRole("status")).toHaveText(copy["documents.loading"]);
+  await expect(list(page).locator("[aria-busy=true] > [aria-hidden=true]")).toHaveCount(3);
+  await expect(row(page, starterTitle)).toHaveCount(0);
+  await expect(marked(page)).toHaveCount(0);
+  await holder.evaluate(() => (window as unknown as { release: () => void }).release());
+  await saved(page);
+  await expect(row(page, "Seed swap")).toBeVisible();
+  await expect(row(page, starterTitle)).toHaveCount(0);
+  await expect(slip(page).getByText(starterTitle, { exact: true })).toBeVisible();
+  await holder.close();
+});
+
 test("there is one blank sheet: New document returns to it from the slip and from an address with no document, and its title line writes nothing", async ({ page }) => {
   await open(page);
   const starter = address(page);
