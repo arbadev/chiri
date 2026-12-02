@@ -260,21 +260,25 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       const start = Math.min(editor.view.coordsAtPos(range.from).top, line.top);
       const end = prompting ? editor.view.coordsAtPos(range.to, -1).bottom : line.bottom;
       // Past the overlap, the bar's own gap lets it rest in the page below the passage, where its slip edge meets it.
-      const gap = parseFloat(getComputedStyle(bar).marginBlockStart) || 0, passageEnd = () => bar.getBoundingClientRect().top - gap;
-      // A docked bar stands over the page instead, and a reply can lengthen both. A pending passage whose first change
-      // starts above it, and fits from there to its end (one gap above the bar's empty place in the page), is only lifted
-      // above the bar, by the overlap.
-      const lift = session.current()._tag === "pending" && getComputedStyle(controls).position === "fixed" &&
-        line.top < bottom && passageEnd() - line.top <= bottom - top;
+      const gap = parseFloat(getComputedStyle(bar).marginBlockStart) || 0;
+      // Where the pending change runs: from its first line to its last, or on to the passage's end, which lies one gap
+      // above the bar's empty place in the page.
+      const extent = (toPassageEnd: boolean) => {
+        const changes = Array.from(editor.view.dom.querySelectorAll("del, ins"), change => change.getBoundingClientRect());
+        return { first: Math.min(...changes.map(change => change.top)),
+          last: Math.max(...changes.map(change => change.bottom), toPassageEnd ? bar.getBoundingClientRect().top - gap : -Infinity) };
+      };
+      // A docked bar stands over the page instead, and a reply can lengthen both, a long reason the bar most. A pending
+      // passage whose first change starts on screen and fits from there to its end is only lifted above the bar, by the overlap.
+      const span = getComputedStyle(controls).position === "fixed" && session.current()._tag === "pending" && extent(true);
+      const lift = !!span && span.first < window.innerHeight && span.last - span.first <= bottom - top;
       // Show the whole passage when it fits; otherwise prioritize the first changed line.
       const fits = end - start <= bottom - top;
       const y = fits ? start : line.top;
       if (y < top || (!lift && (fits ? end : line.bottom) > bottom)) window.scrollBy(0, Math.floor(y - top));
       if (session.current()._tag !== "pending") return;
       // A whole pending change that fits between the header and the bar also brings its last line above the bar.
-      const changes = Array.from(editor.view.dom.querySelectorAll("del, ins"), change => change.getBoundingClientRect());
-      const first = Math.min(...changes.map(change => change.top));
-      const last = Math.max(...changes.map(change => change.bottom), lift ? passageEnd() : -Infinity);
+      const { first, last } = extent(lift);
       const barTop = Math.min(window.innerHeight, controls.getBoundingClientRect().top);
       if (last > barTop && last - first <= barTop - top) window.scrollBy(0, Math.min(Math.ceil(last - barTop + (lift ? 0 : gap)), Math.floor(first - top)));
     };

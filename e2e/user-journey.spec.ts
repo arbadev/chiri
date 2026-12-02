@@ -1047,7 +1047,8 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
       await state(editor, "pending");
       await expect(added).toHaveCount(3);
       expect(await preview(seed(editor))).toBe("We can use the seed shelf adjacent to the kitchen door this spring. Several neighbors have contributed beans and peas in small paper bags. Collect a handful to start a row of your own.");
-      expect(await layout()).toEqual({ fixed: true, atFoot: true, fullWidth: true, firstChangeInView: true, passageInView: true });
+      expect(await layout(), low ? "with the paragraph low on screen" : "from where the page stood")
+        .toEqual({ fixed: true, atFoot: true, fullWidth: true, firstChangeInView: true, passageInView: true });
     }
     // The page moved only by the overlap: the last line now ends where the bar begins.
     expect(await seed(editor).evaluate(el => document.querySelector(".action-bar")!.getBoundingClientRect().top - el.getBoundingClientRect().bottom)).toBeLessThan(1);

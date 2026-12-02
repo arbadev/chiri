@@ -41,7 +41,9 @@ async function ask(page: Page, editor: Locator, passage: Locator, action: string
   await page.keyboard.press("ControlOrMeta+k");
   await expect(editor).toHaveAttribute("data-session-state", "prompting");
   expect(await page.evaluate(() => scrollY)).toBe(asked);
+  const replied = page.waitForResponse(response => response.url().endsWith("/api/suggestions"));
   await page.getByTestId(action).tap();
+  await replied;
   await expect(editor).toHaveAttribute("data-session-state", "pending");
   await settled(editor);
   return passage.evaluate((el, asked) => {
@@ -71,12 +73,33 @@ test("on a touch phone, a reply's taller dock lifts a passage already low on scr
   liftedByTheOverlap(await ask(page, editor, seed, "quick-tone"));
 });
 
-test("on a touch phone, a reply's taller dock over a short passage's first change lifts it by the overlap, not under the header", async ({ page }) => {
-  const filler = Array(12).fill("An unchanged paragraph that sits above the passage.");
+const filler = Array(12).fill("An unchanged paragraph that sits above the passage.");
+/** A one-line passage between unchanged paragraphs, found by place: once a reply shows, its text holds the proposed words too. */
+async function oneLine(page: Page) {
   const editor = await open(page, [...filler, "We utilize very clear words.", ...filler.slice(0, 6)].join("\n\n"));
-  // By place: once the reply shows, the paragraph's text holds the proposed words as well.
   const passage = editor.getByRole("paragraph").nth(filler.length);
   await expect(passage).toHaveText("We utilize very clear words.");
+  return { editor, passage };
+}
+
+test("on a touch phone, a reply's taller dock over a short passage's first change lifts it by the overlap, not under the header", async ({ page }) => {
+  const { editor, passage } = await oneLine(page);
   await lowOnScreen(page, editor, passage);
   liftedByTheOverlap(await ask(page, editor, passage, "quick-improve"));
+});
+
+test("on a touch phone, a real model's reason that wraps, growing the dock over the whole first change, still lifts the passage by the overlap", async ({ page }) => {
+  const { editor, passage } = await oneLine(page);
+  await lowOnScreen(page, editor, passage);
+  // Up to 200 characters wrap in the dock; the demo's reasons take one line.
+  const rationale = "Replaced “utilize” with “use” and dropped “very”, so the sentence says the same thing in plainer words that a reader takes in at a glance, without any of the padding.";
+  await page.route("**/api/suggestions", async route => {
+    const response = await route.fetch(), { suggestion } = await response.json();
+    await route.fulfill({ response, json: { suggestion: { ...suggestion, rationale } } });
+  }, { times: 1 });
+  const place = await ask(page, editor, passage, "quick-improve");
+  await expect(page.locator("#suggestion-reason")).toHaveText(rationale);
+  // Before the lift, the first change lay wholly under the dock.
+  expect(place.change + place.scrolled).toBeGreaterThanOrEqual(place.dock);
+  liftedByTheOverlap(place);
 });

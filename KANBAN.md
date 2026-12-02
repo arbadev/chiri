@@ -702,6 +702,7 @@ Final verification, run by the project lead:
 - Area: Tech, with one look detail · Council: experience, skeptic (two passes) · From PRD-4's findings 1 and 7
 - Acceptance: (1) on a phone, with the passage already fully on screen low down (360 × 740 with touch, and a 360px window with a mouse), a reply leaves the passage's last line above the docked bar, scrolling only by the overlap; desktop behaviour is unchanged; J10.4's walk gains that case, which fails on main, and J10.4 still reads true. (2) A stale deletion reads as a broken strike at 1x in every theme: the stale marks are dashed, apart from a live deletion's solid strike on its wash; captures before and after in six looks; colours unchanged. (3) Gate, secret scan, three green browser runs, counts before and after.
 - Guardrails: the reveal rule in `suggestion/flow.ts`, the stale rule in `base.css`, J10.4 and its walk, new tests; authorised beside them, J6.1's sentence and walk and design.md's stale line now say dashed. No dependency; `controls.tsx`, `editor-surface.tsx`, composition, README.md and SPEC.md untouched.
+- Hand-off: on a phone the lift serves a pending reply whose first change starts on screen; a failed or out-of-date bar is never revealed, so its dock can still cover the passage. On desktop the sticky bar can still cover a passage's unchanged last line (8px at 1280 × 520, as on main); the lift could count the passage's end there too. SPEC and README say nothing of the stale look or the dock's scroll.
 
 ---
 
