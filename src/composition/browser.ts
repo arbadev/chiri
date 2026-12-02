@@ -10,7 +10,7 @@ import { BackedUpRecord, lastReadable, makeLocalStorageRepository, readCurrentId
 import { createDocument, openDocument } from "../application/document-library";
 import { loadOrCreateDocument } from "../application/documents";
 import { DocumentRepository } from "../application/ports/document-repository";
-import { DocumentNotFound } from "../domain/errors";
+import { DocumentNotFound, RepositoryError } from "../domain/errors";
 import { Document, DocumentId } from "../domain/model";
 
 type Repository = typeof DocumentRepository.Service;
@@ -106,8 +106,13 @@ export function openSessionDocument(starter: string, getStorage = () => window.l
       : Effect.flatMap(storageIO(getStorage), storage => lastReadable(storage, getTab))).pipe(Effect.orElseSucceed(() => null));
     const draft = readable ? readable.draft : at ? null : yield* strandedDraft(getStorage, getTab);
     const seed = readable?.document ?? draft;
-    if (at && !seed) return yield* Effect.fail(new DocumentNotFound());
-    if (seed) return inMemory(yield* page.memory.get(seed.id).pipe(Effect.catchTag("DocumentNotFound", () => page.memory.create(seed))), draft, seed.id);
+    // Nothing to open: the address has no document, or this browser refuses its storage and the page cannot tell.
+    if (at && !seed) return yield* Effect.fail((yield* Effect.isSuccess(storageIO(getStorage))) ? new DocumentNotFound() : new RepositoryError());
+    if (seed) {
+      // This page's own copy wins over what storage or the tab still holds, as at an address.
+      const held = yield* Effect.option(page.memory.get(seed.id));
+      return Option.isSome(held) ? inMemory(held.value, null, seed.id) : inMemory(yield* page.memory.create(seed), draft, seed.id);
+    }
     const root = page.root === undefined ? Option.none<Document>() : yield* Effect.option(page.memory.get(page.root));
     const document = Option.isSome(root) ? root.value : yield* createDocument(starter).pipe(Effect.provide(memory));
     page.root = document.id;

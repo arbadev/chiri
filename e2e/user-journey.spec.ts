@@ -1141,7 +1141,7 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
 
 test("Stage 12: documents by address", async ({ page, context }) => {
   const editor = await open(page), header = page.getByRole("banner"), main = page.getByRole("main");
-  const heard = page.locator('body > [role="status"][aria-live="polite"]');
+  const heard = page.getByTestId("announcement");
   const missingSheet = main.getByRole("heading", { name: "There is no document at this address." });
   const address = new URL(page.url()).pathname, missing = address.slice(0, -1) + (address.endsWith("0") ? "1" : "0");
   const line = editor.getByRole("paragraph").filter({ hasText: "We utilize very clear words." });

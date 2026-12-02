@@ -15,7 +15,7 @@ const record = (page: Page, id: string) => page.evaluate(id => JSON.parse(localS
 const keys = (page: Page) => page.evaluate(() => Object.keys(localStorage).sort());
 const tab = (page: Page, name: string) => expect(page).toHaveTitle(copy["tab.title"].replace("{title}", name));
 // The polite region outside the manuscript, which lasts from one document to the next.
-const announced = (page: Page) => page.locator('body > [role="status"][aria-live="polite"]');
+const announced = (page: Page) => page.getByTestId("announcement");
 const opened = (name: string) => copy["announce.opened"].replace("{title}", name);
 const mark = (page: Page) => page.getByRole("banner").getByRole("link", { name: copy.wordmark, exact: true });
 /** A click just past the end of a one-line block: the End key does not move the cursor on every platform. */
@@ -119,6 +119,10 @@ test("an address with no document says so, creates nothing, and New document ope
 test("in one tab, leaving a document closes its suggestion, a suggestion for another document never applies, and coming back finds the caret and scroll", async ({ page, context }) => {
   await page.setViewportSize({ width: 1280, height: 420 });
   const a = await open(page);
+  // An edit in A in this tab before leaving: undo must not reach it once A is opened again.
+  await caretAtEnd(editor(page).getByRole("listitem").last());
+  await page.keyboard.type(" Mine.");
+  await saved(page);
   const startA = await record(page, a);
   // Another tab makes document B, so the root now opens B: the mark is a way from A to B in this tab.
   const maker = await context.newPage();
@@ -170,8 +174,9 @@ test("in one tab, leaving a document closes its suggestion, a suggestion for ano
   expect(await selection(page)).toEqual(place);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled);
   await expect(seed(page)).toContainText("We are able to make use of the seed shelf");
-  // Undo starts fresh in a document opened again.
+  // Undo starts fresh in a document opened again: the edit made before leaving stays.
   await page.keyboard.press("ControlOrMeta+z");
+  await expect(editor(page).getByRole("listitem").last()).toContainText("Mine.");
   expect(await record(page, a)).toEqual(startA);
   await expect(seed(page)).toContainText("We are able to make use of the seed shelf");
   // A's own suggestion applies while its passage is unchanged, even after an edit elsewhere in A.
@@ -193,6 +198,7 @@ test("with two tabs, a suggestion pending in A applies only to A, whatever B's t
   const b = await newDocument(second, "# Seed swap", "We utilize very clear words.");
   await improve(page, seed(page));
   await improve(second, editor(second).getByText("We utilize very clear words."));
+  const beforeB = await record(second, b);
   await second.getByTestId("accept").click();
   await state(second, "idle");
   await saved(second);
@@ -202,7 +208,7 @@ test("with two tabs, a suggestion pending in A applies only to A, whatever B's t
   await saved(page);
   expect((await record(page, a))?.markdown).toMatch(/We can use the seed shelf/);
   expect((await record(page, a))?.markdown).not.toContain("We use clear words.");
-  expect(await record(page, b)).toMatchObject({ revision: 2, markdown: "# Seed swap\n\nWe use clear words." });
+  expect(await record(page, b)).toMatchObject({ revision: beforeB!.revision + 1, markdown: "# Seed swap\n\nWe use clear words." });
 });
 
 test("leaving waits for a save in flight, and asks first when saving has failed; Esc stays before it reaches a suggestion", async ({ page, context }) => {
@@ -341,4 +347,102 @@ test("Back and Forward before a document is left end on the document the locatio
   await expect(words).toContainText("Bring envelopes");
   await expect(words).toContainText("Again");
   await expect(editor(page)).toHaveAttribute("data-save-state", "conflict");
+});
+
+test("a request still in flight when the writer leaves is stopped, and lands neither here nor in the next document", async ({ page, context }) => {
+  const a = await open(page);
+  const maker = await context.newPage();
+  const b = await newDocument(maker, "# Seed swap", "We utilize very clear words.");
+  await maker.close();
+  const startA = await record(page, a), startB = await record(page, b);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/suggestions", async route => { await held; await route.continue().catch(() => undefined); }, { times: 1 });
+  await seed(page).click({ position: { x: 4, y: 8 } });
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await state(page, "generating");
+  const stopped = page.waitForEvent("requestfailed", request => request.url().endsWith("/api/suggestions"));
+  await mark(page).click();
+  await expect(page).toHaveURL(`/d/${b}`);
+  await saved(page);
+  await stopped;
+  release();
+  await expect(announced(page)).toHaveText(opened("Seed swap"));
+  await state(page, "idle");
+  await expect(editor(page).locator("ins, del, .action-bar")).toHaveCount(0);
+  expect(await record(page, a)).toEqual(startA);
+  expect(await record(page, b)).toEqual(startB);
+});
+
+test("Forward and the mark also wait for a save in flight before the next document opens", async ({ page, context }) => {
+  const b = await newDocument(page, "# Seed swap", "We utilize very clear words.");
+  const holder = await context.newPage();
+  const c = await newDocument(holder, "# Third");
+  const words = editor(page).getByText(/We utilize very clear words/);
+  const hold = async () => {
+    await holder.evaluate(id => {
+      void navigator.locks.request(`chiri:document:${id}`, () => new Promise<void>(resolve => window.addEventListener("release-lock", () => resolve(), { once: true })));
+    }, b);
+    await expect.poll(() => holder.evaluate(async () => (await navigator.locks.query()).held?.length)).toBe(1);
+  };
+  const release = () => holder.evaluate(() => window.dispatchEvent(new Event("release-lock")));
+  // The mark: B stays on screen, at its own address, until its save lands; then the root opens C, this browser's last.
+  await hold();
+  await caretAtEnd(words);
+  await page.keyboard.type(" One.");
+  await mark(page).click();
+  await expect(page).toHaveURL(`/d/${b}`);
+  await expect(editor(page)).toContainText("One.");
+  expect((await record(page, b))?.markdown).not.toContain("One.");
+  await release();
+  await expect(page).toHaveURL(`/d/${c}`);
+  await saved(page);
+  await expect(editor(page).getByRole("heading", { level: 1 })).toHaveText("Third");
+  expect((await record(page, b))?.markdown).toContain("One.");
+  // Forward: the address moves at once, B stays on screen until its save lands, then C opens.
+  await page.goBack();
+  await expect(page).toHaveURL(`/d/${b}`);
+  await saved(page);
+  await hold();
+  await caretAtEnd(words);
+  await page.keyboard.type(" Two.");
+  await page.goForward();
+  await expect(page).toHaveURL(`/d/${c}`);
+  await expect(editor(page)).toContainText("Two.");
+  await release();
+  await expect(editor(page).getByRole("heading", { level: 1 })).toHaveText("Third");
+  expect((await record(page, b))?.markdown).toContain("Two.");
+});
+
+test("with this browser's storage blocked, an address says there is no document it can open, and that the browser cannot save", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Denied", "SecurityError"); } }));
+  await page.goto(`/d/${randomUUID()}`);
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.unavailable"]);
+});
+
+test("when the store refuses a new document, New document keeps it in this page's memory at its own address, and says it cannot save", async ({ page }) => {
+  const missing = `/d/${randomUUID()}`;
+  await page.goto(missing);
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+  const before = await keys(page);
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key.startsWith("chiri:document:")) throw new DOMException("Full", "QuotaExceededError");
+      return set.call(this, key, value);
+    };
+  });
+  await page.getByRole("button", { name: copy["documents.new"], exact: true }).click();
+  await expect(page).not.toHaveURL(missing);
+  await expect(page).toHaveURL(uuid);
+  await expect(editor(page)).toHaveAttribute("data-save-state", "unavailable");
+  await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.unavailable"]);
+  await page.keyboard.type("Kept for this visit.");
+  await page.goBack();
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+  await page.goForward();
+  await expect(editor(page)).toHaveText("Kept for this visit.");
+  expect(await keys(page)).toEqual(before);
 });

@@ -63,9 +63,10 @@ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, hom
   const [guard, setGuard] = useState<{ stay: () => void; leave: () => void } | null>(null);
   const sessionNow = useRef(session);
   useLayoutEffect(() => { sessionNow.current = session; }, [session]);
+  // Only the root's first view shows the starter while it opens; any other starts blank, so no document flashes the starter.
+  const [blank] = useState(serial > 0 || at !== null);
   const editor = useEditor({
-    // A document opened by a switch starts blank, so the starter never flashes before it.
-    immediatelyRender: false, editable: false, extensions, content: serial > 0 ? "" : starterMarkdown, contentType: "markdown",
+    immediatelyRender: false, editable: false, extensions, content: blank ? "" : starterMarkdown, contentType: "markdown",
     onCreate: ({ editor }) => connect(editor),
     editorProps: { attributes: {
       class: styles.writing!, role: "textbox", "aria-multiline": "true", "aria-label": copy["document.label"],
@@ -172,7 +173,9 @@ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, hom
     const starter = canonicalMarkdown(editor.schema.nodeFromJSON(manager.parse(starterMarkdown)), manager);
     const loaded = await Effect.runPromise(Effect.result(openDocument(starter, at)));
     if (editor.isDestroyed) return;
-    if (Result.isFailure(loaded) && loaded.failure._tag === "DocumentNotFound") {
+    // No document at the address, or none this page can read: a browser that refuses its storage also says it cannot save.
+    if (Result.isFailure(loaded) && at !== null && (loaded.failure._tag === "DocumentNotFound" || loaded.failure._tag === "RepositoryError")) {
+      if (loaded.failure._tag === "RepositoryError") setSaveState("unavailable");
       setMissing(true);
       setTitle(copy["missing.short"]);
       onTitle(serial, copy["missing.short"]);
@@ -368,7 +371,7 @@ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, hom
         <h1>{copy["missing.title"]}</h1>
         {/* shortcut: true while documents are kept in browser storage; reword or drop it when ENG-7 stores them on a server. */}
         <p>{copy["missing.why"]}</p>
-        <button type="button" className="primary" onClick={create}>{copy["documents.new"]}</button>
+        <button type="button" className="primary" autoFocus={serial > 0} onClick={create}>{copy["documents.new"]}</button>
       </div> : <EditorContent editor={editor} />}
       {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} blocked={blocked} />}
     </main>
@@ -501,6 +504,6 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, .
   return <>
     <DocumentView key={shown.key} {...view} at={shown.address} serial={shown.key} home={home} create={create} onOpened={opens} onTitle={titles} />
     {/* Outside the manuscript and its masthead, so that it lasts from one document to the next. */}
-    <p className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">{announcement}</p>
+    <p className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true" data-testid="announcement">{announcement}</p>
   </>;
 }

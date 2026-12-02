@@ -99,7 +99,8 @@ test("a page that cannot store keeps its documents in one memory, which the libr
   const created = await Effect.runPromise(createDocument("# Made here").pipe(Effect.provide(library.layer)));
   expect(await Effect.runPromise(open(created.id))).toMatchObject({ document: created, address: created.id, unavailable: true });
   expect((await Effect.runPromise(open(root.document.id))).document).toEqual(written);
-  expect((await Effect.runPromise(Effect.flip(open(otherId))))._tag).toBe("DocumentNotFound");
+  // With the store refused, an address nothing here holds cannot be told apart from a missing one: storage fails.
+  expect((await Effect.runPromise(Effect.flip(open(otherId))))._tag).toBe("RepositoryError");
   expect(tab.length).toBe(0);
 });
 
@@ -117,7 +118,24 @@ test("without locks, an address opens what this tab can still read of its docume
     // Opened again in this page, it is as this page left it, even once the tab's copy is gone.
     tab.clear();
     expect((await open()).document).toEqual(draft);
+    // The store is readable here, so an address it does not hold is simply missing.
+    expect((await Effect.runPromise(Effect.flip(openSessionDocument("starter", () => storage, () => tab, { memory, unavailable: true }, otherId))))._tag).toBe("DocumentNotFound");
     for (const write of writes) expect(write).not.toHaveBeenCalled();
     expect(JSON.parse(storage.getItem(`chiri:document:${document.id}`)!)).toEqual(document);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+test("the root, without locks, reopens this page's own copy and not an older draft the tab still holds", async () => {
+  const storage = freshStorage(), tab = freshStorage(), older = { ...document, markdown: "an older draft in this tab" };
+  store(storage, document);
+  storage.setItem("chiri:current-document", document.id);
+  tab.setItem(`chiri:pending:${document.id}`, JSON.stringify(older));
+  vi.stubGlobal("navigator", {});
+  try {
+    const page = { memory: makeInMemoryRepository(), unavailable: true }, open = () => Effect.runPromise(openSessionDocument("starter", () => storage, () => tab, page));
+    const first = await open();
+    expect(first).toMatchObject({ document: older, draft: older, address: document.id, unavailable: true });
+    const written = await Effect.runPromise(recordEdit(first.document, "written in this page").pipe(Effect.provide(first.repository)));
+    expect(await open()).toMatchObject({ document: written, draft: null, address: document.id });
   } finally { vi.unstubAllGlobals(); }
 });
