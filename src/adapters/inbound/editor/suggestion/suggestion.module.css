@@ -4,9 +4,7 @@
 @media (pointer: coarse) { .ask kbd { display: none; } }
 .promptLine { display: flex; flex-basis: 100%; gap: var(--space-2); }
 .promptLine ~ button:where(:not(:last-child)) { background: var(--surface); border-color: var(--border); }
-@media (width > 40rem) {
-  .promptLine ~ button:last-child, :global(.action-bar) > span[role="status"] + [data-testid="cancel"] { margin-inline-start: auto; }
-}
+.promptLine ~ button:last-child, :global(.action-bar) > span[role="status"] + [data-testid="cancel"] { margin-inline-start: auto; }
 .rationale { flex-basis: 100%; color: var(--text-muted); white-space: normal; }
 span.rationale:not([role]) { font: italic var(--text-size-note)/var(--line-height-ui) var(--font-prose); }
 .rationale[role="alert"] { color: var(--danger); }

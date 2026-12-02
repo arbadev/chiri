@@ -11,7 +11,7 @@ Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is
 
 ## 1. Open it
 
-- **J1.1** Open the page. The header shows the **Chiri** mark, the title “A shelf for spare seeds”, the badge “Demo mode” and “Saved”.
+- **J1.1** Open the page. The header shows the **Chiri** mark, the title “A shelf for spare seeds”, the badge “Demo mode”, “Saved” and **Theme**.
 - **J1.2** Read the sheet. The starter note has that title, a paragraph of instructions, the seed-shelf paragraph and a list of two items.
 
 ## 2. Write
@@ -118,7 +118,8 @@ const n = 2
 - **J10.3** Click the header, so the cursor leaves the text, and press Ctrl/⌘ K, then Ctrl/⌘ Enter. The keys work from anywhere on the page: the first moves to the open bar, the second accepts.
 - **J10.4** Narrow the window to a phone's width, click in the seed-shelf paragraph, press Ctrl/⌘ K and choose **Fix tone**. The title drops to a second header line, the bar docks to the bottom edge, and the passage with its changes stays in view above it.
 - **J10.5** Press Esc and widen the window again. Copy the seed-shelf paragraph and paste it at its end until the paragraph is taller than the window, a dozen times or so; then press Ctrl/⌘ K and choose **Shorten**. The bar stays at the foot of the window with the first change in view, and settles under the passage when you scroll to its end.
-- **J10.6** Switch your system between light and dark. The page follows.
+- **J10.6** With **Theme** on **System**, as it starts, switch your system between light and dark. The page follows.
+- **J10.7** Open **Theme** in the header. It lists **System**, **Paper**, **Slate**, **Newsprint** and **Lamplight**, with **System** chosen. Choose **Lamplight**: at once the page and the waiting suggestion take a deep blue desk and an amber pen. Reload, and the page opens that way. With the list open, the arrow keys try each look in turn, and Enter or Esc closes it. Choose **System** to follow your system again.
 
 ## 11. A real model
 
@@ -149,5 +150,5 @@ Retired identifiers: none.
 | 7 When it cannot help | Stage 7: when it cannot help | `e2e/suggestion-flow.spec.ts`, `e2e/core-flow.spec.ts`, `e2e/save-states.spec.ts`, `e2e/selection-focus.spec.ts` |
 | 8 Markdown in and out | Stage 8: Markdown in and out | `e2e/markdown-io.spec.ts`, `e2e/markdown-fidelity.spec.ts`, `e2e/editor-polish.spec.ts` |
 | 9 Saving and tabs | Stage 9: saving and tabs | `e2e/save-states.spec.ts`, `e2e/engineering-hardening.spec.ts`, `e2e/core-flow.spec.ts` |
-| 10 Keys, long passages and small screens | Stage 10: keys, long passages and small screens | `e2e/accessibility.spec.ts`, `e2e/editor-polish.spec.ts`, `e2e/selection-focus.spec.ts` |
+| 10 Keys, long passages and small screens | Stage 10: keys, long passages and small screens | `e2e/accessibility.spec.ts`, `e2e/editor-polish.spec.ts`, `e2e/selection-focus.spec.ts`, `e2e/themes.spec.ts` |
 | 11 A real model | Not walked: it needs your own provider setup | `tests/adapters/http/provider-switch.test.ts`, `docs/live-checks.md` |

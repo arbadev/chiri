@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import { themes } from "../../src/design/themes";
 
 const css = readFileSync(new URL("../../src/design/tokens.css", import.meta.url), "utf8");
 const pairs = [
@@ -26,6 +27,9 @@ const pairs = [
   ["focus-ring", "diff-insert-bg", 3], ["focus-ring", "diff-delete-bg", 3],
   ["text-muted", "diff-target-bg", 4.5], ["control-border", "diff-target-bg", 3],
   ["control-border", "diff-insert-bg", 3], ["control-border", "diff-delete-bg", 3],
+  // Body text, on the sheet, a slip, a hovered key and a marked passage, and the notices beside it.
+  ["text", "surface", 7], ["text", "surface-raised", 7], ["text", "desk", 7], ["text", "diff-target-bg", 7],
+  ["diff-stale-text", "surface", 7], ["diff-stale-text", "diff-target-bg", 7], ["warning", "surface", 4.5],
 ] as const;
 
 function luminance(hex: string) {
@@ -36,12 +40,16 @@ function luminance(hex: string) {
   return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
 }
 
-for (const theme of ["light", "dark"]) {
+// Paper and Slate share one block of light-dark(Paper, Slate) pairs; every other theme declares its own.
+const shared = css.match(/:root,[^{]*\{([^}]+)\}/)?.[1] ?? "";
+for (const theme of themes.filter(theme => theme !== "system")) {
   it(`${theme}: text and focus contrast`, () => {
-    const root = theme === "light" ? /:root\s*\{([^}]+)\}/ : /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([^}]+)\}/;
-    const declarations = css.match(root)?.[1] ?? "";
+    const side = ["paper", "slate"].indexOf(theme);
+    const declarations = side < 0 ? css.match(new RegExp(`\\[data-theme="${theme}"\\]\\s*\\{([^}]+)\\}`))?.[1] ?? "" : shared;
     const token = (name: string, digits = 6) => {
-      const hex = declarations.match(new RegExp(`--${name}:\\s*#([0-9a-f]{${digits}});`, "i"))?.[1];
+      const colour = `#([0-9a-f]{${digits}})`;
+      const value = side < 0 ? colour : `light-dark\\(${colour},\\s*${colour}\\)`;
+      const hex = declarations.match(new RegExp(`--${name}:\\s*${value};`, "i"))?.[1 + Math.max(side, 0)];
       if (!hex) throw new Error(`Missing sRGB token --${name} in ${theme}`);
       return hex;
     };

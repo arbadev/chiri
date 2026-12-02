@@ -43,4 +43,10 @@ export const copy = {
   "save.conflict": "Another tab saved a newer version. Copy your edits before closing this tab.",
   "save.unavailable": "Can't save in this browser. Copy your text before leaving.",
   "save.recovered": "The previous draft was unreadable. A backup was kept and a new draft opened.",
+  "theme.label": "Theme",
+  "theme.system": "System",
+  "theme.paper": "Paper",
+  "theme.slate": "Slate",
+  "theme.newsprint": "Newsprint",
+  "theme.lamplight": "Lamplight",
 } as const;

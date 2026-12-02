@@ -634,6 +634,14 @@ Final verification, run by the project lead:
 - Later, production only: report Accept, Reject and Refine from the browser; acceptance, rejection and refinement rates; cost per accepted edit as the usage records' spend over a period divided by the edits accepted in it; a latency percentile once enough calls exist.
 - Guardrails: no dashboard, analytics vendor, database, file sink, new endpoint, port or dependency; the browser response is unchanged; nothing automated calls a paid API; no provider comparison.
 
+### DSN-T1 · A beautiful editor: a taste pass and themes
+
+- Status: Done
+- Area: design · Method: taste skill, audit first · Council: experience, skeptic (two passes)
+- Definition: redraw the action bar's frame as one deliberate shape, finish every control state, and let the writer choose a theme. Same controls, order, words and behaviour; the only new copy is the Theme label and the five theme names in SPEC §3.7.
+- Acceptance: (1) an audit of every surface in both existing themes at 1280px and 360px, with the taste skill's design read and dials; (2) the bar's frame before and after at 2x: an even slip tied to its passage by one pen line in the margin, and on a phone a dock with one pen edge; (3) rest, hover, pressed, focus and off for every control, with one stated rule each for spacing, corners and shadow; (4) a Theme menu in the masthead (System, Paper, Slate, Newsprint, Lamplight), remembered in this browser under its own key, applied before the first paint, kept for the visit when storage is blocked, operable by keyboard, and no taller masthead at 360px with room for a second menu; (5) the contrast and selection floors computed for every theme; (6) no existing test changed in behaviour, gate and secret scan pass; (7) `design.md`, SPEC §3 and the README picture agree with what ships.
+- Guardrails: no dependency, icon library, web font or image generation; nothing in `src/domain` or `src/application`; the stale rule, the session, the Markdown layer and the product's other copy stay as they were. Owns `src/design/**`, the editor's style sheets, the masthead markup and its theme module, `src/app/layout.tsx` for the first-paint script, their tests, `design.md`, SPEC §3 and this entry. Screenshots and review evidence stay outside the repository.
+
 ---
 
 ## Card 3 — Later: multiple documents (in progress)

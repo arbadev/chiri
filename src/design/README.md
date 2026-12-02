@@ -1,1 +1,1 @@
-Semantic design tokens and base styles belong here.
+Semantic design tokens, the list of themes and base styles belong here.

@@ -127,10 +127,12 @@ test("Stage 1: open it", async ({ page }) => {
     await page.goto("/");
     const mark = header.getByText("Chiri", { exact: true });
     await expect(mark).toBeVisible();
-    expect(await mark.evaluate(el => getComputedStyle(el, "::before").backgroundImage)).toContain("icon.svg");
+    // The app's insertion mark, cut out of a rounded square in the theme's pen.
+    expect(await mark.evaluate(el => getComputedStyle(el, "::before").maskImage)).toContain("data:image/svg+xml");
     await expect(header.getByText("A shelf for spare seeds", { exact: true })).toBeVisible();
     await expect(header.getByText("Demo mode", { exact: true })).toBeVisible();
     await expect(header.getByText("Saved", { exact: true })).toBeVisible();
+    await expect(header.getByRole("button", { name: "Theme", exact: true })).toBeVisible();
   });
   await step("J1.2", async () => {
     await expect(editor.getByRole("heading", { level: 1 })).toHaveText("A shelf for spare seeds");
@@ -1022,9 +1024,45 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
       const { backgroundColor, color } = getComputedStyle(document.body);
       return brightness(backgroundColor) > brightness(color);
     });
+    expect(await page.evaluate(() => document.documentElement.dataset.theme ?? "system")).toBe("system");
     await page.emulateMedia({ colorScheme: "dark" });
     expect(await paperLighterThanInk()).toBe(false);
     await page.emulateMedia({ colorScheme: "light" });
     expect(await paperLighterThanInk()).toBe(true);
+  });
+  await step("J10.7", async () => {
+    const theme = page.getByRole("banner").getByRole("button", { name: "Theme", exact: true });
+    const choice = (name: string) => page.getByRole("radio", { name, exact: true });
+    const look = () => page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme ?? "system", desk: getComputedStyle(document.body).backgroundColor,
+      pen: getComputedStyle(document.querySelector(".wordmark")!, "::before").backgroundColor,
+      accept: getComputedStyle(document.querySelector('[data-testid="accept"]') ?? document.body).backgroundColor,
+    }));
+    await theme.click();
+    for (const name of ["System", "Paper", "Slate", "Newsprint", "Lamplight"]) await expect(choice(name)).toBeVisible();
+    await expect(choice("System")).toBeChecked();
+    await state(editor, "pending");
+    await choice("Lamplight").check();
+    expect(await look()).toEqual({ theme: "lamplight", desk: "rgb(13, 21, 34)", pen: "rgb(233, 194, 131)", accept: "rgb(233, 194, 131)" });
+    await page.reload();
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    expect(await look()).toMatchObject({ theme: "lamplight", desk: "rgb(13, 21, 34)" });
+    await theme.click();
+    await expect(choice("Lamplight")).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(choice("Newsprint")).toBeChecked();
+    expect((await look()).theme).toBe("newsprint");
+    await page.keyboard.press("Enter");
+    await expect(choice("Newsprint")).toBeHidden();
+    await expect(theme).toBeFocused();
+    await theme.click();
+    await choice("System").check();
+    await page.keyboard.press("Escape");
+    await expect(choice("System")).toBeHidden();
+    expect((await look()).theme).toBe("system");
+    // Following the system again: a dark system brings the night desk back.
+    await page.emulateMedia({ colorScheme: "dark" });
+    expect((await look()).desk).toBe("rgb(16, 22, 21)");
+    await page.emulateMedia({ colorScheme: "light" });
   });
 });

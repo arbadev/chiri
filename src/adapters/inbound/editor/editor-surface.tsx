@@ -16,6 +16,7 @@ import { canonicalMarkdown } from "./markdown/blocks";
 import { extensions } from "./markdown/extensions";
 import { SuggestionControls, shortcut } from "./suggestion/controls";
 import { acceptedEdit, useSuggestionSession } from "./suggestion/flow";
+import { ThemeMenu } from "./theme-menu";
 
 const saveDelay = 300;
 
@@ -244,14 +245,8 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
     });
   }
 
+  // The sheet precedes the masthead in the page so that the first Tab reaches the manuscript; CSS draws the masthead on top.
   return <>
-    <header className={styles.header}>
-      <span className="wordmark">{copy.wordmark}</span>
-      <span className={`caption ${styles.title}`}>{title}</span>
-      <span className={`caption ${styles.provider}`}>{provider === "fake" ? copy["demo.badge"] : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`] : copy["provider.unconfigured"]}</span>
-      <span className={`state-name ${styles.save}`} data-save={displaySaveState} role={displaySaveState === "conflict" || displaySaveState === "unavailable" ? "alert" : "status"}>{displaySaveState !== "opening" && copy[`save.${displaySaveState}`]}</span>
-      {suggestions.notice === "ask.nothingToEdit" && <span className="caption" style={{ gridColumn: "1 / -1", contain: "inline-size" }} role="status">{copy["ask.nothingToEdit"]}</span>}
-    </header>
     <main className={styles.sheet}>
       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
       {suggestions.notice === "stale.notice" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.notice"]}</p>}
@@ -261,5 +256,13 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
       <EditorContent editor={editor} />
       {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} />}
     </main>
+    <header className={styles.header}>
+      <span className="wordmark">{copy.wordmark}</span>
+      <span className={`caption ${styles.title}`}>{title}</span>
+      <span className={`caption ${styles.provider}`}>{provider === "fake" ? copy["demo.badge"] : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`] : copy["provider.unconfigured"]}</span>
+      <span className={`state-name ${styles.save}`} data-save={displaySaveState} role={displaySaveState === "conflict" || displaySaveState === "unavailable" ? "alert" : "status"}>{displaySaveState !== "opening" && copy[`save.${displaySaveState}`]}</span>
+      <div className={styles.tools}><ThemeMenu /></div>
+      {suggestions.notice === "ask.nothingToEdit" && <span className="caption" style={{ gridColumn: "1 / -1", contain: "inline-size" }} role="status">{copy["ask.nothingToEdit"]}</span>}
+    </header>
   </>;
 }

@@ -1,29 +1,5 @@
 /* Hallmark · genre: editorial · shape: app screen · theme: custom (the proof desk) · posture: restrained */
 :root {
-  color-scheme: light;
-  --desk: #eae9e3;
-  --surface: #fcfbf6;
-  --surface-raised: #fffef9;
-  --text: #171d1e;
-  --text-muted: #5e655f;
-  --border: #d5d6cc;
-  --control-border: #7c8179;
-  --accent: #294f63;
-  --accent-hover: #0a2030;
-  --accent-contrast: #fffef9;
-  --focus-ring: #246998;
-  --selection: #496b7f;
-  --selection-wash: #144b6a99;
-  --diff-insert-bg: #d1e6d1;
-  --diff-insert-text: #002413;
-  --diff-delete-bg: #f3dbd1;
-  --diff-delete-text: #361206;
-  --diff-target-bg: #e3ecf0;
-  --diff-stale-text: #201f19;
-  --danger: #8e3c32;
-  --warning: #79571f;
-  --shadow-raised: 0 2px 4px #202b2910, 0 7px 18px #202b290a;
-
   --font-prose: Charter, "Bitstream Charter", Georgia, serif;
   --font-ui: system-ui, sans-serif;
   --font-mono: ui-monospace, Menlo, Consolas, monospace;
@@ -52,37 +28,95 @@
   --radius-s: 0.3125rem;
   --radius-m: 0.625rem;
   --control-height: 2.125rem;
+  --control-height-compact: 1.75rem;
   --duration-fast: 140ms;
   --duration-working: 1.4s;
   --easing-standard: ease-out;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --desk: #101615;
-    --surface: #1b201f;
-    --surface-raised: #202624;
-    --text: #f7f6ef;
-    --text-muted: #b4bcb2;
-    --border: #434c48;
-    --control-border: #939d96;
-    --accent: #afd0e0;
-    --accent-hover: #e5f8ff;
-    --accent-contrast: #192c34;
-    --focus-ring: #95cdef;
-    --selection: #8db1c4;
-    --selection-wash: #afd2e870;
-    --diff-insert-bg: #254533;
-    --diff-insert-text: #e8f8e5;
-    --diff-delete-bg: #59382f;
-    --diff-delete-text: #fff0e6;
-    --diff-target-bg: #102633;
-    --diff-stale-text: #edf7e9;
-    --danger: #f0b7a6;
-    --warning: #e1c38a;
-    --shadow-raised: 0 2px 4px #10161540, 0 7px 18px #10161526;
-  }
+/* Paper by day and Slate by night share one declaration per role: light-dark(Paper, Slate).
+   With no choice the device decides; a named theme pins the scheme. Each theme lists its own
+   selector so that a swatch can wear a palette other than the page's. */
+:root, [data-theme="system"], [data-theme="paper"], [data-theme="slate"] {
+  color-scheme: light dark;
+  --desk: light-dark(#eae9e3, #101615);
+  --surface: light-dark(#fcfbf6, #1b201f);
+  --surface-raised: light-dark(#fffef9, #202624);
+  --text: light-dark(#171d1e, #f7f6ef);
+  --text-muted: light-dark(#5e655f, #b4bcb2);
+  --border: light-dark(#d5d6cc, #434c48);
+  --control-border: light-dark(#7c8179, #939d96);
+  --accent: light-dark(#294f63, #afd0e0);
+  --accent-hover: light-dark(#0a2030, #e5f8ff);
+  --accent-contrast: light-dark(#fffef9, #192c34);
+  --focus-ring: light-dark(#246998, #95cdef);
+  --selection: light-dark(#496b7f, #8db1c4);
+  --selection-wash: light-dark(#144b6a99, #afd2e870);
+  --diff-insert-bg: light-dark(#d1e6d1, #254533);
+  --diff-insert-text: light-dark(#002413, #e8f8e5);
+  --diff-delete-bg: light-dark(#f3dbd1, #59382f);
+  --diff-delete-text: light-dark(#361206, #fff0e6);
+  --diff-target-bg: light-dark(#e3ecf0, #102633);
+  --diff-stale-text: light-dark(#201f19, #edf7e9);
+  --danger: light-dark(#8e3c32, #f0b7a6);
+  --warning: light-dark(#79571f, #e1c38a);
+  --shadow-raised: 0 2px 4px light-dark(#202b2910, #10161540), 0 7px 18px light-dark(#202b290a, #10161526);
+}
+[data-theme="paper"] { color-scheme: light; }
+[data-theme="slate"] { color-scheme: dark; }
+
+/* Newsprint: grey stock and black ink. Colour is kept for the proof marks and the warnings. */
+[data-theme="newsprint"] {
+  color-scheme: light;
+  --desk: #dfded9;
+  --surface: #f1f0ed;
+  --surface-raised: #f9f8f6;
+  --text: #101010;
+  --text-muted: #52524e;
+  --border: #cfcec8;
+  --control-border: #6b6b66;
+  --accent: #2b2b29;
+  --accent-hover: #0a0a0a;
+  --accent-contrast: #f9f8f6;
+  --focus-ring: #1c1c1a;
+  --selection: #5a5b57;
+  --selection-wash: #3c3c3a99;
+  --diff-insert-bg: #c4e1c7;
+  --diff-insert-text: #06130b;
+  --diff-delete-bg: #f3d0c6;
+  --diff-delete-text: #1a0a05;
+  --diff-target-bg: #e3e2dd;
+  --diff-stale-text: #131311;
+  --danger: #8a2f24;
+  --warning: #6f4e12;
+  --shadow-raised: 0 2px 4px #1c1c1a14, 0 7px 18px #1c1c1a0d;
+}
+
+/* Lamplight: a night desk in deep blue, with one warm lamp for the pen. */
+[data-theme="lamplight"] {
+  color-scheme: dark;
+  --desk: #0d1522;
+  --surface: #141f33;
+  --surface-raised: #172338;
+  --text: #fbf5e9;
+  --text-muted: #aab2c3;
+  --border: #2c3a52;
+  --control-border: #8f9bb2;
+  --accent: #e9c283;
+  --accent-hover: #fff4dc;
+  --accent-contrast: #16213a;
+  --focus-ring: #f0c986;
+  --selection: #b3a37f;
+  --selection-wash: #f0b8607d;
+  --diff-insert-bg: #1d4a3f;
+  --diff-insert-text: #eafaee;
+  --diff-delete-bg: #5a2e3a;
+  --diff-delete-text: #fff3ee;
+  --diff-target-bg: #25211c;
+  --diff-stale-text: #faf5ea;
+  --danger: #f4ab9c;
+  --warning: #ecd98a;
+  --shadow-raised: 0 2px 4px #05091240, 0 7px 18px #05091233;
 }
 
 @media (pointer: coarse) {

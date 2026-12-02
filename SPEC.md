@@ -114,7 +114,8 @@ The target is always the selected blocks, or the block holding the cursor. A par
 ### 3.2 Layout
 
 - One square-edged proof sheet on a quieter desk, with a centred column sized for 68–72 characters of running prose (57ch, not 70 digit widths) inside its margins. At 360 px the sheet is edge to edge, with 24 px margins.
-- A sticky ruled header: insertion mark and italic wordmark (not a heading), document title, provider badge ("Claude", "OpenRouter", "Demo mode" for the fake, or "Not set up" for an unrecognised setting) and separate save state. The document owns the main heading. On a phone the title takes a second line.
+- A sticky ruled header: insertion mark and italic wordmark (not a heading), document title, provider badge ("Claude", "OpenRouter", "Demo mode" for the fake, or "Not set up" for an unrecognised setting), separate save state and, at the end, the Theme menu. The document owns the main heading. On a phone the first line holds the wordmark, the badge and the menus (a menu is its mark alone, with room for a second); the title takes the second line but for its save state.
+- The sheet precedes the header in the page, so the first Tab reaches the manuscript and the header's menus follow it; the header is drawn on top.
 - No persistent sidebar or toolbar. The Ask control and the suggestion bar are anchored to the text they concern.
 - Usable from 360 px wide; on narrow screens the suggestion bar docks to the bottom edge.
 
@@ -142,15 +143,17 @@ Transitions:
 ### 3.4 Diff legibility
 
 - The diff is word-level and sits where the change would apply; surrounding text moves as little as possible.
-- Deletions are struck through on a clay wash. Insertions are underlined with a low green wash. A pen-blue bracket connects the active passage to its action bar. Never colour alone.
+- Deletions are struck through on a clay wash (wine in Lamplight). Insertions are underlined with a low green wash. One line in the theme's pen colour runs down the margin beside the passage's changed blocks (all of its blocks while asking) and on beside its action bar, which has one even frame; an unchanged block inside the passage is left without it. Never colour alone.
 - Formatting is shown formatted: a bolded insertion is bold, a new list item looks like a list item.
-- Whole insertions get a double margin line and deletions a single one, without shifting bullets or their spacing. Selection keeps the text ink, strike and underline; its blue wash is lighter on live changes so their green and clay tints remain distinct from selected prose. Fresh ranges remain visible; action-bar labels cannot be selected. A refinement keeps its continuous target wash.
+- Whole insertions get a double margin line and deletions a single one, without shifting bullets or their spacing. Selection keeps the text ink, strike and underline; its wash is lighter on live changes so their green and clay tints remain distinct from selected prose. Fresh ranges remain visible; action-bar labels cannot be selected. A refinement keeps its continuous target wash.
 - The rationale is one italic sentence in the action bar, never part of the manuscript.
 - A stale diff is dimmed and its actions change; it stays until the writer decides.
 
 ### 3.5 Tokens
 
-Semantic tokens, defined once for light and dark (`prefers-color-scheme`), are the only source of colour, type and spacing in components.
+Semantic tokens, defined once per theme, are the only source of colour, type and spacing in components.
+
+Themes: System (the default: Paper or Slate by `prefers-color-scheme`), Paper (the light desk), Slate (the dark desk), Newsprint (grey stock and black ink; colour only for the proof marks and the warnings) and Lamplight (a deep blue night desk with an amber pen). Paper and Slate share one `light-dark()` declaration per role; Newsprint and Lamplight each declare every colour role. A named theme is `data-theme` on `<html>`. The choice is a viewer preference of this browser, kept in local storage under `chiri:theme`, apart from the document; a script in `<head>` applies it before the first paint, and with storage blocked it holds for the visit. Nothing in the domain or the application layer knows about it. Unit tests compute the floors of §3.8 from the tokens of every theme.
 
 | Group | Tokens |
 |---|---|
@@ -159,10 +162,10 @@ Semantic tokens, defined once for light and dark (`prefers-color-scheme`), are t
 | Diff | `--diff-insert-bg`, `--diff-insert-text`, `--diff-delete-bg`, `--diff-delete-text`, `--diff-target-bg`, `--diff-stale-text` |
 | Feedback | `--danger`, `--warning` |
 | Type | `--font-prose`, `--font-ui`, `--font-mono`; 18px body at 1.6, 38–52/28/22px heading scale, 16px fields, 14px controls, 13px metadata |
-| Space and shape | `--space-1` to `--space-8`, `--page-margin`, `--measure`, `--radius-s` (5px), `--radius-m` (10px), `--shadow-raised`, `--control-height` (34px; 44px on coarse pointers) |
-| Motion | `--duration-fast` (140ms), `--easing-standard` (ease-out). Bracket and slip edge fade on arrival and departure. Only the working underline repeats (`--duration-working`, 1.4s); reduced motion disables all motion. |
+| Space and shape | `--space-1` to `--space-8` (every gap and padding is one of these steps; between blocks the only gap is the next block's own), `--page-margin`, `--measure`, `--radius-s` (5px: keys, fields, badges, menu rows), `--radius-m` (10px: the action bar and menus), `--shadow-raised` (only what floats over the words: the floating Ask AI button and an open menu), `--control-height` (34px; 44px on coarse pointers), `--control-height-compact` (28px: a masthead menu's button to the eye; its target stays `--control-height`) |
+| Motion | `--duration-fast` (140ms), `--easing-standard` (ease-out). The margin line fades on arrival and departure. Only the working underline repeats (`--duration-working`, 1.4s); reduced motion disables all motion. |
 
-The design system is produced with the hallmark skill and locked in `design.md` at the repository root; `src/design/tokens.css` implements it. Hallmark is used for the system, the tokens and the audit; this is an app screen, not a marketing page.
+The design system is produced with the hallmark skill and locked in `design.md` at the repository root; `src/design/tokens.css` implements it. Hallmark is used for the system, the tokens and the audit; this is an app screen, not a marketing page. The themes, the action bar's frame and the control states were revised in an audit-first pass with the taste skill (DSN-T1).
 
 ### 3.6 Keyboard
 
@@ -175,6 +178,10 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 | `Esc` | Anywhere while pending, stale or failed | Reject or dismiss |
 | `Tab` | Pending | Move to the Refine field |
 | `Ctrl/⌘ Z` | Editor, after accept | Undo the whole accepted change |
+| `Enter` or `Space` | Theme button | Open or close the list; focus goes to the chosen theme |
+| `↑` `↓` | Theme list | Move to and wear the next theme, one step per press |
+| `Enter` | Theme list | Keep the theme and close the list; focus goes back to where it was when the list opened (its button, from the keyboard) |
+| `Esc` | Theme list | Close the list, with focus back as for `Enter`; a pending suggestion is untouched. Focus moving anywhere else also closes the list |
 
 ### 3.7 Microcopy
 
@@ -223,13 +230,20 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | `save.conflict` | Another tab saved a newer version. Copy your edits before closing this tab. |
 | `save.unavailable` | Can't save in this browser. Copy your text before leaving. |
 | `save.recovered` | The previous draft was unreadable. A backup was kept and a new draft opened. |
+| `theme.label` | Theme |
+| `theme.system` | System |
+| `theme.paper` | Paper |
+| `theme.slate` | Slate |
+| `theme.newsprint` | Newsprint |
+| `theme.lamplight` | Lamplight |
 
 ### 3.8 Accessibility
 
 Target: WCAG 2.2 AA.
 
-- Text contrast at least 4.5:1 and non-text indicators at least 3:1, in both themes, measured.
-- The whole flow works from the keyboard. Controls have a 2px focus ring with a 3px offset and are at least 24 × 24 CSS px. In the writing area the text cursor is the focus indicator.
+- In every theme, measured: body text at least 7:1 and other text at least 4.5:1 on their grounds; non-text indicators (control edges, the focus ring, a selection against the paper) at least 3:1; insert and delete washes at least 1.2:1 from the paper, with changed words at least 7:1 on their wash, also under a selection.
+- The whole flow works from the keyboard. Controls have a 2px focus ring, offset by 3px on a button, worn on its own edge by a field and inset on a menu row, and are at least 24 × 24 CSS px. In the writing area the text cursor is the focus indicator. A control that is off is hollow and framed by a hairline, not only paler, and keeps its size.
+- The Theme menu is a button with an accessible name and a list of radio buttons, so the chosen theme is exposed as the checked one.
 - An arriving suggestion is announced politely; Accept and Refine in the named Chiri group also reference its rationale. Controls show their accept, escape and Ask keys in mono and expose active shortcuts to assistive technology. Request failures and unsaved conflict/unavailable states are alerts.
 - Insertions and deletions are exposed as such to assistive technology (`<ins>` and `<del>`, or equivalent labelling).
 - Focus returns to the editor with the selection unchanged after reject, dismiss or cancel; after accept, a selection inside the target collapses at the end of the accepted text, and a selection outside follows the editor's normal position mapping.
@@ -237,7 +251,7 @@ Target: WCAG 2.2 AA.
 
 ### 3.9 Later cards
 
-- **Card 3:** a document switcher opened from the header (list, empty state, current document shown). Switching with a pending suggestion keeps it bound to its own document.
+- **Card 3:** a document switcher opened from the header as a second masthead menu (list, empty state, current document shown). Switching with a pending suggestion keeps it bound to its own document.
 - **Card 4:** presence (who else is here, the remote cursor), a clear stale notice when someone else's edit invalidates a pending suggestion, and connection states (connected, reconnecting, offline).
 
 ## 4. Architecture

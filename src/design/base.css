@@ -3,7 +3,10 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body { overflow-x: clip; }
 html { scrollbar-color: var(--control-border) var(--desk); }
+/* A column, so that a page can draw its masthead above content that comes first in reading and Tab order. */
 body {
+  display: flex;
+  flex-direction: column;
   margin: 0;
   background: var(--desk);
   color: var(--text);
@@ -76,11 +79,14 @@ input::placeholder { color: var(--text-muted); opacity: 1; }
 button:not(:disabled):is(:hover, [data-preview="hover"]) { background: var(--desk); border-color: var(--control-border); }
 .primary:not(:disabled):is(:hover, [data-preview="hover"]) { background: var(--accent-hover); border-color: var(--accent-hover); }
 input:not(:disabled):is(:hover, [data-preview="hover"]) { border-color: var(--accent); }
-button:not(:disabled):active { translate: 0 1px; }
+/* A pressed key seats by 1px and inks its inner edge, so the press still shows without motion. */
+button:not(:disabled):active { translate: 0 1px; box-shadow: inset 0 0 0 1px currentColor; }
 button:focus-visible, input:focus-visible { transition: none; }
-button:disabled, input:disabled {
-  background: var(--surface); color: var(--text-muted); border: 1px dashed var(--control-border); cursor: not-allowed;
-}
+/* A field wears the ring on its own edge: one frame, clear of its neighbours, also under the pointer. */
+input:not(:disabled):is(:focus-visible, [data-preview="focus"]) { outline-offset: 0; border-color: var(--focus-ring); }
+/* A key that is off is a blank: hollow, framed by a quiet hairline, muted. It answers neither hover nor press. */
+button:disabled, input:disabled { color: var(--text-muted); border-color: var(--border); cursor: not-allowed; }
+button:disabled { background: transparent; }
 .action-bar {
   display: flex;
   flex-wrap: wrap;
@@ -88,7 +94,6 @@ button:disabled, input:disabled {
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
-  border-inline-start: 3px solid var(--accent);
   border-radius: var(--radius-m);
   background: var(--surface-raised);
   color: var(--text);
@@ -102,6 +107,49 @@ button:disabled, input:disabled {
   content: ""; display: block; width: var(--space-6); height: 2px;
   background: var(--accent); transform-origin: left;
 }
+
+/* A masthead menu: a labelled button and its short list, for a choice that belongs to the whole page.
+   The list is a native popover anchored under its button; Esc or a click elsewhere closes it. */
+.menu-button { display: inline-flex; align-items: center; gap: var(--space-2); }
+.menu-button:has(+ .menu:popover-open) { background: var(--desk); border-color: var(--control-border); }
+.menu {
+  inset: auto;
+  position-area: block-end span-inline-start;
+  position-try-fallbacks: flip-block;
+  margin: var(--space-2) 0 0;
+  min-inline-size: 12rem;
+  max-block-size: 70dvh;
+  overflow-y: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-raised);
+  font: var(--text-size-ui)/var(--line-height-ui) var(--font-ui);
+}
+/* Without anchor positioning the list still opens under the masthead's end. */
+@supports not (position-area: block-end) { .menu { inset: calc(var(--space-8) + var(--space-3)) var(--space-5) auto auto; } }
+/* A browser without popovers would show the list for ever: there the menu is left out. */
+@supports not selector(:popover-open) { .menu-button, .menu { display: none; } }
+.menu fieldset { margin: 0; padding: 0; border: 0; }
+.menu :is(label, a, button) {
+  display: flex; align-items: center; gap: var(--space-2);
+  min-height: var(--control-height); padding-inline: var(--space-3);
+  border-radius: var(--radius-s); cursor: pointer;
+  transition: background-color var(--duration-fast) var(--easing-standard);
+}
+.menu :is(label, a, button):hover { background: var(--desk); }
+.menu label:active { box-shadow: inset 0 0 0 1px currentColor; }
+.menu label:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.menu label:has(:checked) { font-weight: 550; }
+/* The radio is the tick itself, the one a saved draft wears, drawn only on the chosen row: forced colours would
+   paint even a transparent border. */
+.menu input[type="radio"] {
+  all: unset; display: block; inline-size: 0.75em; block-size: 0.42em; margin: 0 0 0.2em auto;
+  border: 0 solid currentColor; transform: rotate(-45deg);
+}
+.menu input[type="radio"]:checked { border-width: 0 0 1.5px 1.5px; }
 
 @media (prefers-reduced-motion: no-preference) {
   [data-session-state="generating"] .action-bar [role="status"]::after { animation: working var(--duration-working) ease-in-out infinite alternate; }
