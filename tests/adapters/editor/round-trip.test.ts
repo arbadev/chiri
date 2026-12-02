@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 
 import { blockRange, canonicalMarkdown, markdownBlocks } from "../../../src/adapters/inbound/editor/markdown/blocks";
 import { extensions } from "../../../src/adapters/inbound/editor/markdown/extensions";
+import { documentTitle } from "../../../src/domain/title";
 
 const schema = getSchema(extensions);
 const manager = new MarkdownManager({ extensions });
@@ -292,4 +293,65 @@ test("a written link beside a literal image keeps its address", () => {
   const links: string[] = [];
   schema.nodeFromJSON(manager.parse(stored)).descendants(node => { for (const mark of node.marks) links.push(`${node.text}->${mark.attrs.href}`); });
   expect(links).toEqual(["the docs->https://example.com/docs"]);
+});
+
+const heading = (level: number, ...content: object[]) => ({ type: "heading", attrs: { level }, content });
+const plain = (text: string, ...marks: object[]) => ({ type: "text", text, marks });
+
+test.each([
+  ["C# ##", "# C# \\##"], ["Issue #", "# Issue \\#"], ["##", "# \\##"], ["Plan\t#", "# Plan\t\\#"],
+] as const)("a heading ending in a space and number signs keeps them, its run escaped as CommonMark asks: %j", (text, stored) => {
+  const doc = schema.nodeFromJSON({ type: "doc", content: [heading(1, plain(text))] });
+  expect(canonicalMarkdown(doc, manager)).toBe(stored);
+  expect(schema.nodeFromJSON(manager.parse(stored)).eq(doc)).toBe(true);
+  expect(reload(stored)).toBe(stored);
+  expect(documentTitle(stored)).toBe(text);
+});
+
+test.each([
+  ["after bold text", [heading(2, plain("C#", { type: "bold" }), plain(" ##"))], "## **C#** \\##"],
+  ["in a quote", [{ type: "blockquote", content: [heading(3, plain("Release #"))] }], "> ### Release \\#"],
+] as const)("a heading's trailing number signs are escaped %s too", (_shape, content, stored) => {
+  const doc = schema.nodeFromJSON({ type: "doc", content });
+  expect(canonicalMarkdown(doc, manager)).toBe(stored);
+  expect(schema.nodeFromJSON(manager.parse(stored)).eq(doc)).toBe(true);
+});
+
+test.each([
+  ["# C# \\##", "C# ##", "# C# \\##"], ["## Issue \\#", "Issue #", "## Issue \\#"],
+  ["# Title ##", "Title", "# Title"], ["## C# ##", "C#", "## C#"], ["# Issue #", "Issue", "# Issue"],
+] as const)("pasted Markdown %j reads as the heading %j, a real closing sequence as before", (source, text, stored) => {
+  const doc = schema.nodeFromJSON(manager.parse(source));
+  expect(doc.firstChild!.textContent).toBe(text);
+  expect(canonicalMarkdown(doc, manager)).toBe(stored);
+});
+
+const linked = (href: string, title: string | null = null) => ({ type: "doc", content: [{ type: "paragraph", content: [
+  plain("Read "), plain("the plan", { type: "link", attrs: { href, title } }), plain(" first."),
+] }] });
+
+test.each([
+  ["a space", "https://example.com/team plan.pdf", null, "Read [the plan](<https://example.com/team plan.pdf>) first."],
+  ["a space and a title", "https://example.com/team plan.pdf", "Q3 plan", "Read [the plan](<https://example.com/team plan.pdf> \"Q3 plan\") first."],
+  ["a space and angle brackets", "https://example.com/a b<c>", null, "Read [the plan](<https://example.com/a b\\<c\\>>) first."],
+  ["a space and backslashes", "https://example.com/a\\b c\\", null, "Read [the plan](<https://example.com/a\\\\b c\\\\>) first."],
+  ["a tab", "https://example.com/a\tb", null, "Read [the plan](<https://example.com/a\tb>) first."],
+] as const)("a link whose address holds %s is stored between angle brackets and reloads as the same link", (_shape, href, title, stored) => {
+  const doc = schema.nodeFromJSON(linked(href, title));
+  expect(canonicalMarkdown(doc, manager)).toBe(stored);
+  expect(schema.nodeFromJSON(manager.parse(stored)).eq(doc)).toBe(true);
+  expect(reload(stored)).toBe(stored);
+});
+
+test("a link pasted as Markdown with a spaced address between angle brackets keeps that address and those bytes", () => {
+  const source = "Read [the plan](<https://example.com/team plan.pdf>) first.";
+  const doc = schema.nodeFromJSON(manager.parse(source));
+  expect(doc.eq(schema.nodeFromJSON(linked("https://example.com/team plan.pdf")))).toBe(true);
+  expect(canonicalMarkdown(doc, manager)).toBe(source);
+});
+
+test("an address without a space keeps its bare form, an encoded space included", () => {
+  const source = "Read [the plan](https://example.com/team%20plan.pdf) first.";
+  expect(reload(source)).toBe(source);
+  expect(canonicalMarkdown(schema.nodeFromJSON(linked("https://example.com/team%20plan.pdf")), manager)).toBe(source);
 });

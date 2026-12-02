@@ -1,4 +1,4 @@
-import { decodeHtmlEntities, Extension, type JSONContent, type MarkdownToken } from "@tiptap/core";
+import { decodeHtmlEntities, Extension, InputRule, type InputRuleMatch, type JSONContent, type MarkdownToken } from "@tiptap/core";
 import { Code } from "@tiptap/extension-code";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Heading } from "@tiptap/extension-heading";
@@ -85,8 +85,9 @@ export const extensions = [
   }),
   Heading.extend({
     parseMarkdown(token, h) { return this.parent!(proseToken(token), h); },
-    // An ATX heading ends at the first physical newline.
-    renderMarkdown(node, h, ctx) { return this.parent!(splitCodeSpans(node), h, ctx).replaceAll("  \n", "<br>"); },
+    // An ATX heading ends at the first physical newline. shortcut: Tiptap 3.35.1 writes a heading's trailing run of # bare,
+    // which CommonMark reads after a space or tab as the closing sequence; escape its first # until Tiptap does.
+    renderMarkdown(node, h, ctx) { return this.parent!(splitCodeSpans(node), h, ctx).replaceAll("  \n", "<br>").replace(/([ \t])(#+[ \t]*)$/, "$1\\$2"); },
   }),
   BulletList.extend({
     renderMarkdown(node, h, ctx) {
@@ -145,8 +146,25 @@ export const extensions = [
       if (isHistoryTransaction(transaction) || transaction.getMeta("addToHistory") === false) transaction.setMeta("preventAutolink", true);
       next(transaction);
     },
+    // shortcut: Tiptap 3.35.1's typed-link rule reads only a bare address, which cannot hold a space. A typed
+    // `[text](<address>)` goes through that rule with a stand-in address, so its image, escape and code-span checks still
+    // apply, and the link gets the real address. Drop this when Tiptap's rule reads angle brackets.
+    addInputRules() {
+      return this.parent!().map(({ find, handler, undoable }) => new InputRule({ handler, undoable, find: text => {
+        const bare = find as (text: string) => InputRuleMatch | null, angle = /\(<((?:\\.|[^\n<>\\])+)>\)$/.exec(text);
+        if (!angle) return bare(text);
+        const match = bare(`${text.slice(0, angle.index)}(x)`), href = angle[1]!.replace(/\\([!-/:-@[-`{-~])/g, "$1");
+        return match && isAllowedUri(href) ? { ...match, text: text.slice(match.index), data: { ...match.data, href } } : null;
+      } }));
+    },
     parseMarkdown(token, h) {
       return isAllowedUri(token.href) ? this.parent!(imageInLink(token), h) : h.parseInline(token.tokens ?? []);
+    },
+    // shortcut: Tiptap 3.35.1 writes every address bare, and CommonMark ends a bare address at a space. An address with a
+    // space or tab goes between angle brackets with \ < > escaped, which keeps its exact text, until Tiptap does this.
+    renderMarkdown(node, h, ctx) {
+      const href: string = node.attrs?.href ?? "";
+      return this.parent!(/[ \t]/.test(href) ? { ...node, attrs: { ...node.attrs, href: `<${href.replace(/[\\<>]/g, "\\$&")}>` } } : node, h, ctx);
     },
   }).configure({
     markdownLinks: true, openOnClick: false,

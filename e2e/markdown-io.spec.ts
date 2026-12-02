@@ -502,3 +502,46 @@ test("an accepted reply with a link over part of a code span is stored as shown"
   await expect(editor.locator("a code")).toHaveText("api");
   await expect(editor.locator("a")).toHaveAttribute("href", "https://example.com/api");
 });
+
+test("headings ending in a space and number signs keep them when typed or pasted as HTML, after a reload", async ({ page }) => {
+  const editor = await start(page, "");
+  await editor.click();
+  await editor.pressSequentially("# C# ##");
+  await editor.press("Enter");
+  await editor.pressSequentially("## Issue #");
+  await editor.press("Enter");
+  await paste(editor, "Release #", "<h3>Release #</h3>");
+  const shown = async () => {
+    await expect(editor.locator("h1, h2, h3")).toHaveText(["C# ##", "Issue #", "Release #"]);
+    await expect(page.getByRole("banner")).toContainText("C# ##");
+  };
+  await shown();
+  await unchangedOnReload(page, editor, "# C# \\##\n\n## Issue \\#\n\n### Release \\#");
+  await shown();
+});
+
+test("a link whose address holds a space keeps it when typed, pasted as Markdown or as HTML, and copies as stored", async ({ page }) => {
+  const editor = await start(page, "");
+  await editor.click();
+  await editor.pressSequentially("Read [the plan](<https://example.com/team plan.pdf>) first.");
+  await editor.press("Enter");
+  await paste(editor, "See [the notes](<https://example.com/meeting notes.md>).");
+  await editor.press("Enter");
+  await paste(editor, "Open the budget.", '<p>Open <a href="https://example.com/q3 budget.xlsx">the budget</a>.</p>');
+  const links = editor.locator("a"), hrefs = ["https://example.com/team plan.pdf", "https://example.com/meeting notes.md", "https://example.com/q3 budget.xlsx"];
+  const shown = async () => {
+    await expect(links).toHaveText(["the plan", "the notes", "the budget"]);
+    for (const [i, href] of hrefs.entries()) await expect(links.nth(i)).toHaveAttribute("href", href);
+  };
+  const markdown = "Read [the plan](<https://example.com/team plan.pdf>) first.\n\nSee [the notes](<https://example.com/meeting notes.md>).\n\nOpen [the budget](<https://example.com/q3 budget.xlsx>).";
+  await shown();
+  await unchangedOnReload(page, editor, markdown);
+  await shown();
+  await editor.press("ControlOrMeta+a");
+  expect((await clipboard(editor)).plain).toBe(markdown);
+  await editor.evaluate(el => {
+    const e = (el as TiptapEditorHTMLElement).editor!, from = e.view.posAtDOM(el.querySelector("a")!.firstChild!, 0);
+    e.commands.setTextSelection({ from, to: from + "the plan".length });
+  });
+  expect(await clipboard(editor)).toEqual({ plain: "[the plan](<https://example.com/team plan.pdf>)", html: expect.stringContaining('href="https://example.com/team plan.pdf"') });
+});
