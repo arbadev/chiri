@@ -1,0 +1,277 @@
+{
+  "mode": "live",
+  "provider": "claude",
+  "suite": "eval",
+  "sampleSize": 9,
+  "passed": 9,
+  "failed": 0,
+  "humanRubric": "not scored",
+  "cases": [
+    {
+      "case": "document-setup",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "document",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 621,
+        "outputTokens": 144,
+        "cost": {
+          "usd": 0.0001341,
+          "source": "estimate"
+        }
+      },
+      "latencyMs": 1779,
+      "draft": {
+        "replacement": "# Running the evaluation\n\nTo run the evaluation, use the command below from the repository root:\n\n```sh\nnpm run eval\n```\n\nA mock run makes 0 network requests and finishes in about 3 seconds.",
+        "rationale": "Removed wordy filler (\"In order to\", \"you are able to\", \"it is important to note that\") while keeping the command and meaning unchanged."
+      }
+    },
+    {
+      "case": "document-trip",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "document",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 685,
+        "outputTokens": 204,
+        "cost": {
+          "usd": 0.0001705,
+          "source": "estimate"
+        }
+      },
+      "latencyMs": 1945,
+      "draft": {
+        "replacement": "# Trip notes\n\nWe plan to leave at 06:30 to reach the trailhead before the car park fills up.\n\n- Book the hut at [Refugio Alto](https://example.org/refugio-alto) for 2 nights.\n- Each person must carry 2 litres of water.\n- The bus back leaves Valle Verde at 16:10.\n\nThe forecast for 14 August 2027 is good.",
+        "rationale": "Removed filler words like 'basically', 'really', 'quite', and 'It is worth noting that' while keeping structure, link, and all figures intact."
+      }
+    },
+    {
+      "case": "facts-dense",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 644,
+        "outputTokens": 145,
+        "cost": {
+          "usd": 0.0001369,
+          "source": "estimate"
+        }
+      },
+      "latencyMs": 1704,
+      "draft": {
+        "replacement": "Because the hall at Calle Mayor 12, 28013 Madrid is closed, Dr. Ana Ruiz's talk has been moved to 14 March 2027 at 08:30, and the deposit of €1,250 is due by 1 March 2027.",
+        "rationale": "Removed the filler phrases \"due to the fact that\" and \"basically\" while keeping every name, date, address and amount unchanged."
+      }
+    },
+    {
+      "case": "heading-section",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 626,
+        "outputTokens": 122,
+        "cost": {
+          "usd": 0.0001236,
+          "source": "estimate"
+        }
+      },
+      "latencyMs": 1848,
+      "draft": {
+        "replacement": "## A number of things to check before the walk\n\nYou should **always check the tide table**, because the causeway floods at high water. The tide peaks at 11:20 on Sunday.",
+        "rationale": "Shortened wordy phrasing (\"due to the fact that\", \"basically\") while keeping the heading level, bold warning, and meaning intact."
+      }
+    },
+    {
+      "case": "refine-shorter",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "refine",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 706,
+        "outputTokens": 96,
+        "cost": {
+          "usd": 0.0001186,
+          "source": "estimate"
+        }
+      },
+      "latencyMs": 1594,
+      "draft": {
+        "replacement": "The committee will meet in Room 4B on 9 January 2027 at 14:00 to review the budget. Absent members should send comments in advance.",
+        "rationale": "Shortens the target while keeping the room, date, and time, and dropping the less essential 90-minute duration."
+      }
+    },
+    {
+      "case": "refine-steps",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "refine",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 728,
+        "outputTokens": 120,
+        "cost": {
+          "usd": 0.0001328,
+          "source": "estimate"
+        }
+      },
+      "latencyMs": 1614,
+      "draft": {
+        "replacement": "- Read the [setup guide](https://example.org/setup) before you arrive.\n- To follow along, bring a laptop with at least 8 GB of memory.\n- Install Node.js 24 now.",
+        "rationale": "Removes filler phrases like \"In order to\" and \"You are able to\" while keeping the link and meaning intact."
+      }
+    },
+    {
+      "case": "selection-list-links",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 664,
+        "outputTokens": 167,
+        "cost": {
+          "usd": 0.0001499,
+          "source": "estimate"
+        }
+      },
+      "latencyMs": 1780,
+      "draft": {
+        "replacement": "- [The Tide Atlas](https://example.org/tide-atlas) is the best place to start, at 240 pages.\n- [Harbour Lights](https://example.org/harbour-lights) is useful because it has 12 maps.\n- [Salt Roads](https://example.org/salt-roads) is short, at only 96 pages.",
+        "rationale": "Removed filler phrases like 'basically', 'due to the fact that', and 'in fact' while keeping all links and page counts."
+      }
+    },
+    {
+      "case": "selection-paragraph",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 670,
+        "outputTokens": 109,
+        "cost": {
+          "usd": 0.0001215,
+          "source": "estimate"
+        }
+      },
+      "latencyMs": 1684,
+      "draft": {
+        "replacement": "Volunteers must arrive at Pier 3 by 07:45 on Saturday 12 June 2027. Gloves are provided at the gate.",
+        "rationale": "Removed filler words like 'In order to', 'basically', 'actually', and 'it is important to note that' while keeping the time, date, and place."
+      }
+    },
+    {
+      "case": "selection-sentence",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 734,
+        "outputTokens": 127,
+        "cost": {
+          "usd": 0.0001369,
+          "source": "estimate"
+        }
+      },
+      "latencyMs": 1719,
+      "draft": {
+        "replacement": "The library opens at 09:00 on weekdays. Many readers can borrow up to 6 books at a time to cover the holidays. Late returns basically cost 20 cents a day.",
+        "rationale": "Shortened the selected sentence by replacing the wordy phrasing with \"Many readers can\" and dropping \"in order\", keeping the meaning intact."
+      }
+    }
+  ],
+  "totals": {
+    "inputTokens": 6078,
+    "outputTokens": 1234,
+    "costUsd": 0.0012248,
+    "unavailable": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "costUsd": 0
+    },
+    "latencyMs": {
+      "total": 15667,
+      "mean": 1741
+    }
+  }
+}

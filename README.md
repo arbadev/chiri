@@ -67,13 +67,22 @@ SUGGESTION_PROVIDER=claude npm run eval -- --live  # paid: one request per case
 
 **Mock, demo rules (sample size 9):** all 9 pass every check. Tokens and cost are unavailable by design, because no model is called.
 
-**Live, Claude at low effort (sample size 9 per model):** pending. The owner runs the two commands in [live checks](docs/live-checks.md) step 4; their results files fill the table below. Opus 5.5, the default, is compared with Haiku 5.5, whose listed price is 40 times lower.
+**Live, Claude at low effort (sample size 9 per model), 2026-12-01:** Opus 5.5, the default, against Haiku 5.5, whose listed price is 40 times lower. The results files are in [docs/eval](docs/eval/), made with the two commands in [live checks](docs/live-checks.md) step 4. Quality means every instruction, fact and Markdown check and every hard check. Cost is estimated from the price table.
 
 | Case | Quality, Opus 5.5 | Tokens in / out | Cost (USD) | Latency | Quality, Haiku 5.5 | Tokens in / out | Cost (USD) | Latency |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Pending | | | | | | | | |
+| document-setup | Pass | 621 / 141 | 0.005304 | 2,478 ms | Pass | 621 / 144 | 0.0001341 | 1,779 ms |
+| document-trip | Pass | 685 / 197 | 0.00668 | 2,790 ms | Pass | 685 / 204 | 0.0001705 | 1,945 ms |
+| facts-dense | Pass | 644 / 146 | 0.005496 | 2,121 ms | Pass | 644 / 145 | 0.0001369 | 1,704 ms |
+| heading-section | Pass | 626 / 118 | 0.004864 | 1,937 ms | Pass | 626 / 122 | 0.0001236 | 1,848 ms |
+| refine-shorter | Pass | 706 / 94 | 0.004704 | 1,655 ms | Pass | 706 / 96 | 0.0001186 | 1,594 ms |
+| refine-steps | Pass | 728 / 121 | 0.005332 | 2,286 ms | Pass | 728 / 120 | 0.0001328 | 1,614 ms |
+| selection-list-links | Pass | 664 / 157 | 0.005796 | 2,443 ms | Pass | 664 / 167 | 0.0001499 | 1,780 ms |
+| selection-paragraph | Pass | 670 / 123 | 0.00514 | 2,193 ms | Pass | 670 / 109 | 0.0001215 | 1,684 ms |
+| selection-sentence | Pass | 734 / 122 | 0.005376 | 2,072 ms | Pass | 734 / 127 | 0.0001369 | 1,719 ms |
+| **Total, 9 calls each** | **9 of 9** | 6,078 / 1,219 | 0.048692 | mean 2,219 ms | **9 of 9** | 6,078 / 1,234 | 0.0012248 | mean 1,741 ms |
 
-Nine calls per setting support a mean, not a percentile. A person still judges whether each rewrite improves the text ([rubric](docs/eval-rubric.md)); until then the human rubric is not scored.
+On these nine synthetic cases both models pass every automated check, so the checks don’t separate them. Haiku cost about 1/40 as much and answered about half a second faster per call on average. Its drafts aren’t identical to Opus’s: its clean-up paragraph, for one, leaves out the reason “to keep the day safe”. Which model writes better is for the [human rubric](docs/eval-rubric.md), and it isn’t scored yet. Latency varies from run to run: the recorded Opus run above averaged about six seconds a call, and nine calls support a mean, not a percentile.
 
 In production, the number to watch is cost per accepted edit: all generation and refinement spend, including discarded attempts, divided by accepted edits. Acceptance, rejection and refinement rates are tracked separately, and acceptance shows usefulness, not correctness. The server records give the spend; accepts, rejects and refinements happen in the browser and aren’t reported yet ([SPEC §5.9](SPEC.md#59-measuring-usefulness-in-production)).
 
