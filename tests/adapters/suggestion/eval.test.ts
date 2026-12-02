@@ -35,6 +35,13 @@ describe("eval fixtures", () => {
     expect(scoreEval(fixtures[name]!, { replacement: rewrites[name]!, rationale: "Cut the filler and kept the facts." })).toEqual(pass);
   });
 
+  test("a faithful rewrite is not failed for an abbreviation in its reason or a number written as a word", () => {
+    expect(scoreEval(fixtures["facts-dense"]!, { replacement: rewrites["facts-dense"]!,
+      rationale: "Cut the filler and kept Dr. Ana Ruiz, the address, both dates and the amount." })).toEqual(pass);
+    expect(scoreEval(fixtures["document-setup"]!, { replacement: rewrites["document-setup"]!.replace("0 network requests", "no network requests"),
+      rationale: "Tightened the prose." })).toEqual(pass);
+  });
+
   test("a schema-valid draft alone is not a pass", () => {
     for (const fixture of Object.values(fixtures)) {
       const unchanged = scoreEval(fixture, { replacement: fixture.request.original, rationale: "Already clear." });
@@ -47,6 +54,10 @@ describe("eval fixtures", () => {
     ["facts-dense", (s: string) => s.replace("Dr. Ana Ruiz", "Ana Ruiz"), { facts: ["lost-fact"] }],
     ["selection-paragraph", (s: string) => s.replace("07:45", "07:45 (doors open at 07:15)"), { facts: ["new-number"] }],
     ["selection-paragraph", (s: string) => `${s} Parking is free at Dock Road.`, { instruction: ["outside-target"] }],
+    ["facts-dense", (s: string) => `${s} Questions go to the office.`, { instruction: ["outside-target"] }],
+    ["refine-shorter", (s: string) => `${s} Minutes follow next week.`, { instruction: ["outside-target"] }],
+    ["refine-steps", (s: string) => `${s} See you there.`, { instruction: ["outside-target"] }],
+    ["selection-list-links", (s: string) => `${s} Add your own below.`, { instruction: ["outside-target"] }],
     ["selection-sentence", (s: string) => s.replace("basically ", ""), { instruction: ["outside-focus"] }],
     ["refine-shorter", (s: string) => `${s} Members who cannot attend should send their comments in advance, and the meeting should last about 90 minutes.`, { instruction: ["not-shorter"] }],
     ["document-trip", (s: string) => s.replace("refugio-alto)", "refugio-bajo)"), { markdown: ["link-destination"] }],

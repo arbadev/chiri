@@ -11,7 +11,8 @@
   },
   "expectations": {
     "instruction": {
-      "shorter": true
+      "shorter": true,
+      "outsideTarget": "Add your own below"
     },
     "facts": [
       "240 pages",

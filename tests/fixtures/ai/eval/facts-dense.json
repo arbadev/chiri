@@ -11,7 +11,8 @@
   },
   "expectations": {
     "instruction": {
-      "shorter": true
+      "shorter": true,
+      "outsideTarget": "Questions go to the office"
     },
     "facts": [
       "Calle Mayor 12, 28013 Madrid",

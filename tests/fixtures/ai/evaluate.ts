@@ -22,7 +22,8 @@ export function scoreEval({ request, expectations }: EvalFixture, { replacement,
   // An invented figure is a factual regression too: every number must come from the passage or its latest draft.
   const known = new Set(`${request.original}\n${request.history.at(-1)?.replacement ?? ""}`.match(/\d+/g));
   return {
-    instruction: checkDraft(request, { replacement, rationale }, expectations.instruction).filter(code => code !== "unbalanced-fence"),
+    // The one-sentence rationale is a format rule the contract fixtures check; the segmenter also splits "Dr. Ana".
+    instruction: checkDraft(request, { replacement, rationale }, expectations.instruction).filter(code => code !== "unbalanced-fence" && code !== "rationale-sentences"),
     facts: [...expectations.facts.some(fact => !replacement.includes(fact)) ? ["lost-fact"] : [],
       ...replacement.match(/\d+/g)?.some(number => !known.has(number)) ? ["new-number"] : []],
     markdown: checkDraft(request, { replacement, rationale }, expectations.markdown).filter(code => markdownCodes.has(code)),

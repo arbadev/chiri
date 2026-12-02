@@ -16,7 +16,8 @@
   },
   "expectations": {
     "instruction": {
-      "shorter": true
+      "shorter": true,
+      "outsideTarget": "Minutes follow next week"
     },
     "facts": [
       "Room 4B",

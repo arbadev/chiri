@@ -56,9 +56,9 @@ The OpenRouter check with the assessment’s key has not been run yet.
 
 ## Evaluation: cost, latency and quality
 
-Every request that reaches a model writes one JSON line in the server log: provider, model, whether it edits a selection or the whole document, a first ask or a refinement, the outcome, latency, input and output tokens, and the estimated cost in US dollars. A count or price the provider didn’t report reads `unavailable`, never 0. The line never holds document text, instructions or keys ([SPEC §5.7](SPEC.md#57-cost-and-latency)).
+Every suggestion request that reaches a provider, the demo’s rules included, writes one JSON line in the server log: provider, model, whether it edits a selection or the whole document, a first ask or a refinement, the outcome, latency, input and output tokens, and the estimated cost in US dollars. A count or price the provider didn’t report reads `unavailable`, never 0. The line never holds document text, instructions or keys ([SPEC §5.7](SPEC.md#57-cost-and-latency)).
 
-Nine synthetic cases check that an edit follows its instruction, keeps every listed name, date and number, and keeps headings, lists, links and code. Every output also passes hard checks: applying it changes only its passage, nothing is stored before **Accept**, and an edited passage refuses the old suggestion. A case fails on any of these, whatever it cost. A valid response alone is not a pass.
+Nine synthetic cases check that an edit follows its instruction, keeps every listed name, date and number, and keeps headings, lists, links and code. Every output also goes through hard checks: applying it changes only its passage, nothing is stored before **Accept**, and an edited passage refuses the old suggestion. A case fails on any of these, whatever it cost. A valid response alone is not a pass.
 
 ```sh
 npm run eval                                       # mock: the demo’s rules, no network, no key
