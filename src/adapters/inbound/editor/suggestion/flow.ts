@@ -44,12 +44,16 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   let requestNumber = 0;
   let submitted: { base: Document; target: TextRange; range: TextRange };
   let mapping: Mapping | undefined;
-  // The passage's blocks, and the block before them, when the shown diff was last carried: a block's Markdown can depend on its predecessor.
-  let carriedBlocks: readonly Node[] = [];
+  // The passage's blocks, and what their Markdown reads of the blocks before them, when the shown diff was last carried.
+  let carriedBlocks: ReadonlyArray<Node | string> = [];
   const parse = (markdown: string) => editor.schema.nodeFromJSON(editor.markdown!.parse(markdown));
+  // A block's Markdown reads only the type of the block before it, whether that is empty and, back through adjacent bullet lists, their alternating markers.
   const around = ({ from, to }: TextRange) => {
-    const { doc } = editor.state;
-    return doc.content.content.slice(Math.max(0, doc.resolve(from).index() - 1), doc.resolve(to).index());
+    const { doc } = editor.state, first = doc.resolve(from).index();
+    let start = Math.max(0, first - 1);
+    while (start > 0 && doc.child(start).type.name === "bulletList") start--;
+    const before = doc.content.content.slice(start, first).map(node => `${node.type.name}:${node.content.size > 0}`);
+    return [...before, ...doc.content.content.slice(first, doc.resolve(to).index())];
   };
   // Who edited elsewhere doesn't matter: only the Markdown of the passage, wherever the mapping put it.
   function carry(suggestion: Suggestion, document: Document, range: TextRange) {
@@ -141,7 +145,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   }
   async function request(action: "submit" | "refine" | "retry" | "regenerate", instruction = ""): Promise<void> {
     const before = session.current(), ready = await settled(before);
-    if (!ready) return;
+    if (!ready || session.current() !== before) return;
     const requestId = String(++requestNumber);
     const original = before._tag === "stale" ? before.suggestion.original : before._tag === "failed"
       ? submitted.base.markdown.slice(submitted.target.from, submitted.target.to) : undefined;
@@ -155,7 +159,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     if (before._tag !== "pending") return;
     // Typing elsewhere may still be saving; Accept applies on top of that stored revision.
     const ready = await settled(before);
-    if (!ready) return;
+    if (!ready || session.current() !== before) return;
     const { base, range } = ready, carried = Effect.runSync(Effect.result(carrySuggestion(before.suggestion, base, ready.target)));
     if (Result.isFailure(carried)) return session.dispatch({ _tag: "documentChanged" });
     let suggestion = carried.success;
@@ -193,7 +197,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     if (!range || !first || (range.to - range.from === first.nodeSize && !editor.markdown!.serialize(first.toJSON()))) return targetGone();
     const shown = state._tag === "pending" ? state : "attempt" in state && state.attempt.previous?._tag === "pending" ? state.attempt.previous : null;
     if (!shown) return;
-    // Untouched blocks keep their identity, so typing elsewhere serializes nothing.
+    // Untouched blocks keep their identity, so typing elsewhere, even just above, renders no other block.
     const blocks = around(range);
     if (blocks.length === carriedBlocks.length && blocks.every((block, i) => block === carriedBlocks[i])) return;
     if (!carry(shown.suggestion, documents.current(), range)) session.dispatch({ _tag: "documentChanged" });

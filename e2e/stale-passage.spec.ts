@@ -40,12 +40,12 @@ const markdown = (editor: Locator) => editor.evaluate(el => {
   return tiptap.state.doc.content.content.map(node => tiptap.markdown!.serialize(node.toJSON())).join("\n\n");
 });
 
-async function setup(page: Page) {
+async function setup(page: Page, md = source) {
   await page.goto("/");
   const editor = page.getByTestId("editor");
   await expect(editor).toHaveAttribute("data-save-state", "saved");
-  await editor.evaluate((el, md) => (el as TiptapEditorHTMLElement).editor!.commands.setContent(md, { contentType: "markdown" }), source);
-  await expect.poll(async () => (await stored(page)).markdown).toBe(source);
+  await editor.evaluate((el, md) => (el as TiptapEditorHTMLElement).editor!.commands.setContent(md, { contentType: "markdown" }), md);
+  await expect.poll(async () => (await stored(page)).markdown).toBe(md);
   return editor;
 }
 
@@ -134,6 +134,62 @@ for (const [name, edit] of [
     await outOfDate(page, editor);
   });
 }
+
+test("a new bullet list two blocks above flips the passage's list marker, so its suggestion goes out of date at once", async ({ page }) => {
+  const editor = await setup(page, "Intro.\n\n- one\n\n* two\n\nEnd.");
+  await page.route("**/api/suggestions", route => {
+    const { documentId, baseRevision, markdown, target, instruction, history } = decode(route.request().postDataJSON());
+    return route.fulfill({ json: { suggestion: { id: "bullets", documentId, baseRevision, target, original: markdown.slice(target.from, target.to),
+      replacement: "* three", rationale: "Renames the item.", instruction, history } } });
+  }, { times: 1 });
+  await caret(editor, "two");
+  await page.keyboard.press("ControlOrMeta+k");
+  const sent = requested(page);
+  await page.getByTestId("quick-improve").click();
+  const request = decode((await sent).postDataJSON());
+  expect(request.markdown.slice(request.target.from, request.target.to)).toBe("* two");
+  await state(editor, "pending");
+  await caret(editor, "Intro.");
+  await page.keyboard.type("- ");
+  await outOfDate(page, editor);
+  await expect.poll(async () => (await stored(page)).markdown).toBe("- Intro.\n\n* one\n\n- two\n\nEnd.");
+});
+
+test("a double Accept while an edit elsewhere is still saving applies the suggestion once", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const last = `# Notes\n\n${above}\n\n${passage}`;
+  const editor = await setup(page, last);
+  const suggestion = await suggestionOf(improve(page, editor));
+  await state(editor, "pending");
+  const base = await stored(page);
+  await caret(editor, above, above.length);
+  await page.keyboard.insertText(" More.");
+  await page.getByTestId("accept").dblclick();
+  await state(editor, "idle");
+  const accepted = last.replace(above, `${above} More.`).replace(passage, suggestion.replacement);
+  await expect.poll(() => stored(page)).toEqual({ ...base, markdown: accepted, revision: base.revision + 2 });
+  expect(await markdown(editor)).toBe(accepted);
+  expect(errors).toEqual([]);
+});
+
+test("typing just above a pending passage renders at most the passage, never the document", async ({ page }) => {
+  const editor = await setup(page);
+  await improve(page, editor);
+  await state(editor, "pending");
+  const renders = await editor.evaluate((el, above) => {
+    const tiptap = (el as TiptapEditorHTMLElement).editor!, manager = tiptap.markdown!;
+    const render = manager.renderNodeToMarkdown;
+    let calls = 0, end = -1;
+    tiptap.state.doc.forEach((node, pos) => { if (node.textContent === above) end = pos + node.nodeSize - 1; });
+    manager.renderNodeToMarkdown = function (...args) { calls++; return render.apply(this, args); };
+    try { tiptap.view.dispatch(tiptap.state.tr.insertText(" More.", end)); } finally { manager.renderNodeToMarkdown = render; }
+    return calls;
+  }, above);
+  // The lone-target check may render the passage itself; the document waits for the next save.
+  expect(renders).toBeLessThanOrEqual(1);
+  await state(editor, "pending");
+});
 
 test("typing inside the passage while the co-author works lands the reply out of date", async ({ page }) => {
   const editor = await setup(page);
