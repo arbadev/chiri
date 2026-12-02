@@ -133,6 +133,16 @@ for (const [name, edit] of [
     await edit(page, editor);
     await outOfDate(page, editor);
   });
+
+  test(`${name} while the co-author works lands the reply out of date`, async ({ page }) => {
+    const editor = await setup(page);
+    const release = await hold(page), sent = improve(page, editor);
+    await state(editor, "generating");
+    await edit(page, editor);
+    release();
+    await sent;
+    await outOfDate(page, editor);
+  });
 }
 
 test("a new bullet list two blocks above flips the passage's list marker, so its suggestion goes out of date at once", async ({ page }) => {
@@ -197,33 +207,29 @@ test("typing just above a pending passage renders at most the passage, never the
   await state(editor, "pending");
 });
 
-test("typing inside the passage while the co-author works lands the reply out of date", async ({ page }) => {
-  const editor = await setup(page);
-  const release = await hold(page), sent = improve(page, editor);
-  await state(editor, "generating");
-  await caret(editor, "clear words");
-  await page.keyboard.insertText("plain ");
-  release();
-  await sent;
-  await outOfDate(page, editor);
-});
-
-test("deleting a pending passage closes the suggestion with the notice", async ({ page }) => {
-  const editor = await setup(page);
-  await improve(page, editor);
-  await state(editor, "pending");
-  await editor.evaluate((el, passage) => {
-    const tiptap = (el as TiptapEditorHTMLElement).editor!;
-    tiptap.state.doc.forEach((node, pos) => {
-      if (node.textContent === passage) tiptap.commands.setTextSelection({ from: pos + 1, to: pos + node.nodeSize - 1 });
+for (const outOfDateFirst of [false, true]) {
+  test(`deleting a ${outOfDateFirst ? "stale" : "pending"} passage closes the suggestion with the notice`, async ({ page }) => {
+    const editor = await setup(page);
+    await improve(page, editor);
+    await state(editor, "pending");
+    if (outOfDateFirst) {
+      await caret(editor, "clear words");
+      await page.keyboard.insertText("plain ");
+      await state(editor, "stale");
+    }
+    await editor.evaluate(el => {
+      const tiptap = (el as TiptapEditorHTMLElement).editor!;
+      tiptap.state.doc.forEach((node, pos) => {
+        if (node.textContent.endsWith("A second sentence stays.")) tiptap.commands.setTextSelection({ from: pos + 1, to: pos + node.nodeSize - 1 });
+      });
+      tiptap.view.focus();
     });
-    tiptap.view.focus();
-  }, passage);
-  await page.keyboard.press("Backspace");
-  await state(editor, "idle");
-  await expect(page.getByTestId("stale-notice")).toHaveText(copy["stale.notice"]);
-  await expect(page.getByTestId("regenerate")).toHaveCount(0);
-});
+    await page.keyboard.press("Backspace");
+    await state(editor, "idle");
+    await expect(page.getByTestId("stale-notice")).toHaveText(copy["stale.notice"]);
+    await expect(page.getByTestId("regenerate")).toHaveCount(0);
+  });
+}
 
 test("typing and pasting above a pending passage, then undoing both, keep its marks on its words and Accept on its text", async ({ page }) => {
   const editor = await setup(page);

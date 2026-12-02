@@ -23,6 +23,14 @@ type Documents = {
   accept(suggestion: Suggestion, transaction: Transaction): boolean;
 };
 
+// A top-level block's Markdown reads only the type of the block before it, whether that one is empty and, back through
+// adjacent bullet lists, their alternating markers. Equal keys mean the block at `index` renders the same.
+export function precedingKey(doc: Node, index: number) {
+  let start = Math.max(0, index - 1);
+  while (start > 0 && doc.child(start).type.name === "bulletList") start--;
+  return doc.content.content.slice(start, index).map(node => `${node.type.name}:${node.content.size > 0}`);
+}
+
 export function selectionTarget(editor: Editor, selection: TextRange = editor.state.selection) {
   const blocks = markdownBlocks(editor.state.doc, editor.markdown!);
   const target = blockRange(blocks, selection);
@@ -49,19 +57,16 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   // The ordered lists a drawn preview would join, and how far they number: Accept numbers the proposal from them.
   let drawnSeams = "";
   const parse = (markdown: string) => editor.schema.nodeFromJSON(editor.markdown!.parse(markdown));
-  // A block's Markdown reads only the type of the block before it, whether that is empty and, back through adjacent bullet lists, their alternating markers.
   const around = ({ from, to }: TextRange) => {
     const { doc } = editor.state, first = doc.resolve(from).index();
-    let start = Math.max(0, first - 1);
-    while (start > 0 && doc.child(start).type.name === "bulletList") start--;
-    const before = doc.content.content.slice(start, first).map(node => `${node.type.name}:${node.content.size > 0}`);
-    return [...before, ...doc.content.content.slice(first, doc.resolve(to).index())];
+    return [...precedingKey(doc, first), ...doc.content.content.slice(first, doc.resolve(to).index())];
   };
   const seams = (range: TextRange, preview: Fragment) => {
     const { left, right } = listJoins(editor.state.doc, range, preview);
     return [left, right].map(list => list?.type.name === "orderedList" ? `${list.attrs.start}:${list.childCount}` : "").join("|");
   };
   // Who edited elsewhere doesn't matter: only the Markdown of the passage, wherever the mapping put it.
+  // The session keeps a suggestion as it last carried; whatever applies one carries it again first, as Accept does.
   function carry(suggestion: Suggestion, document: Document, range: TextRange) {
     const live = selectionTarget(editor, range);
     const carried = live && Effect.runSync(Effect.result(carrySuggestion(suggestion, document, live.target)));
@@ -136,7 +141,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     notice("stale.notice");
   }
   // Start from a committed revision with no write in flight, and from the passage where it is now.
-  async function settled(before: Session) {
+  async function flushed(before: Session) {
     let base: Document | null, snapshot: Node;
     do {
       snapshot = editor.state.doc;
@@ -151,7 +156,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     return { base, ...live };
   }
   async function request(action: "submit" | "refine" | "retry" | "regenerate", instruction = ""): Promise<void> {
-    const before = session.current(), ready = await settled(before);
+    const before = session.current(), ready = await flushed(before);
     if (!ready || session.current() !== before) return;
     const requestId = String(++requestNumber);
     const original = before._tag === "stale" ? before.suggestion.original : before._tag === "failed"
@@ -165,7 +170,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const before = session.current();
     if (before._tag !== "pending") return;
     // Typing elsewhere may still be saving; Accept applies on top of that stored revision.
-    const ready = await settled(before);
+    const ready = await flushed(before);
     if (!ready || session.current() !== before) return;
     const { base, range } = ready, carried = Effect.runSync(Effect.result(carrySuggestion(before.suggestion, base, ready.target)));
     if (Result.isFailure(carried)) return session.dispatch({ _tag: "documentChanged" });

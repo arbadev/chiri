@@ -6,10 +6,11 @@ import { getSchema } from "@tiptap/react";
 import { Effect } from "effect";
 import { afterEach, expect, test, vi } from "vitest";
 import { copy } from "../../../src/adapters/inbound/editor/copy";
-import { canonicalMarkdown } from "../../../src/adapters/inbound/editor/markdown/blocks";
+import { canonicalMarkdown, markdownBlocks } from "../../../src/adapters/inbound/editor/markdown/blocks";
 import { extensions } from "../../../src/adapters/inbound/editor/markdown/extensions";
 import { postSuggestion } from "../../../src/adapters/inbound/editor/suggestion/client";
 import { diffDecorations, mapTarget } from "../../../src/adapters/inbound/editor/suggestion/decorations";
+import { precedingKey } from "../../../src/adapters/inbound/editor/suggestion/flow";
 import { wireSession, type Attempt } from "../../../src/adapters/inbound/editor/suggestion/session";
 import { applySuggestion } from "../../../src/domain/document";
 import { GeneratorRateLimited } from "../../../src/domain/errors";
@@ -206,6 +207,26 @@ test("a block proposed at the passage start stays with it when paragraphs are pa
   const moved = mapTarget(range, tr.mapping, tr.doc)!;
   expect(tr.doc.textBetween(moved.from, moved.to)).toBe("We utilize words.");
   expect(diff.map(tr.mapping, tr.doc).find().filter(d => d.spec.kind === "insert").map(d => d.from)).toEqual([moved.from]);
+});
+
+test("blocks before a passage change its Markdown only through the key that decides when to recheck it", () => {
+  const text = (value: string) => schema.nodes.paragraph!.create(null, schema.text(value));
+  const kinds = [text("Text."), schema.nodes.paragraph!.create(), ...["# Title", "- item", "1. item", "> quote", "```\ncode\n```", "---"].map(md => parse(md).firstChild!)];
+  const contexts: Node[][] = [[]];
+  for (let length = 1; length <= 3; length++) {
+    for (const context of contexts.filter(c => c.length === length - 1)) for (const kind of kinds) contexts.push([...context, kind]);
+  }
+  const mismatches: string[] = [];
+  for (const passage of [...kinds, text("  Starts indented."), text("1) Looks numbered.")]) {
+    const seen = new Map<string, string>();
+    for (const context of contexts) {
+      const doc = schema.topNodeType.create(null, [...context, passage]);
+      const key = JSON.stringify(precedingKey(doc, context.length)), markdown = markdownBlocks(doc, manager).at(-1)!.markdown;
+      if (!seen.has(key)) seen.set(key, markdown);
+      else if (seen.get(key) !== markdown) mismatches.push(`${passage.type.name} after ${key}: ${JSON.stringify(seen.get(key))} vs ${JSON.stringify(markdown)}`);
+    }
+  }
+  expect(mismatches).toEqual([]);
 });
 
 test("the session starts one request per generating entry, aborts, ignores late answers and preserves refine history", () => {
