@@ -65,6 +65,9 @@ function DocumentView({
   const [revision, setRevision] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [recovered, setRecovered] = useState(false);
+  // Saving was refused, not by a conflict: once it works again the masthead says so politely, so the writer hears that
+  // "Can't save" no longer holds. Routine saves stay quiet.
+  const [refused, setRefused] = useState(false);
   // What the sheet says in place of a document at an address that has none this page can open.
   const [missing, setMissing] = useState<string | null>(null);
   const sheetHeading = useRef<HTMLHeadingElement>(null);
@@ -178,7 +181,10 @@ function DocumentView({
     let checkpointed = !!draft;
     const stash = (draft: Document | null) => {
       checkpointed = draft !== null;
-      if (Result.isFailure(Effect.runSync(Effect.result(checkpoint(draft)))) && !conflict) setSaveState("unavailable");
+      if (Result.isFailure(Effect.runSync(Effect.result(checkpoint(draft)))) && !conflict) {
+        setRefused(true);
+        setSaveState("unavailable");
+      }
     };
     const stashDraft = () => stash({ ...saved, markdown: canonicalMarkdown(editor.state.doc, manager) });
     if (draft && !unsaved) stash(null);
@@ -192,6 +198,7 @@ function DocumentView({
         if (Result.isFailure(result)) {
           conflict = result.failure._tag === "RevisionConflict";
           dirty = true;
+          if (!conflict) setRefused(true);
           setSaveState(conflict ? "conflict" : "unavailable");
           stashDraft();
           return false;
@@ -343,10 +350,14 @@ function DocumentView({
           : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`]
           : copy["provider.unconfigured"]}
       </span>
-      {/* Only a save that fails is announced: "Saving…" and "Saved" after each pause in typing would bury it. */}
+      {/* Only a save that fails is announced: "Saving…" and "Saved" after each pause in typing would bury it.
+          The polite region after it says "Saved" once saving works again after a refusal; routine saves leave it. */}
       <span className={`state-name ${styles.save}`} data-save={displaySaveState}
         role={displaySaveState === "conflict" || displaySaveState === "unavailable" ? "alert" : undefined}>
         {displaySaveState !== "opening" && copy[`save.${displaySaveState}`]}
+      </span>
+      <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
+        {refused && !blocked && copy["save.saved"]}
       </span>
       <div className={styles.tools}><ThemeMenu /></div>
       {suggestions.notice === "ask.nothingToEdit" &&

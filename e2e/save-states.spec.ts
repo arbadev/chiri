@@ -350,16 +350,33 @@ test("the failed request explains an overlong document even when the selected pa
   await expect(page.getByTestId("retry")).toHaveCount(0);
 });
 
-test("routine saves stay quiet for a screen reader, and only a save that fails is announced", async ({ page }) => {
+test("routine saves stay quiet for a screen reader; a save that fails is announced, and so, once, is saving working again", async ({ page }) => {
   await open(page);
-  const header = page.getByRole("banner"), state = header.locator("[data-save]");
+  const header = page.getByRole("banner"), state = header.locator("[data-save]"), heard = header.getByRole("status");
+  const stored = () => page.evaluate(() => localStorage.getItem(`chiri:document:${localStorage.getItem("chiri:current-document")}`) ?? "");
   await typeAtEnd(page, "Leave a few seeds", " One");
-  await expect(page.getByTestId("editor")).toHaveAttribute("data-save-state", "saved");
+  await expect.poll(stored).toContain(" One");
   await expect(state).toHaveText(copy["save.saved"]);
-  await expect(header.getByRole("status")).toHaveCount(0);
+  // The masthead's one polite region says nothing of routine saves.
+  await expect(heard).toHaveCount(1);
+  await expect(heard).toHaveText("");
   await expect(header.getByRole("alert")).toHaveCount(0);
   await refuseSaves(page, true);
   await typeAtEnd(page, "Leave a few seeds", " two");
   await expect(header.getByRole("alert")).toHaveText(copy["save.unavailable"]);
   await expect(state).toHaveAttribute("role", "alert");
+  await expect(heard).toHaveText("");
+  // Saving works again: the polite region says so once, and the routine saves after it change nothing there.
+  await refuseSaves(page, false);
+  await typeAtEnd(page, "Leave a few seeds", " three");
+  await expect(page.getByTestId("editor")).toHaveAttribute("data-save-state", "saved");
+  await expect(header.getByRole("alert")).toHaveCount(0);
+  await expect(heard).toHaveText(copy["save.saved"]);
+  await heard.evaluate(region => new MutationObserver(records => Object.assign(window, { heardChanges: records.length }))
+    .observe(region, { childList: true, characterData: true, subtree: true }));
+  await typeAtEnd(page, "Leave a few seeds", " four");
+  await expect.poll(stored).toContain(" four");
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await page.evaluate(() => (window as unknown as { heardChanges?: number }).heardChanges ?? 0)).toBe(0);
+  await expect(heard).toHaveText(copy["save.saved"]);
 });
