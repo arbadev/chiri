@@ -16,7 +16,8 @@ const dir = new URL("../../fixtures/ai/eval/", import.meta.url);
 const fixtures: Record<string, EvalFixture> = Object.fromEntries(readdirSync(dir).filter(file => file.endsWith(".json")).sort()
   .map(file => [file.slice(0, -5), JSON.parse(readFileSync(new URL(file, dir), "utf8"))]));
 const pass = { instruction: [], facts: [], markdown: [] };
-
+// Adding a free fixture does not change which cases the recorded calls measured.
+const f1Cases = [...baseline.cases.map(row => row.case), "cursor-heading", "list-item-tone", "refine-chain", "spelling-only"].sort();
 
 describe("eval fixtures", () => {
   test("the original eight-to-ten case cohort still covers selections, whole documents, refinements, Markdown structure and facts", () => {
@@ -38,7 +39,7 @@ describe("eval fixtures", () => {
   });
 
   test("rescoring the saved drafts preserves all Opus passes and catches the two missing details in Haiku", () => {
-    expect(candidate.cases.map(row => row.case).sort()).toEqual(Object.keys(fixtures).sort());
+    expect(candidate.cases.map(row => row.case).sort()).toEqual(f1Cases);
     for (const sample of [baseline, haiku, candidate]) for (const row of sample.cases) {
       const lost = sample === haiku && ["refine-shorter", "selection-paragraph"].includes(row.case);
       expect(scoreEval(fixtures[row.case]!, row.draft), row.case).toEqual({ ...pass, facts: lost ? ["lost-fact"] : [] });
@@ -46,7 +47,7 @@ describe("eval fixtures", () => {
   });
 
   test("the revised default Haiku sample keeps all 13 passes, including the shorter latest draft", () => {
-    expect(revisedHaiku.cases.map(row => row.case).sort()).toEqual(Object.keys(fixtures).sort());
+    expect(revisedHaiku.cases.map(row => row.case).sort()).toEqual(f1Cases);
     for (const row of revisedHaiku.cases) {
       expect(row.hard, row.case).toEqual([]);
       expect(scoreEval(fixtures[row.case]!, row.draft), row.case).toEqual(pass);
@@ -54,6 +55,7 @@ describe("eval fixtures", () => {
   });
 
   test("the first Haiku refinement that claimed to shorten the earlier wording is longer than the latest draft", () => {
+    expect(firstHaiku.cases.map(row => row.case).sort()).toEqual(f1Cases);
     for (const row of firstHaiku.cases) {
       const fixture = fixtures[row.case]!;
       const failed = row.case === "refine-shorter";

@@ -76,7 +76,7 @@ SUGGESTION_PROVIDER=claude npm run eval -- --live  # paid: one request per case
 
 **Mock, demo rules:** 13/13 pass; tokens and cost are unavailable. This is a test of the demo, not a model quality result.
 
-**Live default, 2026-12-02:** [Haiku 5.5 at low effort](docs/eval/claude-haiku-5-5-low-f1-revised.json) passed **13/13** (12 edits, one correct no-change), using **9,367 input / 1,872 output tokens**, **$0.0018727 estimated**, **1,761 ms mean**. On its [first run](docs/eval/claude-haiku-5-5-low-f1.json), “shorter” made a 180-character draft *longer* (184). Told to compare with that latest draft, Haiku returned 163 characters and kept the room, date, time, duration and advance comments.
+**Live default, 2026-12-02:** [Haiku 5.5 at low effort](docs/eval/claude-haiku-5-5-low-f1-revised.json) passed **13/13** (12 edits, one correct no-change), using **9,367 input / 1,872 output tokens**, **$0.0018727 estimated**, **1,761 ms mean**. On its [first run](docs/eval/claude-haiku-5-5-low-f1.json), “shorter” made a 180-character draft *longer* (184). Told to compare with that latest draft, Haiku returned 163 characters and kept the room, date, time, duration and advance comments. A passing edit still needs a reader: in the library case it turned “a large number of readers” into “readers”, which could broaden who can borrow books.
 
 **Live comparison, 2026-12-02:** [Opus 5.5 at low effort](docs/eval/claude-opus-5-5-low-f1.json) passed **13/13**, including all nine original cases. Across 13 calls: 9,109 input / 1,538 output tokens, **$0.067196 estimated**, **2,263 ms mean**. It kept the meeting’s duration and the volunteers’ safety reason, softened only the selected list item and returned the correctly spelled passage untouched.
 
