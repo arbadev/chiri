@@ -54,8 +54,8 @@ export function sourceLists() {
 async function privacy(collected) {
   const home = homedir(), [sources = [], roots = []] = existsSync(join(archive, 'SOURCES.md')) ? sourceLists() : [];
   const full = root => root.replace(/^~(?=\/)/, home);
-  // Inside a project folder or a session source, and then only punctuation or :line:col, never a sibling's name.
-  const under = new RegExp(`^(?:${[...roots, ...sources].map(root => RegExp.escape(full(root)).replaceAll('\\*', '[^/]*')).join('|')})(?:/|(?::\\d+)*[^\\w/]*$)`);
+  // Inside a project folder or a session source, then only ASCII punctuation or :line:col, never a sibling's name.
+  const under = new RegExp(`^(?:${[...roots, ...sources].map(root => RegExp.escape(full(root)).replaceAll('\\*', '[^/]*')).join('|')})(?:/|(?::\\d+)*[^\\w/\\x80-\\xff]*$)`);
   const named = new RegExp(`^(?:${roots.map(root => RegExp.escape(encode(full(root))).replaceAll('\\*', '.*')).join('|')})$`);
   const encodedHome = [...home].map(c => /[A-Za-z0-9]/.test(c) ? c : '[^A-Za-z0-9/\\t\\n\\v\\f\\r ]').join(''), inName = new RegExp(encodedHome);
   // Kept only when the whole match is one path inside the project: no '..' step out, no second home path in it.

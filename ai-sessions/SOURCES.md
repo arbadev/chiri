@@ -13,7 +13,7 @@ One directory, file or glob per line. The `-Users-and3-src-firstmate` folder is 
 
 ## Project folders
 
-This project's folders in the home folder: the lead's folder, the worker copies, the orchestrator's code and its folder for this project, and that folder's checkout. Masking keeps a path inside one of them, and a tool's folder named after one; every other home path in a collected file becomes `[MASKED-PATH]`.
+This project's folders in the home folder: the lead's folder, the worker copies, the orchestrator's code and its folder for this project, and that folder's checkout. Masking keeps a home path inside one of them or inside a session source above, and a path that starts with a tool's folder named after one of them, such as a scratch folder; every other home path in a collected file becomes `[MASKED-PATH]`.
 
 ```text
 ~/And3/working/chiri
