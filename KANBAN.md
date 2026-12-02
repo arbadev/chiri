@@ -704,6 +704,13 @@ Final verification, run by the project lead:
 - Guardrails: the reveal rule in `suggestion/flow.ts`, the stale rule in `base.css`, J10.4 and its walk, new tests; authorised beside them, J6.1's sentence and walk and design.md's stale line now say dashed. No dependency; `controls.tsx`, `editor-surface.tsx`, composition, README.md and SPEC.md untouched.
 - Hand-off: on a phone only a pending reply whose first change starts on screen is lifted. A failed bar is never revealed, nor is a suggestion that goes out of date while it waits; a reply that arrives out of date is revealed by the first-change rule but never lifted, so these docks can still cover the passage (out-of-date replies need only `flow.ts`, failed bars `controls.tsx` too). A reply whose first change starts below the window, and Show change for one, still bring the passage under the header rather than just above the dock: a design question for phones. On desktop the sticky bar can still cover a passage's unchanged last line (8px at 1280 × 520, as on main); the lift could count the passage's end there too. SPEC and README say nothing of the stale look or the dock's scroll.
 
+### PRD-R2 · The last documentation pass: what the repository says is what it does
+
+- Status: Done
+- Area: Product · Council: experience, skeptic (two passes) · From VAL-ENG-4's findings 2 to 4, 6 and 7, VAL-REV-2's M1, S1, S3 and N5, PRD-4's finding 3, and the hand-offs of DSN-P4, ENG-6b1, ENG-H9 and ENG-H10
+- Acceptance: the README says what card 3 ships and lacks (an address per document in this browser, Back and Forward that ask, Stay that keeps the tab's history, New document on an address with no document, no list yet) with journey stage 12 and one trade-off clause; its Markdown limits say what the editor does with reference-style links, unused definitions, footnotes, named entities and a code span's edge spaces, probed on main in Node and the browser, and the rare reload shapes get their own bullet; memory mode lasts until a reload or the tab closes. Risks 1 and 2 carry today's counts, and risk 3 and `ai-sessions/README.md` say the private list masks the account's email and connected services; the archive notes say the guide credits commits by subject. SPEC §§3.3, 3.5 to 3.9, 4.3 and 8 match the code. The history line and the OpenRouter result stay as they were; the README stays within about five per cent of its length, every link resolves, gate and secret scan pass.
+- Guardrails: README.md, SPEC.md, KANBAN.md and `ai-sessions/README.md` only; no source, test, script or journey change; nothing private quoted.
+
 ---
 
 ## Card 3 — Later: multiple documents (in progress)

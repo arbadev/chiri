@@ -128,8 +128,8 @@ These names are the states of the suggestion session in the code (§4.2) and the
 | `idle` | Start; after accept, reject or dismiss | The plain document; the Ask control when there is a selection or on `Ctrl/⌘ K` | Ask |
 | `prompting` | Ask is opened on a target | Target softly highlighted; a prompt bar with quick actions and an instruction field | Submit, Cancel |
 | `generating` | An instruction, refine, regenerate or retry is sent | Target marked as being worked on; a progress indicator; when refining, the previous diff stays visible, dimmed | Cancel |
-| `pending` | A suggestion arrives and its passage is unchanged | The tracked change in place, the rationale, the action bar | Accept, Reject, Refine; Show change after a quiet arrival |
-| `stale` | Its passage changes while pending, or before the suggestion arrives | Diff dimmed; a notice that the text changed; Accept disabled | Regenerate, Dismiss; Show change after a quiet arrival |
+| `pending` | A suggestion arrives and its passage is unchanged | The tracked change in place, the rationale, the action bar | Accept, Reject, Refine; Show change while a quiet arrival's change is out of view |
+| `stale` | Its passage changes while pending, or before the suggestion arrives | Diff dimmed; a notice that the text changed; Accept disabled | Regenerate, Dismiss; Show change while a quiet arrival's change is out of view |
 | `failed` | The request fails with a typed failure | The message and last instruction, in the same bar | Rephrase, Dismiss; Try again unless the setup or request is invalid |
 
 Transitions:
@@ -141,7 +141,7 @@ Transitions:
 - `failed` → `generating` on retry with the same or an edited instruction; dismiss restores the previous diff (stale if its passage changed), or returns to `idle`.
 - Every state but `idle` → `idle` when the passage is deleted, with the notice `stale.gone`.
 
-A reply that finds the writer typing outside the passage arrives quietly: the page does not scroll, the arrival is announced, and the bar offers **Show change**. While saving is blocked, Accept, Refine, Regenerate, Try again and Rephrase wait, disabled, under `save.blocked`, and come back once saving works. A save that fails under them closes nothing; an open prompt still closes when its save fails.
+A reply that finds the writer typing outside the passage arrives quietly: the page does not scroll, the arrival is announced, and while its change is out of view the bar offers **Show change**, which goes once the change has been in view. While saving is blocked, Accept, Refine, Regenerate, Try again and Rephrase wait, disabled, under `save.blocked`, and come back once saving works. A save that fails under them closes nothing; an open prompt still closes when its save fails.
 
 ### 3.4 Diff legibility
 
@@ -165,7 +165,7 @@ Themes: System (the default: Paper or Slate by `prefers-color-scheme`), Paper (t
 | Diff | `--diff-insert-bg`, `--diff-insert-text`, `--diff-delete-bg`, `--diff-delete-text`, `--diff-target-bg`, `--diff-stale-text` |
 | Feedback | `--danger`, `--warning` |
 | Type | `--font-prose`, `--font-ui`, `--font-mono`; 18px body at 1.6, 38–52/28/22px heading scale, 16px fields, 14px controls, 13px metadata |
-| Space and shape | `--space-1` to `--space-8` (every gap and padding is one of these steps; between blocks the only gap is the next block's own), `--page-margin`, `--measure`, `--radius-s` (5px: keys, fields, badges, menu rows), `--radius-m` (10px: the action bar and menus), `--shadow-raised` (only what floats over the words: the floating Ask AI button and an open menu), `--control-height` (34px; 44px on coarse pointers), `--control-height-compact` (28px: a masthead menu's button to the eye; its target stays `--control-height`) |
+| Space and shape | `--space-1` to `--space-8` (every gap and padding is one of these steps; between blocks the only gap is the next block's own), `--page-margin`, `--measure`, `--radius-s` (5px: keys, fields, badges, menu rows), `--radius-m` (10px: the action bar and menus), `--shadow-raised` (only what floats above the page: the floating Ask AI button and an open menu), `--control-height` (34px; 44px on coarse pointers), `--control-height-compact` (28px: a masthead menu's button to the eye; its target stays `--control-height`) |
 | Motion | `--duration-fast` (140ms), `--easing-standard` (ease-out). The margin line fades on arrival and departure. Only the working underline repeats (`--duration-working`, 1.4s); reduced motion disables all motion. |
 
 The design system is produced with the hallmark skill and locked in `design.md` at the repository root; `src/design/tokens.css` implements it. Hallmark is used for the system, the tokens and the audit; this is an app screen, not a marketing page. The themes, the action bar's frame and the control states were revised in an audit-first pass with the taste skill (DSN-T1).
@@ -177,8 +177,9 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 | `Ctrl/⌘ K` | Page | Open Ask on the selection or current block, or focus the open bar; explain when there is no target |
 | `Enter` | Instruction field | Submit the instruction for this target |
 | `Esc` | Anywhere while prompting or generating | Cancel |
-| `Ctrl/⌘ Enter` | Anywhere while pending | Accept |
+| `Ctrl/⌘ Enter` | Anywhere while a bar is open | Accept when pending; nothing in any other state |
 | `Esc` | Anywhere while pending, stale or failed | Reject or dismiss |
+| `Esc` | The header's question about leaving a document | Stay. Esc reaches this question first, then a documents surface if one is open, then a pending suggestion |
 | `Tab` | Text, while a bar is open | Move into the bar: its field when prompting or pending, otherwise its first enabled button; while saving is blocked, the line that says why (in a pending, stale or failed bar) |
 | `Ctrl/⌘ Z` | Editor, after accept | Undo the whole accepted change |
 | `Enter` or `Space` | Theme button | Open or close the list; focus goes to the chosen theme |
@@ -256,21 +257,23 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | `announce.leftUnsaved` | Left “{title}” without saving. |
 | `announce.suggestionClosed` | Closed the suggestion in “{title}”. |
 
+`missing.why` shows only on the sheet for an address with no document, whose header and tab read `missing.short`. When this browser refuses its storage, the sheet, the header and the tab read `documents.unreadable` instead.
+
 ### 3.8 Accessibility
 
 Target: WCAG 2.2 AA.
 
 - In every theme, measured: body text at least 7:1 and other text at least 4.5:1 on their grounds; non-text indicators (control edges, the focus ring, a selection against the paper) at least 3:1; insert and delete washes at least 1.2:1 from the paper, with changed words at least 7:1 on their wash, also under a selection.
-- The whole flow works from the keyboard. Controls have a 2px focus ring, offset by 3px on a button, worn on its own edge by a field and inset on a menu row, and are at least 24 × 24 CSS px. In the writing area the text cursor is the focus indicator. A control that is off is hollow and framed by a hairline, not only paler, and keeps its size.
+- The whole flow works from the keyboard. Controls have a 2px focus ring, offset by 3px on a button, worn on its own edge by a field and inset on a menu row, and are at least 24 × 24 CSS px. In the writing area the text cursor is the focus indicator. A button that is off is hollow and framed by a hairline, not only paler; a field that is off is its paper veiled in ink, behind the same hairline. Both keep their size.
 - The Theme menu is a button with an accessible name and a list of radio buttons, so the chosen theme is exposed as the checked one.
-- An arriving suggestion is announced politely; Accept and Refine in the named Chiri group also reference its rationale. Controls show their accept, escape and Ask keys in mono and expose active shortcuts to assistive technology. Request failures and unsaved conflict/unavailable states are alerts.
+- An arriving suggestion is announced politely; Accept and Refine in the named Chiri group also reference its rationale. Controls show their accept, escape and Ask keys in mono and expose active shortcuts to assistive technology. Request failures and unsaved conflict/unavailable states are alerts. Routine saves are not announced; saving that works again after a refusal is announced once, politely.
 - Insertions and deletions are exposed as such to assistive technology (`<ins>` and `<del>`, or equivalent labelling).
 - Focus returns to the editor with the selection unchanged after reject, dismiss or cancel; after accept, a selection inside the target collapses at the end of the accepted text, and a selection outside follows the editor's normal position mapping.
 - No information by colour alone; no motion under `prefers-reduced-motion`.
 
 ### 3.9 Later cards
 
-- **Card 3:** a document switcher opened from the header as a second masthead menu (list, empty state, current document shown). Switching with a pending suggestion keeps it bound to its own document.
+- **Card 3:** a document switcher opened from the header as a second masthead menu (list, empty state, current document shown). Switching never carries a pending suggestion into another document (§8).
 - **Card 4:** presence (who else is here, the remote cursor), a clear stale notice when someone else's edit invalidates a pending suggestion, and connection states (connected, reconnecting, offline).
 
 ## 4. Architecture
@@ -337,7 +340,8 @@ The stale rule lives in one function, `carrySuggestion`: a suggestion moves to a
 | Use case | Runs in | Needs | Does |
 |---|---|---|---|
 | `requestSuggestion` | Server | `SuggestionGenerator` | Validates the request against the document, calls the generator, turns an unchanged replacement into `NoChangeSuggested`, and returns the outcome (a `Suggestion` stamped with the document ID and base revision, or the typed failure) with the generator's usage (§5.7) |
-| `loadOrCreateDocument` | Browser | `DocumentRepository` | Loads the current document, or creates one at revision 0 from the starter content |
+| `loadOrCreateDocument` | Browser | `DocumentRepository`, `SecureRandom` | Loads the current document, or creates one at revision 0 from the starter content through `createDocument` |
+| `createDocument`, `openDocument`, `listDocuments` | Browser | `DocumentRepository`; `createDocument` also `SecureRandom` | Card 3: creates a document at revision 0 under a new id, empty or from given Markdown; opens one by id, never creating it (a missing id is `DocumentNotFound`); lists every stored document, newest save first (§8) |
 | `recordEdit` | Browser | `DocumentRepository` | Applies `editDocument` and saves with the expected revision |
 | `acceptSuggestion` | Browser | `DocumentRepository` | Applies `applySuggestion` and saves |
 
@@ -582,7 +586,7 @@ Regression rule: no test is removed, skipped or loosened, the gate's configurati
 
 - **Flows:** create, list, open. One route per document: `/d/<documentId>`, which opens that document and never creates one; the tab is named after the document, then Chiri. `/` opens the document this browser had open last, at its address, and on a first visit creates the starter. An address with no document says so and offers New document, which creates an empty document; nothing is created without it. When this browser refuses its storage, the sheet says instead that it cannot read documents here.
 - **Safety:** IDs and revisions are already in every document and suggestion. A suggestion made in document A fails with `DocumentMismatch` anywhere else, and switching documents never carries a pending suggestion across: leaving a document closes it, since it was never saved, and says so. The owner may later prefer the suggestion that waits, as DSN-X1 prototyped.
-- **Leaving:** every way out of a document (Back and Forward between addresses, the wordmark) waits for a save in flight; when saving has failed it asks first, and Leave without saving drops this tab's copy of those edits. Back in the same tab, a document reopens with the caret and scroll where the writer left it; undo starts fresh.
+- **Leaving:** every way out of a document (Back and Forward between addresses, the wordmark) waits for a save in flight; when saving has failed it asks first. Stay keeps the page where it was and returns the tab to the document's own history entry, so Back and Forward lead where they did (a browser without the Navigation API gets a new entry); Leave without saving drops this tab's copy of those edits. Back in the same tab, a document reopens with the caret and scroll where the writer left it; undo starts fresh.
 - **Storage or memory:** a page chooses once, by the library's rule, and the editor and the library share the choice and one memory. The starter only that memory holds stays at the root's address, since no address would find it after a reload; the root reopens it for as long as the page lives. A document New document makes in memory has its address only until the page closes.
 - **A damaged record** at an address gives way to a new document, as at the root, only for the document this browser had open last or to rescue this tab's draft of it; otherwise the address shows the sheet.
 - **Contract:** `list()` returns every stored document's id, title and save time, newest save first. Adapters take the save time from Effect's `Clock` on every create and save and keep it in the record; a record written before card 3 lists without one until it is saved again. The shared contract suite runs against every adapter.
