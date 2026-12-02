@@ -45,7 +45,7 @@ test("without --live every eval fixture runs on the labelled mock, with no netwo
     const result = run([], env);
     expect(result.status).toBe(0);
     expect(result.stdout.split("\n", 1)[0]).toBe("mock: deterministic fake, no network; tokens and cost are unavailable by design");
-    expect(caseLines(result.stdout)).toEqual(evalFixtures.map(name => `${name} PASS provider=fake model=deterministic-fake outcome=success` +
+    expect(caseLines(result.stdout)).toEqual(evalFixtures.map(name => `${name} PASS provider=fake model=deterministic-fake outcome=${name === "spelling-only" ? "NoChangeSuggested" : "success"}` +
       " instruction=pass facts=pass markdown=pass hard=pass input_tokens=unavailable output_tokens=unavailable cost_usd=unavailable latency_ms=*"));
     expect(result.stdout).toContain(`\nmock sample size ${evalFixtures.length}: ${evalFixtures.length} passed, 0 failed\n` +
       "total input_tokens=unavailable output_tokens=unavailable cost_usd=unavailable\n");
@@ -55,6 +55,14 @@ test("without --live every eval fixture runs on the labelled mock, with no netwo
         unavailable: { inputTokens: evalFixtures.length, outputTokens: evalFixtures.length, costUsd: evalFixtures.length } } });
     expect(result.stderr).toBe("");
   }
+});
+
+test("a mock run never consults the owner's env file", () => {
+  const result = run(["--only", "cursor-heading"], {}, `import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module';
+    const exists = fs.existsSync; fs.existsSync = path => { if (path === '.env.local') throw Error('unexpected env access'); return exists(path); };
+    syncBuiltinESMExports(); globalThis.fetch = () => { throw Error('unexpected fetch') };`);
+  expect(result.status).toBe(0);
+  expect(result.stdout).toMatch(/^cursor-heading PASS /m);
 });
 
 test("the contract fixtures run on the mock too, and the fake fails the ones it cannot do", () => {
@@ -195,7 +203,7 @@ test("a paid eval run scores each case per dimension, totals what was reported a
     const { request } = JSON.parse(readFileSync(new URL(`../../fixtures/ai/eval/${name}.json`, import.meta.url), "utf8"));
     // One lost fact fails its case whatever it cost.
     const replacement = name === "facts-dense" ? rewrites[name]!.replace("Dr. Ana Ruiz", "Ana Ruiz") : rewrites[name]!;
-    return [request.original, { replacement, rationale: "Cut the filler and kept the facts." }];
+    return [request.original, { replacement, rationale: name === "spelling-only" ? "Spelling is already correct." : "Cut the filler and kept the facts." }];
   }));
   const out = join(cwd, "live.json");
   const result = run(["--live", "--out", out], { ANTHROPIC_API_KEY: sentinel, SUGGESTION_PROVIDER: "claude" }, `globalThis.fetch = async (_, init) => {
@@ -204,7 +212,7 @@ test("a paid eval run scores each case per dimension, totals what was reported a
   };`);
   expect(result.status).toBe(1);
   expect(result.stdout.split("\n", 1)[0]).toBe("live: claude, paid; each case below is one request");
-  expect(caseLines(result.stdout)).toEqual(evalFixtures.map(name => `${name} ${name === "facts-dense" ? "FAIL" : "PASS"} provider=claude model=claude-opus-5-5 outcome=success` +
+  expect(caseLines(result.stdout)).toEqual(evalFixtures.map(name => `${name} ${name === "facts-dense" ? "FAIL" : "PASS"} provider=claude model=claude-opus-5-5 outcome=${name === "spelling-only" ? "NoChangeSuggested" : "success"}` +
     ` instruction=pass facts=${name === "facts-dense" ? "fail(lost-fact)" : "pass"} markdown=pass hard=pass input_tokens=137 output_tokens=21 cost_usd=0.000968(estimate) latency_ms=*`));
   const n = evalFixtures.length;
   expect(result.stdout).toContain(`\nlive sample size ${n}: ${n - 1} passed, 1 failed\ntotal input_tokens=${137 * n} output_tokens=${21 * n} cost_usd=${968 * n / 1e6}\n`);

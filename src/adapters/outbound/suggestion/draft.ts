@@ -6,7 +6,7 @@ const rationaleLimit = 200;
 const words = new Intl.Segmenter("en", { granularity: "word" });
 
 function clipRationale(text: string) {
-  text = text.trim();
+  text = text.replace(/[\s\u0085]+/gu, " ").trim();
   if (text.length <= rationaleLimit) return text;
   const end = words.segment(text).containing(rationaleLimit)!.index;
   // If not even the first word fits, mark the omission rather than losing the suggestion.
@@ -31,7 +31,7 @@ export function decodeDraft(text: string, privateField?: (field: string) => bool
   return fromJson(text).pipe(
     Effect.mapError(() => new InvalidGeneratorOutput()),
     // The strictly decoded wire rationale can contain a whole credential even if clipping hides part of it.
-    Effect.flatMap(draft => privateField && (privateField(draft.replacement) || privateField(JSON.parse(text).rationale))
+    Effect.flatMap(draft => privateField && (privateField(draft.replacement) || privateField(draft.rationale) || privateField(JSON.parse(text).rationale))
       ? Effect.fail(new InvalidGeneratorOutput()) : Effect.succeed(draft)),
   );
 }

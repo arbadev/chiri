@@ -8,7 +8,7 @@ The eval's deterministic scorers check that a draft follows the instruction, kee
 | Does it keep the writer's meaning and voice? | Changed | Partly | Kept |
 | Would you accept it as it is? | No | After an edit | Yes |
 
-Score the draft against the passage it replaces, not against the fixture's expectations. A draft that failed a scorer or hard check is still scored, so its failure is visible beside the reader's judgment.
+Read the writer’s instruction beside the draft. On a refinement, compare with the **latest proposal**, not just the stored original: did a previous decision get undone? On a no-change, “better” means correctly leaving the passage alone and saying why, not finding something to rewrite. Check that dates still belong to the right events, that no purpose or qualification disappeared, that a tone edit is actually kinder and that the single-line reason describes the edit you see. Literal and keyword checks cannot decide those questions. Score failed cases too. An agent’s review is not a human score.
 
 ## Scores
 

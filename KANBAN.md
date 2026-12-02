@@ -734,6 +734,14 @@ Final verification, run by the project lead:
 - Acceptance: (1) multi-stage Dockerfile pinned to an exact Node 24 tag, `npm ci` and build in one stage, lean non-root runtime on port 3000 by default (`PORT` can override it); (2) name-only context check proves env files other than `.env.example`, dependencies, build and test output, session archives and `.git` are excluded; (3) no key in the image, runtime provider configuration only, no configuration needed for demo; (4) one Compose service, demo on localhost:3000 and optional `.env.local`; (5) demo smoke shows editor 200, schema-valid suggestion 200 and document address 200, with commands, output and image size recorded; add an npm smoke script only if cheap, outside the gate; (6) `npm run dev`, `npm run build && npm start` and the gate work without Docker; (7) Docker build, demo, key and port instructions in README, Docker noted in SPEC; (8) gate and secret scan pass.
 - Guardrails: Dockerfile, `.dockerignore`, `compose.yaml`, the image setting in `next.config.ts`, scripts in `package.json`, README's Docker section, SPEC's run lines and this entry only. No new dependency, source or test changes, or real keys in a container. Leave the shared Docker engine alone and remove test containers.
 
+### AI-F1 · How the co-author produces an edit
+
+- Status: In progress
+- Area: AI · Council: engineer, skeptic (two passes)
+- Definition: judge the tracked edit and its reason for Improve, Shorten, Fix tone, a typed request and a refinement, across a selection, cursor block, heading, list item and several blocks. Fix demonstrated failures, not the model by preference.
+- Acceptance: (1) report pass/fail and a note per fixture before and after; compare the lead’s new live sample with the archived Opus low nine, including tokens, cost and mean latency. (2) Keep all nine passing and cover missing promises: facts and Markdown, scope, latest draft, one-line reason, honest no-change/refusal and document instructions as data. (3) Free `npm run eval` and unit tests pass. (4) Retain the live results in `docs/eval/`; README, live checks and SPEC §5 match. (5) Gate and secret scan pass, with before/after counts and no removed, skipped or loosened test.
+- Guardrails: suggestion adapters, AI-only HTTP handler fixes, eval script, AI fixtures and suggestion tests, evaluation docs, SPEC §5 and README’s AI lines only. No change to ports, UI, starter passage, default model or effort without evidence. Only the lead runs the paid sample; no keys or raw diagnostics in proof. Shared done and evaluation sequence above.
+
 ---
 
 ## Card 3 — Later: multiple documents (in progress)

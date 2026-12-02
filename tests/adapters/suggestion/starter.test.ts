@@ -39,6 +39,10 @@ test.each([
   });
 });
 
+test("the demo does not substitute a style edit for an unsupported instruction on editable prose", () => {
+  expect(ask("Translate the paragraph into French.")).toMatchObject({ replacement: original, rationale: expect.stringContaining("Demo mode has no suggestion") });
+});
+
 test("the three cursor actions offer distinct drafts, and either refine example revises Improve", () => {
   const improve = ask("Improve").replacement, shorten = ask("Shorten").replacement, tone = ask("Fix tone").replacement;
   expect(shorten).toBe("We can use the seed shelf by the kitchen door this spring.");

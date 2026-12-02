@@ -1,0 +1,17 @@
+{
+  "request": {
+    "markdown": "# Route\n\nWe plan to utilize the trolley in order to reach North Gate on Monday.\n\nKeep the path clear.",
+    "target": { "from": 9, "to": 79 },
+    "original": "We plan to utilize the trolley in order to reach North Gate on Monday.",
+    "instruction": "Shorten",
+    "history": [
+      { "instruction": "Make the verb for the trolley simpler.", "replacement": "We plan to use the trolley in order to reach North Gate on Monday." },
+      { "instruction": "Move the trip to South Gate on Tuesday instead.", "replacement": "We plan to use the trolley in order to reach South Gate on Tuesday." }
+    ]
+  },
+  "expectations": {
+    "instruction": { "shorter": true, "outsideTarget": "Keep the path clear" },
+    "facts": ["South Gate", "Tuesday", "trolley"],
+    "markdown": { "blocks": ["paragraph"] }
+  }
+}

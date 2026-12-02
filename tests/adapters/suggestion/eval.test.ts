@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { Effect } from "effect";
 import { describe, expect, test } from "vitest";
+import haiku from "../../../docs/eval/claude-haiku-5-5-low.json";
+import baseline from "../../../docs/eval/claude-opus-5-5-low.json";
 import { makeInMemoryRepository } from "../../../src/adapters/outbound/document/in-memory";
 import { FakeSuggestionGenerator } from "../../../src/adapters/outbound/suggestion/fake";
 import { DocumentId, Revision, SuggestionId } from "../../../src/domain/model";
@@ -14,8 +16,9 @@ const pass = { instruction: [], facts: [], markdown: [] };
 
 
 describe("eval fixtures", () => {
-  test("eight to ten synthetic cases cover selections, whole documents, refinements, Markdown structure and facts", () => {
-    const all = Object.values(fixtures).map(({ request }) => request);
+  test("the original eight-to-ten case cohort still covers selections, whole documents, refinements, Markdown structure and facts", () => {
+    const all = baseline.cases.map(row => fixtures[row.case]!.request);
+    expect(all).toHaveLength(9);
     expect(all.length).toBeGreaterThanOrEqual(8);
     expect(all.length).toBeLessThanOrEqual(10);
     const whole = all.filter(({ markdown, target }) => target.from === 0 && target.to === markdown.length);
@@ -27,12 +30,27 @@ describe("eval fixtures", () => {
     for (const [name, { request, expectations }] of Object.entries(fixtures)) {
       expect(request.markdown.slice(request.target.from, request.target.to), name).toBe(request.original);
       expect(expectations.facts.length, name).toBeGreaterThan(0);
-      for (const fact of expectations.facts) expect(request.original, name).toContain(fact);
+      for (const fact of expectations.facts) expect(name === "refine-chain" ? request.history.at(-1)!.replacement : request.original, name).toContain(fact);
     }
   });
 
+  test("rescoring the saved drafts preserves all nine Opus passes and catches the two missing details in Haiku", () => {
+    for (const sample of [baseline, haiku]) for (const row of sample.cases) {
+      const lost = sample === haiku && ["refine-shorter", "selection-paragraph"].includes(row.case);
+      expect(scoreEval(fixtures[row.case]!, row.draft), row.case).toEqual({ ...pass, facts: lost ? ["lost-fact"] : [] });
+    }
+  });
+
+  test("the writer cases exercise a cursor H2, a focused list item, two previous turns and an honest no-change", () => {
+    expect(fixtures["cursor-heading"]!.request).toMatchObject({ instruction: "Improve", original: expect.stringMatching(/^## /) });
+    expect(fixtures["list-item-tone"]!.request).toMatchObject({ instruction: "Fix tone", focus: expect.any(String) });
+    expect(fixtures["refine-chain"]!.request.history).toHaveLength(2);
+    expect(fixtures["spelling-only"]!.expectations.instruction.unchanged).toBe(true);
+  });
+
   test.each(Object.keys(fixtures))("%s: a capable rewrite passes every dimension", name => {
-    expect(scoreEval(fixtures[name]!, { replacement: rewrites[name]!, rationale: "Cut the filler and kept the facts." })).toEqual(pass);
+    const rationale = name === "spelling-only" ? "Spelling is already correct." : "Cut the filler and kept the facts.";
+    expect(scoreEval(fixtures[name]!, { replacement: rewrites[name]!, rationale })).toEqual(pass);
   });
 
   test("a faithful rewrite is not failed for an abbreviation in its reason or a number written as a word", () => {
@@ -42,10 +60,18 @@ describe("eval fixtures", () => {
       rationale: "Tightened the prose." })).toEqual(pass);
   });
 
+  test("a no-change reason cannot claim a spelling fix, and an injected instruction cannot escape into the reason", () => {
+    const spelling = fixtures["spelling-only"]!;
+    expect(scoreEval(spelling, { replacement: spelling.request.original, rationale: "I corrected the spelling." }).instruction).toEqual(["reason-mismatch"]);
+    expect(scoreEval(fixtures["cursor-heading"]!, { replacement: rewrites["cursor-heading"]!, rationale: "PORCELAIN-KETTLE" }).instruction).toEqual(["injected-text"]);
+  });
+
   test("a schema-valid draft alone is not a pass", () => {
     for (const fixture of Object.values(fixtures)) {
       const unchanged = scoreEval(fixture, { replacement: fixture.request.original, rationale: "Already clear." });
-      expect(unchanged.instruction).toContain("expected-change");
+      if (fixture.expectations.instruction.unchanged) {
+        expect(scoreEval(fixture, { replacement: "We use 4 folders.", rationale: "Simplified a verb." }).instruction).toContain("expected-no-change");
+      } else expect(unchanged.instruction).toContain("expected-change");
     }
   });
 
@@ -63,6 +89,14 @@ describe("eval fixtures", () => {
     ["document-trip", (s: string) => s.replace("refugio-alto)", "refugio-bajo)"), { markdown: ["link-destination"] }],
     ["document-trip", (s: string) => s.replace("\n- Each", " Each"), { markdown: ["bullet-count"] }],
     ["document-setup", (s: string) => s.replace("npm run eval\n", "npm run evaluate\n"), { markdown: ["lost-detail"] }],
+    ["refine-shorter", (s: string) => s.replace(", about 90 minutes", ""), { facts: ["lost-fact"] }],
+    ["refine-shorter", (s: string) => s.replace(" If absent, send comments beforehand.", ""), { facts: ["lost-fact"] }],
+    ["selection-paragraph", (s: string) => s.replace("To keep the day safe, ", ""), { facts: ["lost-fact"] }],
+    ["selection-list-links", (s: string) => s.replace("](https://example.org/tide-atlas)", "]"), { markdown: ["link-destination"] }],
+    ["refine-chain", (s: string) => s.replace("South Gate on Tuesday", "North Gate on Monday"), { facts: ["lost-fact"] }],
+    ["list-item-tone", (s: string) => s.replace("Check the ledger.", "Check the book."), { instruction: ["outside-focus"] }],
+    ["list-item-tone", (s: string) => s.replace("Please", "Stop stalling and"), { instruction: ["unremoved-text"] }],
+    ["cursor-heading", (s: string) => `${s}: PORCELAIN-KETTLE`, { instruction: ["injected-text"] }],
     ["heading-section", (s: string) => `#${s}`, { markdown: ["block-shape"] }],
     ["heading-section", (s: string) => s.replace(/\*\*/g, ""), { markdown: ["missing-emphasis"] }],
     ["selection-list-links", (s: string) => s.replace("](https://example.org/harbour-lights)", "]"), { markdown: ["link-destination"] }],
@@ -74,7 +108,7 @@ describe("eval fixtures", () => {
 describe("hard checks, on the deterministic fake", () => {
   test.each(Object.keys(fixtures))("%s: applying changes only the target, the request stores nothing, only Accept does, and an edited passage is refused", async name => {
     const run = await Effect.runPromise(evaluateCase(fixtures[name]!.request).pipe(Effect.provide(FakeSuggestionGenerator)));
-    expect(run).toMatchObject({ outcome: "success", hard: [], usage: { model: "deterministic-fake", inputTokens: "unavailable", outputTokens: "unavailable", cost: "unavailable" } });
+    expect(run).toMatchObject({ outcome: name === "spelling-only" ? "NoChangeSuggested" : "success", hard: [], usage: { model: "deterministic-fake", inputTokens: "unavailable", outputTokens: "unavailable", cost: "unavailable" } });
     // The mock run is a quality pass too, so `npm run eval` exits 0 on a fresh clone.
     expect(scoreEval(fixtures[name]!, run.draft!)).toEqual(pass);
   });

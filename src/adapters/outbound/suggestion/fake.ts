@@ -1,6 +1,6 @@
 // The demo co-author: deterministic rules, so the app works with no key and the browser tests always see the same draft.
 // Text no rule recognises gets no suggestion (the original back, with a reason saying so) rather than an invented edit.
-// `formalPhrases` and `closingPhrase` were written for the starter document; the other phrases fit any English prose.
+// The closing phrases and most tone rules are written for the starter document.
 // The instructions `noop` and `fail:<tag>` are a demo feature: type them in the prompt to see "no change" and each failure.
 import { Effect, Layer, Result } from "effect";
 import {
@@ -15,10 +15,12 @@ const phrases: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bin order to\b/gi, "to"], [/\bdue to the fact that\b/gi, "because"],
   [/\bat (?:this point in time|the present time)\b/gi, "now"], [/\ba (?:large )?number of\b/gi, "several"],
   [/\b(?:make use of|utilize)\b/gi, "use"], [/\ba lot of\b/gi, "many"],
+  [/\bmembers who cannot attend should\b/gi, "absent members should"],
   [/\bare able to\b/gi, "can"], [/\bhas the ability to\b/gi, "can"], [/\bin the event that\b/gi, "if"],
 ];
 // shortcut: tone and sentence trims use listed English phrases, not judgments about arbitrary prose; use a real provider for those.
 const formalPhrases: typeof phrases = [
+  [/\bquit stalling and\b/gi, "please"],
   [/\bseed shelf by the kitchen door\b/gi, "seed shelf adjacent to the kitchen door"],
   [/\bneighbors have left beans and peas(?=(?: in small paper bags)?[.!?])/gi, "neighbors have contributed beans and peas"],
   [/\btake a handful(?= (?:in order to|to) start a row\b)/gi, "collect a handful"],
@@ -104,6 +106,9 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
   const context = markdown.slice(0, target.from) + source + markdown.slice(target.to);
   const shorten = /\b(?:short(?:er|en)?|concise|brief)\b/i.test(instruction);
   const formal = /\b(?:fix tone|more formal)\b/i.test(instruction);
+  if (!shorten && !formal && !/^(?:improve\b|tighten\b|cut (?:the )?filler\b|(?:make|rewrite) .+? (?:less wordy|more direct)\b)/i.test(instruction.trim())) {
+    return { replacement: original, rationale: noSuggestion };
+  }
   const actions = new Set<string>();
   // shortcut: a list-looking line can split a title beside code. Protect spans found in either view, even if some ambiguous prose is skipped.
   const beforeSplit = context.replace(/[^\r\n]+(?:(?:\r\n?|\n)[^\r\n]+)+/g, chunk => chunk.replace(inlineMarkup, hide));
@@ -121,8 +126,8 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
     // shortcut: the demo can split at St. or join a lowercase-starting sentence to the previous one; use a real provider for linguistic judgment.
     const stop = shorten && /[.!?](?=\s+\p{Lu})/u.exec(masked);
     let retained = masked;
-    // A protected span's closing delimiter can be outside the target. Never cut through or discard it.
-    if (stop && !masked.slice(stop.index + 1).includes("\0")) {
+    // Keep literal spans and figures in later sentences; tighten their wording instead of dropping them.
+    if (stop && !/[\0\p{N}]/u.test(masked.slice(stop.index + 1))) {
       const first = masked.slice(0, stop.index + 1), rest = masked.slice(stop.index + 1);
       const open: string[] = [];
       for (const mark of first.match(/\*+|_+|~~/g) ?? []) {

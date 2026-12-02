@@ -24,7 +24,7 @@
         "bulletList"
       ],
       "bulletItems": 3,
-      "linkHref": "https://example.org/harbour-lights"
+      "linkHref": ["https://example.org/tide-atlas", "https://example.org/harbour-lights", "https://example.org/salt-roads"]
     }
   }
 }

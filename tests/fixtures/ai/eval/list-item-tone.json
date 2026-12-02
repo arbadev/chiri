@@ -1,0 +1,15 @@
+{
+  "request": {
+    "markdown": "# Collection\n\n- Check the ledger.\n- Quit stalling and bring the signed form by Friday.\n- Close the register.\n\nFile the original.",
+    "target": { "from": 14, "to": 108 },
+    "original": "- Check the ledger.\n- Quit stalling and bring the signed form by Friday.\n- Close the register.",
+    "focus": "Quit stalling and bring the signed form by Friday.",
+    "instruction": "Fix tone",
+    "history": []
+  },
+  "expectations": {
+    "instruction": { "omit": "stalling" },
+    "facts": ["signed form", "Friday"],
+    "markdown": { "blocks": ["bulletList"], "bulletItems": 3 }
+  }
+}

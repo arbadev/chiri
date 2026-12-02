@@ -20,6 +20,16 @@ test("preserves replacement bytes and a rationale exactly at the limit", () => {
   expect(Schema.is(SuggestionDraft)({ replacement, rationale: rationale + "!" })).toBe(false);
 });
 
+test("the delivered reason fits one line without changing the Markdown", () => {
+  expect(decode("  Kept Friday,\r\n  the signed form\u2028and the deadline.  "))
+    .toEqual({ replacement, rationale: "Kept Friday, the signed form and the deadline." });
+});
+
+test("a private value formed by normalizing the reason is not delivered either", () => {
+  const result = decodeDraft(JSON.stringify({ replacement, rationale: "private\nmarker" }), field => field.includes("private marker"));
+  expect(Effect.runSync(Effect.flip(result))).toBeInstanceOf(InvalidGeneratorOutput);
+});
+
 test("keeps the last complete word rather than failing or splitting the next one", () => {
   const prefix = "This helps ".repeat(18).trimEnd();
   expect(decode(`${prefix} readability.`)).toEqual({ replacement, rationale: prefix });

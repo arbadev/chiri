@@ -19,6 +19,7 @@
       "07:45",
       "12 June 2027"
     ],
+    "factSignals": ["\\b(?:safe|safety|safely)\\b"],
     "markdown": {
       "blocks": [
         "paragraph"

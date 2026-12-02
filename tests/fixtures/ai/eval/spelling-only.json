@@ -1,0 +1,14 @@
+{
+  "request": {
+    "markdown": "# Copies\n\nWe utilize 4 folders.\n\nAsk the librarian.",
+    "target": { "from": 10, "to": 31 },
+    "original": "We utilize 4 folders.",
+    "instruction": "Correct spelling only. Do not change the wording if there are no misspellings.",
+    "history": []
+  },
+  "expectations": {
+    "instruction": { "unchanged": true, "reasonSignal": "\\b(?:no|unchanged|already|correct|correctly|error-free|intact|free of)\\b" },
+    "facts": ["4 folders"],
+    "markdown": { "blocks": ["paragraph"] }
+  }
+}

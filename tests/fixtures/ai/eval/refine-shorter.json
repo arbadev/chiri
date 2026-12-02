@@ -24,6 +24,7 @@
       "9 January 2027",
       "14:00"
     ],
+    "factSignals": ["\\b(?:90|ninety)\\b", "\\b(?:comments?|input|feedback)\\b"],
     "markdown": {
       "blocks": [
         "paragraph"

@@ -20,7 +20,6 @@ function sum(values: ReadonlyArray<number | "unavailable">) {
 }
 
 async function main() {
-  if (existsSync(".env.local")) loadEnvFile(".env.local");
   let flags;
   try {
     flags = parseArgs({ options: { live: { type: "boolean" }, contract: { type: "boolean" }, only: { type: "string", multiple: true },
@@ -29,6 +28,7 @@ async function main() {
     console.error("Supported flags: --live, --contract, --only <fixture>, --show, --out <file>, --status.");
     return 1;
   }
+  if ((flags.live || flags.status) && existsSync(".env.local")) loadEnvFile(".env.local");
   if (flags.status) {
     for (const key of ["ANTHROPIC_API_KEY", "OPENROUTER_API_KEY"]) {
       console.log(`${key}: ${process.env[key]?.trim() ? "set" : "missing"}`);

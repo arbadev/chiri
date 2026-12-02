@@ -12,7 +12,7 @@ import { checkDraft, type Expectations } from "./check-draft";
 /** An eval fixture: one request, and what its output must keep, by quality dimension. */
 export interface EvalFixture {
   readonly request: GenerateRequest;
-  readonly expectations: { readonly instruction: Expectations; readonly facts: readonly string[]; readonly markdown: Expectations };
+  readonly expectations: { readonly instruction: Expectations; readonly facts: readonly string[]; readonly factSignals?: readonly string[]; readonly markdown: Expectations };
 }
 
 const markdownCodes = new Set(["unbalanced-fence", "block-shape", "bullet-count", "missing-code-block", "lost-detail", "missing-emphasis", "link-destination"]);
@@ -24,7 +24,7 @@ export function scoreEval({ request, expectations }: EvalFixture, { replacement,
   return {
     // The one-sentence rationale is a format rule the contract fixtures check; the segmenter also splits "Dr. Ana".
     instruction: checkDraft(request, { replacement, rationale }, expectations.instruction).filter(code => code !== "unbalanced-fence" && code !== "rationale-sentences"),
-    facts: [...expectations.facts.some(fact => !replacement.includes(fact)) ? ["lost-fact"] : [],
+    facts: [...expectations.facts.some(fact => !replacement.includes(fact)) || expectations.factSignals?.some(signal => !new RegExp(signal, "iu").test(replacement)) ? ["lost-fact"] : [],
       ...replacement.match(/\d+/g)?.some(number => !known.has(number)) ? ["new-number"] : []],
     markdown: checkDraft(request, { replacement, rationale }, expectations.markdown).filter(code => markdownCodes.has(code)),
   };
