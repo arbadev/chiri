@@ -286,6 +286,27 @@ test("a proposal that continues the list above renumbers its preview when the wr
   await expect.poll(async () => (await stored(page)).markdown).toBe("1. a\n2. b\n3. c\n4. added\n5. Fourth thing.");
 });
 
+test("a proposal that joins the bullet list above keeps its drawn preview when that list grows", async ({ page }) => {
+  const editor = await setup(page, "- a\n\nNew para.");
+  await page.route("**/api/suggestions", route => {
+    const { documentId, baseRevision, markdown, target, instruction, history } = decode(route.request().postDataJSON());
+    return route.fulfill({ json: { suggestion: { id: "bulleted", documentId, baseRevision, target, original: markdown.slice(target.from, target.to),
+      replacement: "- New item.", rationale: "Lists it.", instruction, history } } });
+  }, { times: 1 });
+  await caret(editor, "New para.");
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await state(editor, "pending");
+  const drawn = await editor.locator("ins").elementHandle();
+  await caret(editor, "a", 1);
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("b");
+  await expect(editor.locator(":scope > ul li")).toHaveText(["a", "b"]);
+  await state(editor, "pending");
+  // A redraw would replace the insertion's element and replay its arrival.
+  expect(await drawn!.evaluate(element => element.isConnected)).toBe(true);
+});
+
 test("Refine after an edit above sends the current document, its revision and the passage where it is now, keeping the focus", async ({ page }) => {
   const editor = await setup(page), focused = "utilize very clear words. A second";
   await selectText(editor.getByText(passage), focused);

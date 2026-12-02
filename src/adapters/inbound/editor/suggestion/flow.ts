@@ -46,7 +46,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   let mapping: Mapping | undefined;
   // The passage's blocks, and what their Markdown reads of the blocks before them, when the shown diff was last carried.
   let carriedBlocks: ReadonlyArray<Node | string> = [];
-  // The lists a drawn preview would join, and how far they number: Accept numbers the proposal from them.
+  // The ordered lists a drawn preview would join, and how far they number: Accept numbers the proposal from them.
   let drawnSeams = "";
   const parse = (markdown: string) => editor.schema.nodeFromJSON(editor.markdown!.parse(markdown));
   // A block's Markdown reads only the type of the block before it, whether that is empty and, back through adjacent bullet lists, their alternating markers.
@@ -59,7 +59,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   };
   const seams = (range: TextRange, preview: Fragment) => {
     const { left, right } = listJoins(editor.state.doc, range, preview);
-    return [left, right].map(list => list && `${list.attrs.start}:${list.childCount}`).join("|");
+    return [left, right].map(list => list?.type.name === "orderedList" ? `${list.attrs.start}:${list.childCount}` : "").join("|");
   };
   // Who edited elsewhere doesn't matter: only the Markdown of the passage, wherever the mapping put it.
   function carry(suggestion: Suggestion, document: Document, range: TextRange) {
