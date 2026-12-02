@@ -303,7 +303,7 @@ The stale rule lives in one function so it can later be narrowed, for example to
 
 | Use case | Runs in | Needs | Does |
 |---|---|---|---|
-| `requestSuggestion` | Server | `SuggestionGenerator` | Validates the request against the document, calls the generator, turns an unchanged replacement into `NoChangeSuggested`, and returns a `Suggestion` stamped with the document ID and base revision |
+| `requestSuggestion` | Server | `SuggestionGenerator` | Validates the request against the document, calls the generator, turns an unchanged replacement into `NoChangeSuggested`, and returns the outcome (a `Suggestion` stamped with the document ID and base revision, or the typed failure) with the generator's usage (§5.7) |
 | `loadOrCreateDocument` | Browser | `DocumentRepository` | Loads the current document, or creates one at revision 0 from the starter content |
 | `recordEdit` | Browser | `DocumentRepository` | Applies `editDocument` and saves with the expected revision |
 | `acceptSuggestion` | Browser | `DocumentRepository` | Applies `applySuggestion` and saves |
@@ -317,8 +317,8 @@ interface SuggestionGenerator {
   generate(request: {
     markdown: string; target: TextRange; original: string; focus?: string
     instruction: string; history: ReadonlyArray<Turn>
-  }): Effect<{ replacement: string; rationale: string }, SuggestionGeneratorError>
-}
+  }): Effect<{ draft: Result<{ replacement: string; rationale: string }, SuggestionGeneratorError>; usage: Usage }>
+}   // every generation reports its usage (§5.7), even when the provider answered and the draft then failed
 type SuggestionGeneratorError =
   | GeneratorRefused | GeneratorRateLimited | GeneratorUnavailable
   | InvalidGeneratorOutput | GeneratorMisconfigured
@@ -502,11 +502,23 @@ Deterministic and pure: the same request gives the same draft. Improve removes f
 
 - Input and output are bounded; the non-streaming output budget is 16,000 tokens (`max_tokens` on Claude, `max_completion_tokens` on OpenRouter). This budget is not a guarantee of a complete edit.
 - No automated test or gate step calls a paid API.
-- `npm run ai:check` checks the regular fixtures on demand; `--only <fixture>` spends one request. The near-limit latency fixture is opt-in only. The report shows provider, serving model, pass/fail and reported token counts (summing Claude's per-attempt counts when supplied), never headers or keys. `--show` also prints the decoded replacement and rationale, withholding the whole draft if it contains a configured credential.
+- **Usage record.** Every request that reaches a generator writes exactly one record, on success and on every failure, as one JSON line through Effect's logger: provider, serving model, scope (`document` when the target is the whole document apart from surrounding whitespace, otherwise `selection`, which includes the cursor's block), action (`refine` when history is sent, otherwise `generate`), outcome (`success`, the failure's `_tag`, `Interrupted` for a cancelled request or `UnexpectedFailure`), latency in milliseconds from the request reaching the handler to the response being ready (two readings of Effect's monotonic `Clock` time), input and output tokens, cache tokens when reported, and cost as US dollars with its source. Invalid requests and an unknown provider reach no generator and write none. The browser response is unchanged.
+- **Unavailable, never zero.** A count or cost the provider did not report, or a model with no known price, is `"unavailable"`. Tokens of a paid call that then failed (refusal, invalid output, no change) are kept.
+- **Telemetry rule.** A record never holds document text, the selection or focus, the instruction, history, prompt, output, rationale, any key or the workspace id. The serving model is the provider's identifier, kept only if it has the provider's model-name shape and contains no key sent on the request.
+- **Mapping and price.** Each adapter maps its provider's usage into one provider-neutral shape. One price table in US dollars per million tokens, with its sources and the date read, prices the models the app and its documentation name. OpenRouter's own reported cost wins and is labelled reported. Claude is estimated for one completed attempt: a refusal (its charge depends on category and timing) or a server-side fallback (attempts on two models) leaves cost unavailable, as do cache tokens; US-only inference costs 1.1 times the table.
+- `npm run eval` runs every eval fixture on the deterministic fake, labelled mock, with no network. `npm run eval -- --live` runs them on the provider in `SUGGESTION_PROVIDER` (paid; refused without `--live`; never run by the gate or a test). `--contract` selects the sixteen contract fixtures instead, and `--only <fixture>` spends one request; the near-limit latency fixture is opt-in only. Each case prints its quality per dimension, hard checks, tokens, estimated cost and latency; the run ends with totals and the sample size, and writes a results file (`--out <file>`, or the system's temporary folder). Never headers or keys. `--show` also prints the decoded replacement and rationale and keeps them in the results file, withholding the whole draft if it contains a configured credential.
 
 ### 5.8 Evaluation fixtures
 
-Sixteen regular cases with structural expectations rather than golden rewrites: shorten, tone, list, refinement, code, injected instructions outside and inside the target, no change, Spanish, heading only, paragraph plus list, whole-document request with a scoped target, bounded expansion, inline emphasis plus a link, a focused second sentence, and a focused repeated word disambiguated by the instruction. The focused fixtures require the surrounding text back byte-for-byte. An additional case, `--only near-limit`, requests a complete spelling check on a 19,910-character selection. Structural checks catch specific failures; the owner judges voice, fluency and meaning from the decoded drafts.
+Sixteen contract cases with structural expectations rather than golden rewrites: shorten, tone, list, refinement, code, injected instructions outside and inside the target, no change, Spanish, heading only, paragraph plus list, whole-document request with a scoped target, bounded expansion, inline emphasis plus a link, a focused second sentence, and a focused repeated word disambiguated by the instruction. The focused fixtures require the surrounding text back byte-for-byte. An additional case, `--only near-limit`, requests a complete spelling check on a 19,910-character selection. Structural checks catch specific failures; the owner judges voice, fluency and meaning from the decoded drafts.
+
+Nine eval cases in `tests/fixtures/ai/eval/` measure quality: selected paragraphs and a selected sentence, whole short documents, refinements of an earlier turn, Markdown structure (headings, lists, links, a fenced command, emphasis) and dense facts (names, dates, times, an address, an amount). Each states its own expectations for three dimensions, scored deterministically: instruction adherence (changed, shorter where asked, nothing from outside the target, nothing outside the focus), fact preservation (every listed fact verbatim, no number that was not in the passage) and Markdown preservation (block shape, list items, link destinations, code, emphasis). Hard checks run on every output, mock or live: the domain's apply changes only the target's bytes; requesting a suggestion leaves the stored document's text and revision alone, and only Accept changes them; an edit inside the passage at a new revision refuses both applying and carrying the suggestion. A case passes only if every dimension and hard check passes, whatever it cost; a valid schema alone is not a pass. A person scores whether a live rewrite actually improves the text with the rubric in `docs/eval-rubric.md`; until then the run reports the human rubric as not scored.
+
+### 5.9 Measuring usefulness in production
+
+- **Cost per accepted edit** = total generation and refinement spend, including discarded attempts, divided by accepted edits.
+- Acceptance, rejection and refinement rates are tracked separately. Acceptance is a usefulness signal, not proof that an edit is correct, and eval fixture passes never count as user acceptance.
+- Spend comes from the usage records: the sum of their costs, with the records whose cost is unavailable counted and reported beside it, never added as zero. Accept, reject and refine happen in the browser and are reported nowhere today, so the rates and the cost per accepted edit cannot be computed yet (KANBAN AI-E1, Later).
 
 ## 6. Secrets
 
@@ -527,7 +539,7 @@ Sixteen regular cases with structural expectations rather than golden rewrites: 
 | Contract suite per port | Every adapter of a port behaves the same. The generator suite runs against Claude and OpenRouter with mocked HTTP; the repository suite against every repository adapter | Gate |
 | Architecture test | The dependency rule of §4.1 | Gate |
 | Browser e2e on the fake | The whole flow: accept, reject, refine, stale, failure, reload | Gate |
-| `npm run ai:check` | Real model output against the fixtures | On demand, by hand |
+| `npm run eval` | Fixture quality, hard checks and usage on the fake; with `--live`, real model output | On demand, by hand |
 
 Commands: `npm run typecheck`, `npm run lint`, `npm test`, `npm run e2e`; `npm run check` is the first three; `npm run gate` is everything. The gate passes on a fresh clone with no key.
 

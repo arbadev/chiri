@@ -625,6 +625,15 @@ Final verification, run by the project lead:
 - Acceptance: a pending or in-flight suggestion is carried onto the current revision while the Markdown of its passage, wherever the passage has moved, is byte for byte its `original` (`carrySuggestion`, with unit tests). Editing, joining, splitting or deleting the passage still makes it stale or closes it. Accept saves the writer's edits first, applies exactly the preview on top, and one undo takes back only the acceptance. Refine and Regenerate send the current document, its revision and the present target; the focus stays marked. The notice reads "This passage changed since the suggestion was made."; SPEC §3.7, §9.3, D12 and the README agree. Browser scenarios for each case; gate and secret scan pass.
 - Guardrails: the rule ignores who made the edit. Saving, the tab-conflict rule, the write barrier and the exit save are unchanged. No rebasing, merging, automatic apply or new dependency.
 
+### AI-E1 · Measure every suggestion: what it costs, how long it takes, and whether it is any good
+
+- Status: In progress
+- Area: AI · Council: engineer, skeptic (two passes)
+- Owns: the generator port and `requestSuggestion`, `src/adapters/outbound/suggestion/**`, `src/adapters/inbound/http/**`, `src/composition/server.ts`, `scripts/eval.ts` (formerly `scripts/ai-check.ts`), `tests/fixtures/ai/**` and the eval tests, the `eval` script, `docs/live-checks.md`, `docs/eval-rubric.md`, `docs/eval/**`, the README evaluation section, SPEC §5 and this entry.
+- Acceptance: (1) every request that reaches a generator writes exactly one usage record, on success and every failure, with provider, serving model, scope, action, outcome, latency from Effect's `Clock`, tokens and estimated cost; unreported values are `unavailable`, never 0, and a failed paid call keeps its tokens. (2) Each adapter maps its own usage, including Claude's serving model and cache tokens and OpenRouter's reported cost; domain and application stay provider-blind. (3) One price table with sources and the date read; an unknown model or an unpriced token class is `unavailable`; a reported cost wins and is labelled; exact unit tests. (4) The record is one JSON line through Effect's logger and holds nothing private, proven with markers in the document, instruction and history. (5) Nine synthetic eval fixtures cover selections, whole documents, refinements, Markdown structure and facts, each with expectations for instruction adherence, fact preservation and Markdown preservation; the sixteen contract fixtures stay. (6) Hard checks in the gate on the fake for every eval fixture: apply changes only the target, a request stores nothing and only Accept does, an edited passage is refused. (7) Deterministic scorers per dimension and a three-question human rubric, reported as not scored until a person scores. (8) `npm run eval` is the mock run, `--live` the paid one, folding in `ai:check`. (9) A README evaluation section with mock and live results labelled, sample sizes, no percentile and one trade-off. (10) Cost per accepted edit and the separate rates documented in SPEC §5.9, not invented. (11) Gate and secret scan pass with every browser test, and counts before and after.
+- Later, production only: report Accept, Reject and Refine from the browser; acceptance, rejection and refinement rates; cost per accepted edit joining those events to the server's usage records; a latency percentile once enough calls exist.
+- Guardrails: no dashboard, analytics vendor, database, file sink, new endpoint, port or dependency; the browser response is unchanged; nothing automated calls a paid API; no provider comparison.
+
 ---
 
 ## Card 3 — Later: multiple documents (in progress)
@@ -665,3 +674,5 @@ Final verification, run by the project lead:
 | QA-5 | Two-browser acceptance test | QA | ENG-9, AI-4 | 90 m | The four steps of SPEC §9.4 pass in two isolated browser contexts |
 
 ENG-H2b terminology note: “Apply” in ENG-5, QA-1 and AI-4 refers to the **Accept** button; “Apply is disabled” means **Accept** is disabled.
+
+AI-E1 command note: `npm run ai:check` in AI-1, AI-2, AI-3 and AI-Q1 is now `npm run eval`; `--live --contract` runs their sixteen contract fixtures.

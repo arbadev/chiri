@@ -54,6 +54,29 @@ On 2026-12-01, all 16 regular fixtures passed on the final Claude provider code 
 
 The OpenRouter check with the assessment’s key has not been run yet.
 
+## Evaluation: cost, latency and quality
+
+Every request that reaches a model writes one JSON line in the server log: provider, model, whether it edits a selection or the whole document, a first ask or a refinement, the outcome, latency, input and output tokens, and the estimated cost in US dollars. A count or price the provider didn’t report reads `unavailable`, never 0. The line never holds document text, instructions or keys ([SPEC §5.7](SPEC.md#57-cost-and-latency)).
+
+Nine synthetic cases check that an edit follows its instruction, keeps every listed name, date and number, and keeps headings, lists, links and code. Every output also passes hard checks: applying it changes only its passage, nothing is stored before **Accept**, and an edited passage refuses the old suggestion. A case fails on any of these, whatever it cost. A valid response alone is not a pass.
+
+```sh
+npm run eval                                       # mock: the demo’s rules, no network, no key
+SUGGESTION_PROVIDER=claude npm run eval -- --live  # paid: one request per case
+```
+
+**Mock, demo rules (sample size 9):** all 9 pass every check. Tokens and cost are unavailable by design, because no model is called.
+
+**Live, Claude at low effort (sample size 9 per model):** pending. The owner runs the two commands in [live checks](docs/live-checks.md) step 4; their results files fill the table below. Opus 5.5, the default, is compared with Haiku 5.5, whose listed price is 40 times lower.
+
+| Case | Quality, Opus 5.5 | Tokens in / out | Cost (USD) | Latency | Quality, Haiku 5.5 | Tokens in / out | Cost (USD) | Latency |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Pending | | | | | | | | |
+
+Nine calls per setting support a mean, not a percentile. A person still judges whether each rewrite improves the text ([rubric](docs/eval-rubric.md)); until then the human rubric is not scored.
+
+In production, the number to watch is cost per accepted edit: all generation and refinement spend, including discarded attempts, divided by accepted edits. Acceptance, rejection and refinement rates are tracked separately, and acceptance shows usefulness, not correctness. The server records give the spend; accepts, rejects and refinements happen in the browser and aren’t reported yet ([SPEC §5.9](SPEC.md#59-measuring-usefulness-in-production)).
+
 ## How I used AI
 
 I set the four-card roadmap, three ports and Effect boundaries. Claude Code compared editors, proposed Tiptap and drafted [SPEC.md](SPEC.md) and [KANBAN.md](KANBAN.md). I approved the plan before implementation.
