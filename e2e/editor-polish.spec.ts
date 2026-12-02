@@ -328,9 +328,10 @@ test("inserted blocks that fit arrive above the sticky bar, down to the last one
   await page.getByTestId("quick-improve").click();
   await expect(editor).toHaveAttribute("data-session-state", "pending");
   await settledBar(page);
-  const { headerBottom, barTop, insertions } = await editor.evaluate(el => ({
+  const { headerBottom, barTop, gap, insertions } = await editor.evaluate(el => ({
     headerBottom: document.querySelector("header")!.getBoundingClientRect().bottom,
     barTop: el.querySelector(".action-bar")!.getBoundingClientRect().top,
+    gap: parseFloat(getComputedStyle(el.querySelector(".action-bar")!.closest(".ProseMirror-widget")!).marginBlockStart),
     insertions: Array.from(el.querySelectorAll("ins"), ins => ({ text: ins.textContent, top: ins.getBoundingClientRect().top, bottom: ins.getBoundingClientRect().bottom })),
   }));
   expect(insertions.map(ins => ins.text)).toEqual([expect.stringContaining("Keep the jars dry"), "Close every lid.Note what you took."]);
@@ -338,6 +339,8 @@ test("inserted blocks that fit arrive above the sticky bar, down to the last one
     expect(ins.top).toBeGreaterThanOrEqual(headerBottom);
     expect(ins.bottom).toBeLessThanOrEqual(barTop);
   }
+  // With room to spare, the bar rests in the page its own gap below the passage, not over its slip edge.
+  expect(barTop - insertions[insertions.length - 1]!.bottom).toBeGreaterThanOrEqual(gap - 1);
 });
 
 test.describe("coarse pointer", () => {
