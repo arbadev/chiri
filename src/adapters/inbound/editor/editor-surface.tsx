@@ -316,34 +316,43 @@ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, hom
       const now = sessionNow.current;
       return "suggestion" in now || ("attempt" in now && !!now.attempt.previous);
     };
-    let departing: Promise<Left | null> | null = null, asking: (() => void) | null = null;
+    let departing: Promise<Left | null> | null = null, asking: (() => void) | null = null, cancelled = false;
     // The way out of this document: it waits for a save in flight and, when saving has failed, asks the writer first.
-    const leave: Leave = (scroll = window.scrollY) => departing ??= (async () => {
-      const { anchor, head } = editor.state.selection;
-      places.set(initial.id, { anchor, head, scroll });
-      const left = (unsaved: boolean): Left => ({ title: titleNow(), unsaved, suggestion: suggestionOpen() });
-      if (await flush()) return left(false);
-      return new Promise<Left | null>(resolve => setGuard({
-        stay: asking = () => {
-          asking = null;
-          setGuard(null);
-          resolve(null);
-          editor.view.focus();
-          window.scrollTo(0, scroll);
-        },
-        leave: () => {
-          asking = null;
-          setGuard(null);
-          resolve({ ...left(true), drop() {
-            // The writer chose to let these edits go: this tab's copy goes too, so coming back opens the saved draft.
-            clearTimeout(timer);
-            dirty = false;
-            stash(null);
-          } });
-        },
-      }));
-    })().finally(() => { departing = null; });
-    onOpened({ serial, id: initial.id, address, title: titleNow(), leave, stay: () => asking?.() });
+    const leave: Leave = (scroll = window.scrollY) => {
+      cancelled = false;
+      return departing ??= (async () => {
+        const { anchor, head } = editor.state.selection;
+        places.set(initial.id, { anchor, head, scroll });
+        const left = (unsaved: boolean): Left => ({ title: titleNow(), unsaved, suggestion: suggestionOpen() });
+        if (await flush()) return left(false);
+        // The location came back here while saving: there is nothing left to ask.
+        if (cancelled) return null;
+        return new Promise<Left | null>(resolve => setGuard({
+          stay: asking = () => {
+            asking = null;
+            setGuard(null);
+            resolve(null);
+            editor.view.focus();
+            window.scrollTo(0, scroll);
+          },
+          leave: () => {
+            asking = null;
+            setGuard(null);
+            resolve({ ...left(true), drop() {
+              // The writer chose to let these edits go: this tab's copy goes too, so coming back opens the saved draft.
+              clearTimeout(timer);
+              dirty = false;
+              stash(null);
+            } });
+          },
+        }));
+      })().finally(() => { departing = null; });
+    };
+    const stay = () => {
+      cancelled = true;
+      asking?.();
+    };
+    onOpened({ serial, id: initial.id, address, title: titleNow(), leave, stay });
   }
 
   // The sheet precedes the masthead in the page so that the first Tab reaches the manuscript; CSS draws the masthead on top.

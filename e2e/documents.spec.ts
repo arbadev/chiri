@@ -276,37 +276,54 @@ test("Back and Forward before a document is left end on the document the locatio
   const holder = await context.newPage();
   await holder.goto(`/d/${b}`);
   await saved(holder);
-  await holder.evaluate(id => {
-    void navigator.locks.request(`chiri:document:${id}`, () => new Promise<void>(resolve => window.addEventListener("release-lock", () => resolve(), { once: true })));
-  }, b);
-  await expect.poll(() => holder.evaluate(async () => (await navigator.locks.query()).held?.length)).toBe(1);
+  /** Hold B's lock in the other tab, as a save of its own would; `newer` also writes a newer revision before letting go. */
+  const hold = async (newer: boolean) => {
+    await holder.evaluate(({ id, newer }) => {
+      void navigator.locks.request(`chiri:document:${id}`, () => new Promise<void>(resolve => window.addEventListener("release-lock", () => {
+        const key = `chiri:document:${id}`, stored = JSON.parse(localStorage.getItem(key)!);
+        if (newer) localStorage.setItem(key, JSON.stringify({ ...stored, revision: stored.revision + 1, markdown: `${stored.markdown} Elsewhere.` }));
+        resolve();
+      }, { once: true })));
+    }, { id: b, newer });
+    await expect.poll(() => holder.evaluate(async () => (await navigator.locks.query()).held?.length)).toBe(1);
+  };
+  const release = () => holder.evaluate(() => window.dispatchEvent(new Event("release-lock")));
+
+  // A save held up: Back, then Forward before it lands. The document stays, and so do its address, title and edits.
+  await hold(false);
   await caretAtEnd(words);
   await page.keyboard.type(" Bring envelopes.");
   await expect(page.getByRole("banner").getByText(copy["save.saving"], { exact: true })).toBeVisible();
   await page.goBack();
   await page.goForward();
   await expect(page).toHaveURL(`/d/${b}`);
-  await holder.evaluate(() => window.dispatchEvent(new Event("release-lock")));
+  await release();
   await saved(page);
   await expect.poll(async () => (await record(page, b))?.markdown).toBe("# Seed swap\n\nWe utilize very clear words. Bring envelopes.");
   await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toHaveCount(0);
   await tab(page, "Seed swap");
 
-  // The question is up when the location comes back: it goes, and the document keeps its address, title and edits.
-  await holder.reload();
-  await saved(holder);
-  await caretAtEnd(editor(holder).getByRole("heading", { level: 1 }));
-  await holder.keyboard.type(" day");
-  await saved(holder);
-  await caretAtEnd(editor(page).getByRole("heading", { level: 1 }));
-  await page.keyboard.type(" night");
+  // The same, but the save then fails: having come back, the writer is not asked about leaving.
+  await hold(true);
+  await caretAtEnd(words);
+  await page.keyboard.type(" Again.");
+  await page.goBack();
+  await page.goForward();
+  await expect(page).toHaveURL(`/d/${b}`);
+  await release();
   await expect(editor(page)).toHaveAttribute("data-save-state", "conflict");
+  await expect(guard).toHaveCount(0);
+  await expect(page).toHaveURL(`/d/${b}`);
+  await tab(page, "Seed swap");
+
+  // Saving has failed and the question is up when the location comes back: it goes, and the document keeps its edits.
   await page.goBack();
   await expect(guard).toBeVisible();
   await page.goForward();
   await expect(guard).toHaveCount(0);
   await expect(page).toHaveURL(`/d/${b}`);
-  await tab(page, "Seed swap night");
-  await expect(editor(page).getByRole("heading", { level: 1 })).toHaveText("Seed swap night");
+  await tab(page, "Seed swap");
+  await expect(words).toContainText("Bring envelopes");
+  await expect(words).toContainText("Again");
   await expect(editor(page)).toHaveAttribute("data-save-state", "conflict");
 });
