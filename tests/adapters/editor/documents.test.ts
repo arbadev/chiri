@@ -47,13 +47,21 @@ test("a typed name no document has becomes New document “name”, marked only 
   expect(listing(all, seeds, null, "   ").named).toBeNull();
 });
 
+test("a name typed whole marks that document, even when a newer one also holds the words", () => {
+  const notes = summary(6, "Seed swap notes", "", 20_000);
+  expect(titles(listing([notes, ...all], seeds, null, "seed swap").others)).toEqual(["Seed swap notes", "Seed swap"]);
+  expect(listing([notes, ...all], seeds, null, "SEED SWAP")).toMatchObject({ mark: 1, named: null });
+  expect(listing([notes, ...all], seeds, null, "seed sw")).toMatchObject({ mark: 0, named: "seed sw" });
+});
+
 test("the line says what there is: no others, nothing at all, a list that cannot be read or is loading, or nothing yet", () => {
   expect(listing([seeds], seeds, null, "")).toMatchObject({ others: [], line: copy["documents.noOthers"], mark: 0 });
   expect(listing([blank], blank, null, "")).toMatchObject({ here: false, line: copy["documents.empty"], mark: 0 });
   expect(listing([], null, null, "")).toMatchObject({ line: copy["documents.empty"], mark: 0 });
   expect(listing("unreadable", seeds, null, "")).toMatchObject({ others: [], line: copy["documents.unreadable"], mark: 0 });
   expect(listing("loading", seeds, null, "")).toMatchObject({ others: [], line: copy["documents.loading"], mark: 0 });
-  expect(listing("waiting", seeds, null, "")).toMatchObject({ others: [], line: null, mark: 0 });
+  // Before the list arrives nothing is marked, so a quick Enter cannot start a document in place of switching back.
+  expect(listing("waiting", seeds, null, "")).toMatchObject({ others: [], line: null, mark: null });
 });
 
 test("a save time reads as people say it, in the reader's locale", () => {

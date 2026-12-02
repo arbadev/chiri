@@ -1383,6 +1383,7 @@ test("Stage 13: finding and making documents", async ({ page, context, browser }
   });
   await step("J13.6", async () => {
     await page.keyboard.press("ControlOrMeta+o");
+    await expect(marked).toHaveText(/^A shelf for spare seeds/);
     await page.keyboard.press("ArrowUp");
     await expect(marked).toHaveText("New document");
     await page.keyboard.press("Enter");
@@ -1396,6 +1397,7 @@ test("Stage 13: finding and making documents", async ({ page, context, browser }
     await page.keyboard.press("Enter");
     await opened(letter);
     await page.keyboard.press("ControlOrMeta+o");
+    await expect(marked).toHaveCount(1);
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("Enter");
     await opened(blank);
@@ -1404,6 +1406,7 @@ test("Stage 13: finding and making documents", async ({ page, context, browser }
   await step("J13.7", async () => {
     await page.keyboard.press("ControlOrMeta+o");
     await page.keyboard.type("Seed swap");
+    await expect(marked).toHaveText(/^Seed swap/);
     await page.keyboard.press("Enter");
     await opened(seedSwap);
     const title = editor.getByRole("heading", { level: 1 });

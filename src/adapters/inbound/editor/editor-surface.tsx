@@ -9,6 +9,7 @@ import { acceptSuggestion, recordEdit } from "../../../application/documents";
 import { applySuggestion, editDocument } from "../../../domain/document";
 import type { DocumentRepository, DocumentSummary } from "../../../application/ports/document-repository";
 import type { Document } from "../../../domain/model";
+import type { Session } from "../../../domain/session";
 import { documentOpening, documentTitle } from "../../../domain/title";
 import { copy } from "./copy";
 import { isBlank, titledMarkdown } from "./documents/listing";
@@ -43,6 +44,8 @@ type Opened = { readonly serial: number; readonly id: string | null; readonly ad
   readonly leave?: Leave; readonly stay?: () => void };
 
 const nothingLeft: Left = { title: "", unsaved: false, saved: false, suggestion: false };
+// Leaving closes a suggestion the document holds, or one being refined.
+const holdsSuggestion = (session: Session) => "suggestion" in session || ("attempt" in session && !!session.attempt.previous);
 // Where the writer was in each document this tab has left; back there on return, for as long as the page lives.
 const places = new Map<string, { readonly anchor: number; readonly head: number; readonly scroll: number }>();
 const tabTitle = (title: string) => copy["tab.title"].replace("{title}", () => title);
@@ -291,10 +294,7 @@ function DocumentView({
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", leaving);
     });
-    const suggestionOpen = () => {
-      const now = sessionNow.current;
-      return "suggestion" in now || ("attempt" in now && !!now.attempt.previous);
-    };
+    const suggestionOpen = () => holdsSuggestion(sessionNow.current);
     let departing: Promise<Left | null> | null = null, asking: (() => void) | null = null, cancelled = false;
     // The way out of this document: it waits for a save in flight and, when saving has failed, asks the writer first.
     const leave: Leave = () => {
@@ -341,8 +341,6 @@ function DocumentView({
     const markdown = canonicalMarkdown(editor.state.doc, editor.markdown!);
     return { id, title: documentTitle(markdown), opening: documentOpening(markdown) };
   };
-  // Leaving closes a suggestion this document holds, or one being refined (the shell's announcement says so too).
-  const drops = "suggestion" in session || ("attempt" in session && !!session.attempt.previous);
 
   // The sheet precedes the masthead in the page so that the first Tab reaches the manuscript; CSS draws the masthead on top.
   return <>
@@ -366,8 +364,8 @@ function DocumentView({
           nowhere, it is the current page. */}
       <Link href="/" prefetch={false} className="wordmark" aria-current={nowhere ? "page" : undefined}
         onNavigate={event => { event.preventDefault(); home(); }}>{copy.wordmark}</Link>
-      <DocumentsMenu className={styles.title} name={title} untitled={title === copy["document.untitled"]} opened={id} documents={documents}
-        describe={describe} titled={name => titledMarkdown(name, editor!.schema, editor!.markdown!)} drops={drops} asking={guard !== null}
+      <DocumentsMenu className={styles.title} name={title} untitled={title === copy["document.untitled"]} documents={documents}
+        describe={describe} titled={name => titledMarkdown(name, editor!.schema, editor!.markdown!)} drops={holdsSuggestion(session)} asking={guard !== null}
         focusWriting={() => editor?.view.focus()} />
       <span className={`caption ${styles.provider}`}>
         {provider === "fake" ? copy["demo.badge"]
@@ -408,7 +406,7 @@ function DocumentView({
  * Refs: `now` is the document on screen, `opened` its id and `entry` its place in the tab's history; `exit` and `stay`
  * are its way out and its answer to a question still up; `wanted` is the address the location should end at; `parting`
  * the document just left, until the next is announced; `came` the last document left, which the slip offers first;
- * `creating` a New document under way; `title` and `product` the tab's names for the document and for the product;
+ * `choice` the writer's latest way out, which replaces one still waiting for its save; `creating` a New document under way; `title` and `product` the tab's names for the document and for the product;
  * `move` goes to an address once the document on screen is left.
  */
 export function EditorSurface({ address, here, go, lastOpened, createDocument, listDocuments, ...view }: {
@@ -426,7 +424,8 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, l
   const [nowhere, setNowhere] = useState(address === null);
   const now = useRef(shown), wanted = useRef(address), exit = useRef<Leave | null>(null), stay = useRef<(() => void) | null>(null);
   const opened = useRef<string | null>(null), entry = useRef<number | null>(null);
-  const parting = useRef<Left | null>(null), came = useRef<string | null>(null), creating = useRef(false);
+  const parting = useRef<Left | null>(null), came = useRef<string | null>(null), choice = useRef<object | null>(null);
+  const creating = useRef(false);
   const title = useRef(""), product = useRef("");
   // Goes to an address once the document on screen is left; the effect below sets it.
   const move = useRef<(to: string | null, left?: Left) => void>(() => {});
@@ -524,9 +523,9 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, l
   // Leaves the document on screen, then goes: the address changes only once the writer has left, so a Stay keeps the
   // tab's history as it was.
   const open = (to: string | null) => {
-    const from = wanted.current;
+    const from = wanted.current, mine = choice.current = {};
     void (exit.current?.() ?? Promise.resolve(nothingLeft)).then(left => {
-      if (left && wanted.current === from) move.current(to, left);
+      if (left && wanted.current === from && choice.current === mine) move.current(to, left);
     });
   };
   const home = () => {
@@ -536,14 +535,14 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, l
   const create = (markdown = "") => {
     if (creating.current) return;
     creating.current = true;
-    const from = wanted.current;
+    const from = wanted.current, mine = choice.current = {}, still = () => wanted.current === from && choice.current === mine;
     const blank = markdown ? Effect.succeed(null)
       : Effect.map(listDocuments(), list => list.find(isBlank)?.id ?? null).pipe(Effect.orElseSucceed(() => null));
     const target = Effect.flatMap(blank, id => id ? Effect.succeed(id) : Effect.map(createDocument(markdown), made => made.id));
     void (exit.current?.() ?? Promise.resolve(nothingLeft)).then(async left => {
-      const to = left && wanted.current === from ? await Effect.runPromise(Effect.result(target)) : null;
+      const to = left && still() ? await Effect.runPromise(Effect.result(target)) : null;
       creating.current = false;
-      if (left && to && Result.isSuccess(to) && wanted.current === from) move.current(to.success, left);
+      if (left && to && Result.isSuccess(to) && still()) move.current(to.success, left);
     });
   };
   const documents: Documents = { list: listDocuments, open, create, cameFrom: () => came.current };

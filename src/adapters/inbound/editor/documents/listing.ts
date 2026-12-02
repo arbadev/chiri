@@ -11,7 +11,7 @@ export type Current = (Named & { readonly id: string }) | null;
 export type Found = ReadonlyArray<DocumentSummary> | "waiting" | "loading" | "unreadable";
 
 // Case and accents aside: "cafe" finds "Café".
-export const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+export const fold = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 // An empty document is the one blank sheet: never listed, and New document goes back to it.
 export const isBlank = ({ title, opening }: Named) => title === null && opening === "";
 // What a row shows of a document, and what the field finds it by: its title, or an untitled document's first words.
@@ -34,9 +34,11 @@ export function listing(found: Found, current: Current, cameFrom: string | null,
     : found === "waiting" || others.length ? null
     : asked ? (here && fold(shown(current)).includes(asked) ? null : copy["documents.none"])
     : here ? copy["documents.noOthers"] : copy["documents.empty"];
-  // Enter switches back, or starts the one new document there is to start; a typed name that matches nothing marks
-  // nothing, so a new document from it takes a deliberate arrow key.
-  const mark = asked && !others.length ? null : 0;
+  // Enter switches back, goes to the document whose name was typed whole, or starts the one new document there is to
+  // start. A typed name that matches nothing marks nothing, so a new document from it takes a deliberate arrow key, and
+  // nothing is marked before the list arrives.
+  const mark = found === "waiting" || (asked && !others.length) ? null
+    : Math.max(0, others.findIndex(document => fold(shown(document)) === asked));
   return { others, named, here, line, mark };
 }
 

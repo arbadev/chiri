@@ -48,6 +48,8 @@ const refuseSaves = (page: Page, id: string) => page.evaluate(id => {
     return set.call(this, key, value);
   };
 }, id);
+/** Two frames for a control that should stay away to turn up, before asserting it did not. */
+const frames = (page: Page) => page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 /** The demo's Improve on the seed-shelf paragraph, from the keyboard. */
 async function improve(page: Page) {
   await seed(page).click({ position: { x: 4, y: 8 } });
@@ -115,6 +117,9 @@ test("arrows move the mark through the documents and New document, wrapping; Ent
   await expect(marked(page)).toHaveText(/^Bean list/);
   // An input method still composing keeps its Enter.
   await field(page).evaluate(input => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true })));
+  // Safari ends the composition before the Enter that confirms it, which then carries key code 229.
+  await field(page).evaluate(input => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true, cancelable: true })));
+  await frames(page);
   await expect(slip(page)).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(slip(page)).toHaveCount(0);
@@ -162,6 +167,7 @@ test("every way to another document leaves through the document: a save in fligh
   await caretAtEnd(seed(page));
   await page.keyboard.type(" Held.");
   await page.keyboard.press("ControlOrMeta+o");
+  await expect(marked(page)).toHaveText(/^Seed swap/);
   await page.keyboard.press("Enter");
   await page.waitForTimeout(400);
   expect(address(page)).toBe(starter);
@@ -178,17 +184,23 @@ test("every way to another document leaves through the document: a save in fligh
   await expect(editor(page)).toHaveAttribute("data-save-state", "unavailable");
   const before = await entries(page), kept = await documentsKept(page);
   for (const choose of [
-    async () => { await page.keyboard.press("Enter"); },
-    async () => { await page.keyboard.press("ArrowUp"); await page.keyboard.press("Enter"); },
-    async () => { await page.keyboard.type("Hedge rota"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter"); },
+    async () => { await expect(marked(page)).toHaveText(new RegExp(`^${starterTitle}`)); await page.keyboard.press("Enter"); },
+    async () => { await expect(marked(page)).toHaveCount(1); await page.keyboard.press("ArrowUp"); await page.keyboard.press("Enter"); },
+    async () => {
+      await page.keyboard.type("Hedge rota");
+      await expect(slip(page).getByText(copy["documents.none"])).toBeVisible();
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+    },
   ]) {
     await page.keyboard.press("ControlOrMeta+o");
     await choose();
     await expect(guard(page)).toBeVisible();
     await expect(slip(page)).toHaveCount(0);
     await expect(guard(page).getByRole("button", { name: copy["leave.stay"] })).toBeFocused();
-    // The question answers keys first: no slip opens over it, and Esc stays.
+    // The question answers first: neither the key nor a press on the title opens the slip over it, and Esc stays.
     await page.keyboard.press("ControlOrMeta+o");
+    await control(page).click();
     await expect(slip(page)).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(guard(page)).toHaveCount(0);
@@ -199,11 +211,35 @@ test("every way to another document leaves through the document: a save in fligh
   }
   // Leave without saving goes on, and says so.
   await page.keyboard.press("ControlOrMeta+o");
+  await expect(marked(page)).toHaveCount(1);
   await page.keyboard.press("Enter");
   await guard(page).getByRole("button", { name: copy["leave.leave"] }).click();
   await expect(page).toHaveURL(starter);
   await saved(page);
   await expect(announced(page)).toHaveText(`${copy["announce.leftUnsaved"].replace("{title}", "Seed swap")} ${copy["announce.opened"].replace("{title}", starterTitle)}`);
+});
+
+test("a second choice made while the first still waits for its save is the one that happens", async ({ page, context }) => {
+  await open(page);
+  const id = address(page).slice("/d/".length);
+  const [, hedge] = await keep(page, [{ markdown: "# Seed swap" }, { markdown: "# Hedge rota" }]);
+  const holder = await context.newPage();
+  await holder.goto("/d/00000000-0000-4000-8000-000000000000");
+  await holder.evaluate(id => { void navigator.locks.request(`chiri:document:${id}`, () => new Promise(resolve => { (window as { release?: unknown }).release = resolve; })); }, id);
+  await caretAtEnd(seed(page));
+  await page.keyboard.type(" Held.");
+  await page.keyboard.press("ControlOrMeta+o");
+  await expect(marked(page)).toHaveText(/^Seed swap/);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+o");
+  await page.keyboard.type("Hedge");
+  await expect(marked(page)).toHaveText(/^Hedge rota/);
+  await page.keyboard.press("Enter");
+  await holder.evaluate(() => (window as unknown as { release: () => void }).release());
+  await expect(page).toHaveURL(`/d/${hedge}`);
+  await saved(page);
+  await expect(control(page)).toHaveText("Hedge rota");
+  await holder.close();
 });
 
 test("leaving through the slip closes a pending suggestion and says so; it never follows the writer", async ({ page }) => {
@@ -212,6 +248,7 @@ test("leaving through the slip closes a pending suggestion and says so; it never
   await keep(page, [{ markdown: "# Seed swap\n\nWe utilize very clear words." }]);
   await improve(page);
   await page.keyboard.press("ControlOrMeta+o");
+  await expect(marked(page)).toHaveText(/^Seed swap/);
   await page.keyboard.press("Enter");
   await expect(page).not.toHaveURL(starter);
   await saved(page);
@@ -219,6 +256,7 @@ test("leaving through the slip closes a pending suggestion and says so; it never
     .map(text => text.replace("{title}", starterTitle)).join(" ") + ` ${copy["announce.opened"].replace("{title}", "Seed swap")}`);
   await state(page, "idle");
   await page.keyboard.press("ControlOrMeta+o");
+  await expect(marked(page)).toHaveText(new RegExp(`^${starterTitle}`));
   await expect(slip(page).getByText(copy["leave.drops"])).toHaveCount(0);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(starter);
@@ -237,9 +275,15 @@ test("an untitled document is listed as Untitled document then its own first wor
   await page.keyboard.type("ENVELOPES");
   await expect(options(page)).toHaveText([/Bring envelopes/, copy["documents.newNamed"].replace("{title}", "ENVELOPES")]);
   await expect(marked(page)).toHaveText(/Bring envelopes/);
-  // A titled document is found by its name only: its words are not what its row shows.
+  // A titled document is found by its name only: its words are not what its row shows. The line that says so was there,
+  // empty, before its words came, so a screen reader hears them.
+  const line = slip(page).getByRole("status");
+  await expect(line).toHaveText("");
+  await line.evaluate(element => { (window as { line?: Element }).line = element; });
   await field(page).fill("beans");
   await expect(slip(page).getByText(copy["documents.none"])).toBeVisible();
+  expect(await page.evaluate(() => { const element = (window as { line?: Element }).line!; return [element.isConnected, element.textContent]; }))
+    .toEqual([true, copy["documents.none"]]);
   await expect(marked(page)).toHaveCount(0);
   await field(page).fill("CAFE");
   await expect(options(page)).toHaveText([/^Café list/, copy["documents.newNamed"].replace("{title}", "CAFE")]);
@@ -414,12 +458,14 @@ test("there is one blank sheet: New document returns to it from the slip and fro
   expect(await stored()).toMatchObject({ markdown: "", revision: 0 });
   // On the blank sheet New document is where you are already.
   await page.keyboard.press("ControlOrMeta+o");
+  await expect(marked(page)).toHaveText(new RegExp(`^${starterTitle}`));
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await expect(slip(page)).toHaveCount(0);
   expect(address(page)).toBe(blank);
   await expect(editor(page)).toBeFocused();
   await page.keyboard.press("ControlOrMeta+o");
+  await expect(marked(page)).toHaveText(new RegExp(`^${starterTitle}`));
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(starter);
   await saved(page);
@@ -431,6 +477,7 @@ test("there is one blank sheet: New document returns to it from the slip and fro
   // A name opens on the line below its title and keeps every character it was given.
   await page.keyboard.press("ControlOrMeta+o");
   await page.keyboard.type("Issue #");
+  await expect(slip(page).getByText(copy["documents.none"])).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(page).not.toHaveURL(blank);

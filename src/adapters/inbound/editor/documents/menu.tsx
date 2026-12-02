@@ -28,9 +28,8 @@ const label = ({ title, opening }: NonNullable<Current>): ReactNode => title ?? 
  * document on screen named but not offered, the others (the one the writer came from first, then newest first), then
  * New document. Ctrl/⌘ O opens and closes it; Esc closes it, after the question about leaving and before a suggestion.
  */
-export function DocumentsMenu({ name, untitled, opened, documents, describe, titled, drops, asking, focusWriting, className }: {
-  // opened: the id of the document on screen, null until it has opened, and on a sheet with none.
-  name: string; untitled: boolean; opened: string | null; documents: Documents;
+export function DocumentsMenu({ name, untitled, documents, describe, titled, drops, asking, focusWriting, className }: {
+  name: string; untitled: boolean; documents: Documents;
   // The document on screen as it stands, and the Markdown of a new document with a given name.
   describe: () => Current; titled: (name: string) => string;
   // Leaving would close a suggestion; the question about leaving is up, and answers keys first.
@@ -49,14 +48,15 @@ export function DocumentsMenu({ name, untitled, opened, documents, describe, tit
   // How the control was last pressed, and what had focus before the press took it.
   const tapped = useRef(false), before = useRef<Element | null>(null);
 
-  // A slip opened while the page was still opening learns of the document once it has.
-  const current = slip && slip.current === null && opened !== null ? describe() : slip?.current ?? null;
+  // A slip opened while the page was still opening learns of the document once it has (describe is null until then).
+  const current = slip && slip.current === null ? describe() : slip?.current ?? null;
   const { others, named, here, line, mark: first } = listing(found, current, slip?.cameFrom ?? null, query);
   const keyed = !!slip && (slip.keyed || typed);
   const mark = !keyed ? null : moved ?? first;
   const optionId = (index: number | null) => index === null ? undefined : `${id}-${others[index]?.id ?? "new"}`;
 
   function show(byKey: boolean, from = document.activeElement) {
+    if (asking) return; // The question about leaving is answered first.
     const scroll = window.scrollY, serial = ++request.current;
     back.current = () => {
       // The writing puts back its own caret and selection; the page stays where it was.
@@ -107,7 +107,7 @@ export function DocumentsMenu({ name, untitled, opened, documents, describe, tit
       if (mod && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "o") {
         event.preventDefault(); // Never the browser's Open File, nor a Mac's line opened in the text.
         if (open) close(true);
-        else if (!asking) show(true);
+        else show(true);
       } else if (open && !asking && (event.key === "Escape" || (mod && event.key === "Enter" && inside(event.target)))) {
         // Ctrl/⌘ Enter typed in the slip is the slip's, and accepts nothing out of sight.
         event.preventDefault();
@@ -171,9 +171,12 @@ export function DocumentsMenu({ name, untitled, opened, documents, describe, tit
           autoComplete="off" spellCheck={false} enterKeyHint="go" maxLength={120} value={query}
           onChange={event => { setQuery(event.target.value); setTyped(true); setMoved(null); }}
           onKeyDown={event => {
-            if (event.nativeEvent.isComposing) return;
-            const count = others.length + 1, down = event.key === "ArrowDown";
-            if (down || event.key === "ArrowUp") {
+            // An input method's own Enter is not the slip's: Safari ends the composition first and sends key code 229.
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+            const count = others.length + 1, down = event.key === "ArrowDown", step = down || event.key === "ArrowUp";
+            // Before the list arrives a key could only reach New document: it waits for the rows instead.
+            if ((step || event.key === "Enter") && found === "waiting") event.preventDefault();
+            else if (step) {
               event.preventDefault();
               setTyped(true);
               setMoved(mark === null ? (down ? 0 : count - 1) : (mark + (down ? 1 : count - 1)) % count);
@@ -192,7 +195,8 @@ export function DocumentsMenu({ name, untitled, opened, documents, describe, tit
           <span className={styles.when} aria-hidden="true">{copy["documents.current"]}</span>
         </p>}
         {drops && <p id={`${id}-drops`} className={styles.note} role="status">{copy["leave.drops"]}</p>}
-        {line && <p id={`${id}-line`} className={found === "loading" ? styles.srOnly : styles.line} role="status">{line}</p>}
+        {/* Mounted with the slip, so a screen reader hears the words that come into it later. */}
+        <p id={`${id}-line`} className={line && found !== "loading" ? styles.line : styles.srOnly} role="status">{line}</p>
         <div id={`${id}-list`} role="listbox" aria-label={copy["documents.others"]} className={styles.list}
           onMouseDown={event => event.preventDefault()}>
           <div className={styles.rows} aria-busy={found === "loading" || undefined}>
