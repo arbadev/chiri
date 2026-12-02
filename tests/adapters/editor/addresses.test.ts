@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { expect, test, vi } from "vitest";
 import { makeInMemoryRepository } from "../../../src/adapters/outbound/document/in-memory";
 import { createDocument } from "../../../src/application/document-library";
+import { recordEdit } from "../../../src/application/documents";
 import { openDocumentLibrary, openSessionDocument } from "../../../src/composition/browser";
 import { Revision, type Document } from "../../../src/domain/model";
 import { document, otherId } from "../../fixtures/eng-2";
@@ -73,6 +74,17 @@ test("a damaged record at an address is backed up and a new document opens from 
   expect(tab.getItem(`chiri:pending:${document.id}`)).toBeNull();
 });
 
+test("a damaged record at an address this browser did not open last, with no draft in this tab, opens nothing and makes nothing", async () => {
+  const storage = freshStorage(), tab = freshStorage();
+  storage.setItem(`chiri:document:${document.id}`, "not JSON");
+  storage.setItem("chiri:current-document", otherId);
+  const open = () => Effect.runPromise(Effect.flip(openSessionDocument("starter", () => storage, () => tab, storagePage(), document.id)));
+  expect((await open())._tag).toBe("DocumentNotFound");
+  expect((await open())._tag).toBe("DocumentNotFound");
+  expect(Object.keys(contents(storage)).filter(key => !key.includes(":backup:")).sort()).toEqual(["chiri:current-document", `chiri:document:${document.id}`]);
+  expect(storage.getItem("chiri:current-document")).toBe(otherId);
+});
+
 test("a page that cannot store keeps its documents in one memory, which the library shares", async () => {
   const tab = freshStorage(), memory = makeInMemoryRepository();
   const library = await Effect.runPromise(openDocumentLibrary(denied, memory));
@@ -81,9 +93,12 @@ test("a page that cannot store keeps its documents in one memory, which the libr
   // The starter only this page holds keeps the root's address: no address would find it after a reload.
   const root = await Effect.runPromise(open());
   expect(root).toMatchObject({ document: { markdown: "starter", revision: 0 }, address: null, unavailable: true });
+  // The root reopens it, with the writer's text, for as long as the page lives.
+  const written = await Effect.runPromise(recordEdit(root.document, "starter, written on").pipe(Effect.provide(root.repository)));
+  expect((await Effect.runPromise(open())).document).toEqual(written);
   const created = await Effect.runPromise(createDocument("# Made here").pipe(Effect.provide(library.layer)));
   expect(await Effect.runPromise(open(created.id))).toMatchObject({ document: created, address: created.id, unavailable: true });
-  expect((await Effect.runPromise(open(root.document.id))).document).toEqual(root.document);
+  expect((await Effect.runPromise(open(root.document.id))).document).toEqual(written);
   expect((await Effect.runPromise(Effect.flip(open(otherId))))._tag).toBe("DocumentNotFound");
   expect(tab.length).toBe(0);
 });

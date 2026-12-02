@@ -35,7 +35,9 @@ export function openCurrentDocument(starter: string, getStorage = () => window.l
         const document = at ? yield* openDocument(at) : yield* loadOrCreateDocument(id, fallback);
         return { document, recovered: (!at && current.recovered) || recovered };
       }).pipe(
-        Effect.catchIf(error => error instanceof BackedUpRecord, () => createDocument(fallback).pipe(
+        // A damaged record gives way to a new document for the one this browser had open last, or to rescue this tab's
+        // draft; any other address with one opens nothing, so following a link to it never makes documents.
+        Effect.catchIf(error => error instanceof BackedUpRecord && (!at || draft !== null || current.id === at), () => createDocument(fallback).pipe(
           Effect.map(document => ({ document, recovered: true })),
         )),
         Effect.provide(repository),
@@ -82,7 +84,8 @@ function strandedDraft(getStorage: () => Storage, getTab: () => Storage) {
 }
 
 // Where a page keeps its documents, chosen once: this browser's storage, or one memory the editor and the library share.
-type Page = { readonly memory: Repository; readonly unavailable: boolean };
+// root: the starter only that memory holds, which the root reopens for as long as the page lives.
+type Page = { readonly memory: Repository; readonly unavailable: boolean; root?: DocumentId };
 
 // The returned address is where the document opens from now on; null keeps the root's, for a document only this page
 // holds, which no address would find after a reload.
@@ -104,9 +107,11 @@ export function openSessionDocument(starter: string, getStorage = () => window.l
     const draft = readable ? readable.draft : at ? null : yield* strandedDraft(getStorage, getTab);
     const seed = readable?.document ?? draft;
     if (at && !seed) return yield* Effect.fail(new DocumentNotFound());
-    const document = seed ? yield* page.memory.get(seed.id).pipe(Effect.catchTag("DocumentNotFound", () => page.memory.create(seed)))
-      : yield* createDocument(starter).pipe(Effect.provide(memory));
-    return inMemory(document, draft, seed ? document.id : null);
+    if (seed) return inMemory(yield* page.memory.get(seed.id).pipe(Effect.catchTag("DocumentNotFound", () => page.memory.create(seed))), draft, seed.id);
+    const root = page.root === undefined ? Option.none<Document>() : yield* Effect.option(page.memory.get(page.root));
+    const document = Option.isSome(root) ? root.value : yield* createDocument(starter).pipe(Effect.provide(memory));
+    page.root = document.id;
+    return inMemory(document, null, null);
   });
 }
 

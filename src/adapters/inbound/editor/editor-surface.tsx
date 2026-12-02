@@ -36,7 +36,9 @@ type Left = { readonly title: string; readonly unsaved: boolean; readonly sugges
 // scroll: where the page stood in this document, when the browser has already moved it (Back, Forward).
 type Leave = (scroll?: number) => Promise<Left | null>;
 // id is null for an address with no document; serial tells the document on screen from one already left.
-type Opened = { readonly serial: number; readonly id: string | null; readonly address: string | null; readonly title: string; readonly leave?: Leave };
+// stay answers a question still on screen with Stay, once the location is back at this document.
+type Opened = { readonly serial: number; readonly id: string | null; readonly address: string | null; readonly title: string;
+  readonly leave?: Leave; readonly stay?: () => void };
 
 const nothingLeft: Left = { title: "", unsaved: false, suggestion: false };
 // Where the writer was in each document this tab has left; back there on return, for as long as the page lives.
@@ -62,7 +64,8 @@ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, hom
   const sessionNow = useRef(session);
   useLayoutEffect(() => { sessionNow.current = session; }, [session]);
   const editor = useEditor({
-    immediatelyRender: false, editable: false, extensions, content: starterMarkdown, contentType: "markdown",
+    // A document opened by a switch starts blank, so the starter never flashes before it.
+    immediatelyRender: false, editable: false, extensions, content: serial > 0 ? "" : starterMarkdown, contentType: "markdown",
     onCreate: ({ editor }) => connect(editor),
     editorProps: { attributes: {
       class: styles.writing!, role: "textbox", "aria-multiline": "true", "aria-label": copy["document.label"],
@@ -166,7 +169,8 @@ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, hom
       setTitle(name);
       onTitle(serial, name);
     };
-    const loaded = await Effect.runPromise(Effect.result(openDocument(canonicalMarkdown(editor.state.doc, manager), at)));
+    const starter = canonicalMarkdown(editor.schema.nodeFromJSON(manager.parse(starterMarkdown)), manager);
+    const loaded = await Effect.runPromise(Effect.result(openDocument(starter, at)));
     if (editor.isDestroyed) return;
     if (Result.isFailure(loaded) && loaded.failure._tag === "DocumentNotFound") {
       setMissing(true);
@@ -312,7 +316,7 @@ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, hom
       const now = sessionNow.current;
       return "suggestion" in now || ("attempt" in now && !!now.attempt.previous);
     };
-    let departing: Promise<Left | null> | null = null;
+    let departing: Promise<Left | null> | null = null, asking: (() => void) | null = null;
     // The way out of this document: it waits for a save in flight and, when saving has failed, asks the writer first.
     const leave: Leave = (scroll = window.scrollY) => departing ??= (async () => {
       const { anchor, head } = editor.state.selection;
@@ -320,13 +324,15 @@ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, hom
       const left = (unsaved: boolean): Left => ({ title: titleNow(), unsaved, suggestion: suggestionOpen() });
       if (await flush()) return left(false);
       return new Promise<Left | null>(resolve => setGuard({
-        stay: () => {
+        stay: asking = () => {
+          asking = null;
           setGuard(null);
           resolve(null);
           editor.view.focus();
           window.scrollTo(0, scroll);
         },
         leave: () => {
+          asking = null;
           setGuard(null);
           resolve({ ...left(true), drop() {
             // The writer chose to let these edits go: this tab's copy goes too, so coming back opens the saved draft.
@@ -337,7 +343,7 @@ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, hom
         },
       }));
     })().finally(() => { departing = null; });
-    onOpened({ serial, id: initial.id, address, title: titleNow(), leave });
+    onOpened({ serial, id: initial.id, address, title: titleNow(), leave, stay: () => asking?.() });
   }
 
   // The sheet precedes the masthead in the page so that the first Tab reaches the manuscript; CSS draws the masthead on top.
@@ -358,7 +364,7 @@ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, hom
     </main>
     <header className={styles.header}>
       {/* The root opens the document this browser had open last; leaving this one comes first. */}
-      <Link href="/" className="wordmark" onNavigate={event => { event.preventDefault(); home(); }}>{copy.wordmark}</Link>
+      <Link href="/" prefetch={false} className="wordmark" onNavigate={event => { event.preventDefault(); home(); }}>{copy.wordmark}</Link>
       <span className={`caption ${styles.title}`}>{title}</span>
       <span className={`caption ${styles.provider}`}>{provider === "fake" ? copy["demo.badge"] : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`] : copy["provider.unconfigured"]}</span>
       <span className={`state-name ${styles.save}`} data-save={displaySaveState} role={displaySaveState === "conflict" || displaySaveState === "unavailable" ? "alert" : "status"}>{displaySaveState !== "opening" && copy[`save.${displaySaveState}`]}</span>
@@ -386,7 +392,8 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, .
   // The location bar can run ahead of the document on screen (Back, Forward): that one is left first, which may ask the writer.
   const [shown, setShown] = useState({ key: 0, address });
   const [announcement, setAnnouncement] = useState("");
-  const now = useRef(shown), wanted = useRef(address), exit = useRef<Leave | null>(null), opened = useRef<string | null>(null);
+  const now = useRef(shown), wanted = useRef(address), exit = useRef<Leave | null>(null), stay = useRef<(() => void) | null>(null);
+  const opened = useRef<string | null>(null);
   const parting = useRef<Left | null>(null), creating = useRef(false), title = useRef(""), product = useRef("");
   // Goes to an address once the document on screen is left; the effect below sets it.
   const move = useRef<(to: string | null, left?: Left) => void>(() => {});
@@ -415,7 +422,7 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, .
         }
         left.drop?.();
         parting.current = left;
-        exit.current = null;
+        exit.current = stay.current = null;
         opened.current = null;
         title.current = "";
         document.title = product.current;
@@ -430,16 +437,20 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, .
     // still on screen: keep where that document stood.
     const pop = () => {
       const to = here();
-      if (to === now.current.address) wanted.current = to;
-      else settle(to, leaveShown(window.scrollY));
+      if (to !== now.current.address) return settle(to, leaveShown(window.scrollY));
+      // Back at the document on screen before it was left: no question, and its own title.
+      wanted.current = to;
+      stay.current?.();
+      if (title.current) document.title = tabTitle(title.current);
     };
     window.addEventListener("popstate", pop, true);
     return () => window.removeEventListener("popstate", pop, true);
   }, [go, here]);
 
-  const opens = ({ serial: key, id, address: to, title: name, leave }: Opened) => {
+  const opens = ({ serial: key, id, address: to, title: name, leave, stay: answer }: Opened) => {
     if (key !== now.current.key) return;
     exit.current = leave ?? null;
+    stay.current = answer ?? null;
     opened.current = id;
     const left = parting.current;
     parting.current = null;

@@ -269,3 +269,44 @@ test("leaving waits for a save in flight, and asks first when saving has failed;
   await expect(editor(page).getByRole("heading", { level: 1 })).toHaveText("Seed swap day");
   await state(page, "idle");
 });
+
+test("Back and Forward before a document is left end on the document the location shows, with its title, its edits and no question up", async ({ page, context }) => {
+  const b = await newDocument(page, "# Seed swap", "We utilize very clear words.");
+  const words = editor(page).getByText(/We utilize very clear words/), guard = page.getByRole("banner").getByRole("group", { name: copy["leave.unsaved"] });
+  const holder = await context.newPage();
+  await holder.goto(`/d/${b}`);
+  await saved(holder);
+  await holder.evaluate(id => {
+    void navigator.locks.request(`chiri:document:${id}`, () => new Promise<void>(resolve => window.addEventListener("release-lock", () => resolve(), { once: true })));
+  }, b);
+  await expect.poll(() => holder.evaluate(async () => (await navigator.locks.query()).held?.length)).toBe(1);
+  await caretAtEnd(words);
+  await page.keyboard.type(" Bring envelopes.");
+  await expect(page.getByRole("banner").getByText(copy["save.saving"], { exact: true })).toBeVisible();
+  await page.goBack();
+  await page.goForward();
+  await expect(page).toHaveURL(`/d/${b}`);
+  await holder.evaluate(() => window.dispatchEvent(new Event("release-lock")));
+  await saved(page);
+  await expect.poll(async () => (await record(page, b))?.markdown).toBe("# Seed swap\n\nWe utilize very clear words. Bring envelopes.");
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toHaveCount(0);
+  await tab(page, "Seed swap");
+
+  // The question is up when the location comes back: it goes, and the document keeps its address, title and edits.
+  await holder.reload();
+  await saved(holder);
+  await caretAtEnd(editor(holder).getByRole("heading", { level: 1 }));
+  await holder.keyboard.type(" day");
+  await saved(holder);
+  await caretAtEnd(editor(page).getByRole("heading", { level: 1 }));
+  await page.keyboard.type(" night");
+  await expect(editor(page)).toHaveAttribute("data-save-state", "conflict");
+  await page.goBack();
+  await expect(guard).toBeVisible();
+  await page.goForward();
+  await expect(guard).toHaveCount(0);
+  await expect(page).toHaveURL(`/d/${b}`);
+  await tab(page, "Seed swap night");
+  await expect(editor(page).getByRole("heading", { level: 1 })).toHaveText("Seed swap night");
+  await expect(editor(page)).toHaveAttribute("data-save-state", "conflict");
+});
