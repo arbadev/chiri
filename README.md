@@ -117,7 +117,7 @@ When this section was written, the history held 175 commits, the latest at 23:46
 ## Three risks I’m naming, not fixing
 
 1. **Hardening past the brief.** The demo generator took 21 commits (220 lines) and the secret scanner 26 (303), against 10 (158) for the OpenRouter adapter, the provider the assignment gives a key for.
-2. **The interactive core is the least reviewable code:** `suggestion/flow.ts`, `words()` in `suggestion/decorations.ts` and `connect()` in `editor-surface.tsx`, under `src/adapters/inbound/editor/`. Card 3 grew that file from 273 lines to 557 with the documents menu; a header comment explains how it switches documents, and paste and copy moved to `markdown/clipboard.ts`; `connect()` is 213 lines, down from 262. Browser tests guard its behaviour, not its readability; I’d simplify it first.
+2. **The interactive core is the least reviewable code:** `suggestion/flow.ts`, `words()` in `suggestion/decorations.ts` and `connect()` in `editor-surface.tsx`, under `src/adapters/inbound/editor/`. Card 3 grew that file from 273 lines to 558 with the documents menu; a header comment explains how it switches documents, and paste and copy moved to `markdown/clipboard.ts`; `connect()` is 213 lines, down from 262. Browser tests guard its behaviour, not its readability; I’d simplify it first.
 3. **The session archive holds everything:** every session, helpers’ and validators’ included, over 500 MB, masked only for credentials, home paths outside this project, account identifiers and a private list of names, including my account’s email and connected services ([ai-sessions/README.md](ai-sessions/README.md)).
 
 ## What I would do differently with more time

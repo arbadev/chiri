@@ -52,6 +52,9 @@ test("a name typed whole marks that document, even when a newer one also holds t
   expect(titles(listing([notes, ...all], seeds, null, "seed swap").others)).toEqual(["Seed swap notes", "Seed swap"]);
   expect(listing([notes, ...all], seeds, null, "SEED SWAP")).toMatchObject({ mark: 1, named: null });
   expect(listing([notes, ...all], seeds, null, "seed sw")).toMatchObject({ mark: 0, named: "seed sw" });
+  // The open document's own name, typed whole, marks nothing: there is nowhere for Enter to go.
+  expect(listing([notes, ...all], swap, null, "seed swap")).toMatchObject({ mark: null, named: null });
+  expect(titles(listing([notes, ...all], swap, null, "seed swap").others)).toEqual(["Seed swap notes"]);
 });
 
 test("the line says what there is: no others, nothing at all, a list that cannot be read or is loading, or nothing yet", () => {

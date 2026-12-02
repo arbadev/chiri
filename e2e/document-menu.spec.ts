@@ -239,6 +239,24 @@ test("a second choice made while the first still waits for its save is the one t
   await expect(page).toHaveURL(`/d/${hedge}`);
   await saved(page);
   await expect(control(page)).toHaveText("Hedge rota");
+  // The same for two new documents: a blank one asked for first, then one named, while the save waits.
+  await holder.evaluate(id => { void navigator.locks.request(`chiri:document:${id}`, () => new Promise(resolve => { (window as { release?: unknown }).release = resolve; })); }, hedge);
+  await caretAtEnd(editor(page).getByRole("heading", { level: 1 }));
+  await page.keyboard.type(" weekly");
+  await page.keyboard.press("ControlOrMeta+o");
+  await expect(marked(page)).toHaveCount(1);
+  await page.keyboard.press("ArrowUp");
+  await expect(marked(page)).toHaveText(copy["documents.new"]);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+o");
+  await page.keyboard.type("Letter");
+  await expect(slip(page).getByText(copy["documents.none"])).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await holder.evaluate(() => (window as unknown as { release: () => void }).release());
+  await expect(page).not.toHaveURL(`/d/${hedge}`);
+  await saved(page);
+  await expect(control(page)).toHaveText("Letter");
   await holder.close();
 });
 
@@ -447,6 +465,7 @@ test("there is one blank sheet: New document returns to it from the slip and fro
   await open(page);
   const starter = address(page);
   await page.keyboard.press("ControlOrMeta+o");
+  await expect(marked(page)).toHaveText(copy["documents.new"]);
   await page.keyboard.press("Enter");
   await expect(page).not.toHaveURL(starter);
   await saved(page);

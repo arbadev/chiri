@@ -35,10 +35,11 @@ export function listing(found: Found, current: Current, cameFrom: string | null,
     : asked ? (here && fold(shown(current)).includes(asked) ? null : copy["documents.none"])
     : here ? copy["documents.noOthers"] : copy["documents.empty"];
   // Enter switches back, goes to the document whose name was typed whole, or starts the one new document there is to
-  // start. A typed name that matches nothing marks nothing, so a new document from it takes a deliberate arrow key, and
-  // nothing is marked before the list arrives.
-  const mark = found === "waiting" || (asked && !others.length) ? null
-    : Math.max(0, others.findIndex(document => fold(shown(document)) === asked));
+  // start. A typed name that matches nothing marks nothing, so a new document from it takes a deliberate arrow key; the
+  // open document's own name marks nothing, since Enter has nowhere to go; and nothing is marked before the list arrives.
+  const exact = others.findIndex(document => fold(shown(document)) === asked);
+  const itself = !!asked && exact < 0 && current !== null && fold(shown(current)) === asked;
+  const mark = found === "waiting" || (asked && !others.length) || itself ? null : Math.max(0, exact);
   return { others, named, here, line, mark };
 }
 
