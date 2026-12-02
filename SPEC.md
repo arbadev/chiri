@@ -609,7 +609,7 @@ Thirteen eval cases in `tests/fixtures/ai/eval/` cover the original nine (select
 | Browser e2e on the fake | The whole flow: accept, reject, refine, stale, failure, reload | Gate |
 | `npm run eval` | Fixture quality, hard checks and usage on the fake; with `--live`, real model output | On demand, by hand |
 
-Run the app with `npm run dev`, `npm run build && npm start`, or `docker compose up --build` (port 3000 by default). Docker runs one production app with browser-local documents. The build excludes `.env.local`; provider settings are optional and supplied only at runtime, as in [Run with Docker](README.md#run-with-docker).
+Run the app with `npm run dev`, `npm run build && npm start`, or `docker compose up --build` (port 3000 by default). Compose runs the app with shared PostgreSQL storage; a standalone container or any other run without `DATABASE_URL` keeps documents in the browser. The build excludes `.env.local`; provider settings are optional and supplied only at runtime, as in [Run with Docker](README.md#run-with-docker).
 
 Checks: `npm run typecheck`, `npm run lint`, `npm test`, `npm run e2e`; `npm run check` is the first three; `npm run gate` is everything. The gate passes on a fresh clone without Docker or a key.
 
