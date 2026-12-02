@@ -46,6 +46,8 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   let mapping: Mapping | undefined;
   // The passage's blocks, and what their Markdown reads of the blocks before them, when the shown diff was last carried.
   let carriedBlocks: ReadonlyArray<Node | string> = [];
+  // The lists a drawn preview would join, and how far they number: Accept numbers the proposal from them.
+  let drawnSeams = "";
   const parse = (markdown: string) => editor.schema.nodeFromJSON(editor.markdown!.parse(markdown));
   // A block's Markdown reads only the type of the block before it, whether that is empty and, back through adjacent bullet lists, their alternating markers.
   const around = ({ from, to }: TextRange) => {
@@ -54,6 +56,10 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     while (start > 0 && doc.child(start).type.name === "bulletList") start--;
     const before = doc.content.content.slice(start, first).map(node => `${node.type.name}:${node.content.size > 0}`);
     return [...before, ...doc.content.content.slice(first, doc.resolve(to).index())];
+  };
+  const seams = (range: TextRange, preview: Fragment) => {
+    const { left, right } = listJoins(editor.state.doc, range, preview);
+    return [left, right].map(list => list && `${list.attrs.start}:${list.childCount}`).join("|");
   };
   // Who edited elsewhere doesn't matter: only the Markdown of the passage, wherever the mapping put it.
   function carry(suggestion: Suggestion, document: Document, range: TextRange) {
@@ -99,6 +105,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       const diff = carried
         ? diffDecorations(editor.state.doc, liveRange, parsed.content)
         : diffDecorations(source, range, parsed.content).map(sinceRequest, editor.state.doc);
+      if (carried) drawnSeams = seams(liveRange, parsed.content);
       const suggestion = carried ?? made;
       previews.set(suggestion, parsed.content);
       session.dispatch({ _tag: "received", requestId, suggestion, document: current }, { diff });
@@ -199,8 +206,12 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     if (!shown) return;
     // Untouched blocks keep their identity, so typing elsewhere, even just above, renders no other block.
     const blocks = around(range);
-    if (blocks.length === carriedBlocks.length && blocks.every((block, i) => block === carriedBlocks[i])) return;
-    if (!carry(shown.suggestion, documents.current(), range)) session.dispatch({ _tag: "documentChanged" });
+    const unchanged = blocks.length === carriedBlocks.length && blocks.every((block, i) => block === carriedBlocks[i]);
+    if (!unchanged && !carry(shown.suggestion, documents.current(), range)) return session.dispatch({ _tag: "documentChanged" });
+    const preview = previews.get(shown.suggestion)!, seam = seams(range, preview);
+    if (seam === drawnSeams) return;
+    drawnSeams = seam;
+    editor.view.dispatch(editor.state.tr.setMeta(overlayKey, { ...overlay(), diff: diffDecorations(editor.state.doc, range, preview) }));
   });
   editor.on("destroy", () => session.destroy());
   function reveal(prompting: boolean) {

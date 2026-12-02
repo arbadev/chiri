@@ -163,9 +163,15 @@ test("a double Accept while an edit elsewhere is still saving applies the sugges
   const suggestion = await suggestionOf(improve(page, editor));
   await state(editor, "pending");
   const base = await stored(page);
+  // Hold the draft's storage lock, so the edit is still saving when both clicks land.
+  await page.evaluate(key => {
+    void navigator.locks.request(key, () => new Promise<void>(resolve => window.addEventListener("release-save", () => resolve(), { once: true })));
+  }, `chiri:document:${base.id}`);
   await caret(editor, above, above.length);
   await page.keyboard.insertText(" More.");
   await page.getByTestId("accept").dblclick();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await page.evaluate(() => window.dispatchEvent(new Event("release-save")));
   await state(editor, "idle");
   const accepted = last.replace(above, `${above} More.`).replace(passage, suggestion.replacement);
   await expect.poll(() => stored(page)).toEqual({ ...base, markdown: accepted, revision: base.revision + 2 });
@@ -256,6 +262,28 @@ test("a block proposed at the start of a passage stays with it when paragraphs a
   await page.getByTestId("accept").click();
   await state(editor, "idle");
   await expect.poll(async () => (await stored(page)).markdown).toBe(source.replace(above, `${above}\n\nPasted one.\n\nPasted two.\n\nAdded first.`));
+});
+
+test("a proposal that continues the list above renumbers its preview when the writer adds an item there", async ({ page }) => {
+  const editor = await setup(page, "1. a\n2. b\n3. c\n\nFourth thing.");
+  await page.route("**/api/suggestions", route => {
+    const { documentId, baseRevision, markdown, target, instruction, history } = decode(route.request().postDataJSON());
+    return route.fulfill({ json: { suggestion: { id: "listed", documentId, baseRevision, target, original: markdown.slice(target.from, target.to),
+      replacement: "1. Fourth thing.", rationale: "Continues the list.", instruction, history } } });
+  }, { times: 1 });
+  await caret(editor, "Fourth thing.");
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await state(editor, "pending");
+  await expect(editor.locator("ins ol")).toHaveAttribute("start", "4");
+  await caret(editor, "c", 1);
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("added");
+  await state(editor, "pending");
+  await expect(editor.locator("ins ol")).toHaveAttribute("start", "5");
+  await page.getByTestId("accept").click();
+  await state(editor, "idle");
+  await expect.poll(async () => (await stored(page)).markdown).toBe("1. a\n2. b\n3. c\n4. added\n5. Fourth thing.");
 });
 
 test("Refine after an edit above sends the current document, its revision and the passage where it is now, keeping the focus", async ({ page }) => {
