@@ -12,7 +12,8 @@ try {
   rmSync(record, { force: true }); // The record of the pack's hash is never inside the pack.
   const lines = readFileSync(join(archive, 'CHECKSUMS.txt'), 'utf8').split('\n').filter(Boolean);
   const manifest = new Map(lines.map(line => [line.slice(66), line.slice(0, 64)]));
-  // System tar, no dependency; without extended attributes, which GNU tar would warn about on extraction.
+  rmSync(pack, { force: true }); // Never write through a link left at the pack's path.
+  // System tar, no dependency. bsdtar stores extended attributes as pax headers unless told not to.
   execFileSync('tar', ['--no-xattrs', '-czf', pack, archive]);
   const copy = mkdtempSync(join(tmpdir(), 'ai-sessions-')), root = join(copy, archive);
   try {

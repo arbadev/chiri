@@ -10,10 +10,11 @@ const excerpt = text => {
   return (s.length > 80 ? s.slice(0, 81).replace(/\s*\S*$/, '') + '…' : s).replaceAll('|', '\\|').replaceAll('<', '&lt;');
 };
 // The owner's own words: a prompt typed at the terminal, or one queued while the agent worked. Tool results,
-// task notifications, meta records, compact summaries and hook output carry no human origin.
-const said = r => r.type === 'user' && r.origin?.kind === 'human' ? r.message?.content
-  : r.type === 'attachment' && r.attachment?.type === 'queued_command' && r.attachment.origin?.kind === 'human'
-    ? r.attachment.prompt : undefined;
+// task notifications and hook output carry no human origin; meta records and compact summaries never count.
+const said = r => r.isMeta || r.isCompactSummary ? undefined
+  : r.type === 'user' && r.origin?.kind === 'human' ? r.message?.content
+  : r.type === 'attachment' && r.attachment?.type === 'queued_command' && r.attachment.origin?.kind === 'human' ? r.attachment.prompt
+  : undefined;
 const kinds = [
   [/^[^/]+\/[^/]+\.jsonl$/, 'A session, one per top-level file: Claude Code folders start with `-`, Pi folders with `--`'],
   [/\/subagents\//, 'A Claude Code helper agent (scout, reviewer or council advisor) and its settings'],

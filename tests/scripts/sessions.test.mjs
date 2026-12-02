@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
@@ -37,7 +37,7 @@ afterEach(() => rmSync(home, { recursive: true, force: true }));
 test('masks home paths outside the project, account identifiers and listed names, byte for byte', () => {
   const [account, org] = [randomUUID(), randomUUID()];
   const listed = 'Project ' + 'Nightjar';
-  put(join(repo, 'ai-sessions.private'), `\n  ${listed}  \n\n`);
+  put(join(repo, 'ai-sessions.private'), `\n  ${listed}  \n\ntabular\n`);
   mkdirSync(join(home, 'My Drive'));
   const hide = (masked, kind, value) => masked ? `[MASKED-${kind}]` : value;
   const session = m => [
@@ -54,17 +54,26 @@ test('masks home paths outside the project, account identifiers and listed names
     { type: 'session-owner', accountUuid: hide(m, 'ID', account), organizationUuid: hide(m, 'ID', org) },
     { type: 'session-owner', accountUuid: '<account-uuid>', organizationUuid: null },
     { text: JSON.stringify({ accountUuid: hide(m, 'ID', account) }) },
-    { text: `the ${hide(m, 'PRIVATE', listed)} plan, not project nightjar` },
+    // A listed name is masked whole, never from inside a JSON escape such as the \t before "abular".
+    { text: `the ${hide(m, 'PRIVATE', listed)} plan, not project nightjar`, tab: `a\tabular b ${hide(m, 'PRIVATE', 'tabular')}` },
+    // A project path does not shelter a private one after it, a '..' step out of it, or a name with escaped spaces.
+    { node: `node ${hide(m, 'PATH', `${home}/work/chiri/s.mjs --out=${home}/Private/taxes.pdf`)}`,
+      cd: `cd ${hide(m, 'PATH', `${home}/work/chiri/app && OUT=${home}/Private/x`)} npm test`,
+      tilde: `node ${hide(m, 'PATH', '~/work/chiri/s.mjs --out=~/Private/y.txt')}`,
+      up: `cat ${hide(m, 'PATH', `${home}/work/chiri/../../Private/diary.md`)}`, drop: `open ${hide(m, 'PATH', '~/Downloads/Invoice\\ Northwind\\ Ltd.pdf')}` },
   ].map(row => JSON.stringify(row)).join('\r\n') + '\r\n';
   const other = m => `the organization ${hide(m, 'ID', org)} again`;
   sources('~/lane');
+  // With nothing collected, as in a fresh clone, the scan needs no home folder.
+  const homeless = spawnSync(process.execPath, [join(scripts, 'secret-scan.mjs')], { cwd: repo, encoding: 'utf8', env: { ...env(), HOME: join(home, 'missing') } });
+  expect([homeless.status, homeless.stdout + homeless.stderr]).toEqual([0, 'Secret scan: 0 hit(s).\n']);
   put(join(home, 'lane/s.jsonl'), session(false));
   put(join(home, 'lane/other.txt'), other(false));
-  const values = [account, org, listed, 'My Drive', '/other/'];
+  const values = [account, org, listed, 'My Drive', '/other/', 'Private', 'Northwind'];
   const hits = [
-    ...[4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6].map(n => `ai-sessions/lane/s.jsonl:${n}: home path`),
+    ...[4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 11, 11, 11, 11, 11].map(n => `ai-sessions/lane/s.jsonl:${n}: home path`),
     ...[7, 7, 9].map(n => `ai-sessions/lane/s.jsonl:${n}: account identifier`),
-    'ai-sessions/lane/s.jsonl:10: private name', 'ai-sessions/lane/other.txt:1: account identifier',
+    ...[10, 10].map(n => `ai-sessions/lane/s.jsonl:${n}: private name`), 'ai-sessions/lane/other.txt:1: account identifier',
   ].sort();
   for (const result of [run('collect-ai-sessions'), run('secret-scan')]) {
     expect(result.code).toBe(1);
@@ -81,7 +90,7 @@ test('masks home paths outside the project, account identifiers and listed names
   const audit = readFileSync(at('MASKED.md'), 'utf8');
   expect(audit.trimEnd().split('\n').sort()).toEqual([
     'ai-sessions/lane/other.txt: account identifier (1)', 'ai-sessions/lane/s.jsonl: account identifier (3)',
-    'ai-sessions/lane/s.jsonl: home path (13)', 'ai-sessions/lane/s.jsonl: private name (1)',
+    'ai-sessions/lane/s.jsonl: home path (18)', 'ai-sessions/lane/s.jsonl: private name (2)',
   ]);
   expect(values.filter(v => audit.includes(v))).toEqual([]);
   expect(run('secret-scan')).toEqual({ code: 0, output: 'Secret scan: 0 hit(s).\n' });
@@ -99,8 +108,8 @@ test('the guide lists the owner\'s typed and queued messages, not tool results o
     { type: 'user', origin: { kind: 'human' }, promptSource: 'typed', timestamp: t(1), message: { role: 'user', content: typed } },
     { type: 'user', toolUseResult: { stdout: 'x' }, timestamp: t(2), message: { role: 'user', content: [{ type: 'tool_result', content: 'tool output words' }] } },
     { type: 'user', origin: { kind: 'task-notification' }, promptSource: 'system', timestamp: t(3), message: { role: 'user', content: '<task-notification>notice words</task-notification>' } },
-    { type: 'user', isMeta: true, timestamp: t(4), message: { role: 'user', content: 'meta words' } },
-    { type: 'user', isCompactSummary: true, timestamp: t(5), message: { role: 'user', content: 'summary words' } },
+    { type: 'user', isMeta: true, origin: { kind: 'human' }, timestamp: t(4), message: { role: 'user', content: 'meta words' } },
+    { type: 'user', isCompactSummary: true, origin: { kind: 'human' }, timestamp: t(5), message: { role: 'user', content: 'summary words' } },
     { type: 'attachment', timestamp: t(40), attachment: { type: 'queued_command', origin: { kind: 'human' }, prompt: 'Also check the pipes.' } },
     { type: 'attachment', timestamp: t(41), attachment: { type: 'queued_command', origin: { kind: 'task-notification' }, prompt: '<task-notification>queued notice</task-notification>' } },
     { type: 'attachment', timestamp: t(42), attachment: { type: 'hook_success', content: 'hook words' } },
@@ -145,14 +154,17 @@ test('the guide lists the owner\'s typed and queued messages, not tool results o
 
 test('packs the masked, guided folder into one file that matches the manifest; git tracks only the notes', () => {
   sources('~/lane');
-  put(join(home, 'lane/a.jsonl'), JSON.stringify({ type: 'session', timestamp: '2026-11-30T03:20:00.000Z' }) + '\n');
+  put(join(home, 'lane/a.jsonl'), JSON.stringify({ type: 'session', timestamp: '2026-11-30T03:20:00.000Z', note: 'ask Nightjar' }) + '\n');
   put(join(home, 'lane/nested/b.txt'), Buffer.from([0xff, 0x00, 0x0a]));
   expect(run('collect-ai-sessions').code).toBe(0);
   commit('2026-11-30T04:00:00Z');
   expect(run('pack-ai-sessions')).toEqual({ code: 1, output: 'Run npm run guide-sessions before packing\n' });
   expect(run('guide-ai-sessions').code).toBe(0);
+  const pack = join(repo, 'ai-sessions.tar.gz'), copy = join(home, 'out'), elsewhere = join(home, 'elsewhere.bin');
+  put(elsewhere, 'not the pack');
+  symlinkSync(elsewhere, pack);
   expect(run('pack-ai-sessions').code).toBe(0);
-  const pack = join(repo, 'ai-sessions.tar.gz'), copy = join(home, 'out');
+  expect([readFileSync(elsewhere, 'utf8'), lstatSync(pack).isFile()]).toEqual(['not the pack', true]);
   expect(readFileSync(at('ai-sessions.tar.gz.sha256'), 'utf8')).toBe(`${sha(readFileSync(pack))}  ai-sessions.tar.gz\n`);
   mkdirSync(copy);
   execFileSync('tar', ['-xzf', pack, '-C', copy]);
@@ -168,6 +180,15 @@ test('packs the masked, guided folder into one file that matches the manifest; g
   expect(git('status', '--porcelain', '--untracked-files=all').split('\n').filter(Boolean).sort()).toEqual([
     '?? .gitignore', '?? ai-sessions/CHECKSUMS.txt', '?? ai-sessions/GUIDE.md', '?? ai-sessions/SOURCES.md', '?? ai-sessions/ai-sessions.tar.gz.sha256',
   ]);
+  // A name added to the private list after the guide was built: masking removes the stale guide until it is rebuilt.
+  put(join(repo, 'ai-sessions.private'), 'Nightjar');
+  expect(run('secret-scan', '--mask', 'ai-sessions').code).toBe(0);
+  expect(existsSync(at('GUIDE.md'))).toBe(false);
+  expect(run('pack-ai-sessions')).toEqual({ code: 1, output: 'Run npm run guide-sessions before packing\n' });
+  expect(run('guide-ai-sessions').code).toBe(0);
+  put(at('lane/extra.txt'), 'not collected');
+  expect(run('pack-ai-sessions')).toEqual({ code: 1, output: 'Secret scan: 0 hit(s).\nNot in CHECKSUMS.txt: lane/extra.txt\n' });
+  rmSync(at('lane/extra.txt'));
   put(at('lane/nested/b.txt'), 'changed after the manifest');
   expect(run('pack-ai-sessions')).toEqual({ code: 1, output: 'Secret scan: 0 hit(s).\nNot as recorded in CHECKSUMS.txt: lane/nested/b.txt\n' });
   expect([existsSync(pack), existsSync(at('ai-sessions.tar.gz.sha256'))]).toEqual([false, false]);
