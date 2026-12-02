@@ -37,20 +37,31 @@ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
   event.stopPropagation();
 }
 
-// Ask AI floats beside the selection's first line and clear of the text: on the desk past the sheet's edge, sliding into the
-// sheet's own margin as the window narrows. Without room beside the text it sits above the selection, or below it when the
-// masthead is in the way; a selection taller than the window keeps it just under the masthead. Returns its top-left corner.
-function askAnchor(editor: Editor, button: HTMLElement) {
+// Use the paper's right margin, or keep Ask AI above the selection (below it at the masthead).
+function askAnchor(editor: Editor, button: HTMLButtonElement) {
   const { view } = editor, { from, to } = view.state.selection, gap = 8;
   const first = view.coordsAtPos(from), last = view.coordsAtPos(to, -1), text = view.dom.getBoundingClientRect();
   const page = document.documentElement.clientWidth, sheet = view.dom.closest("main")?.getBoundingClientRect() ?? text;
-  const top = (document.querySelector("header")?.getBoundingClientRect().bottom ?? 0) + gap;
-  const { offsetWidth: width, offsetHeight: height } = button;
-  let x = Math.min(sheet.right + gap, page - width - gap), y;
-  if (x >= text.right + gap) y = Math.max((first.top + first.bottom - height) / 2, Math.min(top, last.bottom - height));
-  else {
+  const masthead = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0, top = masthead + gap;
+  const room = Math.min(sheet.right, page) - text.right - 2 * gap;
+  const hint = button.querySelector("kbd")!;
+  hint.hidden = false;
+  let width = button.getBoundingClientRect().width;
+  // Prefer a label on paper to a label and hint over the writing.
+  if (width > room && hint.offsetWidth) {
+    hint.hidden = true;
+    const compact = button.getBoundingClientRect().width;
+    if (compact <= room) width = compact;
+    else hint.hidden = false;
+  }
+  const height = button.offsetHeight;
+  let x = text.right + gap, y;
+  if (width <= room) {
+    y = (first.top + first.bottom - height) / 2;
+    if (last.bottom > masthead && first.top < innerHeight) y = Math.max(top, Math.min(y, innerHeight - height - gap));
+  } else {
     const above = first.top - gap - height, below = last.bottom + gap;
-    x = Math.max(gap, Math.min(first.left, page - width - gap));
+    x = Math.max(gap, Math.min(first.left, page - button.offsetWidth - gap));
     y = above >= top ? above : below + height <= innerHeight ? below : top;
   }
   return { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) };
@@ -83,12 +94,14 @@ export function SuggestionControls({ editor, flow, session, blocked }: { editor:
   useLayoutEffect(() => { if (prompting || suggestion) flow.reveal(prompting); }, [flow, prompting, suggestion]);
   return <>
     {/* Each time the plugin builds its view it makes this wrapper a tab stop; with text selected, Tab goes straight to Ask AI. */}
-    <BubbleMenu ref={menu} pluginKey="selection-ask" editor={editor} updateDelay={0} getReferencedVirtualElement={() => askAnchor(editor, menu.current!)}
+    <BubbleMenu ref={menu} pluginKey="selection-ask" editor={editor} updateDelay={0}
+      getReferencedVirtualElement={() => askAnchor(editor, menu.current!.querySelector("button")!)}
       options={{ placement: "bottom-start", offset: false, flip: false, shift: false, onShow: () => { menu.current!.tabIndex = -1; } }}
       // Focus on Ask AI itself also counts, as in Tiptap's own default: a late update must not hide the button under the writer's Tab.
       shouldShow={({ view, state, element }) => flow.current()._tag === "idle" &&
         (view.hasFocus() || element.contains(document.activeElement)) && !state.selection.empty && !!selectionTarget(editor)}>
-      <button type="button" data-testid="ask" className={`primary ${styles.ask}`} title={copy["ask.open.tooltip"]} aria-keyshortcuts="Control+K Meta+K"
+      <button type="button" data-testid="ask" className={`primary ${styles.ask}`}
+        title={`${copy["ask.open.tooltip"]} (${copy["key.ask"]})`} aria-keyshortcuts="Control+K Meta+K"
         onMouseDown={e => e.preventDefault()} onClick={flow.ask}>{copy["ask.open"]}<kbd aria-hidden="true">{copy["key.ask"]}</kbd></button>
     </BubbleMenu>
     {!idle && createPortal(<Actions key={tag} session={session} flow={flow} blocked={blocked} />, flow.bar)}

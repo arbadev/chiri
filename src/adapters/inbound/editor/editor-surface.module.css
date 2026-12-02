@@ -46,10 +46,12 @@
 }
 
 main.sheet {
-  width: min(calc(var(--measure) + 2 * var(--page-margin) + 2px), calc(100% - 2 * var(--space-6)));
+  /* Give spare desk width to the margins, without taking any from the centered writing column. */
+  --sheet-margin: clamp(var(--page-margin), 50% - var(--measure) / 2 - var(--space-6) - 1px, 10rem);
+  width: min(calc(var(--measure) + 2 * var(--sheet-margin) + 2px), calc(100% - 2 * var(--space-6)));
   min-height: calc(100svh - 2 * var(--space-8));
   margin-block: var(--space-6);
-  padding: var(--space-7) var(--page-margin) var(--space-8);
+  padding: var(--space-7) var(--sheet-margin) var(--space-8);
   border: 1px solid var(--border);
   background: var(--surface);
 }
@@ -178,7 +180,10 @@ p.notice { margin-block-end: var(--space-4); color: var(--warning); }
   .guard p { flex-basis: 100%; }
   /* Room for a second menu: here a menu is its mark alone, and keeps its name for assistive technology. */
   .tools :global(.menu-button) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  main.sheet { width: 100%; min-height: calc(100svh - var(--space-8)); margin: 0; padding-block: var(--space-6) var(--space-7); border: 0; }
+  main.sheet {
+    --sheet-margin: var(--page-margin);
+    width: 100%; min-height: calc(100svh - var(--space-8)); margin: 0; padding-block: var(--space-6) var(--space-7); border: 0;
+  }
   .sheet::before { margin-block-end: var(--space-5); }
   .writing { --flow-gap: var(--space-4); }
   /* The last paragraph must still be scrollable above the dock, including a wrapped failure. */

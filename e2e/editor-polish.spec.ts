@@ -63,7 +63,7 @@ test("the floating button names its action and its shortcut, and draws no mark",
   await editor.press("ControlOrMeta+a");
   const ask = page.getByRole("button", { name: "Ask AI", exact: true });
   await expect(ask).toBeVisible();
-  await expect(ask).toHaveAttribute("title", "Ask the AI co-author to edit the selected text");
+  await expect(ask).toHaveAttribute("title", "Ask the AI co-author to edit the selected text (Ctrl/⌘ K)");
   await expect(ask).toHaveAttribute("aria-keyshortcuts", "Control+K Meta+K");
   await expect(ask.locator("kbd")).toHaveText("Ctrl/⌘ K");
   await expect(ask.locator("kbd")).toBeVisible();
@@ -99,23 +99,84 @@ const askPlacement = (page: Page) => page.getByTestId("ask").evaluate(button => 
     }
   }
   const line = selection.getClientRects()[0]!, sheet = document.querySelector("main")!.getBoundingClientRect();
+  const text = document.querySelector('[data-testid="editor"]')!.getBoundingClientRect(), style = getComputedStyle(button);
+  const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
   return {
     covered, selected, reachable: button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)),
-    offSheet: box.left >= sheet.right, level: Math.abs((box.top + box.bottom) / 2 - (line.top + line.bottom) / 2) <= 1,
+    inMargin: box.left - ring > text.right && box.right + ring < sheet.right - 1,
+    level: Math.abs((box.top + box.bottom) / 2 - (line.top + line.bottom) / 2) <= 1,
+    above: box.bottom <= selection.getBoundingClientRect().top,
     below: box.top >= selection.getBoundingClientRect().bottom,
   };
 });
 
-test("at 1280px Ask AI floats in the margin, level with the first selected line, over none of the text", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+for (const width of [1280, 1512, 1728]) {
+  test(`at ${width}px Ask AI floats inside the sheet margin, level with the first selected line, over none of the text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    const editor = page.getByTestId("editor"), ask = page.getByTestId("ask");
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    // The owner's selection, README step 3's words, words in the heading and in a list, and a selection that starts a line.
+    for (const [start, end] of [[". Select a few words"], ["A number of", "of"], ["spare seeds", "seeds"], ["variety on the bag", "bag"], ["We are able"]] as const) {
+      await selectRun(editor, start, end);
+      await expect(ask).toBeVisible();
+      await expect.poll(() => askPlacement(page)).toMatchObject({ covered: "", inMargin: true, level: true, reachable: true });
+    }
+    await expect(ask.locator("kbd")).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(ask).toBeFocused();
+    await expect(ask).toHaveCSS("outline-width", "2px");
+    await expect.poll(() => askPlacement(page)).toMatchObject({ inMargin: true });
+  });
+}
+
+test("Ask AI keeps the margin on resize even when only its label can fit", async ({ page }) => {
+  const setWidth = (width: number) => page.setViewportSize({ width, height: 800 });
+  await setWidth(820);
   await page.goto("/");
-  const editor = page.getByTestId("editor"), ask = page.getByTestId("ask");
+  const editor = page.getByTestId("editor"), ask = page.getByRole("button", { name: "Ask AI", exact: true });
   await expect(editor).toHaveAttribute("data-save-state", "saved");
-  // The owner's selection, README step 3's words, words in the heading and in a list, and a selection that starts a line.
-  for (const [start, end] of [[". Select a few words"], ["A number of", "of"], ["spare seeds", "seeds"], ["variety on the bag", "bag"], ["We are able"]] as const) {
-    await selectRun(editor, start, end);
-    await expect(ask).toBeVisible();
-    await expect.poll(() => askPlacement(page)).toMatchObject({ covered: "", offSheet: true, level: true, reachable: true });
+  await selectRun(editor, "A number of", "of");
+  await expect(ask).toBeVisible();
+  for (const [width, placement] of [[820, "label"], [1024, "full"], [820, "label"], [740, "above"], [820, "label"]] as const) {
+    await setWidth(width);
+    await expect.poll(() => askPlacement(page)).toMatchObject({
+      reachable: true, ...(placement === "above" ? { selected: "", inMargin: false, above: true } : { covered: "", inMargin: true, level: true }),
+    });
+    if (placement === "label") {
+      await expect(ask.locator("kbd")).toBeHidden();
+      await expect(ask).toHaveAccessibleDescription("Ask the AI co-author to edit the selected text (Ctrl/⌘ K)");
+    } else await expect(ask.locator("kbd")).toBeVisible();
+  }
+  await page.keyboard.press("Tab");
+  await expect(ask).toBeFocused();
+  await expect.poll(() => askPlacement(page)).toMatchObject({ inMargin: true });
+});
+
+test("the Ask AI focus ring stays visible by a line near the masthead or the bottom of the window", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 480 });
+  const editor = await openDocument(page, Array(24).fill("An ordinary paragraph.").join("\n\n"));
+  const ask = page.getByTestId("ask"), line = editor.locator(":scope > p").nth(12);
+  await line.scrollIntoViewIfNeeded();
+  await line.evaluate(el => {
+    const tiptap = (el.closest('[data-testid="editor"]') as TiptapEditorHTMLElement).editor!, from = tiptap.view.posAtDOM(el.firstChild!, 0);
+    tiptap.chain().focus(null, { scrollIntoView: false }).setTextSelection({ from, to: from + 6 }).run();
+  });
+  await expect(ask).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(ask).toBeFocused();
+  for (const edge of ["top", "bottom"]) {
+    await line.evaluate((el, edge) => {
+      const line = el.getBoundingClientRect();
+      const target = edge === "top" ? document.querySelector("header")!.getBoundingClientRect().bottom + 1 : innerHeight - line.height - 1;
+      scrollBy(0, line.top - target);
+    }, edge);
+    await expect.poll(() => ask.evaluate(button => {
+      const style = getComputedStyle(button), ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      const box = button.getBoundingClientRect();
+      return box.top - ring > document.querySelector("header")!.getBoundingClientRect().bottom && box.bottom + ring < innerHeight;
+    })).toBe(true);
+    await expect.poll(() => askPlacement(page)).toMatchObject({ inMargin: true, covered: "", reachable: true });
   }
 });
 
@@ -781,6 +842,17 @@ test.describe("coarse pointer", () => {
     const ask = page.getByRole("button", { name: "Ask AI", exact: true });
     await expect(ask).toBeVisible();
     await expect(ask.locator("kbd")).toBeHidden();
+    await expect(ask).toHaveAttribute("title", "Ask the AI co-author to edit the selected text (Ctrl/⌘ K)");
+    await expect(ask).toHaveAccessibleDescription("Ask the AI co-author to edit the selected text (Ctrl/⌘ K)");
+  });
+
+  test("a wide touch window keeps the printed shortcut in the sheet margin", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const editor = await openDocument(page, "We utilize very clear words.");
+    await selectRun(editor, "We utilize");
+    const ask = page.getByRole("button", { name: "Ask AI", exact: true });
+    await expect(ask.locator("kbd")).toBeVisible();
+    await expect.poll(() => askPlacement(page)).toMatchObject({ covered: "", inMargin: true, level: true, reachable: true });
   });
 });
 

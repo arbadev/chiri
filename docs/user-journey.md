@@ -23,7 +23,7 @@ Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is
 
 ## 3. Ask
 
-- **J3.1** Select “A number of” in the seed-shelf paragraph. A small **Ask AI** button appears in the margin to the right of the page, level with the line you selected, so it covers none of your text (in a window too narrow for that, it sits just above your selection). Its shortcut is printed beside it, “Ctrl/⌘ K”; holding the pointer over it shows “Ask the AI co-author to edit the selected text”. With only a cursor there is no button.
+- **J3.1** Select “A number of” in the seed-shelf paragraph. A small **Ask AI** button appears on the paper in the right margin, level with the selected line and clear of your text. In a window too narrow for that, it sits above the selection, or below it if the masthead is in the way. The shortcut “Ctrl/⌘ K” is printed beside the label when it fits there, except on a touch phone. The tooltip says “Ask the AI co-author to edit the selected text” and includes the shortcut. With only a cursor there is no button.
 - **J3.2** Choose **Ask AI**. A bar opens under the paragraph, with the cursor in a field that reads “What should change?”, an **Ask** button, greyed out until you type, the quick actions **Improve**, **Shorten** and **Fix tone**, and **Cancel**. The paragraph is tinted; your words carry a solid underline.
 - **J3.3** Choose **Cancel** or press Esc. The bar closes, nothing has changed and your selection is still there.
 - **J3.4** *(hard by hand)* Choose **Ask AI** again, type “Improve” and press Enter. While the co-author works, the bar says “Working on it…” and offers **Cancel**.

@@ -220,11 +220,11 @@ test("Stage 3: ask", async ({ page }) => {
     await expect(ask).toHaveAccessibleName("Ask AI");
     await expect(ask.locator("kbd")).toBeVisible();
     await expect(ask.locator("kbd")).toHaveText("Ctrl/⌘ K");
-    await expect(ask).toHaveAttribute("title", "Ask the AI co-author to edit the selected text");
-    // In the margin right of the page, level with the selected line: off the sheet, it covers none of the text.
+    await expect(ask).toHaveAttribute("title", "Ask the AI co-author to edit the selected text (Ctrl/⌘ K)");
     await expect.poll(() => ask.evaluate(el => {
       const button = el.getBoundingClientRect(), words = getSelection()!.getRangeAt(0).getClientRects()[0]!;
-      return button.left >= document.querySelector("main")!.getBoundingClientRect().right && button.top < words.bottom && button.bottom > words.top;
+      const sheet = el.closest("main")!.getBoundingClientRect(), text = document.querySelector('[data-testid="editor"]')!.getBoundingClientRect();
+      return button.left > text.right && button.right < sheet.right - 1 && Math.abs((button.top + button.bottom - words.top - words.bottom) / 2) <= 1;
     })).toBe(true);
   });
   await step("J3.2", async () => {
