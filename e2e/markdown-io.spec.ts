@@ -259,7 +259,10 @@ async function propose(page: Page, editor: Locator, replacement: string, expecte
   }, { times: 1 });
   await editor.getByText("We utilize maps.").click();
   await editor.press("ControlOrMeta+k");
+  // The reply first goes through the dev server, which under load can take longer than an assertion's timeout.
+  const answered = page.waitForResponse(response => response.url().endsWith("/api/suggestions"));
   await page.getByTestId("quick-improve").click();
+  await answered;
   await expect(editor).toHaveAttribute("data-session-state", expected);
 }
 
