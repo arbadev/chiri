@@ -238,7 +238,7 @@ async function* inspect(path, report, kinds) {
       at += pem.index;
       const footer = `-----END ${pem[1]}-----`, start = at + pem[0].length;
       let limit = (container || (record.includes('"') && isJson(record))) ? jsonStringEnd(record, at) : undefined;
-      // Cut off inside the header's string, as a session copied mid-write can be: the string, and the key, run to the record's end.
+      // No quote closes after the header on a line read as JSON, as when a session copied mid-write stops inside its string: mask to the end.
       const rest = limit === undefined && container ? record.slice(start).replace(/\r?\n$/, '') : '';
       if (rest.trim() && !/["\x00-\x1f]/.test(rest.replace(/\\[\s\S]/g, ''))) limit = start + rest.length;
       if (limit !== undefined) {
