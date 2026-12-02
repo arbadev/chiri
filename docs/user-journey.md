@@ -130,6 +130,18 @@ const n = 2
 - **J11.2** *(real model)* Mistype the provider's name and restart. The badge reads “Not set up”, and asking gives the setup message of J7.8.
 - **J11.3** *(real model)* Walk stages 3 to 6 again. The steps are the same; the reason is the model's own sentence, and a suggestion takes several seconds: long enough to read “Working on it…” and to cancel.
 
+## 12. Documents by address
+
+Each document has an address of its own. Documents are kept in the browser that wrote them, so the address opens a document only there.
+
+- **J12.1** Open the page. The address now ends in “/d/” and the note's own identifier, and the browser's tab reads “A shelf for spare seeds - Chiri”. Reload: the same note opens at the same address. Open the page's plain address in a second tab: it opens this note too, the one this browser had open last. Close that tab.
+- **J12.2** Change the last character of the address and open it. The sheet says “There is no document at this address.” and “Documents are kept in the browser that wrote them.”, the header and the tab read “Not found”, and nothing has been created.
+- **J12.3** Choose **New document**. An empty sheet opens at an address of its own, with the cursor in it; the header and the tab read “Untitled document”. Type `# Seed swap`, press Enter and type “We utilize very clear words.”: the header and the tab follow the heading, “Seed swap”.
+- **J12.4** Press Ctrl/⌘ K on that line and choose **Improve**, then press the browser's Back button. The sheet with no document comes back, and a screen reader hears “Closed the suggestion in “Seed swap”. There is no document at this address.” Press Forward: the note is back as it was saved, with no suggestion (it was never saved) and the cursor where you left it, and a screen reader hears “Opened “Seed swap”.”
+- **J12.5** Open this address in a second tab, type “Bring envelopes.” at the end of the line there, then type a word in the first tab. The first tab says “Another tab saved a newer version. Copy your edits before closing this tab.” Press Back: the note stays on screen and the header asks “This draft has edits that are not saved.”, with **Stay** and **Leave without saving**. Press Esc: you stay, and the address is the note's again.
+- **J12.6** Press Back again and choose **Leave without saving**. The sheet with no document comes back, and a screen reader hears “Left “Seed swap” without saving.” Your word is dropped.
+- **J12.7** Choose the **Chiri** mark. It opens the document this browser had open last, “Seed swap” as the second tab saved it, ending in “Bring envelopes.”, at its own address. Close the second tab.
+
 ## Limits on this journey
 
 The limits you can meet along the way (one writer, the demo's fixed rules, Markdown that stays plain text) are listed once, in the README: [Trade-offs and what I left out on purpose](../README.md#trade-offs-and-what-i-left-out-on-purpose).
@@ -155,3 +167,4 @@ Retired identifiers: none.
 | 9 Saving and tabs | Stage 9: saving and tabs | `e2e/save-states.spec.ts`, `e2e/engineering-hardening.spec.ts`, `e2e/core-flow.spec.ts` |
 | 10 Keys, long passages and small screens | Stage 10: keys, long passages and small screens | `e2e/accessibility.spec.ts`, `e2e/editor-polish.spec.ts`, `e2e/selection-focus.spec.ts`, `e2e/themes.spec.ts` |
 | 11 A real model | Not walked: it needs your own provider setup | `tests/adapters/http/provider-switch.test.ts`, `docs/live-checks.md` |
+| 12 Documents by address | Stage 12: documents by address | `e2e/documents.spec.ts`, `tests/adapters/editor/addresses.test.ts` |

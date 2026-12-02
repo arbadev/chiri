@@ -1,14 +1,14 @@
 import { Effect } from "effect";
 import { applySuggestion, editDocument } from "../domain/document";
-import { DocumentId, Revision, type Document, type Suggestion } from "../domain/model";
+import type { Document, DocumentId, Suggestion } from "../domain/model";
+import { createDocument } from "./document-library";
 import { DocumentRepository } from "./ports/document-repository";
 
+// A new document comes from createDocument, so every id has one source.
 export function loadOrCreateDocument(currentId: DocumentId | null, starterMarkdown: string) {
   return Effect.gen(function*() {
     const repository = yield* DocumentRepository;
-    const create = () => repository.create({
-      id: DocumentId.make(crypto.randomUUID()), revision: Revision.make(0), markdown: starterMarkdown,
-    });
+    const create = () => createDocument(starterMarkdown);
     return yield* (currentId === null ? create() : repository.get(currentId).pipe(Effect.catchTag("DocumentNotFound", create)));
   });
 }

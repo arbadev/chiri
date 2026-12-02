@@ -242,6 +242,17 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | `theme.slate` | Slate |
 | `theme.newsprint` | Newsprint |
 | `theme.lamplight` | Lamplight |
+| `tab.title` | {title} - Chiri |
+| `missing.title` | There is no document at this address. |
+| `missing.why` | Documents are kept in the browser that wrote them. |
+| `missing.short` | Not found |
+| `documents.new` | New document |
+| `leave.unsaved` | This draft has edits that are not saved. |
+| `leave.stay` | Stay |
+| `leave.leave` | Leave without saving |
+| `announce.opened` | Opened “{title}”. |
+| `announce.leftUnsaved` | Left “{title}” without saving. |
+| `announce.suggestionClosed` | Closed the suggestion in “{title}”. |
 
 ### 3.8 Accessibility
 
@@ -567,8 +578,10 @@ Regression rule: no test is removed, skipped or loosened, the gate's configurati
 
 ## 8. Later: multiple documents (card 3)
 
-- **Flows:** create, list, open. One route per document: `/d/<documentId>`.
-- **Safety:** IDs and revisions are already in every document and suggestion. A suggestion made in document A fails with `DocumentMismatch` anywhere else, and switching documents never carries a pending suggestion across.
+- **Flows:** create, list, open. One route per document: `/d/<documentId>`, which opens that document and never creates one; the tab is named after the document, then Chiri. `/` opens the document this browser had open last, at its address, and on a first visit creates the starter. An address with no document says so and offers New document, which creates an empty document; nothing is created without it.
+- **Safety:** IDs and revisions are already in every document and suggestion. A suggestion made in document A fails with `DocumentMismatch` anywhere else, and switching documents never carries a pending suggestion across: leaving a document closes it, since it was never saved, and says so. The owner may later prefer the suggestion that waits, as DSN-X1 prototyped.
+- **Leaving:** every way out of a document (Back and Forward between addresses, the wordmark) waits for a save in flight; when saving has failed it asks first, and Leave without saving drops this tab's copy of those edits. Back in the same tab, a document reopens with the caret and scroll where the writer left it; undo starts fresh.
+- **Storage or memory:** a page chooses once, by the library's rule, and the editor and the library share the choice and one memory. A document only that memory holds stays at the root's address, since no address would find it after a reload.
 - **Contract:** `list()` returns every stored document's id, title and save time, newest save first. Adapters take the save time from Effect's `Clock` on every create and save and keep it in the record; a record written before card 3 lists without one until it is saved again. The shared contract suite runs against every adapter.
 - **Title:** the text of the heading that opens the document, the rule the editor's header uses, so the list and the header agree; a document that opens with anything else is untitled.
 - **Storage steps:** local or in-memory first. Then a PostgreSQL adapter reached only through a connection string (`DATABASE_URL`), which therefore targets standalone Postgres and Supabase-hosted Postgres alike.

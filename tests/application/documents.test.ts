@@ -1,4 +1,5 @@
 import { Effect, Layer } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { expect, test } from "vitest";
 import { InMemoryDocumentRepository, makeInMemoryRepository } from "../../src/adapters/outbound/document/in-memory";
 import { acceptSuggestion, loadOrCreateDocument, recordEdit } from "../../src/application/documents";
@@ -16,12 +17,12 @@ test("create at revision zero, reload by id, recover from a dangling id without 
     expect(fresh.id).not.toBe(first.id);
     expect(fresh).toMatchObject({ markdown: "# New starter", revision: 0 });
     expect(yield* loadOrCreateDocument(first.id, "other starter")).toEqual(first);
-  }).pipe(Effect.provide(InMemoryDocumentRepository)));
+  }).pipe(Effect.provide(Layer.merge(InMemoryDocumentRepository, SecureRandom.layerWebCrypto))));
 });
 
 test("a storage failure when loading is not mistaken for first run", () => {
   const repo = { ...makeInMemoryRepository(), get: () => Effect.fail(new RepositoryError()), create: () => { throw Error("unexpected create"); } };
-  const result = loadOrCreateDocument(document.id, "# Starter").pipe(Effect.provide(Layer.succeed(DocumentRepository, repo)), Effect.flip);
+  const result = loadOrCreateDocument(document.id, "# Starter").pipe(Effect.provide(Layer.succeed(DocumentRepository, repo)), Effect.provide(SecureRandom.layerWebCrypto), Effect.flip);
   expect(Effect.runSync(result)._tag).toBe("RepositoryError");
 });
 
@@ -61,4 +62,11 @@ test("accept applies a carried suggestion on top of an edit elsewhere, and never
     expect(accepted).toEqual({ ...edited, revision: edited.revision + 1, markdown: `Intro.\n\n${document.markdown.replace(original, suggestion.replacement)}` });
     expect(yield* repo.get(document.id)).toEqual(accepted);
   }).pipe(Effect.provide(InMemoryDocumentRepository)));
+});
+
+test("a document made for a missing current one takes its id from SecureRandom, the source of every new document's id", () => {
+  const sevens = SecureRandom.make(size => new Uint8Array(size).fill(7));
+  const made = Effect.runSync(loadOrCreateDocument(otherId, "# Starter").pipe(
+    Effect.provide(Layer.merge(InMemoryDocumentRepository, Layer.succeed(SecureRandom.SecureRandom, sevens)))));
+  expect(made).toMatchObject({ id: "07070707-0707-4707-8707-070707070707", markdown: "# Starter", revision: 0 });
 });

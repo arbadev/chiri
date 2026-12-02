@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import type { TiptapEditorHTMLElement } from "@tiptap/react";
 import { readFileSync } from "node:fs";
 
 // docs/user-journey.md is the reference. Each step below is titled by its own sentence there, so a failure names the step that broke.
@@ -716,6 +717,8 @@ test("Stage 7: when it cannot help", async ({ page }) => {
 
 test("Stage 8: Markdown in and out", async ({ page, context }) => {
   const editor = await open(page), paragraph = editor.locator(":scope > p").first();
+  // The root shows the note at its own address; a click on a link must not leave it.
+  const address = new URL(page.url()).pathname;
   const opened: string[] = [];
   context.on("page", tab => opened.push(tab.url()));
   /** The sample is on the sheet as blocks, and a save made after `since` holds it as the same Markdown. */
@@ -776,7 +779,7 @@ test("Stage 8: Markdown in and out", async ({ page, context }) => {
     await expect.poll(async () => (await draft(page)).markdown.split("\n\n")[1])
       .toBe("[Bring](https://example.org/pack) **two** bottles and [a map](https://example.org/map). [www.example.org](http://www.example.org) [https://example.org/trail](https://example.org/trail)");
     expect(opened).toEqual([]);
-    expect(new URL(page.url()).pathname).toBe("/");
+    expect(new URL(page.url()).pathname).toBe(address);
   });
   await step("J8.7", async () => {
     const quote = editor.locator(":scope > blockquote");
@@ -795,7 +798,7 @@ test("Stage 8: Markdown in and out", async ({ page, context }) => {
     await expect(quote.getByRole("link", { name: "the sky" })).toHaveAttribute("href", "https://example.org/sky");
     await expect.poll(async () => (await draft(page)).markdown).toContain("> Watch [the sky](https://example.org/sky) to plan.");
     expect(opened).toEqual([]);
-    expect(new URL(page.url()).pathname).toBe("/");
+    expect(new URL(page.url()).pathname).toBe(address);
   });
 });
 
@@ -1133,5 +1136,110 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
     await expect(prompt).toBeFocused();
     await page.keyboard.press("Escape");
     await state(editor, "idle");
+  });
+});
+
+test("Stage 12: documents by address", async ({ page, context }) => {
+  const editor = await open(page), header = page.getByRole("banner"), main = page.getByRole("main");
+  const heard = page.locator('body > [role="status"][aria-live="polite"]');
+  const missingSheet = main.getByRole("heading", { name: "There is no document at this address." });
+  const address = new URL(page.url()).pathname, missing = address.slice(0, -1) + (address.endsWith("0") ? "1" : "0");
+  const line = editor.getByRole("paragraph").filter({ hasText: "We utilize very clear words." });
+  let seedSwap = "", second: Page | undefined;
+  await step("J12.1", async () => {
+    expect(address).toMatch(/^\/d\/[0-9a-f-]{36}$/);
+    expect(address.startsWith("/d/")).toBe(true);
+    await expect(page).toHaveTitle("A shelf for spare seeds - Chiri");
+    await page.reload();
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    expect(new URL(page.url()).pathname).toBe(address);
+    const other = await context.newPage();
+    await open(other);
+    expect(new URL(other.url()).pathname).toBe(address);
+    await expect(other.getByTestId("editor").getByRole("heading", { level: 1 })).toHaveText("A shelf for spare seeds");
+    await other.close();
+  });
+  await step("J12.2", async () => {
+    const before = await page.evaluate(() => Object.keys(localStorage).sort());
+    await page.goto(missing);
+    await expect(missingSheet).toBeVisible();
+    await expect(main).toContainText("Documents are kept in the browser that wrote them.");
+    await expect(header.getByText("Not found", { exact: true })).toBeVisible();
+    await expect(page).toHaveTitle("Not found - Chiri");
+    expect(await page.evaluate(() => Object.keys(localStorage).sort())).toEqual(before);
+  });
+  await step("J12.3", async () => {
+    await main.getByRole("button", { name: "New document", exact: true }).click();
+    await expect(page).not.toHaveURL(missing);
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    seedSwap = new URL(page.url()).pathname;
+    expect(seedSwap).toMatch(/^\/d\/[0-9a-f-]{36}$/);
+    expect(seedSwap).not.toBe(address);
+    await expect(editor).toHaveText("");
+    await expect(editor).toBeFocused();
+    await expect(header.getByText("Untitled document", { exact: true })).toBeVisible();
+    await expect(page).toHaveTitle("Untitled document - Chiri");
+    await page.keyboard.type("# Seed swap");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("We utilize very clear words.");
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    await expect(header.getByText("Seed swap", { exact: true })).toBeVisible();
+    await expect(page).toHaveTitle("Seed swap - Chiri");
+  });
+  await step("J12.4", async () => {
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.getByTestId("quick-improve").click();
+    await state(editor, "pending");
+    const caretAt = await editor.evaluate(el => (el as TiptapEditorHTMLElement).editor!.state.selection.from);
+    await page.goBack();
+    await expect(missingSheet).toBeVisible();
+    await expect(heard).toHaveText("Closed the suggestion in “Seed swap”. There is no document at this address.");
+    await page.goForward();
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    expect(new URL(page.url()).pathname).toBe(seedSwap);
+    await expect(heard).toHaveText("Opened “Seed swap”.");
+    await state(editor, "idle");
+    await expect(editor.locator("ins, del, .action-bar")).toHaveCount(0);
+    await expect(line).toHaveText("We utilize very clear words.");
+    await expect(editor).toBeFocused();
+    expect(await editor.evaluate(el => (el as TiptapEditorHTMLElement).editor!.state.selection.from)).toBe(caretAt);
+  });
+  await step("J12.5", async () => {
+    second = await context.newPage();
+    await second.goto(seedSwap);
+    const there = second.getByTestId("editor");
+    await expect(there).toHaveAttribute("data-save-state", "saved");
+    await caretAtEnd(there.getByRole("paragraph").filter({ hasText: "We utilize very clear words." }));
+    await second.keyboard.type(" Bring envelopes.");
+    await expect(there).toHaveAttribute("data-save-state", "saved");
+    await caretAtEnd(line);
+    await page.keyboard.type(" Mine.");
+    await expect(editor).toHaveAttribute("data-save-state", "conflict");
+    await expect(header.getByRole("alert")).toHaveText("Another tab saved a newer version. Copy your edits before closing this tab.");
+    await page.goBack();
+    const guard = header.getByRole("group", { name: "This draft has edits that are not saved." });
+    await expect(guard).toBeVisible();
+    await expect(line).toHaveText("We utilize very clear words. Mine.");
+    await expect(guard.getByRole("button", { name: "Stay" })).toBeFocused();
+    await expect(guard.getByRole("button", { name: "Leave without saving" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(guard).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe(seedSwap);
+    await expect(line).toHaveText("We utilize very clear words. Mine.");
+  });
+  await step("J12.6", async () => {
+    await page.goBack();
+    await header.getByRole("button", { name: "Leave without saving" }).click();
+    await expect(missingSheet).toBeVisible();
+    await expect(heard).toHaveText("Left “Seed swap” without saving. There is no document at this address.");
+  });
+  await step("J12.7", async () => {
+    await header.getByRole("link", { name: "Chiri", exact: true }).click();
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    await expect(page).toHaveURL(seedSwap);
+    await expect(header.getByText("Seed swap", { exact: true })).toBeVisible();
+    await expect(line).toHaveText("We utilize very clear words. Bring envelopes.");
+    await expect(heard).toHaveText("Opened “Seed swap”.");
+    await second!.close();
   });
 });
