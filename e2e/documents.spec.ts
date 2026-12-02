@@ -447,6 +447,8 @@ test("when the store refuses a new document, New document keeps it in this page'
   await page.keyboard.type("Kept for this visit.");
   await page.goBack();
   await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+  // Its header said it cannot save, so leaving it does not say Saved.
+  await expect(announced(page)).toHaveText(copy["missing.title"]);
   await page.goForward();
   await expect(editor(page)).toHaveText("Kept for this visit.");
   expect(await keys(page)).toEqual(before);

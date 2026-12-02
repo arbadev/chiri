@@ -32,7 +32,7 @@ type OpenDocument = (starter: string, at: string | null) => Effect.Effect<{
 type SaveState = "opening" | "saved" | "saving" | "memory" | "unavailable" | "conflict";
 // A document that was left: its title, whether the writer left it without saving (drop then lets its edits go), and
 // whether a suggestion closed with it.
-type Left = { readonly title: string; readonly unsaved: boolean; readonly suggestion: boolean; readonly drop?: () => void };
+type Left = { readonly title: string; readonly unsaved: boolean; readonly saved: boolean; readonly suggestion: boolean; readonly drop?: () => void };
 // scroll: where the page stood in this document, when the browser has already moved it (Back, Forward).
 type Leave = (scroll?: number) => Promise<Left | null>;
 // id is null for an address with no document, and title is then what its sheet says; serial tells the document on screen
@@ -41,7 +41,7 @@ type Leave = (scroll?: number) => Promise<Left | null>;
 type Opened = { readonly serial: number; readonly id: string | null; readonly address: string | null; readonly title: string;
   readonly leave?: Leave; readonly stay?: () => void };
 
-const nothingLeft: Left = { title: "", unsaved: false, suggestion: false };
+const nothingLeft: Left = { title: "", unsaved: false, saved: false, suggestion: false };
 // Where the writer was in each document this tab has left; back there on return, for as long as the page lives.
 const places = new Map<string, { readonly anchor: number; readonly head: number; readonly scroll: number }>();
 const tabTitle = (title: string) => copy["tab.title"].replace("{title}", () => title);
@@ -333,7 +333,8 @@ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, hom
       return departing ??= (async () => {
         const { anchor, head } = editor.state.selection;
         places.set(initial.id, { anchor, head, scroll });
-        const left = (unsaved: boolean): Left => ({ title: titleNow(), unsaved, suggestion: suggestionOpen() });
+        // Edits only memory holds were never saved: the header said so, and leaving does not claim otherwise.
+        const left = (unsaved: boolean): Left => ({ title: titleNow(), unsaved, saved: !unsaved && !memory, suggestion: suggestionOpen() });
         const kept = await flush();
         // The location came back here while saving: the writer stays, whether or not the save went through.
         if (cancelled) return null;
@@ -477,7 +478,7 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, .
     // A document that was left says how: saved, or left without saving; then whether its suggestion closed, then what opened.
     if (key > 0) setAnnouncement([
       left?.unsaved ? copy["announce.leftUnsaved"].replace("{title}", () => left.title)
-        : left?.title ? copy["announce.saved"].replace("{title}", () => left.title) : "",
+        : left?.saved ? copy["announce.saved"].replace("{title}", () => left.title) : "",
       left?.suggestion ? copy["announce.suggestionClosed"].replace("{title}", () => left.title) : "",
       id === null ? name : copy["announce.opened"].replace("{title}", () => name),
     ].filter(Boolean).join(" "));
