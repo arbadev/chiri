@@ -1,0 +1,29 @@
+{
+  "request": {
+    "markdown": "# Reading list\n\n- [The Tide Atlas](https://example.org/tide-atlas) is basically the best place to start, at 240 pages.\n- [Harbour Lights](https://example.org/harbour-lights) is really useful due to the fact that it has 12 maps.\n- [Salt Roads](https://example.org/salt-roads) is very short, in fact only 96 pages.\n\nAdd your own below.",
+    "target": {
+      "from": 16,
+      "to": 312
+    },
+    "original": "- [The Tide Atlas](https://example.org/tide-atlas) is basically the best place to start, at 240 pages.\n- [Harbour Lights](https://example.org/harbour-lights) is really useful due to the fact that it has 12 maps.\n- [Salt Roads](https://example.org/salt-roads) is very short, in fact only 96 pages.",
+    "instruction": "Tighten these descriptions and keep every link and page count.",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {
+      "shorter": true
+    },
+    "facts": [
+      "240 pages",
+      "12 maps",
+      "96 pages"
+    ],
+    "markdown": {
+      "blocks": [
+        "bulletList"
+      ],
+      "bulletItems": 3,
+      "linkHref": "https://example.org/harbour-lights"
+    }
+  }
+}

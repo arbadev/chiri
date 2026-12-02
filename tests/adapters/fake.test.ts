@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { expect, test } from "vitest";
 import { fakeSuggestionGenerator } from "../../src/adapters/outbound/suggestion/fake";
 import type { GenerateRequest, SuggestionGeneratorError } from "../../src/application/ports/suggestion-generator";
-import { suggestionGeneratorContract } from "../contract/suggestion-generator";
+import { draftOf, suggestionGeneratorContract } from "../contract/suggestion-generator";
 import { original, request } from "../fixtures/eng-2";
 
 const noFetch: typeof fetch = () => { throw Error("the fake must not fetch"); };
@@ -16,7 +16,7 @@ suggestionGeneratorContract("fake (scripted, no HTTP)", () => fakeSuggestionGene
 });
 
 function draft(text: string, instruction = "Improve", history: GenerateRequest["history"] = []) {
-  return Effect.runSync(fakeSuggestionGenerator.generate({ original: text, markdown: text, target: { from: 0, to: text.length }, instruction, history }));
+  return Effect.runSync(draftOf(fakeSuggestionGenerator.generate({ original: text, markdown: text, target: { from: 0, to: text.length }, instruction, history })));
 }
 
 test("known wordy prose gains and loses words, deterministically", () => {
@@ -82,7 +82,7 @@ test("edits every prose line without touching inline code, fenced code, link des
   const text = "# Basically, plan ahead\r\n\r\nWe utilize `very fast. Slow!` maps.\r\n- Make use of ``the `very` fast`` path.\r\n\r\n```ts\r\nconst really = 'utilize';\r\n```\r\n\r\n> We utilize [this](utilize) now.\r\n";
   const expected = "# Plan ahead\r\n\r\nWe use `very fast. Slow!` maps.\r\n- Use ``the `very` fast`` path.\r\n\r\n```ts\r\nconst really = 'utilize';\r\n```\r\n\r\n> We use [this](utilize) now.\r\n";
   expect(draft(text).replacement).toBe(expected);
-  const { replacement } = Effect.runSync(fakeSuggestionGenerator.generate({ ...request, original }));
+  const { replacement } = Effect.runSync(draftOf(fakeSuggestionGenerator.generate({ ...request, original })));
   expect(replacement).not.toContain("Next steps");
 });
 
@@ -106,7 +106,7 @@ test("preserves a blockquote fence inside a list and resumes after its closer", 
 test("shortening cannot delete half an inline code span at the selection boundary", () => {
   const markdown = "We utilize maps. Drop `utilize maps` now.";
   const to = markdown.indexOf(" maps`");
-  const { replacement } = Effect.runSync(fakeSuggestionGenerator.generate({ markdown, target: { from: 0, to }, original: markdown.slice(0, to), history: [], instruction: "shorter" }));
+  const { replacement } = Effect.runSync(draftOf(fakeSuggestionGenerator.generate({ markdown, target: { from: 0, to }, original: markdown.slice(0, to), history: [], instruction: "shorter" })));
   expect(replacement + markdown.slice(to)).toBe("We use maps. Drop `utilize maps` now.");
 });
 
@@ -121,7 +121,7 @@ test("tightens nested list items but not a list item's indented code", () => {
 
 test.each(["~~~md\nWe utilize maps.\n~~~", "We call `utilize` obsolete."])("context protects code even if only its contents are selected", (markdown) => {
   const from = markdown.indexOf("utilize");
-  const result = Effect.runSync(fakeSuggestionGenerator.generate({ markdown, target: { from, to: from + 7 }, original: "utilize", history: [], instruction: "Improve" }));
+  const result = Effect.runSync(draftOf(fakeSuggestionGenerator.generate({ markdown, target: { from, to: from + 7 }, original: "utilize", history: [], instruction: "Improve" })));
   expect(result.replacement).toBe("utilize");
 });
 
@@ -144,8 +144,8 @@ test.each([
   expect(draft(`${titleThenCode} ${words}`, instruction).replacement).toBe(`${titleThenCode} ${expected}`);
   for (const markdown of opaque) {
     const from = markdown.indexOf(words);
-    const result = Effect.runSync(fakeSuggestionGenerator.generate({ markdown, target: { from, to: from + words.length },
-      original: words, instruction, history: [] }));
+    const result = Effect.runSync(draftOf(fakeSuggestionGenerator.generate({ markdown, target: { from, to: from + words.length },
+      original: words, instruction, history: [] })));
     expect(result.replacement).toBe(words);
     expect(result.rationale).toContain("no suggestion for this text");
   }

@@ -1,18 +1,28 @@
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { NoChangeSuggested } from "../domain/errors";
 import { SuggestionId, type Suggestion } from "../domain/model";
-import { decodeSuggestionRequest } from "../domain/request";
+import { decodeSuggestionRequest, type SuggestionRequest } from "../domain/request";
 import { SuggestionGenerator } from "./ports/suggestion-generator";
 
+/** Returns the outcome with what it cost; only an invalid request fails, before anything is generated. */
 export function requestSuggestion(input: unknown) {
   return Effect.gen(function*() {
     const { documentId, baseRevision, ...request } = yield* decodeSuggestionRequest(input);
     const { markdown, target, instruction, history } = request;
     const original = markdown.slice(target.from, target.to);
+    // Nothing that can throw runs after a paid call, so its usage is never lost.
+    const id = SuggestionId.make(crypto.randomUUID());
     const generator = yield* SuggestionGenerator;
-    const { replacement, rationale } = yield* generator.generate({ ...request, original });
-    if (replacement === original) return yield* new NoChangeSuggested({ rationale });
-    return { id: SuggestionId.make(crypto.randomUUID()), documentId, baseRevision, target,
-      original, replacement, rationale, instruction, history } satisfies Suggestion;
+    const { draft, usage } = yield* generator.generate({ ...request, original });
+    const outcome = Result.flatMap(draft, ({ replacement, rationale }): Result.Result<Suggestion, NoChangeSuggested> =>
+      replacement === original ? Result.fail(new NoChangeSuggested({ rationale }))
+      : Result.succeed({ id, documentId, baseRevision, target, original, replacement, rationale, instruction, history }));
+    return { outcome, usage };
   });
+}
+
+/** Usage tags: the whole document (apart from surrounding whitespace) or a selection, which includes the cursor's block. */
+export function suggestionTags({ markdown, target, history }: SuggestionRequest) {
+  const outside = /\S/.test(markdown.slice(0, target.from)) || /\S/.test(markdown.slice(target.to));
+  return { scope: outside ? "selection" : "document", action: history.length ? "refine" : "generate" } as const;
 }

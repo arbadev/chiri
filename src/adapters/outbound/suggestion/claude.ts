@@ -1,10 +1,13 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { Config, ConfigProvider, Effect, Layer, Option, Redacted, Schema } from "effect";
-import { SuggestionGenerator, type GenerateRequest } from "../../../application/ports/suggestion-generator";
+import { Config, ConfigProvider, Effect, Layer, Option, Redacted, Result, Schema } from "effect";
+import {
+  SuggestionGenerator, unreportedUsage, type GenerateRequest, type Generation, type Usage,
+} from "../../../application/ports/suggestion-generator";
 import {
   GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, GeneratorUnavailable, InvalidGeneratorOutput,
 } from "../../../domain/errors";
 import { decodeDraft, suggestionDraftJsonSchema, type SuggestionDraft } from "./draft";
+import { estimateCost, usInferenceMultiplier } from "./prices";
 import { buildPrompt } from "./prompt";
 
 const settings = Config.all({
@@ -31,18 +34,36 @@ function readDraft(message: Anthropic.Message | Anthropic.Beta.BetaMessage, priv
   return decodeDraft(blocks.map(block => block.text).join(""), privateField);
 }
 
-const hasTokenCounts = Schema.is(Schema.Struct({ input_tokens: Schema.Natural, output_tokens: Schema.Natural }));
+const tokens = Schema.optionalKey(Schema.NullOr(Schema.Natural));
+const Attempt = Schema.Struct({
+  input_tokens: Schema.Natural, output_tokens: Schema.Natural, cache_creation_input_tokens: tokens, cache_read_input_tokens: tokens,
+});
+const isAttempt = Schema.is(Attempt);
+const isUsInference = Schema.is(Schema.Struct({ inference_geo: Schema.Literal("us") }));
+const claudeModel = /^claude-(?:[a-z]+-)?(?:preview|\d+(?:-\d+)*(?:-[a-z]+)?(?:-\d+)?)$/;
 
-function totalUsage(usage: unknown) {
+function claudeUsage(message: { readonly model?: unknown; readonly stop_reason?: unknown; readonly usage?: unknown } | null, sent: (field: string) => boolean): Usage {
+  const served = message?.model;
+  const model = typeof served === "string" && served.length <= 200 && claudeModel.test(served) && !sent(served) ? served : "unavailable";
+  const usage = message?.usage;
   // A fallback's serving attempt occurs in both places. Never add the top level to the iterations.
-  const counts = usage && typeof usage === "object" && "iterations" in usage && usage.iterations != null ? usage.iterations : [usage];
-  if (!Array.isArray(counts) || !counts.length || !counts.every(hasTokenCounts)) return null;
-  return counts.reduce((sum, row) => ({ input_tokens: sum.input_tokens + row.input_tokens,
-    output_tokens: sum.output_tokens + row.output_tokens }), { input_tokens: 0, output_tokens: 0 });
+  const attempts: unknown = usage && typeof usage === "object" && "iterations" in usage && usage.iterations != null ? usage.iterations : [usage];
+  if (!Array.isArray(attempts) || !attempts.length || !attempts.every(isAttempt)) return { ...unreportedUsage, model };
+  const sum = (count: (attempt: typeof Attempt.Type) => number | null | undefined) => attempts.reduce((total, attempt) => total + (count(attempt) ?? 0), 0);
+  const inputTokens = sum(a => a.input_tokens), outputTokens = sum(a => a.output_tokens);
+  const cacheWriteTokens = sum(a => a.cache_creation_input_tokens), cacheReadTokens = sum(a => a.cache_read_input_tokens);
+  // Each attempt bills at its own model's rate and a refusal's charge depends on its category and timing,
+  // so only one completed attempt with no cached tokens is priced (platform.claude.com refusals-and-fallback, pricing).
+  const usd = attempts.length === 1 && message?.stop_reason !== "refusal" && !cacheWriteTokens && !cacheReadTokens
+    ? estimateCost(model, inputTokens, outputTokens, isUsInference(usage) ? usInferenceMultiplier : 1) : "unavailable";
+  return {
+    model, inputTokens, outputTokens, ...(cacheReadTokens ? { cacheReadTokens } : {}), ...(cacheWriteTokens ? { cacheWriteTokens } : {}),
+    cost: usd === "unavailable" ? usd : { usd, source: "estimate" },
+  };
 }
 
 /** Keep the serving model and usage even if the paid response refused or its draft was invalid. */
-export function callClaude(request: GenerateRequest, fetch: typeof globalThis.fetch = globalThis.fetch, privateField?: (field: string) => boolean, timeout = 60_000) {
+export function callClaude(request: GenerateRequest, fetch: typeof globalThis.fetch = globalThis.fetch, privateField?: (field: string) => boolean, timeout = 60_000): Effect.Effect<Generation> {
   return Effect.gen(function*() {
     const { key, workspace, model, effort, fallback } = yield* settings.parse(ConfigProvider.fromEnv()).pipe(
       Effect.mapError(() => new GeneratorMisconfigured()),
@@ -67,14 +88,13 @@ export function callClaude(request: GenerateRequest, fetch: typeof globalThis.fe
       },
       catch: requestFailure,
     }).pipe(Effect.timeoutOrElse({ duration: timeout, orElse: () => Effect.fail(new GeneratorUnavailable()) }));
-    const draft = yield* Effect.result(readDraft(message, field =>
-      privateField?.(field) || field.includes(apiKey) || (Option.isSome(workspace) && field.includes(workspace.value))));
-    return { draft, model: message?.model, usage: totalUsage(message?.usage) };
-  });
+    const sent = (field: string) => field.includes(apiKey) || (Option.isSome(workspace) && field.includes(workspace.value));
+    return { draft: yield* Effect.result(readDraft(message, field => privateField?.(field) || sent(field))), usage: claudeUsage(message, sent) };
+  }).pipe(Effect.catch(error => Effect.succeed({ draft: Result.fail(error), usage: unreportedUsage })));
 }
 
 export function makeClaudeGenerator(fetch?: typeof globalThis.fetch, timeout?: number): typeof SuggestionGenerator.Service {
-  return { generate: request => callClaude(request, fetch, undefined, timeout).pipe(Effect.flatMap(({ draft }) => Effect.fromResult(draft))) };
+  return { generate: request => callClaude(request, fetch, undefined, timeout) };
 }
 
 export const ClaudeSuggestionGenerator = Layer.succeed(SuggestionGenerator, makeClaudeGenerator());

@@ -4,7 +4,7 @@ import { extensions } from "../../../src/adapters/inbound/editor/markdown/extens
 import { SuggestionDraft } from "../../../src/adapters/outbound/suggestion/draft";
 import type { GenerateRequest } from "../../../src/application/ports/suggestion-generator";
 
-interface Expectations {
+export interface Expectations {
   readonly unchanged?: boolean;
   readonly shorter?: boolean;
   readonly bulletItems?: number;
@@ -131,7 +131,9 @@ export function checkDraft(
     if (code && fencedBlocks && !blocks.some(node => node.type === "codeBlock" && node.content?.[0]?.text?.trim() === code)) failures.push("lost-detail");
     const types = blocks.map(node => node.type === "heading" ? `h${node.attrs?.level}` : node.type);
     if (expectedBlocks && (types.length !== expectedBlocks.length || types.some((type, i) => type !== expectedBlocks[i]))) failures.push("block-shape");
-    const spans = blocks.flatMap(node => node.content ?? []).filter(node => node.text?.trim());
+    // Text at any depth, so a link or emphasis inside a list item counts too.
+    const texts = (nodes: typeof blocks): typeof blocks => nodes.flatMap(node => [...(node.text?.trim() ? [node] : []), ...texts(node.content ?? [])]);
+    const spans = texts(blocks);
     if (boldText && !spans.some(node => node.text?.toLowerCase().includes(boldText) && node.marks?.some(mark => mark.type === "bold"))) failures.push("missing-emphasis");
     if (linkHref && !spans.some(node => node.marks?.some(mark => mark.type === "link" && mark.attrs?.href === linkHref))) failures.push("link-destination");
   }

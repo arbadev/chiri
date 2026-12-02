@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test",
-    "ai:check": "node scripts/ai-check.ts",
+    "eval": "node scripts/eval.ts",
     "check": "npm run typecheck && npm run lint && npm test",
     "gate": "npm run check && npm run e2e",
     "secret-scan": "node scripts/secret-scan.mjs",

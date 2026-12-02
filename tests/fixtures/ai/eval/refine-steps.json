@@ -1,0 +1,33 @@
+{
+  "request": {
+    "markdown": "# Before the workshop\n\n- It is important to note that you should read the [setup guide](https://example.org/setup) before you arrive.\n- In order to follow along, you will really need a laptop with at least 8 GB of memory.\n- You are able to install Node.js 24 at the present time.\n\nSee you there.",
+    "target": {
+      "from": 23,
+      "to": 279
+    },
+    "original": "- It is important to note that you should read the [setup guide](https://example.org/setup) before you arrive.\n- In order to follow along, you will really need a laptop with at least 8 GB of memory.\n- You are able to install Node.js 24 at the present time.",
+    "instruction": "Tighten the wording further and keep the link.",
+    "history": [
+      {
+        "instruction": "Make these steps clearer.",
+        "replacement": "- Read the [setup guide](https://example.org/setup) before you arrive.\n- In order to follow along, bring a laptop with at least 8 GB of memory.\n- You are able to install Node.js 24 now."
+      }
+    ]
+  },
+  "expectations": {
+    "instruction": {
+      "shorter": true
+    },
+    "facts": [
+      "8 GB",
+      "Node.js 24"
+    ],
+    "markdown": {
+      "blocks": [
+        "bulletList"
+      ],
+      "bulletItems": 3,
+      "linkHref": "https://example.org/setup"
+    }
+  }
+}

@@ -1,7 +1,10 @@
 import { Effect } from "effect";
 import { describe, expect, test } from "vitest";
-import type { SuggestionGenerator, SuggestionGeneratorError } from "../../src/application/ports/suggestion-generator";
+import type { Generation, SuggestionGenerator, SuggestionGeneratorError } from "../../src/application/ports/suggestion-generator";
 import { original, request } from "../fixtures/eng-2";
+
+/** A generation's draft, or its typed failure: what `generate` returned before it carried usage. */
+export const draftOf = (generation: Effect.Effect<Generation>) => Effect.flatMap(generation, ({ draft }) => Effect.fromResult(draft));
 
 const expectedFailures = {
   undecodable: "InvalidGeneratorOutput", refusal: "GeneratorRefused",
@@ -18,7 +21,7 @@ export function suggestionGeneratorContract(name: string, make: (fetch: typeof g
   describe(`${name}: SuggestionGenerator`, () => {
     function generate(scenario: Scenario) {
       const { markdown, target, instruction, history } = request;
-      return make(scenario.fetch).generate({ markdown, target, original, instruction: scenario.instruction ?? instruction, history });
+      return draftOf(make(scenario.fetch).generate({ markdown, target, original, instruction: scenario.instruction ?? instruction, history }));
     }
     test("success returns the decoded replacement and rationale", async () => {
       expect(await Effect.runPromise(generate(scenarios.success))).toEqual(scenarios.success.expected);

@@ -5,7 +5,7 @@ import { callClaude, makeClaudeGenerator } from "../../../src/adapters/outbound/
 import { suggestionDraftJsonSchema } from "../../../src/adapters/outbound/suggestion/draft";
 import { buildPrompt } from "../../../src/adapters/outbound/suggestion/prompt";
 import { POST } from "../../../src/app/api/suggestions/route";
-import { suggestionGeneratorContract } from "../../contract/suggestion-generator";
+import { draftOf, suggestionGeneratorContract } from "../../contract/suggestion-generator";
 import { original, request } from "../../fixtures/eng-2";
 import errors from "../../fixtures/providers/claude/errors.json";
 import message from "../../fixtures/providers/claude/message.json";
@@ -47,7 +47,7 @@ test.each([undefined, "default", "off"])("Messages request has exact structured 
   }
   let sent: Request | undefined;
   const fetch: typeof globalThis.fetch = async (url, init) => { sent = new Request(url, init); return Response.json(message); };
-  expect(await Effect.runPromise(makeClaudeGenerator(fetch, fallback === "off" ? 11_000 : undefined).generate(input))).toEqual(expected);
+  expect(await Effect.runPromise(draftOf(makeClaudeGenerator(fetch, fallback === "off" ? 11_000 : undefined).generate(input)))).toEqual(expected);
   const { system, user } = buildPrompt(input);
   expect(new URL(sent!.url).origin + new URL(sent!.url).pathname).toBe("https://api.anthropic.com/v1/messages");
   expect(sent!.method).toBe("POST");
@@ -71,7 +71,7 @@ test.each([
   { ...message, content: [] }, { ...message, content: null }, { ...message, content: [{ type: "text", text: 17 }] },
   { ...message, content: [{ type: "text", text: JSON.stringify({ ...expected, extra: 1 }) }] }, null,
 ])("incomplete or malformed responses fail even if part of the message looks usable: %#", async body => {
-  const error = await Effect.runPromise(Effect.flip(makeClaudeGenerator(canned(body)).generate(input)));
+  const error = await Effect.runPromise(Effect.flip(draftOf(makeClaudeGenerator(canned(body)).generate(input))));
   expect(error._tag).toBe("InvalidGeneratorOutput");
 });
 
@@ -82,19 +82,19 @@ test.each([[undefined, ""], [undefined, "wrkspc_test"], ["off", "wrkspc_test"]])
     expect(new Request(url, init).headers.get("anthropic-workspace-id")).toBe(workspace || null);
     return Response.json(message);
   };
-  expect(await Effect.runPromise(makeClaudeGenerator(http).generate(input))).toEqual(expected);
+  expect(await Effect.runPromise(draftOf(makeClaudeGenerator(http).generate(input)))).toEqual(expected);
 });
 
 test("unparseable HTTP JSON is a typed output error; an unknown model is misconfiguration", async () => {
   const badJson: typeof fetch = async () => new Response("{", { headers: { "content-type": "application/json" } });
   for (const [fetch, tag] of [[badJson, "InvalidGeneratorOutput"], [canned(errors[404], 404), "GeneratorMisconfigured"]] as const) {
-    expect((await Effect.runPromise(Effect.flip(makeClaudeGenerator(fetch).generate(input))))._tag).toBe(tag);
+    expect((await Effect.runPromise(Effect.flip(draftOf(makeClaudeGenerator(fetch).generate(input)))))._tag).toBe(tag);
   }
 });
 
 test("a billing error requires configuration, not an outage retry", async () => {
   const billing = canned({ type: "error", error: { type: "billing_error", message: sentinel } }, 402);
-  const failure = await Effect.runPromise(Effect.flip(makeClaudeGenerator(billing).generate(input)));
+  const failure = await Effect.runPromise(Effect.flip(draftOf(makeClaudeGenerator(billing).generate(input))));
   expect(failure._tag).toBe("GeneratorMisconfigured");
   expect(failure.message).not.toContain(sentinel);
 });
@@ -108,8 +108,9 @@ test("reports the serving model and sums metered iterations exactly once, includ
       ] }, content: [{ type: "fallback", from: { model: "claude-opus-5-5" }, to: { model: "claude-sonnet-5-5" },
         trigger: { type: "refusal", category: null } }, ...message.content],
     })));
-    expect(result.model).toBe("claude-sonnet-5-5");
-    expect(result.usage).toEqual({ input_tokens: 90 + message.usage.input_tokens, output_tokens: 12 + message.usage.output_tokens });
+    // Two attempts bill at two models' rates, so the summed counts carry no single-price estimate.
+    expect(result.usage).toEqual({ model: "claude-sonnet-5-5", inputTokens: 90 + message.usage.input_tokens,
+      outputTokens: 12 + message.usage.output_tokens, cost: "unavailable" });
     expect(Result.isFailure(result.draft) ? result.draft.failure._tag : result.draft.success)
       .toEqual(stop_reason === "refusal" ? "GeneratorRefused" : expected);
   }
@@ -117,7 +118,7 @@ test("reports the serving model and sums metered iterations exactly once, includ
 
 test("malformed iteration counts are not billed as complete totals", async () => {
   const result = await Effect.runPromise(callClaude(input, canned({ ...message, usage: { ...message.usage, iterations: [{ input_tokens: -1, output_tokens: sentinel }] } })));
-  expect(result.usage).toBeNull();
+  expect(result.usage).toEqual({ model: "claude-opus-5-5", inputTokens: "unavailable", outputTokens: "unavailable", cost: "unavailable" });
   expect(result.draft._tag).toBe("Success");
 });
 
@@ -126,7 +127,7 @@ test("the deadline also aborts a body stalled after headers; no retry", async ()
   const fetch = vi.fn<typeof globalThis.fetch>(async (_, init) => new Response(new ReadableStream({ start(controller) {
     init!.signal!.addEventListener("abort", () => { aborted = true; controller.error(new Error("aborted")); }, { once: true });
   } }), { headers: { "content-type": "application/json" } }));
-  expect((await Effect.runPromise(Effect.flip(makeClaudeGenerator(fetch, 100).generate(input))))._tag).toBe("GeneratorUnavailable");
+  expect((await Effect.runPromise(Effect.flip(draftOf(makeClaudeGenerator(fetch, 100).generate(input)))))._tag).toBe("GeneratorUnavailable");
   expect(aborted).toBe(true);
   expect(fetch).toHaveBeenCalledTimes(1);
 });
@@ -167,7 +168,7 @@ test.each([["ANTHROPIC_WORKSPACE_ID", "a\u200bb"], ["ANTHROPIC_WORKSPACE_ID", "a
   "invalid %s is a configuration failure before HTTP", async (name, value) => {
     vi.stubEnv(name, value);
     const fetch = vi.fn(canned(message));
-    expect((await Effect.runPromise(Effect.flip(makeClaudeGenerator(fetch).generate(input))))._tag).toBe("GeneratorMisconfigured");
+    expect((await Effect.runPromise(Effect.flip(draftOf(makeClaudeGenerator(fetch).generate(input)))))._tag).toBe("GeneratorMisconfigured");
     expect(fetch).not.toHaveBeenCalled();
   },
 );
@@ -178,7 +179,7 @@ test("the removed timeout setting cannot override the 60-second deadline", async
     expect(new Headers(init?.headers).get("x-stainless-timeout")).toBe("60");
     return Response.json(message);
   };
-  expect(await Effect.runPromise(makeClaudeGenerator(send).generate(input))).toEqual(expected);
+  expect(await Effect.runPromise(draftOf(makeClaudeGenerator(send).generate(input)))).toEqual(expected);
 });
 
 test.each([{ replacement: original, rationale: `Unchanged: ${sentinel}` },
@@ -198,7 +199,7 @@ test("credentials, headers and provider errors are absent from route bodies, fai
   vi.stubGlobal("fetch", fetch);
   const response = await post();
   expect(response.status).toBe(502);
-  const failure = await Effect.runPromise(Effect.flip(makeClaudeGenerator(fetch).generate(input)));
+  const failure = await Effect.runPromise(Effect.flip(draftOf(makeClaudeGenerator(fetch).generate(input))));
   expect(fetch).toHaveBeenCalledTimes(2); // Two explicit calls, not the SDK's default retries.
   const visible = [await response.text(), failure.message, inspect(failure, { depth: null }), inspect(logs.map(s => s.mock.calls), { depth: null })].join("\n");
   expect([sentinel, "x-test-private-header", "authorization"].some(value => visible.toLowerCase().includes(value))).toBe(false);

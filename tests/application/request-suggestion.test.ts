@@ -5,7 +5,7 @@ import { requestSuggestion } from "../../src/application/request-suggestion";
 import { Suggestion } from "../../src/domain/model";
 import { original, request } from "../fixtures/eng-2";
 
-const generate = (input: unknown) => Effect.provide(requestSuggestion(input), FakeSuggestionGenerator);
+const generate = (input: unknown) => Effect.provide(requestSuggestion(input).pipe(Effect.flatMap(({ outcome }) => Effect.fromResult(outcome))), FakeSuggestionGenerator);
 
 test("stamps a new suggestion id, document id, base revision and actual UTF-16 slice, not caller-supplied original", () => {
   const first = Effect.runSync(generate({ ...request, original: "a forged target value" }));

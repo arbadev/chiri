@@ -2,13 +2,14 @@ import { readFileSync } from "node:fs";
 import { Effect } from "effect";
 import { expect, test } from "vitest";
 import { fakeSuggestionGenerator } from "../../../src/adapters/outbound/suggestion/fake";
+import { draftOf } from "../../contract/suggestion-generator";
 
 const markdown = readFileSync(new URL("../../../src/content/starter.md", import.meta.url), "utf8");
 const original = markdown.split(/\r?\n\r?\n/).find(block => block.includes("by the kitchen door"))!;
 const from = markdown.indexOf(original);
 function ask(instruction: string, focus?: string, history: { instruction: string; replacement: string }[] = []) {
-  return Effect.runSync(fakeSuggestionGenerator.generate({ markdown, original, target: { from, to: from + original.length },
-    instruction, history, ...(focus === undefined ? {} : { focus }) }));
+  return Effect.runSync(draftOf(fakeSuggestionGenerator.generate({ markdown, original, target: { from, to: from + original.length },
+    instruction, history, ...(focus === undefined ? {} : { focus }) })));
 }
 
 test("Improve visibly edits the advertised seed-shelf paragraph in the shipped demo", () => {

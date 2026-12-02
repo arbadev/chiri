@@ -1,0 +1,32 @@
+{
+  "request": {
+    "markdown": "# Committee\n\nThe committee will meet in Room 4B on 9 January 2027 at 14:00 in order to review the budget. Members who are not able to attend should send their comments in advance. The meeting is expected to last about 90 minutes.\n\nMinutes follow next week.",
+    "target": {
+      "from": 13,
+      "to": 229
+    },
+    "original": "The committee will meet in Room 4B on 9 January 2027 at 14:00 in order to review the budget. Members who are not able to attend should send their comments in advance. The meeting is expected to last about 90 minutes.",
+    "instruction": "Shorter, but keep the room, the date and the time.",
+    "history": [
+      {
+        "instruction": "Improve",
+        "replacement": "The committee meets in Room 4B on 9 January 2027 at 14:00 to review the budget. Members who cannot attend should send comments in advance. The meeting should last about 90 minutes."
+      }
+    ]
+  },
+  "expectations": {
+    "instruction": {
+      "shorter": true
+    },
+    "facts": [
+      "Room 4B",
+      "9 January 2027",
+      "14:00"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { Context, type Effect } from "effect";
+import { Context, type Effect, type Result } from "effect";
 import type { SuggestionGeneratorError } from "../../domain/errors";
 import type { TextRange, Turn } from "../../domain/model";
 
@@ -13,8 +13,31 @@ export interface GenerateRequest {
   readonly history: ReadonlyArray<Turn>;
 }
 
+export interface Draft {
+  readonly replacement: string;
+  readonly rationale: string;
+}
+
+/** What one generation consumed, mapped by its adapter. A value the provider did not report is "unavailable", never 0. */
+export interface Usage {
+  /** The model that served the response, or "unavailable". */
+  readonly model: string;
+  readonly inputTokens: number | "unavailable";
+  readonly outputTokens: number | "unavailable";
+  /** Present only when the provider reported prompt-cache tokens. */
+  readonly cacheReadTokens?: number;
+  readonly cacheWriteTokens?: number;
+  readonly cost: { readonly usd: number; readonly source: "reported" | "estimate" } | "unavailable";
+}
+
+export const unreportedUsage: Usage = { model: "unavailable", inputTokens: "unavailable", outputTokens: "unavailable", cost: "unavailable" };
+
+/** Every generation reports its usage, including a paid call whose draft then failed. */
+export interface Generation {
+  readonly draft: Result.Result<Draft, SuggestionGeneratorError>;
+  readonly usage: Usage;
+}
+
 export class SuggestionGenerator extends Context.Service<SuggestionGenerator, {
-  readonly generate: (request: GenerateRequest) => Effect.Effect<{
-    readonly replacement: string; readonly rationale: string;
-  }, SuggestionGeneratorError>;
+  readonly generate: (request: GenerateRequest) => Effect.Effect<Generation>;
 }>()("chiri/SuggestionGenerator") {}

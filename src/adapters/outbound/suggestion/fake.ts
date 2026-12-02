@@ -1,5 +1,7 @@
-import { Effect, Layer } from "effect";
-import { SuggestionGenerator, type GenerateRequest } from "../../../application/ports/suggestion-generator";
+import { Effect, Layer, Result } from "effect";
+import {
+  SuggestionGenerator, unreportedUsage, type Draft, type GenerateRequest, type SuggestionGeneratorError,
+} from "../../../application/ports/suggestion-generator";
 import { GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, GeneratorUnavailable, InvalidGeneratorOutput } from "../../../domain/errors";
 
 const failures = {
@@ -195,14 +197,19 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
   return { replacement: result, rationale: `Demo mode: ${[...actions].join(" and ")}.` };
 }
 
+function script(request: GenerateRequest): Result.Result<Draft, SuggestionGeneratorError> {
+  if (request.instruction === "noop") return Result.succeed({ replacement: request.original, rationale: "Demo mode: the original is unchanged." });
+  for (const [tag, Failure] of Object.entries(failures)) {
+    if (request.instruction === `fail:${tag}`) return Result.fail(new Failure());
+  }
+  return Result.succeed(draft(request));
+}
+
+// The fake calls no model, so nothing is metered; its usage only says which generator answered.
+const usage = { ...unreportedUsage, model: "deterministic-fake" };
+
 export const fakeSuggestionGenerator: typeof SuggestionGenerator.Service = {
-  generate: (request) => {
-    if (request.instruction === "noop") return Effect.succeed({ replacement: request.original, rationale: "Demo mode: the original is unchanged." });
-    for (const [tag, Failure] of Object.entries(failures)) {
-      if (request.instruction === `fail:${tag}`) return Effect.fail(new Failure());
-    }
-    return Effect.succeed(draft(request));
-  },
+  generate: (request) => Effect.succeed({ draft: script(request), usage }),
 };
 
 export const FakeSuggestionGenerator = Layer.succeed(SuggestionGenerator, fakeSuggestionGenerator);

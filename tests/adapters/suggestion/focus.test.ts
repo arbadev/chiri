@@ -4,14 +4,15 @@ import { makeClaudeGenerator } from "../../../src/adapters/outbound/suggestion/c
 import { fakeSuggestionGenerator } from "../../../src/adapters/outbound/suggestion/fake";
 import { makeOpenRouterGenerator } from "../../../src/adapters/outbound/suggestion/openrouter";
 import { buildPrompt } from "../../../src/adapters/outbound/suggestion/prompt";
+import { draftOf } from "../../contract/suggestion-generator";
 import focused from "../../fixtures/ai/focus-sentence.json";
 import repeated from "../../fixtures/ai/focus-repeated.json";
 import message from "../../fixtures/providers/claude/message.json";
 import completion from "../../fixtures/providers/openrouter/completions.json";
 
-const fake = (original: string, focus: string, history: { instruction: string; replacement: string }[] = []) => Effect.runSync(fakeSuggestionGenerator.generate({
+const fake = (original: string, focus: string, history: { instruction: string; replacement: string }[] = []) => Effect.runSync(draftOf(fakeSuggestionGenerator.generate({
   original, markdown: original, target: { from: 0, to: original.length }, instruction: "Shorten", focus, history,
-})).replacement;
+}))).replacement;
 
 test("the demo tightens only the selected sentences and preserves whitespace and protected markup", () => {
   const { original, focus } = focused.request;
@@ -33,9 +34,9 @@ test("the demo never guesses at repeated or missing text or drifts when refining
 
 test("the demo explains an exact repeat only in plain prose and leaves the text alone", () => {
   const original = "I utilize ink. They utilize chalk.";
-  const generate = (original: string, focus: string) => Effect.runSync(fakeSuggestionGenerator.generate({
+  const generate = (original: string, focus: string) => Effect.runSync(draftOf(fakeSuggestionGenerator.generate({
     original, markdown: original, target: { from: 0, to: original.length }, instruction: "Improve", focus, history: [],
-  }));
+  })));
   const rationale = "That text appears more than once here. Select a few more words, or say which one in your instruction.";
   expect(generate(original, "utilize")).toEqual({ replacement: original, rationale });
   const generic = "Demo mode has no suggestion for this text; an API key enables real suggestions.";
@@ -82,7 +83,7 @@ test("focus is quoted document data; neither provider turns it into a message or
         if (provider === "claude") expect(body.system).toBe(system);
         return Response.json(provider === "claude" ? message : completion.success);
       };
-      await Effect.runPromise((provider === "claude" ? makeClaudeGenerator(send) : makeOpenRouterGenerator(send)).generate(input));
+      await Effect.runPromise(draftOf((provider === "claude" ? makeClaudeGenerator(send) : makeOpenRouterGenerator(send)).generate(input)));
     }
   } finally { vi.unstubAllEnvs(); }
 });

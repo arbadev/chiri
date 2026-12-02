@@ -42,7 +42,8 @@ test("a suggestion requested for document A is refused in document B by its iden
   return Effect.runPromise(Effect.gen(function*() {
     // Same starter, so the same text at the same revision: only the identifier tells the documents apart.
     const a = yield* createDocument(starter), b = yield* createDocument(starter);
-    const forA = yield* requestSuggestion({ documentId: a.id, baseRevision: a.revision, markdown: a.markdown, target, instruction: "Improve", history: [] });
+    const forA = yield* requestSuggestion({ documentId: a.id, baseRevision: a.revision, markdown: a.markdown, target, instruction: "Improve", history: [] })
+      .pipe(Effect.flatMap(({ outcome }) => Effect.fromResult(outcome)));
     expect(forA.documentId).toBe(a.id);
     expect((yield* Effect.flip(acceptSuggestion(b, forA)))._tag).toBe("DocumentMismatch");
     // B's own edits move its revision; the identifier still refuses.

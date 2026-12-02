@@ -1,0 +1,31 @@
+{
+  "request": {
+    "markdown": "# Running the evaluation\n\nIn order to run the evaluation, you are able to use the command below from the repository root:\n\n```sh\nnpm run eval\n```\n\nA mock run makes 0 network requests, and it is important to note that it finishes in about 3 seconds.",
+    "target": {
+      "from": 0,
+      "to": 248
+    },
+    "original": "# Running the evaluation\n\nIn order to run the evaluation, you are able to use the command below from the repository root:\n\n```sh\nnpm run eval\n```\n\nA mock run makes 0 network requests, and it is important to note that it finishes in about 3 seconds.",
+    "instruction": "Tighten the prose in this note and leave the command exactly as it is.",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {
+      "shorter": true
+    },
+    "facts": [
+      "0 network requests",
+      "3 seconds"
+    ],
+    "markdown": {
+      "blocks": [
+        "h1",
+        "paragraph",
+        "codeBlock",
+        "paragraph"
+      ],
+      "fencedBlock": true,
+      "code": "npm run eval"
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "request": {
+    "markdown": "# Library hours\n\nThe library opens at 09:00 on weekdays. A large number of readers are able to borrow up to 6 books at a time in order to cover the holidays. Late returns basically cost 20 cents a day.\n\nThe reading room closes at 17:30.",
+    "target": {
+      "from": 17,
+      "to": 201
+    },
+    "original": "The library opens at 09:00 on weekdays. A large number of readers are able to borrow up to 6 books at a time in order to cover the holidays. Late returns basically cost 20 cents a day.",
+    "focus": "A large number of readers are able to borrow up to 6 books at a time in order to cover the holidays.",
+    "instruction": "Tighten the selected sentence.",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {
+      "shorter": true
+    },
+    "facts": [
+      "6 books"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  }
+}

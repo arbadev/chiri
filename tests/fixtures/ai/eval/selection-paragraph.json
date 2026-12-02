@@ -1,0 +1,28 @@
+{
+  "request": {
+    "markdown": "# Harbour clean-up\n\nIn order to keep the day safe, it is important to note that volunteers basically need to arrive at Pier 3 by 07:45 on Saturday 12 June 2027, and gloves are actually provided at the gate.\n\nBring water and a hat. Parking is free at the Dock Road car park until 18:00.\n\n## After the clean-up\n\nLunch is served at the Old Boathouse.",
+    "target": {
+      "from": 20,
+      "to": 206
+    },
+    "original": "In order to keep the day safe, it is important to note that volunteers basically need to arrive at Pier 3 by 07:45 on Saturday 12 June 2027, and gloves are actually provided at the gate.",
+    "instruction": "Cut the filler in this paragraph and keep every time, date and place.",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {
+      "shorter": true,
+      "outsideTarget": "Dock Road"
+    },
+    "facts": [
+      "Pier 3",
+      "07:45",
+      "12 June 2027"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  }
+}

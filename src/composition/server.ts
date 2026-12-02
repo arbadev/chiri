@@ -16,6 +16,6 @@ export function getProviderName() {
 
 export const postSuggestion = makeSuggestionHandler(() => {
   const name = getProviderName();
-  if (name !== null) return providers[name];
+  if (name !== null) return { name, layer: providers[name] };
   return { _tag: "GeneratorMisconfigured", message: `Accepted providers: ${names.join(", ")}.` };
 });

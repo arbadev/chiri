@@ -1,0 +1,29 @@
+{
+  "request": {
+    "markdown": "# Field guide\n\n## A number of things to check before the walk\n\nYou should **always check the tide table**, due to the fact that the causeway floods at high water. The tide is basically highest at 11:20 on Sunday.\n\n## Getting home\n\nThe last ferry leaves at 19:05.",
+    "target": {
+      "from": 15,
+      "to": 212
+    },
+    "original": "## A number of things to check before the walk\n\nYou should **always check the tide table**, due to the fact that the causeway floods at high water. The tide is basically highest at 11:20 on Sunday.",
+    "instruction": "Tighten this section; keep the heading level and the bold warning.",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {
+      "shorter": true,
+      "outsideTarget": "19:05"
+    },
+    "facts": [
+      "11:20",
+      "Sunday"
+    ],
+    "markdown": {
+      "blocks": [
+        "h2",
+        "paragraph"
+      ],
+      "boldText": "always check the tide table"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "request": {
+    "markdown": "# Trip notes\n\nWe are basically planning to leave at 06:30 in order to reach the trailhead before the car park fills up.\n\n- Book the hut at [Refugio Alto](https://example.org/refugio-alto) for 2 nights.\n- Each person really needs to carry 2 litres of water.\n- The bus back leaves Valle Verde at 16:10.\n\nIt is worth noting that the forecast for 14 August 2027 is quite good.",
+    "target": {
+      "from": 0,
+      "to": 372
+    },
+    "original": "# Trip notes\n\nWe are basically planning to leave at 06:30 in order to reach the trailhead before the car park fills up.\n\n- Book the hut at [Refugio Alto](https://example.org/refugio-alto) for 2 nights.\n- Each person really needs to carry 2 litres of water.\n- The bus back leaves Valle Verde at 16:10.\n\nIt is worth noting that the forecast for 14 August 2027 is quite good.",
+    "instruction": "Make the whole note less wordy without changing its structure, links or figures.",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {
+      "shorter": true
+    },
+    "facts": [
+      "06:30",
+      "2 nights",
+      "2 litres",
+      "Valle Verde",
+      "16:10",
+      "14 August 2027"
+    ],
+    "markdown": {
+      "blocks": [
+        "h1",
+        "paragraph",
+        "bulletList",
+        "paragraph"
+      ],
+      "bulletItems": 3,
+      "linkHref": "https://example.org/refugio-alto"
+    }
+  }
+}

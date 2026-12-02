@@ -6,7 +6,7 @@ import { suggestionDraftJsonSchema } from "../../../src/adapters/outbound/sugges
 import { callOpenRouter, makeOpenRouterGenerator } from "../../../src/adapters/outbound/suggestion/openrouter";
 import { buildPrompt } from "../../../src/adapters/outbound/suggestion/prompt";
 import { POST } from "../../../src/app/api/suggestions/route";
-import { suggestionGeneratorContract } from "../../contract/suggestion-generator";
+import { draftOf, suggestionGeneratorContract } from "../../contract/suggestion-generator";
 import { original, request } from "../../fixtures/eng-2";
 import canned from "../../fixtures/providers/openrouter/completions.json";
 
@@ -16,7 +16,7 @@ const input = { ...request, original };
 const reply = (body: unknown, status = 200): typeof fetch => async () => Response.json(body, { status });
 const networkError: typeof fetch = async () => { throw new Error(`Authorization: Bearer ${sentinel}`); };
 const timeout: typeof fetch = async () => { throw new DOMException("Request timed out", "TimeoutError"); };
-const generate = (send: typeof fetch) => makeOpenRouterGenerator(send).generate(input);
+const generate = (send: typeof fetch) => draftOf(makeOpenRouterGenerator(send).generate(input));
 const post = () => POST(new Request("http://localhost/api/suggestions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request) }));
 
 beforeEach(() => {
@@ -36,15 +36,14 @@ suggestionGeneratorContract("OpenRouter", makeOpenRouterGenerator, {
 
 test.each([canned.success, canned.refusal, canned.undecodable])("serving model and metered usage survive draft evaluation (%#)", async completion => {
   const result = await Effect.runPromise(callOpenRouter(input, reply({ ...completion, model: "test/served", usage: canned.success.usage })));
-  expect(result.model).toBe("test/served");
-  expect(result.usage).toEqual({ input_tokens: 90, output_tokens: 15 });
+  // No price is known for this test slug, and the mock reports no cost.
+  expect(result.usage).toEqual({ model: "test/served", inputTokens: 90, outputTokens: 15, cost: "unavailable" });
   expect(result.draft._tag).toBe(completion === canned.success ? "Success" : "Failure");
 });
 
 test("malformed telemetry is unavailable without discarding a valid draft", async () => {
   const result = await Effect.runPromise(callOpenRouter(input, reply({ ...canned.success, model: {}, usage: { prompt_tokens: 0, completion_tokens: sentinel } })));
-  expect(result.model).toBeUndefined();
-  expect(result.usage).toBeNull();
+  expect(result.usage).toEqual({ model: "unavailable", inputTokens: "unavailable", outputTokens: "unavailable", cost: "unavailable" });
   expect(result.draft._tag).toBe("Success");
 });
 
@@ -59,7 +58,7 @@ test("copying the example supplies a model for the first OpenRouter request", as
 test("one chat completion carries the shared prompt and strict schema; no sampling parameters", async () => {
   const send = vi.fn(reply(canned.success));
   const refinement = { ...input, history: [{ instruction: "shorten", replacement: "Deadlines matter." }] };
-  await Effect.runPromise(makeOpenRouterGenerator(send).generate(refinement));
+  await Effect.runPromise(draftOf(makeOpenRouterGenerator(send).generate(refinement)));
   const { system, user } = buildPrompt(refinement);
   expect(send).toHaveBeenCalledTimes(1);
   const [url, init] = send.mock.calls[0]!;
@@ -179,5 +178,9 @@ test("neither transport exceptions nor provider diagnostics expose credentials i
     expect(response.status).toBe(send === networkError ? 502 : 503);
     expect(await response.text()).not.toContain(sentinel);
   }
-  for (const log of logs) expect(log).not.toHaveBeenCalled();
+  // AI-E1: the only output is one usage record per request that reached the generator, holding no credential.
+  const [debug, info, log, warn, error, trace] = logs;
+  for (const quiet of [debug, info, warn, error, trace]) expect(quiet).not.toHaveBeenCalled();
+  expect(log!.mock.calls.map(([line]) => JSON.parse(String(line)).annotations.outcome)).toEqual(["GeneratorUnavailable", "GeneratorMisconfigured"]);
+  expect(JSON.stringify(log!.mock.calls)).not.toContain(sentinel);
 });

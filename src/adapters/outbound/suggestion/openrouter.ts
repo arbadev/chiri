@@ -1,7 +1,10 @@
-import { Config, ConfigProvider, Effect, Layer, Redacted, Schema } from "effect";
-import { type GenerateRequest, SuggestionGenerator } from "../../../application/ports/suggestion-generator";
+import { Config, ConfigProvider, Effect, Layer, Redacted, Result, Schema } from "effect";
+import {
+  SuggestionGenerator, unreportedUsage, type GenerateRequest, type Generation, type Usage,
+} from "../../../application/ports/suggestion-generator";
 import { GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, GeneratorUnavailable, InvalidGeneratorOutput, type SuggestionGeneratorError } from "../../../domain/errors";
 import { decodeDraft, type SuggestionDraft, suggestionDraftJsonSchema } from "./draft";
+import { estimateCost } from "./prices";
 import { buildPrompt } from "./prompt";
 
 const nonBlank = Schema.String.check(Schema.isPattern(/\S/));
@@ -25,7 +28,29 @@ const completionSchema = Schema.Struct({
   model: Schema.optionalKey(Schema.Unknown), usage: Schema.optionalKey(Schema.Unknown),
 });
 const decodeCompletion = Schema.decodeUnknownEffect(Schema.fromJsonString(completionSchema));
-const hasTokenCounts = Schema.is(Schema.Struct({ prompt_tokens: Schema.Natural, completion_tokens: Schema.Natural }));
+const tokens = Schema.optionalKey(Schema.NullOr(Schema.Natural));
+// Usage comes with every response (openrouter.ai/docs/use-cases/usage-accounting); cost is in credits, whose base currency is the US dollar.
+const isMetered = Schema.is(Schema.Struct({
+  prompt_tokens: Schema.Natural, completion_tokens: Schema.Natural,
+  prompt_tokens_details: Schema.optionalKey(Schema.NullOr(Schema.Struct({ cached_tokens: tokens, cache_write_tokens: tokens }))),
+  cost: Schema.optionalKey(Schema.NullOr(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)))),
+  is_byok: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
+}));
+const slug = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*(?::[a-z0-9-]+)?$/i;
+
+function openRouterUsage({ model: served, usage }: typeof completionSchema.Type, sent: (field: string) => boolean): Usage {
+  const model = typeof served === "string" && served.length <= 200 && slug.test(served) && !sent(served) ? served : "unavailable";
+  if (!isMetered(usage)) return { ...unreportedUsage, model };
+  const cacheReadTokens = usage.prompt_tokens_details?.cached_tokens ?? 0, cacheWriteTokens = usage.prompt_tokens_details?.cache_write_tokens ?? 0;
+  // With the writer's own provider key (BYOK), the reported cost is only OpenRouter's fee.
+  const usd = usage.is_byok === true ? "unavailable" : typeof usage.cost === "number" ? usage.cost
+    : cacheReadTokens || cacheWriteTokens ? "unavailable" : estimateCost(model, usage.prompt_tokens, usage.completion_tokens);
+  return {
+    model, inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens,
+    ...(cacheReadTokens ? { cacheReadTokens } : {}), ...(cacheWriteTokens ? { cacheWriteTokens } : {}),
+    cost: usd === "unavailable" ? usd : { usd, source: typeof usage.cost === "number" ? "reported" : "estimate" },
+  };
+}
 
 function statusFailure(status: number, metadata?: unknown) {
   if (metadata && typeof metadata === "object") {
@@ -72,7 +97,7 @@ function readDraft(completion: typeof completionSchema.Type, privateField: (fiel
   return decodeDraft(first.message.content, privateField);
 }
 
-export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fetch, privateField?: (field: string) => boolean) {
+export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fetch, privateField?: (field: string) => boolean): Effect.Effect<Generation> {
   return Effect.gen(function*() {
     const { key, model } = yield* config.parse(ConfigProvider.fromEnv()).pipe(Effect.mapError(() => new GeneratorMisconfigured()));
     const { system, user } = buildPrompt(request);
@@ -99,16 +124,13 @@ export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fe
     });
     if (response.failure) return yield* Effect.fail(response.failure);
     const completion = yield* decodeCompletion(response.text).pipe(Effect.mapError(() => new InvalidGeneratorOutput()));
-    const draft = yield* Effect.result(readDraft(completion, field => privateField?.(field) || field.includes(apiKey)));
-    const usage = completion.usage;
-    return { draft, model: typeof completion.model === "string" ? completion.model : undefined,
-      usage: hasTokenCounts(usage) ? { input_tokens: usage.prompt_tokens, output_tokens: usage.completion_tokens } : null,
-    };
-  });
+    const sent = (field: string) => field.includes(apiKey);
+    return { draft: yield* Effect.result(readDraft(completion, field => privateField?.(field) || sent(field))), usage: openRouterUsage(completion, sent) };
+  }).pipe(Effect.catch(error => Effect.succeed({ draft: Result.fail(error), usage: unreportedUsage })));
 }
 
 export function makeOpenRouterGenerator(send: typeof fetch): typeof SuggestionGenerator.Service {
-  return { generate: request => callOpenRouter(request, send).pipe(Effect.flatMap(({ draft }) => Effect.fromResult(draft))) };
+  return { generate: request => callOpenRouter(request, send) };
 }
 
 export const OpenRouterSuggestionGenerator = Layer.succeed(SuggestionGenerator, makeOpenRouterGenerator((url, init) => fetch(url, init)));
