@@ -88,6 +88,29 @@ test("on a touch phone, a reply's taller dock over a short passage's first chang
   liftedByTheOverlap(await ask(page, editor, passage, "quick-improve"));
 });
 
+test("on a touch phone, a reply whose passage the writer scrolled below the window, without typing, still brings it under the header", async ({ page }) => {
+  const { editor, passage } = await oneLine(page);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/suggestions", async route => { await held; await route.continue(); }, { times: 1 });
+  const line = await passage.evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
+  await passage.tap({ position: { x: 4, y: line / 2 } });
+  await page.keyboard.press("ControlOrMeta+k");
+  const replied = page.waitForResponse(response => response.url().endsWith("/api/suggestions"));
+  await page.getByTestId("quick-improve").tap();
+  await expect(editor).toHaveAttribute("data-session-state", "generating");
+  await page.evaluate(() => scrollTo(0, 0));
+  expect(await passage.evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThan(await page.evaluate(() => innerHeight));
+  release();
+  await replied;
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await settled(editor);
+  // Only a passage already on screen is lifted to the dock; this one comes back to just under the header, as before.
+  const below = await passage.evaluate(el => el.getBoundingClientRect().top - document.querySelector("header")!.getBoundingClientRect().bottom);
+  expect(below).toBeGreaterThanOrEqual(0);
+  expect(below).toBeLessThan(1);
+});
+
 test("on a touch phone, a real model's reason that wraps, growing the dock over the whole first change, still lifts the passage by the overlap", async ({ page }) => {
   const { editor, passage } = await oneLine(page);
   await lowOnScreen(page, editor, passage);

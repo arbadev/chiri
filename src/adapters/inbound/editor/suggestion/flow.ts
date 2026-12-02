@@ -269,9 +269,10 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
           last: Math.max(...changes.map(change => change.bottom), toPassageEnd ? bar.getBoundingClientRect().top - gap : -Infinity) };
       };
       // A docked bar stands over the page instead, and a reply can lengthen both, a long reason the bar most. A pending
-      // passage whose first change starts on screen and fits from there to its end is only lifted above the bar, by the overlap.
+      // passage whose first change starts on screen, below the header, and fits from there to its end is only lifted above
+      // the bar, by the overlap.
       const span = getComputedStyle(controls).position === "fixed" && session.current()._tag === "pending" && extent(true);
-      const lift = !!span && span.first < window.innerHeight && span.last - span.first <= bottom - top;
+      const lift = !!span && span.first >= top && span.first < window.innerHeight && span.last - span.first <= bottom - top;
       // Show the whole passage when it fits; otherwise prioritize the first changed line.
       const fits = end - start <= bottom - top;
       const y = fits ? start : line.top;
