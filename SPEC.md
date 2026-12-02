@@ -179,7 +179,7 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 | `Esc` | Anywhere while prompting or generating | Cancel |
 | `Ctrl/⌘ Enter` | Anywhere while a bar is open | Accept when pending; nothing in any other state |
 | `Esc` | Anywhere while pending, stale or failed | Reject or dismiss |
-| `Esc` | The header's question about leaving a document | Stay. Esc reaches this question first, then a documents surface if one is open, then a pending suggestion |
+| `Esc` | Anywhere while the header asks about leaving | Stay. Esc reaches this question first, then a documents surface (card 3, once built), then the suggestion bar |
 | `Tab` | Text, while a bar is open | Move into the bar: its field when prompting or pending, otherwise its first enabled button; while saving is blocked, the line that says why (in a pending, stale or failed bar) |
 | `Ctrl/⌘ Z` | Editor, after accept | Undo the whole accepted change |
 | `Enter` or `Space` | Theme button | Open or close the list; focus goes to the chosen theme |
@@ -273,7 +273,7 @@ Target: WCAG 2.2 AA.
 
 ### 3.9 Later cards
 
-- **Card 3:** a document switcher opened from the header as a second masthead menu (list, empty state, current document shown). Switching never carries a pending suggestion into another document (§8).
+- **Card 3:** a list of documents (empty state, current document shown) in whichever of DSN-X1's three directions the owner picks: a menu under the document's name, a page of their own, or the desk behind the sheet. Switching never carries a pending suggestion into another document (§8).
 - **Card 4:** presence (who else is here, the remote cursor), a clear stale notice when someone else's edit invalidates a pending suggestion, and connection states (connected, reconnecting, offline).
 
 ## 4. Architecture

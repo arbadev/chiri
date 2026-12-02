@@ -4,7 +4,7 @@ The raw session files are published as one file, `ai-sessions.tar.gz`, attached 
 
 This folder in the repository keeps what a reader needs to trust and navigate them:
 
-- `GUIDE.md`: where to start, the owner's own messages by line, and every session in order with its task and the commits it made, each credited by the subject of the `git commit` command that made it; the guide names any it credits by time instead, such as merges.
+- `GUIDE.md`: where to start, the owner's own messages by line, and every session in order with its task and the commits its own `git commit` commands made, matched by subject; the guide names any it credits by time instead, such as merges.
 - `CHECKSUMS.txt`: the SHA-256 of every archived file, after masking.
 - `MASKED.md`: each masked file with the kinds and numbers of matches masked, never the text.
 - `ai-sessions.tar.gz.sha256`: the release file's own SHA-256.
