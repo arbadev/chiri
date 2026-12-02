@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 
 // Every path, identifier and name below is made up at run time inside a throwaway home folder.
@@ -54,15 +55,16 @@ test('masks home paths outside the project, account identifiers and listed names
     { type: 'session-owner', accountUuid: hide(m, 'ID', account), organizationUuid: hide(m, 'ID', org) },
     { type: 'session-owner', accountUuid: '<account-uuid>', organizationUuid: null },
     { text: JSON.stringify({ accountUuid: hide(m, 'ID', account) }) },
-    // A listed name is masked whole, never from inside a JSON escape such as the \t before "abular".
-    { text: `the ${hide(m, 'PRIVATE', listed)} plan, not project nightjar`, tab: `a\tabular b ${hide(m, 'PRIVATE', 'tabular')}` },
+    // A listed name right after a JSON escape takes the escape's backslash with it, so the line stays valid JSON.
+    { text: `the ${hide(m, 'PRIVATE', listed)} plan, not project nightjar`, tab: `a${hide(m, 'PRIVATE', '\tabular')} b ${hide(m, 'PRIVATE', 'tabular')}` },
     // A project path does not shelter a private one after it, a '..' step out of it, or a name with escaped spaces.
     { node: `node ${hide(m, 'PATH', `${home}/work/chiri/s.mjs --out=${home}/Private/taxes.pdf`)}`,
       cd: `cd ${hide(m, 'PATH', `${home}/work/chiri/app && OUT=${home}/Private/x`)} npm test`,
       tilde: `node ${hide(m, 'PATH', '~/work/chiri/s.mjs --out=~/Private/y.txt')}`,
-      up: `cat ${hide(m, 'PATH', `${home}/work/chiri/../../Private/diary.md`)}`, drop: `open ${hide(m, 'PATH', '~/Downloads/Invoice\\ Northwind\\ Ltd.pdf')}` },
+      up: `cat ${hide(m, 'PATH', `${home}/work/chiri/../../Private/diary.md`)}`, drop: `open ${hide(m, 'PATH', '~/Downloads/Invoice\\ Northwind\\ Ltd.pdf')}`,
+      ls: `ls /private/tmp/t/${hide(m, 'PATH', `${claude(`${home}/pool/3/chiri`)}/a && cat y/${claude(`${home}/Private/Acme`)}/z`)}` },
   ].map(row => JSON.stringify(row)).join('\r\n') + '\r\n';
-  const other = m => `the organization ${hide(m, 'ID', org)} again`;
+  const other = m => `the organization ${hide(m, 'ID', org)} again, C:${hide(m, 'PRIVATE', '\\tabular')}\\plan.docx`;
   sources('~/lane');
   // With nothing collected, as in a fresh clone, the scan needs no home folder.
   const homeless = spawnSync(process.execPath, [join(scripts, 'secret-scan.mjs')], { cwd: repo, encoding: 'utf8', env: { ...env(), HOME: join(home, 'missing') } });
@@ -71,9 +73,10 @@ test('masks home paths outside the project, account identifiers and listed names
   put(join(home, 'lane/other.txt'), other(false));
   const values = [account, org, listed, 'My Drive', '/other/', 'Private', 'Northwind'];
   const hits = [
-    ...[4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 11, 11, 11, 11, 11].map(n => `ai-sessions/lane/s.jsonl:${n}: home path`),
+    ...[4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 11, 11, 11, 11, 11, 11].map(n => `ai-sessions/lane/s.jsonl:${n}: home path`),
     ...[7, 7, 9].map(n => `ai-sessions/lane/s.jsonl:${n}: account identifier`),
-    ...[10, 10].map(n => `ai-sessions/lane/s.jsonl:${n}: private name`), 'ai-sessions/lane/other.txt:1: account identifier',
+    ...[10, 10, 10].map(n => `ai-sessions/lane/s.jsonl:${n}: private name`),
+    'ai-sessions/lane/other.txt:1: account identifier', 'ai-sessions/lane/other.txt:1: private name',
   ].sort();
   for (const result of [run('collect-ai-sessions'), run('secret-scan')]) {
     expect(result.code).toBe(1);
@@ -89,8 +92,8 @@ test('masks home paths outside the project, account identifiers and listed names
   expect(readFileSync(at('CHECKSUMS.txt'), 'utf8')).toBe(`${sha(other(true))}  lane/other.txt\n${sha(session(true))}  lane/s.jsonl\n`);
   const audit = readFileSync(at('MASKED.md'), 'utf8');
   expect(audit.trimEnd().split('\n').sort()).toEqual([
-    'ai-sessions/lane/other.txt: account identifier (1)', 'ai-sessions/lane/s.jsonl: account identifier (3)',
-    'ai-sessions/lane/s.jsonl: home path (18)', 'ai-sessions/lane/s.jsonl: private name (2)',
+    'ai-sessions/lane/other.txt: account identifier (1)', 'ai-sessions/lane/other.txt: private name (1)',
+    'ai-sessions/lane/s.jsonl: account identifier (3)', 'ai-sessions/lane/s.jsonl: home path (19)', 'ai-sessions/lane/s.jsonl: private name (3)',
   ]);
   expect(values.filter(v => audit.includes(v))).toEqual([]);
   expect(run('secret-scan')).toEqual({ code: 0, output: 'Secret scan: 0 hit(s).\n' });
@@ -163,8 +166,11 @@ test('packs the masked, guided folder into one file that matches the manifest; g
   const pack = join(repo, 'ai-sessions.tar.gz'), copy = join(home, 'out'), elsewhere = join(home, 'elsewhere.bin');
   put(elsewhere, 'not the pack');
   symlinkSync(elsewhere, pack);
+  // On macOS a file attribute would travel as a hidden ._ entry that macOS tar neither lists nor extracts as a file.
+  if (process.platform === 'darwin') execFileSync('xattr', ['-w', 'com.example.madeup', 'made-up', at('SOURCES.md')]);
   expect(run('pack-ai-sessions').code).toBe(0);
   expect([readFileSync(elsewhere, 'utf8'), lstatSync(pack).isFile()]).toEqual(['not the pack', true]);
+  expect(gunzipSync(readFileSync(pack)).includes('/._')).toBe(false);
   expect(readFileSync(at('ai-sessions.tar.gz.sha256'), 'utf8')).toBe(`${sha(readFileSync(pack))}  ai-sessions.tar.gz\n`);
   mkdirSync(copy);
   execFileSync('tar', ['-xzf', pack, '-C', copy]);

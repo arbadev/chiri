@@ -33,8 +33,8 @@ const beginPem = /-----BEGIN (PGP PRIVATE KEY BLOCK|(?:[A-Z0-9]+ )*PRIVATE KEY)-
 const pathChar = `(?:[^\\s"'\`<>|;,:()[\\]{}\\\\]|\\\\+ )`, wordChar = `[^\\s"'\`<>|;,:()[\\]{}\\\\/]`;
 // A space continues a path when escaped, or when the words after it reach a slash: names with spaces.
 const pathTail = `${pathChar}+(?:(?: (?![~$])${wordChar}+)+(?=/)${pathChar}*)*`;
-// A literal never matches from inside a JSON escape such as \t, so every masked line stays valid JSON.
-const literal = list => new RegExp(`(?<=(?:^|[^\\\\])(?:\\\\\\\\)*)(?:${list.sort((a, b) => b.length - a.length).map(s => RegExp.escape(s)).join('|')})`, 'g');
+// A literal after an odd backslash takes that backslash too: JSON stays valid and C:\Name is still masked.
+const literal = list => new RegExp(`(?<=(?:^|[^\\\\])(?:\\\\\\\\)*)\\\\?(?:${list.sort((a, b) => b.length - a.length).map(s => RegExp.escape(s)).join('|')})`, 'g');
 const idField = /\\*"(?:accountUuid|organizationUuid)\\*"\s*:\s*\\*"([^"\\]+)/g;
 // Claude Code and Pi name a session folder after the folder it ran in, every other character as '-'.
 const encode = path => path.replace(/[^A-Za-z0-9*]+/g, '-').replace(/^-|-$/g, '');
@@ -54,15 +54,16 @@ async function privacy(collected) {
   const roots = (existsSync(join(archive, 'SOURCES.md')) ? sourceLists()[1] ?? [] : []).map(root => root.replace(/^~(?=\/)/, home));
   const under = new RegExp(`^(?:${roots.map(root => RegExp.escape(root).replaceAll('\\*', '[^/]*')).join('|')})(?:/|[.!?]*$)`);
   const named = new RegExp(`^(?:${roots.map(root => RegExp.escape(encode(root)).replaceAll('\\*', '.*')).join('|')})$`);
+  const encodedHome = [...home].map(c => /[A-Za-z0-9]/.test(c) ? c : '[^A-Za-z0-9/\\s]').join(''), inName = new RegExp(encodedHome);
   // Kept only when the whole match is one path inside the project: no '..' step out, no second home path in it.
-  const nested = path => /\/\.\.(?:\/|$)|.(?:~|\$HOME|\$\{HOME\})\//.test(path) || path.includes(`${home}/`, 1);
+  const nested = path => /\/\.\.(?:\/|$)|.(?:~|\$HOME|\$\{HOME\})\//.test(path) || path.includes(`${home}/`, 1)
+    || path.split('/').some(part => inName.test(part) && !named.test(encode(part)));
   const keep = path => roots.length > 0 && !nested(path) && (under.test(path.replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/)/, home))
     || path.split('/').some(part => named.test(encode(part))));
   const ids = new Set();
   for (const path of collected) for await (const line of lines(path)) {
     for (const [, id] of line.matchAll(idField)) if (/^[A-Za-z0-9._-]{20,}$/.test(id) && !placeholder.test(id)) ids.add(id);
   }
-  const encodedHome = [...home].map(c => /[A-Za-z0-9]/.test(c) ? c : '[^A-Za-z0-9/\\s]').join('');
   // No left boundary: a path right after a JSON escape such as \n, or glued to other text, is still private.
   const kinds = [
     ['home path', new RegExp(`(?:${RegExp.escape(home)}|~|\\$HOME|\\$\\{HOME\\})/${pathTail}`, 'g'), '[MASKED-PATH]', keep],
