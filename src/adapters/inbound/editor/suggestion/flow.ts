@@ -193,7 +193,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       const changes = Array.from(editor.view.dom.querySelectorAll("del, ins"), change => change.getBoundingClientRect());
       const first = Math.min(...changes.map(change => change.top)), last = Math.max(...changes.map(change => change.bottom));
       const barTop = Math.min(window.innerHeight, controls.getBoundingClientRect().top);
-      if (last > barTop && last - first <= barTop - top) window.scrollBy(0, Math.ceil(last - barTop));
+      // Past the overlap, the bar's own gap lets it rest in the page below the passage, where its slip edge meets it.
+      const gap = parseFloat(getComputedStyle(bar).marginBlockStart) || 0;
+      if (last > barTop && last - first <= barTop - top) window.scrollBy(0, Math.min(Math.ceil(last - barTop + gap), Math.floor(first - top)));
     });
     // The bar takes its final shape when Tiptap applies the editor's state attribute, after this layout effect.
     if (editor.view.dom.getAttribute("data-session-state") === "pending") return clearLastLine();
