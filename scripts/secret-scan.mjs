@@ -30,7 +30,7 @@ const patterns = [
 ];
 const placeholder = /^(?:\[MASKED-SECRET\]|<[^>]+>|\$\{?[A-Z_][A-Z_0-9]*\}?|(?:your[-_])?(?:(?:anthropic|openrouter)[-_])?(?:api[-_])?key[-_]here|your[-_](?:(?:anthropic|openrouter)[-_])?(?:api[-_])?key|placeholder|changeme|example|redacted|undefined|null)$/i;
 const beginPem = /-----BEGIN (PGP PRIVATE KEY BLOCK|(?:[A-Z0-9]+ )*PRIVATE KEY)-----/;
-// A path ends only at ASCII whitespace, a quote, a backtick or a backslash, so a name with ( ) , ' : stays whole.
+// A path ends only at ASCII whitespace, a double quote, a backtick or a backslash: a name with ( ) , ' : stays whole.
 // Never \s: in Latin-1 it matches byte A0, which sits inside UTF-8 letters such as à.
 const pathChar = '(?:[^\\t\\n\\v\\f\\r "`\\\\]|\\\\+ )', wordChar = '[^\\t\\n\\v\\f\\r "`\\\\/]';
 // A space continues a path when escaped, or when the words after it reach a slash: names with spaces.
@@ -52,16 +52,20 @@ export function sourceLists() {
 
 // Private but not credentials: home paths outside this project, account identifiers and the lead's private list.
 async function privacy(collected) {
-  const home = homedir();
-  const roots = (existsSync(join(archive, 'SOURCES.md')) ? sourceLists()[1] ?? [] : []).map(root => root.replace(/^~(?=\/)/, home));
-  const under = new RegExp(`^(?:${roots.map(root => RegExp.escape(root).replaceAll('\\*', '[^/]*')).join('|')})(?:/|[^\\w/-][^/]*$|$)`);
-  const named = new RegExp(`^(?:${roots.map(root => RegExp.escape(encode(root)).replaceAll('\\*', '.*')).join('|')})$`);
+  const home = homedir(), [sources = [], roots = []] = existsSync(join(archive, 'SOURCES.md')) ? sourceLists() : [];
+  const full = root => root.replace(/^~(?=\/)/, home);
+  // Inside a project folder or a session source, and then only punctuation or :line:col, never a sibling's name.
+  const under = new RegExp(`^(?:${[...roots, ...sources].map(root => RegExp.escape(full(root)).replaceAll('\\*', '[^/]*')).join('|')})(?:/|(?::\\d+)*[^\\w/]*$)`);
+  const named = new RegExp(`^(?:${roots.map(root => RegExp.escape(encode(full(root))).replaceAll('\\*', '.*')).join('|')})$`);
   const encodedHome = [...home].map(c => /[A-Za-z0-9]/.test(c) ? c : '[^A-Za-z0-9/\\t\\n\\v\\f\\r ]').join(''), inName = new RegExp(encodedHome);
   // Kept only when the whole match is one path inside the project: no '..' step out, no second home path in it.
   const nested = path => /\/\.\.(?:\/|$)|.(?:~|\$HOME|\$\{HOME\})\//.test(path) || path.includes(`${home}/`, 1)
     || path.split('/').some(part => inName.test(part) && !named.test(encode(part)));
-  const keep = path => roots.length > 0 && !nested(path) && (under.test(path.replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/)/, home))
-    || path.split('/').some(part => named.test(encode(part))));
+  // A tool's folder named after a project folder keeps a match only when the match starts with it.
+  const keep = span => {
+    const path = span.replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/)/, home);
+    return roots.length > 0 && !nested(span) && (path.startsWith(`${home}/`) ? under.test(path) : named.test(encode(path.split('/')[0])));
+  };
   const ids = new Set();
   for (const path of collected) for await (const line of lines(path)) {
     for (const [, id] of line.matchAll(idField)) if (/^[A-Za-z0-9._-]{20,}$/.test(id) && !placeholder.test(id)) ids.add(id);

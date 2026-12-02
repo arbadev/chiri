@@ -43,7 +43,8 @@ test('masks home paths outside the project, account identifiers and listed names
   const hide = (masked, kind, value) => masked ? `[MASKED-${kind}]` : value;
   const session = m => [
     // Kept: the project's folders, the tools' folders named after them, and text that only resembles a home path.
-    { cwd: `${home}/work/chiri`, text: `see ${home}/work/chiri/src/a.ts, ~/work/chiri/README.md and ${home}/pool/3/chiri/x.`, paren: `(see ${home}/work/chiri) or ${home}/work/chiri:12` },
+    { cwd: `${home}/work/chiri`, text: `see ${home}/work/chiri/src/a.ts, ~/work/chiri/README.md and ${home}/pool/3/chiri/x.`, paren: `(see ${home}/work/chiri) or ${home}/work/chiri:12`,
+      source: 'read ~/lane/s.jsonl and ~/lane/other.txt:3' },
     { tmp: `/private/tmp/t/${claude(`${home}/pool/3/chiri`)}/scratch/a.md`, pi: `${pi(`${home}/pool/3/chiri`)}/run.jsonl` },
     { text: `${home.slice(1)}/x, ${home}2/notes and ${home} itself are not home paths` },
     // Masked: every other home path, written in full, with ~, $HOME or ${HOME}, with spaces, or as a tool's folder name,
@@ -65,7 +66,12 @@ test('masks home paths outside the project, account identifiers and listed names
       cd: `cd ${hide(m, 'PATH', `${home}/work/chiri/app && OUT=${home}/Private/x`)} npm test`,
       tilde: `node ${hide(m, 'PATH', '~/work/chiri/s.mjs --out=~/Private/y.txt')}`,
       up: `cat ${hide(m, 'PATH', `${home}/work/chiri/../../Private/diary.md`)}`, drop: `open ${hide(m, 'PATH', '~/Downloads/Invoice\\ Northwind\\ Ltd.pdf')}`,
-      ls: `ls /private/tmp/t/${hide(m, 'PATH', `${claude(`${home}/pool/3/chiri`)}/a && cat y/${claude(`${home}/Private/Acme`)}/z`)}` },
+      ls: `ls /private/tmp/t/${hide(m, 'PATH', `${claude(`${home}/pool/3/chiri`)}/a && cat y/${claude(`${home}/Private/Acme`)}/z`)}`,
+      // A private path is not kept by a project scratch folder later in the same match, nor is a sibling of a project folder.
+      cp: `cp '${hide(m, 'PATH', `${home}/Private/taxes.pdf' '/private/tmp/t/${claude(`${home}/pool/3/chiri`)}/scratch/t.pdf'`)}`,
+      err: `cat ${hide(m, 'PATH', `~/Private/diary.md 2>/private/tmp/t/${claude(`${home}/pool/3/chiri`)}/err.txt`)}`,
+      out: `node ${hide(m, 'PATH', `${home}/Private/s.mjs --out=/private/tmp/t/${claude(`${home}/pool/3/chiri`)}/out`)}`,
+      sibling: `see ${hide(m, 'PATH', '~/work/chiri.clientname/notes.md')} and ${hide(m, 'PATH', '~/work/chiri.bak')}` },
   ].map(row => JSON.stringify(row)).join('\r\n') + '\r\n';
   const other = m => `the organization ${hide(m, 'ID', org)} again, C:${hide(m, 'PRIVATE', '\\tabular')}\\plan.docx, ls ${hide(m, 'PATH', 'My\\ Drive')}/`;
   sources('~/lane');
@@ -76,7 +82,7 @@ test('masks home paths outside the project, account identifiers and listed names
   put(join(home, 'lane/other.txt'), other(false));
   const values = [account, org, listed, 'My Drive', '/other/', 'Private', 'Northwind', 'Acme', 'secret-plan'];
   const hits = [
-    ...[4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 11, 11, 11, 11, 11, 11].map(n => `ai-sessions/lane/s.jsonl:${n}: home path`),
+    ...[4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11].map(n => `ai-sessions/lane/s.jsonl:${n}: home path`),
     ...[7, 7, 9].map(n => `ai-sessions/lane/s.jsonl:${n}: account identifier`),
     ...[10, 10, 10].map(n => `ai-sessions/lane/s.jsonl:${n}: private name`),
     ...['account identifier', 'private name', 'home path'].map(kind => `ai-sessions/lane/other.txt:1: ${kind}`),
@@ -96,7 +102,7 @@ test('masks home paths outside the project, account identifiers and listed names
   const audit = readFileSync(at('MASKED.md'), 'utf8');
   expect(audit.trimEnd().split('\n').sort()).toEqual([
     'ai-sessions/lane/other.txt: account identifier (1)', 'ai-sessions/lane/other.txt: home path (1)', 'ai-sessions/lane/other.txt: private name (1)',
-    'ai-sessions/lane/s.jsonl: account identifier (3)', 'ai-sessions/lane/s.jsonl: home path (22)', 'ai-sessions/lane/s.jsonl: private name (3)',
+    'ai-sessions/lane/s.jsonl: account identifier (3)', 'ai-sessions/lane/s.jsonl: home path (27)', 'ai-sessions/lane/s.jsonl: private name (3)',
   ]);
   expect(values.filter(v => audit.includes(v))).toEqual([]);
   expect(run('secret-scan')).toEqual({ code: 0, output: 'Secret scan: 0 hit(s).\n' });
