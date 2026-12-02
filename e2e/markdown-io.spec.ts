@@ -424,9 +424,9 @@ test("typing inside code that shares its text with a link or bold keeps both mar
   for (const [word, at] of [["useEditor", 3], ["npm ci", 4]] as const) {
     await editor.evaluate((el, [word, at]) => {
       const e = (el as TiptapEditorHTMLElement).editor!;
-      e.state.doc.descendants((node, pos) => { if (node.text === word) e.commands.focus(pos + at); });
+      e.state.doc.descendants((node, pos) => { if (node.text === word) e.commands.setTextSelection(pos + at); });
     }, [word, at] as const);
-    await page.keyboard.insertText("X");
+    await editor.press("X");
   }
   await expect(editor.locator("a code")).toHaveText("useXEditor");
   await expect(editor.locator("strong code")).toHaveText("npm Xci");
