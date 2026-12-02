@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { Effect } from "effect";
 import { describe, expect, test } from "vitest";
+import revisedHaiku from "../../../docs/eval/claude-haiku-5-5-low-f1-revised.json";
 import firstHaiku from "../../../docs/eval/claude-haiku-5-5-low-f1.json";
 import haiku from "../../../docs/eval/claude-haiku-5-5-low.json";
 import candidate from "../../../docs/eval/claude-opus-5-5-low-f1.json";
@@ -41,6 +42,14 @@ describe("eval fixtures", () => {
     for (const sample of [baseline, haiku, candidate]) for (const row of sample.cases) {
       const lost = sample === haiku && ["refine-shorter", "selection-paragraph"].includes(row.case);
       expect(scoreEval(fixtures[row.case]!, row.draft), row.case).toEqual({ ...pass, facts: lost ? ["lost-fact"] : [] });
+    }
+  });
+
+  test("the revised default Haiku sample keeps all 13 passes, including the shorter latest draft", () => {
+    expect(revisedHaiku.cases.map(row => row.case).sort()).toEqual(Object.keys(fixtures).sort());
+    for (const row of revisedHaiku.cases) {
+      expect(row.hard, row.case).toEqual([]);
+      expect(scoreEval(fixtures[row.case]!, row.draft), row.case).toEqual(pass);
     }
   });
 
