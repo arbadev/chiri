@@ -24,7 +24,7 @@ Required behaviour, from the assessment:
 |---|---|
 | The experience: usable without reading docs | Starter document that teaches the flow (§2.3), in-place controls (§3), demo mode with no key (§4.8) |
 | AI integration: a collaborator, with clear diffs | Scoped suggestions, in-place tracked changes with a reason, refine loop, stale safety (§2, §3, §5) |
-| How AI was used to build it | Spec first, tickets with contracts, agent teams and a council, raw sessions committed (§10, KANBAN.md) |
+| How AI was used to build it | Spec first, tickets with contracts, agent teams and a council, raw sessions published (§10, KANBAN.md) |
 | Code quality | Hexagonal layout, typed failures, contract tests, one gate (§4, §7) |
 | Taste and judgment | An explicit left-out list (§2.5) and a decision log (§1.4) |
 
@@ -32,7 +32,7 @@ Required behaviour, from the assessment:
 
 - Code hosted on GitHub or GitLab.
 - A README covering how to run it, what was built, and what would be done differently with more time.
-- Raw, unedited AI session files committed to the repository. The only permitted edit is masking secrets.
+- Raw, unedited AI session files, which the assessment asks to commit. At over 500 MB they ship as one archive attached to the repository's GitHub release, with its checksum and guide in the repository (`ai-sessions/`). The only permitted edit is masking secrets; §6 says what is masked.
 - Guidance: a focused 4–6 hours; no Docker, database or auth the app does not need.
 
 ### 1.4 Decision log
@@ -50,7 +50,7 @@ Required behaviour, from the assessment:
 | D9 | The OpenRouter adapter speaks OpenRouter's own chat-completions API. | Any OpenRouter model works by configuration, and the two adapters differ on the wire, which is what the shared contract tests are for. |
 | D10 | The co-editing sync approach is decided before any code, from existing libraries. Current lean: Yjs through Tiptap's collaboration extension. | No hand-built CRDT; the decision is recorded with its convergence argument first (§9). |
 | D11 | Work is split by area and run by agent teams under a fixed evaluation sequence (§10). | Specialised agents per area, no regressions, tickets that advance on evidence. |
-| D12 | A pending or in-flight suggestion survives edits outside its passage: it is carried onto the current revision while the Markdown of its passage, wherever that has moved, is byte for byte its `original`, and goes stale only when that text changes or the passage is gone (§9.3). Applying still requires the current revision (D5). This supersedes the earlier wording that any edit makes a suggestion stale, in §2.3, §3.3, §4.2, §4.9 and §9.4 and, in KANBAN.md, in ENG-5 criterion 7, QA-1 criterion 2 and the acceptance checks of card 4, QA-4 and AI-4. | A real model takes 8 to 18 seconds per suggestion, and one keystroke anywhere during that wait discarded it. Comparing the passage's exact Markdown still means a suggestion is never applied to text other than what it was made for, and the rule ignores who made the edit, so co-editing needs no special case in it; §9.3 says what the editor needs from the sync binding. |
+| D12 | A pending or in-flight suggestion survives edits outside its passage: it is carried onto the current revision while the Markdown of its passage, wherever that has moved, is byte for byte its `original`; it goes stale when that text changes, and closes with a notice when the passage is gone (§9.3). Applying still requires the current revision (D5). This replaces rule v1, under which any edit made a suggestion stale; this document and KANBAN.md now state the narrowed rule. | In the browser on 1 December, a real model took 8 to 18 seconds per suggestion, and one keystroke anywhere during that wait discarded it. Comparing the passage's exact Markdown still means a suggestion is never applied to text other than what it was made for, and the rule ignores who made the edit, so co-editing needs no special case in it; §9.3 says what the editor needs from the sync binding. |
 
 ## 2. Product
 
@@ -72,7 +72,7 @@ A writer drafting a document: notes, a README, a post. They stay in the text. Th
 6. The suggestion arrives as a tracked change in place: removed words struck through, added words underlined, one line saying why, and three actions.
 7. **Refine** with a follow-up ("shorter", "more formal"): a new suggestion replaces the pending one for the same text.
 8. **Accept** applies it as one change that a single undo reverses. **Reject** leaves the document untouched.
-9. If the document changes while a suggestion is pending, the suggestion goes stale: Accept is disabled, and the writer regenerates or dismisses.
+9. If its passage changes while a suggestion is pending, the suggestion goes stale: Accept is disabled, and the writer regenerates or dismisses. Edits elsewhere leave it pending; if the passage is deleted, it closes with a notice.
 10. Failures show in the same place, in plain words, with a retry.
 
 The target is always the selected blocks, or the block holding the cursor. A partial selection also supplies a **focus**: the writer’s selected plain text. A stronger, solid underline distinguishes it while asking and reviewing. A cursor or whole-target selection supplies no focus. A partial selection without text (such as a nested horizontal rule) cannot be sent: it never widens to a whole-block request. The AI never rewrites the whole document unprompted.
@@ -128,17 +128,20 @@ These names are the states of the suggestion session in the code (§4.2) and the
 | `idle` | Start; after accept, reject or dismiss | The plain document; the Ask control when there is a selection or on `Ctrl/⌘ K` | Ask |
 | `prompting` | Ask is opened on a target | Target softly highlighted; a prompt bar with quick actions and an instruction field | Submit, Cancel |
 | `generating` | An instruction, refine, regenerate or retry is sent | Target marked as being worked on; a progress indicator; when refining, the previous diff stays visible, dimmed | Cancel |
-| `pending` | A suggestion arrives for the current revision | The tracked change in place, the rationale, the action bar | Accept, Reject, Refine |
-| `stale` | The document changes while pending, or a suggestion arrives for an older revision | Diff dimmed; a notice that the text changed; Accept disabled | Regenerate, Dismiss |
+| `pending` | A suggestion arrives and its passage is unchanged | The tracked change in place, the rationale, the action bar | Accept, Reject, Refine; Show change after a quiet arrival |
+| `stale` | Its passage changes while pending, or before the suggestion arrives | Diff dimmed; a notice that the text changed; Accept disabled | Regenerate, Dismiss; Show change after a quiet arrival |
 | `failed` | The request fails with a typed failure | The message and last instruction, in the same bar | Rephrase, Dismiss; Try again unless the setup or request is invalid |
 
 Transitions:
 
 - `idle` → `prompting` on ask. `prompting` → `generating` on submit, → `idle` on cancel.
-- `generating` → `pending` when the suggestion's base revision is current, → `stale` when it is not, → `failed` on a failure. On cancel it restores the previous diff when refining (stale if edited), otherwise returns to `idle`.
-- `pending` → `idle` on accept (document updated) or reject, → `generating` on refine, → `stale` when the document changes.
+- `generating` → `pending` when the suggestion's passage is unchanged (it is carried onto the current revision, D12), → `stale` when the passage changed, → `failed` on a failure. On cancel it restores the previous diff when refining (stale if its passage changed), otherwise returns to `idle`.
+- `pending` → `idle` on accept (document updated) or reject, → `generating` on refine, → `stale` when its passage changes.
 - `stale` → `generating` on regenerate, → `idle` on dismiss.
-- `failed` → `generating` on retry with the same or an edited instruction; dismiss restores the previous diff (stale if edited), or returns to `idle`.
+- `failed` → `generating` on retry with the same or an edited instruction; dismiss restores the previous diff (stale if its passage changed), or returns to `idle`.
+- Every state but `idle` → `idle` when the passage is deleted, with the notice `stale.gone`.
+
+A reply that finds the writer typing outside the passage arrives quietly: the page does not scroll, the arrival is announced, and the bar offers **Show change**. While saving is blocked, Accept, Refine, Regenerate, Try again and Rephrase wait, disabled, under `save.blocked`, and come back once saving works. A save that fails under them closes nothing; an open prompt still closes when its save fails.
 
 ### 3.4 Diff legibility
 
@@ -176,7 +179,7 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 | `Esc` | Anywhere while prompting or generating | Cancel |
 | `Ctrl/⌘ Enter` | Anywhere while pending | Accept |
 | `Esc` | Anywhere while pending, stale or failed | Reject or dismiss |
-| `Tab` | Pending | Move to the Refine field |
+| `Tab` | Text, while a bar is open | Move into the bar: its field when prompting or pending, otherwise its first enabled button; while saving is blocked, the line that says why (in a pending, stale or failed bar) |
 | `Ctrl/⌘ Z` | Editor, after accept | Undo the whole accepted change |
 | `Enter` or `Space` | Theme button | Open or close the list; focus goes to the chosen theme |
 | `↑` `↓` | Theme list | Move to and wear the next theme, one step per press |
@@ -314,7 +317,7 @@ Rules, all pure functions:
 - `editDocument(document, markdown)` returns the same document when the text is unchanged, otherwise revision + 1.
 - `transition(session, event)` is the suggestion session state machine of §3.3. Each attempt keeps the optional focus from Ask, including on Refine, Regenerate and Retry. If the writer overwrites those words, a new attempt stops locally rather than sending a different occurrence for editing. The focus is not stored in the document or used by stale, diff or apply: those still compare and replace the whole target.
 
-The stale rule lives in one function so it can later be narrowed, for example to edits that touch the target, without changing callers.
+The stale rule lives in one function, `carrySuggestion`: a suggestion moves to a new revision while the Markdown of its passage is unchanged, and is stale otherwise (D12).
 
 ### 4.3 Use cases
 
@@ -435,7 +438,7 @@ Packages: `@tiptap/react`, `@tiptap/starter-kit`, `@tiptap/markdown`, `@tiptap/p
 - **What is shown is what is accepted.** Replacement Markdown is normalised through the editor's own parser and serialiser before it is displayed.
 - **Pending suggestion.** Decorations only; the document is not modified. Primary technique: build the would-be change as a ProseMirror transform on a copy of the document, derive insertions and deletions with the change-set utilities (`@tiptap/pm/changeset`), and draw them as inline decorations and widgets, with the action bar as a React widget decoration. Sanctioned fallback if that exceeds its time box: a suggestion card directly under the target with a word-level text diff.
 - **Accept** is one transaction that replaces the target blocks with the parsed replacement.
-- **Editing stays possible** while a suggestion is pending; any content change marks it stale. Decorations follow the text through edits, so Regenerate can find the target again; if the target was deleted, the suggestion is dismissed with a notice.
+- **Editing stays possible** while a suggestion is pending; a change to its passage marks it stale, and edits elsewhere carry it onto the new revision (D12). Decorations follow the text through edits, so Regenerate can find the target again; if the target was deleted, the suggestion is dismissed with a notice.
 
 Alternatives investigated:
 
@@ -545,7 +548,7 @@ Nine eval cases in `tests/fixtures/ai/eval/` measure quality: selected paragraph
 - No `NEXT_PUBLIC_` variable holds a secret, and the server composition file imports `server-only`.
 - "Is it set" checks print set or missing, never the value.
 - Tests need no keys: they use the fake and mocked HTTP.
-- Before submission a secret scan runs over the repository and the session files. Masking a secret is the only edit ever made to a session file.
+- Before submission a secret scan runs over the repository and the session files. Masking is the only edit ever made to a session file: credentials, and private details unrelated to this project (`ai-sessions/README.md`).
 
 ## 7. Quality
 
@@ -609,7 +612,7 @@ Two isolated browser contexts open the same document.
 1. Writer A types a run of unique tokens (`A1 A2 A3 …`) at the start of a paragraph while writer B types another run (`B1 B2 B3 …`) at its end.
 2. Both then type at the same position at the same time.
 3. After sync, both documents are identical and contain every token from both writers exactly once.
-4. A has a pending suggestion; B edits the document. A's Accept is disabled with the stale notice. A regenerates and accepts; B sees the accepted change; still no token is lost.
+4. A has a pending suggestion; B edits A's passage. A's Accept is disabled with the stale notice. A regenerates and accepts; B sees the accepted change; still no token is lost.
 
 ## 10. How the work is run
 
@@ -641,7 +644,7 @@ No code that uses a library, framework or SDK API is written from memory. The AP
 
 ### 10.5 Sessions
 
-Every AI session used to build this is kept raw and committed under `ai-sessions/` before submission (§1.3).
+Every AI session used to build this is kept raw and published with the repository as one archive; `ai-sessions/` holds its checksums, masking record and guide (§1.3).
 
 ## 11. Open questions
 

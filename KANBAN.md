@@ -1,6 +1,6 @@
 # Chiri AI document editor — Kanban
 
-Companion to [SPEC.md](SPEC.md). Cards run in the order below. Cards 3 and 4 are blocked until cards 1 and 2 are accepted and the submission gate passes.
+Companion to [SPEC.md](SPEC.md). Cards run in the order below. Cards 3 and 4 were to wait for the submission gate; the owner opened both on 1 December, before it ran.
 
 ## Board
 
@@ -25,11 +25,13 @@ Each ticket carries its own Status line: To do, In progress, In review or Done.
 | Card 3 (rough) | 5 h 00 |
 | Card 4 (rough) | 8 h 15 |
 
+Actuals: the work ran well past this estimate, with several teams in parallel; the README's [time statement](README.md#time-and-history) gives the times `git log` and the sessions can confirm.
+
 Cut order if time runs short, each cut recorded in the README: dark theme, quick-action chips, refinement history beyond the last turn. Never cut: the visible diff, accept / reject / refine, the stale rule, secret handling, the e2e.
 
 ## Teams
 
-Each ticket is worked by a small agent team in Pi on `openai-codex/gpt-6.2-astra`: a lead, a scout for unfamiliar code, a fresh-context reviewer, and a council of read-only advisors. Thinking level is set per ticket; `max` is used where a mistake would be expensive.
+Each ticket is worked by a small agent team in Pi on `openai-codex/gpt-6.2-astra`: a lead, a scout for unfamiliar code, a fresh-context reviewer, and a council of read-only advisors. Thinking level is set per ticket; `max` is used where a mistake would be expensive. From the late afternoon of 1 December, at the owner's request, tickets ran on Claude Code workers (Claude Opus 5.5 and Claude Fable, then Opus alone, at maximum effort) under the same contract, with the council's advisors as Claude subagents.
 
 | Team | Skill the lead applies in full | Tickets | Council roster |
 |---|---|---|---|
@@ -75,7 +77,7 @@ Every ticket has a definition, acceptance criteria, the definition of done, the 
 5. Tests use the fake provider and mocked HTTP only. No paid API call in any test or gate step.
 6. No new dependency without a stated reason.
 7. Documentation first: look the API up before using it (SPEC §10.4). Code written from memory is a defect.
-8. Cards 3 and 4 are not started.
+8. Cards 3 and 4 are worked only under a ticket that names them.
 9. The gate's configuration is never edited to make something pass.
 
 ### Evaluation sequence
@@ -170,7 +172,7 @@ Changes outside owned paths: none, or the list with reasons
 1. The Schemas and branded types of SPEC §4.2 exist under `src/domain`. Decoding rejects a negative or non-integer revision, an empty ID, and an inverted or out-of-bounds range.
 2. `applySuggestion` is tested for success (text spliced, revision + 1), `DocumentMismatch`, `StaleSuggestion` when the revision differs, and `StaleSuggestion` when the text at the target differs.
 3. `editDocument` keeps the revision for identical text and adds 1 for different text.
-4. The session state machine covers every transition in SPEC §3.3 with a test, including a suggestion that arrives for an outdated revision landing as `stale`.
+4. The session state machine covers every transition in SPEC §3.3 with a test, including a suggestion that arrives for an outdated revision landing as `stale` (the editor first carries it onto the current revision when its passage is unchanged, SPEC D12).
 5. `SuggestionGenerator` and `DocumentRepository` are Effect services with the shapes of SPEC §4.4. `CollaborationTransport` is not created.
 6. `requestSuggestion`, tested on the fake: it stamps `documentId`, `baseRevision` and `original`; an unchanged replacement becomes `NoChangeSuggested`; every generator failure passes through with its type.
 7. The fake generator is deterministic and implements the scripted behaviours of SPEC §5.6 (`noop`, `fail:<tag>`). On prose that contains its known wordy phrases its draft both removes and adds words; a shorten instruction also drops later sentences; when no rule applies it returns the original, which surfaces as no change.
@@ -310,7 +312,7 @@ Changes outside owned paths: none, or the list with reasons
 4. Accept is one transaction: the document now holds the replacement exactly as shown, the revision is +1, and one undo restores the previous text.
 5. Reject removes the suggestion; text and revision are unchanged.
 6. Refine sends the history; the new suggestion replaces the pending one for the same target and base revision.
-7. Editing while pending moves to `stale`: Apply is disabled, the notice shows, Regenerate re-requests against the current text for the same blocks, and Dismiss clears. A response for an outdated revision lands as `stale`.
+7. Editing the passage while pending moves to `stale`: Apply is disabled, the notice shows, Regenerate re-requests against the current text for the same blocks, and Dismiss clears. A response whose passage changed in the meantime lands as `stale`.
 8. Each typed failure shows its copy with Retry and Dismiss, reachable through the fake's `fail:<tag>`. `noop` shows the no-change message.
 9. Interface state comes from the domain `transition` function. The adapter holds mapping only.
 10. The mapping from a suggestion to its decorations is unit-tested without a browser where that is feasible.
@@ -372,7 +374,7 @@ Changes outside owned paths: none, or the list with reasons
 **Acceptance criteria**
 
 1. The suite runs against the app started with the fake provider. A request interceptor fails the test on any call to an Anthropic or OpenRouter host.
-2. Scenarios: accept; reject; refine over two turns; stale (edit while pending, Apply disabled, regenerate, accept); one typed failure with retry; reload restores the document.
+2. Scenarios: accept; reject; refine over two turns; stale (edit the passage while pending, Apply disabled, regenerate, accept); one typed failure with retry; reload restores the document.
    - ENG-H2b naming note: the disabled button is **Accept**.
 3. Every scenario asserts the document text, and asserts it is unchanged while a suggestion is pending.
 4. `npm run e2e` finishes in under 90 seconds locally, with three consecutive green runs recorded in the report.
@@ -388,6 +390,7 @@ Changes outside owned paths: none, or the list with reasons
 - **Estimate:** 50 m.
 - **Ships:** the OpenRouter generator.
 - **Acceptance check:** switching `SUGGESTION_PROVIDER` between `claude` and `openrouter` needs no source change; the shared contract suite is green for both adapters with mocked HTTP; and one real suggestion completes through OpenRouter with Chiri's provided key, placed in `.env.local` by the project owner, with output that shows provider, model, result and token usage and never the key.
+- **Status:** the adapter ships and the mocked checks pass; the live check with Chiri's key has not run, deferred by the owner on 1 December.
 
 ### AI-3 · OpenRouter adapter
 
@@ -433,13 +436,14 @@ Changes outside owned paths: none, or the list with reasons
 
 ## Submission gate
 
-Must pass before cards 3 and 4 start. Estimate: 45 m.
+Was to pass before cards 3 and 4 started; the owner opened them first. Estimate: 45 m.
 
 Final verification, run by the project lead:
 
 - A fresh clone passes `npm ci` and `npm run gate` with no `.env.local`.
 - The README meets every item of the assessment's submission list.
-- `npm run collect-sessions` then `npm run secret-scan` are clean.
+- The session archive goes through the steps of `ai-sessions/README.md` in order (collect, scan, mask, guide, pack, verify), and `npm run secret-scan` is clean.
+- The README's history line and risk numbers are measured again at the published head, and its links checked.
 - The repository is pushed.
 
 ### PRD-2 · README
@@ -663,11 +667,18 @@ Final verification, run by the project lead:
 - Acceptance: each attempt in `domain/session.ts` has one property per line; in both provider adapters the `return` after a long condition gets its own line, one comment names the threat behind refusing a draft that holds the key, and one says why usage comes back with the draft; `suggestion/flow.ts` gains a header giving the flow's order and what each piece of its state is for, and Accept's range-and-save computation becomes `suggestionToSave`; the demo generator gains a four-line header and declares `offset` before the closure that reads it; `words()` in `decorations.ts` gains a header; every owned source and script line over 160 characters is wrapped by hand (44 to 9; the rest are prompt text, GUIDE.md lines and patterns). No behaviour change: unit and browser counts equal before and after, gate and secret scan pass, three browser runs in a row.
 - Guardrails: comments, line breaks and the one extraction only, in `src/domain`, the outbound adapters, the editor's `suggestion/` and `markdown/` folders, the HTTP adapter and `scripts/`; no formatter, lint rule, renamed export, moved file or test change.
 
+### PRD-R1 · The README a reviewer reads, and every document telling the truth
+
+- Status: Done
+- Area: Product · Council: experience, skeptic (two passes) · From the reviewer's-eye read (VAL-7)
+- Acceptance: the README says what the owner decided and when, what the agents did and how to check both, and glosses Pi, ponytail, hallmark, the taste skill, the council, Firstmate and the worktree pool; a short reflection and a map of what to read replace the roadmap; three risks are named, not fixed; the history and time statement rest on `git log` and the session guide; the gate's runtime, demo mode's `noop` and `fail:` instructions and the Markdown limits ENG-H6 and ENG-H8 left are stated, and `engines` and `.nvmrc` back Node.js 24. SPEC and KANBAN lines made false by the narrowed out-of-date rule, the release archive or landed work are corrected. The README stays within about ten per cent of its length, its links resolve (the session guide's once publishing generates it), and gate and secret scan pass.
+- Guardrails: owns README.md, SPEC.md, KANBAN.md, `ai-sessions/README.md` (only a false sentence), package.json's `engines` and `.nvmrc`. No source, test or generated session file; SPEC 9.3, 9.4 and card 4's tickets change only for the out-of-date rule; nothing private is quoted; history is never rewritten.
+
 ---
 
 ## Card 3 — Later: multiple documents (in progress)
 
-- **Depends on:** the submission gate.
+- **Depends on:** the submission gate in the plan; the owner started the card before the gate ran.
 - **Estimate:** 5 h 00, rough; re-estimate at the start.
 - **Acceptance check:** a writer creates two documents, sees both listed, and opens either. A suggestion made in one can never be applied in the other. The repository contract suite passes for every shipped adapter, including PostgreSQL through a connection string.
 
@@ -677,7 +688,7 @@ Final verification, run by the project lead:
 | DSN-3 | Document list and switcher | Design | PRD-3 | 30 m | List, empty and current-document states specified, styled and keyboard reachable |
 | ENG-6 | Repository contract for many documents, routing by ID | Tech | PRD-3 | 90 m | Create, list and open work on the local or in-memory repository; the contract suite passes for every shipped adapter |
 | ENG-7 | PostgreSQL adapter, standalone or Supabase-hosted | Tech | ENG-6 | 120 m | The same contract suite passes against real Postgres reached only through a connection string; a stale save is rejected; switching storage is configuration only |
-| QA-4 | Cross-document safety e2e | QA | ENG-6 | 40 m | A suggestion pending in document A cannot be applied in document B, and still applies in A only if A's revision is unchanged |
+| QA-4 | Cross-document safety e2e | QA | ENG-6 | 40 m | A suggestion pending in document A cannot be applied in document B, and still applies in A only while its passage in A is unchanged |
 
 ### ENG-6a · Many documents: repository contract and use cases
 
@@ -687,11 +698,11 @@ Final verification, run by the project lead:
 - Guardrails: nothing visible, no route, no server storage and no new dependency. Storage keys in use stay the same and there is no index. Every create and save writes its save time into the record; a record written before this ticket lists without one until it is saved again.
 - Hand-off: open `/d/<id>` with `openDocument` (a missing id is `DocumentNotFound`), never `loadOrCreateDocument`, which creates a new document instead, and give that editor the tab draft and exit save that only the pointer path has today. In memory mode the library's layer is a separate memory from the page's session; a full store stays on storage (`unavailable` is false) but refuses new documents with `RepositoryError`. A null `savedAt` needs wording in the menu. Once ENG-S1 lands, fold `loadOrCreateDocument` onto `createDocument`. ENG-7 must take save times from Effect's `Clock`, not the database's clock.
 
-## Card 4 — Later: real-time co-editing (blocked)
+## Card 4 — Later: real-time co-editing (waits for card 3 and the owner's sync choices)
 
 - **Depends on:** card 3.
 - **Estimate:** 8 h 15, rough; re-estimate at the start.
-- **Acceptance check:** the two-browser test of SPEC §9.4 passes: neither writer's edits are silently lost, and a pending suggestion is blocked by the other writer's edit until regenerated.
+- **Acceptance check:** the two-browser test of SPEC §9.4 passes: neither writer's edits are silently lost, and a pending suggestion is blocked by the other writer's edit to its passage until regenerated.
 
 | ID | Ticket | Area | Depends on | Est. | Acceptance check |
 |---|---|---|---|---|---|
@@ -699,7 +710,7 @@ Final verification, run by the project lead:
 | ENG-8 | Sync approach decision, before any code | Tech | PRD-4 | 60 m | A decision record in SPEC §9: the library route chosen, the convergence argument, transport, hosting, revision mapping, and what was rejected |
 | ENG-9 | `CollaborationTransport` port, adapter, editor sync | Tech | ENG-8 | 240 m | Two browsers on one document converge to identical text; the transport swaps for an in-memory fake in tests |
 | DSN-4 | Presence, remote edits, connection states | Design | PRD-4 | 45 m | States specified and styled |
-| AI-4 | Pending suggestion under concurrent edits | AI | ENG-9 | 30 m | A remote edit blocks Apply; Regenerate re-requests against current text; nothing is applied automatically |
+| AI-4 | Pending suggestion under concurrent edits | AI | ENG-9 | 30 m | A remote edit to the passage blocks Apply; Regenerate re-requests against current text; nothing is applied automatically |
 | QA-5 | Two-browser acceptance test | QA | ENG-9, AI-4 | 90 m | The four steps of SPEC §9.4 pass in two isolated browser contexts |
 
 ENG-H2b terminology note: “Apply” in ENG-5, QA-1 and AI-4 refers to the **Accept** button; “Apply is disabled” means **Accept** is disabled.

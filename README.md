@@ -1,6 +1,6 @@
 # Chiri
 
-Chiri is a Markdown editor with an AI co-author. I can compare two wordings of a passage or ask for another draft before changing a word.
+Chiri is a Markdown editor with an AI co-author. You can compare two wordings of a passage or ask for another draft before changing a word.
 
 ![Three edits in the seed-shelf paragraph: clay strikethroughs for deletions, green underlines for insertions, plus the reason and the Accept and Reject buttons.](docs/suggestion.png)
 
@@ -10,64 +10,58 @@ Chiri is a Markdown editor with an AI co-author. I can compare two wordings of a
 2. Run `npm run dev` and open its **localhost** URL. “Demo mode” uses repeatable editing rules, not a model or a key.
 3. In the starter note, select “A number of” in the paragraph about the seed shelf. Choose **Ask AI**, then **Improve**. Compare “A number of” with “Several” before accepting.
 
-For a real suggestion, set one row privately in `.env.local` at the repository root and restart. The model receives the whole document but proposes a replacement only for the target.
+In demo mode, the instruction `noop` shows the no-change state, and `fail:GeneratorRateLimited` or another of the five failure names in [journey stage 7](docs/user-journey.md#7-when-it-cannot-help) shows that failure.
+
+For a real model, set one row privately in `.env.local` and restart; an organization-scoped Claude key also needs `ANTHROPIC_WORKSPACE_ID` ([live checks](docs/live-checks.md)).
 
 | Provider | Settings |
 | --- | --- |
 | Claude | `SUGGESTION_PROVIDER=claude`, `ANTHROPIC_API_KEY=your-key-here` |
 | OpenRouter | `SUGGESTION_PROVIDER=openrouter`, `OPENROUTER_API_KEY=your-key-here`, `OPENROUTER_MODEL=anthropic/claude-sonnet-5.5` |
 
-An organization-scoped Claude key also needs `ANTHROPIC_WORKSPACE_ID`; leave it unset for a workspace-scoped key. See [live checks](docs/live-checks.md) for model options, paid checks and the recorded fixture results.
-
-Stop the dev server with **Ctrl C**. Run `npx playwright install chromium` once, then `npm run gate` for typechecking, lint, unit and browser tests without a paid call.
+Stop the dev server (Ctrl C), run `npx playwright install chromium` once, then `npm run gate` (about 90 seconds on my machine) for typechecking, lint, unit and browser tests without a paid call.
 
 ## What I built
 
-1. Markdown pasted from VS Code’s Markdown mode or as plain text becomes editable headings, lists and prose. Copy a few words and get just the selection. Whole blocks and documents copy as Markdown; text selected inside a code block copies without fences. The draft saves in this browser, and the **Theme** menu offers five looks: System, Paper, Slate, Newsprint and Lamplight.
-2. Select words and choose **Ask AI** for an edit to just those words, or press **Ctrl/⌘ K** to target the block containing the cursor (the whole list or quote if you’re in one). Type an instruction or pick a quick action. Read the tracked change and its reason in place. The preview isn’t saved.
-3. **Accept** replaces the touched blocks in one undoable edit. **Reject** keeps the original. **Refine** requests another version for the same passage.
+1. Markdown pasted from VS Code or as plain text becomes headings, lists and prose, and copies back as Markdown. The draft saves in this browser; a Theme menu offers five looks.
+2. Select words and choose **Ask AI**, or press **Ctrl/⌘ K** for the block holding the cursor. Type an instruction or pick a quick action, then read the tracked change and its reason in place. The model sees the whole document but edits only that passage; the preview isn’t saved.
+3. **Accept** replaces the touched blocks in one undoable edit, **Reject** keeps the original, and **Refine** asks again for the same passage.
 
-[The user journey](docs/user-journey.md) walks the whole flow step by step, and a browser test follows it.
+Dependencies point inward, so the [rules](SPEC.md#42-domain-model) don’t depend on the editor, storage or provider: **app → composition → adapters → application → domain**. `SuggestionGenerator` has demo, Claude and OpenRouter adapters; `DocumentRepository` uses local storage, or memory when storage can’t open; `CollaborationTransport` is planned, not shipped.
 
-Dependencies point inward: **app → composition → adapters → application → domain**.
+## Where to look
 
-- Tiptap and the HTTP route are the entry points. `SuggestionGenerator` has demo, Claude and OpenRouter adapters.
-- `DocumentRepository` uses local storage in the browser, or memory if storage can’t open.
-- `CollaborationTransport` is planned, not shipped. I kept the [rules](SPEC.md#42-domain-model) independent of the editor, storage and provider.
+| For | Read |
+| --- | --- |
+| The app | `README.md`, `src/`, `tests/`, `e2e/` and [the user journey](docs/user-journey.md) |
+| The process record | `SPEC.md`, `KANBAN.md`, `design.md`, `AGENTS.md`, `CLAUDE.md`, `.pi/` |
+| Submission tooling and the eval | `scripts/`, `ai-sessions/` |
+
+SPEC.md and KANBAN.md are the brief the agents worked from; you don’t need them to judge the app.
 
 ## Trade-offs and what I left out on purpose
 
-One complete, in-text proposal lets the writer decide or refine a near miss: no chat, streaming or word-by-word acceptance. Tiptap shows formatting without a preview pane or paid extensions. A local draft needs no accounts or hosted database. I kept revision checks, not a history browser. See the [decision log](SPEC.md#14-decision-log).
+One whole proposal in the text lets the writer decide or refine a near miss: no chat, streaming or word-by-word acceptance. Tiptap shows formatting without a preview pane or paid extensions, a local draft needs no accounts or database, and I kept revision checks, not a history browser ([decision log](SPEC.md#14-decision-log)).
 
-- **Writing and Markdown.** One writer. Two tabs check for conflicting saves; they don’t merge edits. A soft line end within a paragraph becomes a space. Task-list markers, unsupported HTML, tables and images stay visible as text. Text copied from a rendered page or a preformatted view doesn’t arrive as Markdown source: a table’s cells run together, images are dropped and a preformatted block becomes one code block, so paste the Markdown source itself. In prose, `<` and `>` are saved and copied as `&lt;` and `&gt;`. Recognized bare URLs and email addresses save as explicit links. Type a link whose address has spaces as `[text](<address>)`; paste it as Markdown instead when it has a title, or formatting marks such as `*`, `_` or `~~` around a word in the address, which typing applies first.
-- **Suggestions.** A pending proposal survives edits elsewhere, but any change to the paragraph, list or quote it touches makes it stale; regenerate it before accepting. If a selected word repeats in its paragraph, select a few more words; with a real model, you can also say which occurrence you mean. In paragraphs or code blocks over about 2,500 characters, far-apart edits can look like one whole-block replacement. Very long lists take longer to diff. A reply that arrives while you type elsewhere leaves the page where it is; if its passage is out of sight, Ctrl/⌘ K brings its bar into view.
-- **Demo mode.** A selection picks the sentence to edit, so the changed words can sit beside the ones you selected; a real model is asked to change only the selected words. “Shorter” on a single sentence and “more formal” use fixed phrases written for the starter. On other text the demo may have no suggestion. A lowercase sentence start can read as part of the previous sentence.
-- **Running it.** The dev server’s network address shows the header but no editor; use `npm run build && npm start` to try another device. Saving needs a secure context such as `localhost`; otherwise the draft lasts only for this session.
-
-## What I would do differently with more time
-
-Suggestions already survive edits outside their passage; I’d also carry one across a small fix inside it, so a typo there doesn’t cost another model call. [Card 3](SPEC.md#8-later-multiple-documents-card-3) adds creating, listing and opening documents backed by PostgreSQL. For [card 4](SPEC.md#9-later-real-time-co-editing-card-4), I’d test two writers typing at the same position before trusting a sync library with anyone’s draft.
-
-## Checked against a real model
-
-On 2026-12-01, all 16 regular fixtures passed on the final Claude provider code with `claude-opus-5-5` (9,401 input tokens, 9,605 output, 103 seconds). In the browser, one selected sentence took about 8 seconds and a whole paragraph about 18. One small fixture took 9.2 s on Opus, 7.3 s on Sonnet and 7.1 s on Haiku.
-
-The OpenRouter check with the assessment’s key has not been run yet.
+- **Writing and Markdown.** One writer: two tabs detect conflicting saves but don’t merge them. A soft line end in a paragraph becomes a space. Task-list markers, unsupported HTML, tables and images stay visible as text. Paste Markdown source: from a rendered page, table cells run together and images drop, and a preformatted view becomes one code block. `<` and `>` in prose save and copy as `&lt;` and `&gt;`; bare URLs and email addresses save as explicit links. Type a link whose address has spaces as `[text](<address>)`, but paste it as Markdown if it has a title or marks such as `*`, `_` or `~~` around a word in the address. Rare shapes don’t reload exactly: bold, italics or strikethrough on code with a letter beside it, formatting on part of a code span, an empty bullet, a lone `<br>`, a URL inside an HTML block and some code in numbered steps.
+- **Suggestions.** A pending proposal survives edits elsewhere, but goes stale when the paragraph, list or quote it touches changes. If a selected word repeats in its paragraph, select more words (or tell a real model which one). Past about 2,500 characters in one paragraph or code block, far-apart edits can show as one whole-block replacement, and very long lists diff slowly. A reply that arrives while you type elsewhere leaves the page where it is; if its passage is out of sight, Ctrl/⌘ K brings its bar into view.
+- **Demo mode.** A selection picks the sentence to edit, so changes can sit beside the selected words; a real model is asked to change only those. “Shorter” on one sentence and “more formal” use phrases written for the starter, and other text may get no suggestion.
+- **Running it.** The dev server’s network address shows no editor, so try another device with `npm run build && npm start`; without a secure context such as `localhost`, the draft lasts only for the session.
 
 ## Evaluation: cost, latency and quality
 
-Every suggestion request that reaches a provider, the demo’s rules included, writes one JSON line in the server log: provider, model, whether it edits a selection or the whole document, a first ask or a refinement, the outcome, latency, input and output tokens, and the estimated cost in US dollars. A count or price the provider didn’t report reads `unavailable`, never 0. The line never holds document text, instructions or keys ([SPEC §5.7](SPEC.md#57-cost-and-latency)).
+Each request that reaches a provider logs one JSON line with its model, outcome, latency, tokens and estimated cost; anything unreported reads `unavailable`, never 0, and no line holds document text or keys ([SPEC §5.7](SPEC.md#57-cost-and-latency)).
 
-Nine synthetic cases check that an edit follows its instruction, keeps every listed name, date and number, and keeps headings, lists, links and code. Every output also goes through hard checks: applying it changes only its passage, nothing is stored before **Accept**, and an edited passage refuses the old suggestion. A case fails on any of these, whatever it cost. A valid response alone is not a pass.
+Nine synthetic cases check that an edit follows its instruction and keeps its facts and Markdown; hard checks confirm that only the passage changes, nothing is stored before **Accept**, and an edited passage refuses the old suggestion. A valid response alone is not a pass.
 
 ```sh
 npm run eval                                       # mock: the demo’s rules, no network, no key
 SUGGESTION_PROVIDER=claude npm run eval -- --live  # paid: one request per case
 ```
 
-**Mock, demo rules (sample size 9):** all 9 pass every check. Tokens and cost are unavailable by design, because no model is called.
+**Mock, demo rules (sample size 9):** all 9 pass; tokens and cost are unavailable.
 
-**Live, Claude at low effort (sample size 9 per model), 2026-12-01:** Opus 5.5, the default, against Haiku 5.5, whose listed price is 40 times lower. The results files are in [docs/eval](docs/eval/), made with the two commands in [live checks](docs/live-checks.md) step 4. Quality means every instruction, fact and Markdown check and every hard check. Cost is estimated from the price table.
+**Live, Claude at low effort (sample size 9 per model), 2026-12-01:** Opus 5.5, the default, against Haiku 5.5 at a list price 40 times lower; cost is estimated from the price table ([results files](docs/eval/)).
 
 | Case | Quality, Opus 5.5 | Tokens in / out | Cost (USD) | Latency | Quality, Haiku 5.5 | Tokens in / out | Cost (USD) | Latency |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -82,16 +76,48 @@ SUGGESTION_PROVIDER=claude npm run eval -- --live  # paid: one request per case
 | selection-sentence | Pass | 734 / 122 | 0.005376 | 2,072 ms | Pass | 734 / 127 | 0.0001369 | 1,719 ms |
 | **Total, 9 calls each** | **9 of 9** | 6,078 / 1,219 | 0.048692 | mean 2,219 ms | **9 of 9** | 6,078 / 1,234 | 0.0012248 | mean 1,741 ms |
 
-On these nine synthetic cases both models pass every automated check, so the checks don’t separate them. Haiku cost about 1/40 as much and answered about half a second faster per call on average. Its drafts aren’t identical to Opus’s: its clean-up paragraph, for one, leaves out the reason “to keep the day safe”. Which model writes better is for the [human rubric](docs/eval-rubric.md), and it isn’t scored yet. Latency varies from run to run: the recorded Opus run above averaged about six seconds a call, and nine calls support a mean, not a percentile.
+Both pass every automated check, so the checks don’t separate them; Haiku cost about 1/40 as much and answered about half a second faster. Its clean-up paragraph drops the reason “to keep the day safe”: which model writes better is for the [human rubric](docs/eval-rubric.md), not scored yet. Nine calls support a mean, not a percentile. The OpenRouter check with the assessment’s key has not been run yet.
 
-In production, the number to watch is cost per accepted edit: all generation and refinement spend, including discarded attempts, divided by accepted edits. Acceptance, rejection and refinement rates are tracked separately, and acceptance shows usefulness, not correctness. The server records give the spend; accepts, rejects and refinements happen in the browser and aren’t reported yet ([SPEC §5.9](SPEC.md#59-measuring-usefulness-in-production)).
+In production I’d watch cost per accepted edit (all generation and refinement spend, discarded attempts included, over accepted edits), with acceptance, rejection and refinement rates apart; acceptance shows usefulness, not correctness. Accepts happen in the browser and aren’t reported yet ([SPEC §5.9](SPEC.md#59-measuring-usefulness-in-production)).
 
 ## How I used AI
 
-I set the four-card roadmap, three ports and Effect boundaries. Claude Code compared editors, proposed Tiptap and drafted [SPEC.md](SPEC.md) and [KANBAN.md](KANBAN.md). I approved the plan before implementation.
+**Names.**
 
-Claude Code wrote ticket briefs; Pi teams on GPT-6.2 Astra worked in parallel, engineers with ponytail and designers with hallmark. Tickets called for docs before library code, passing checks without keys, a fresh review and two council passes. Design work added visual and accessibility checks. Claude Code checked clean copies and walked visible changes in the browser before merging.
+- **Pi**: an open-source terminal coding agent ([earendil-works/pi](https://github.com/earendil-works/pi)), here on OpenAI’s GPT-6.2 Astra.
+- **ponytail**: a skill for the smallest complete change ([DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail)).
+- **hallmark**: a design skill that set `design.md` and audited each screen ([Nutlope/hallmark](https://github.com/Nutlope/hallmark)).
+- **The taste skill**: an audit-first design skill, used for the themes ([leonxlnx/taste-skill](https://github.com/leonxlnx/taste-skill)).
+- **The council**: three read-only advisors ([profiles](.pi/agents/)), engineer, experience and skeptic, two or three of whom check each ticket in two passes.
+- **Firstmate**: the orchestrator that launched the workers in isolated worktrees and merged their branches.
+- **The worktree pool**: one disposable checkout per worker (`.treehouse` in the session paths).
 
-Claude Opus 5.5 and Claude Fable independently audited the first build. Two waves of tickets addressed their findings. The same validators found more on a second pass; a third wave fixed paste, demo and layout problems.
+**What I decided.**
 
-The raw session files are in `ai-sessions.tar.gz`, attached to this repository's GitHub release; [ai-sessions/](ai-sessions/) explains how they were collected, masked and can be verified, and its guide lists my own messages.
+- **30 November, planning:** four cards (the editor, OpenRouter, many documents, co-editing), three ports, Effect at the boundaries, Claude before OpenRouter ([decision log](SPEC.md#14-decision-log)), and “never log” the key. I approved the plan before implementation.
+- **The same night:** Pi teams with ponytail and hallmark, and a ticket merges only after clean checks, review and council.
+- **1 December, morning:** polish and harden, with Claude Opus 5.5 and Claude Fable to “validate the results”.
+- **Late afternoon:** Claude Code at maximum effort for the rest; a user journey that a browser test follows.
+- **Evening, after my first try:** an Ask button that says what it does, a taste-skill pass with themes, and cards 3 and 4.
+- **Evening:** I deferred the OpenRouter check and delegated the open calls; my lead agent (a Claude Code session) narrowed the stale rule, set the archive’s masks and worded the time statement.
+- **Later:** a second polishing round on Claude Opus 5.5 (“keep the seniority bar high”) that measures cost, latency and quality.
+
+**What the agents did.** The lead compared editors, proposed Tiptap and drafted the spec and board; through Firstmate it briefed each ticket, re-ran its gate on a clean copy, walked visible changes and merged. Pi teams built cards 1 and 2 and the first fixes; Claude Code workers did the rest; Claude validators checked the product between waves of tickets.
+
+**How to check.** [ai-sessions/GUIDE.md](ai-sessions/GUIDE.md), generated at publishing from the masked archive on the GitHub release, lists my messages and each session’s task and commits; [ai-sessions/README.md](ai-sessions/README.md) says how to verify the archive, and [KANBAN.md](KANBAN.md) holds each ticket.
+
+## Time and history
+
+Planning began on 30 November at 22:22 local time (UTC−5), and the first commit is at 00:14 on 1 December. With several agent teams in parallel, cards 1 and 2 were merged by about 10:00, already past the 4 to 6 hours the assignment suggests; the rest was deliberate, as I asked for two polishing rounds and opened cards 3 and 4. My own hours were not tracked; the session guide lists my messages with their times.
+
+When this section was written, the history held 175 commits, the latest at 23:46. Teams were rebased onto main, so author dates are not in order; main is never rewritten, because the sessions refer to its hashes (a branch’s hashes from before its rebase or amend are not in it).
+
+## Three risks I’m naming, not fixing
+
+1. **Hardening past the brief.** The demo generator took 21 commits (220 lines) and the secret scanner 21 (296), against 10 (158) for the OpenRouter adapter, the provider the assignment gives a key for.
+2. **The interactive core is the least reviewable code:** `suggestion/flow.ts`, `words()` in `suggestion/decorations.ts` and `connect()` in `editor-surface.tsx`, under `src/adapters/inbound/editor/`. Browser tests guard its behaviour, not its readability; I’d simplify it first.
+3. **The session archive holds everything:** every session, helpers’ and validators’ included, over 500 MB, masked only for credentials, home paths outside this project, account identifiers and a private list of names ([ai-sessions/README.md](ai-sessions/README.md)).
+
+## What I would do differently with more time
+
+Reviews earned their cost on what a writer touches, but hardened past need wherever a finding was cheap to test (risk 1). Those are what I’d cut first: the demo to a few rules that otherwise answer “no change”, the scanner to the key formats and private details these sessions hold.
