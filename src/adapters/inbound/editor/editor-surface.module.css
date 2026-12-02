@@ -147,6 +147,7 @@ p.notice { margin-block-end: var(--space-4); color: var(--warning); }
     flex-flow: row-reverse wrap-reverse;
     & > [data-testid="accept"] { order: 1; }
     & > span { order: 2; flex: 1 1 auto; min-width: 0; }
+    & > [data-testid="show"] { order: 2; }
     & > input { order: 3; flex-basis: 100%; }
   }
   /* Out of date, the decisions stay where they were: at the right, under the notice. */

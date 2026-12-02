@@ -32,7 +32,8 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
   const { session } = suggestions;
   const [saveState, setSaveState] = useState<SaveState>("opening");
   const displaySaveState = saveState === "memory" ? "unavailable" : saveState;
-  const flow = session._tag === "idle" && (saveState === "conflict" || saveState === "unavailable") ? null : suggestions.flow;
+  const blocked = saveState === "conflict" || saveState === "unavailable";
+  const flow = session._tag === "idle" && blocked ? null : suggestions.flow;
   const [revision, setRevision] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [recovered, setRecovered] = useState(false);
@@ -47,8 +48,11 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
   });
 
   useEffect(() => {
-    if (!flow) return;
-    const keydown = (event: KeyboardEvent) => shortcut(event, flow);
+    const keydown = (event: KeyboardEvent) => {
+      if (flow) shortcut(event, flow);
+      // Nothing to ask while saving is blocked, but on a Mac an unhandled Control K deletes to the end of the paragraph.
+      else if (!event.isComposing && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") event.preventDefault();
+    };
     document.addEventListener("keydown", keydown, true);
     return () => document.removeEventListener("keydown", keydown, true);
   }, [flow]);
@@ -195,7 +199,8 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
       protect();
       dirty = true;
       if (conflict) return;
-      if (!memory) setSaveState("saving");
+      // A refused save stays refused until one succeeds, so typing on does not flash the blocked bar back.
+      if (!memory) setSaveState(state => state === "unavailable" ? state : "saving");
       clearTimeout(timer);
       timer = setTimeout(flush, saveDelay);
     };
@@ -249,12 +254,12 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
   return <>
     <main className={styles.sheet}>
       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
-      {suggestions.notice === "stale.notice" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.notice"]}</p>}
+      {suggestions.notice === "stale.gone" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.gone"]}</p>}
       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
         {session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => session.suggestion.rationale)}
       </span>
       <EditorContent editor={editor} />
-      {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} />}
+      {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} blocked={blocked} />}
     </main>
     <header className={styles.header}>
       <span className="wordmark">{copy.wordmark}</span>

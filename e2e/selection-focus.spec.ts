@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { TiptapEditorHTMLElement } from "@tiptap/react";
+import { copy } from "../src/adapters/inbound/editor/copy";
 import { selectText } from "./select-text";
 import starter from "../tests/fixtures/ai/focus-sentence.json" with { type: "json" };
 
@@ -77,7 +78,7 @@ test("overwriting a selected occurrence while asking does not send a different o
   page.on("request", req => { if (req.url().endsWith("/api/suggestions")) posts++; });
   await page.getByTestId("quick-shorten").click();
   await expect(editor).toHaveAttribute("data-session-state", "idle");
-  await expect(page.getByTestId("stale-notice")).toBeVisible();
+  await expect(page.getByTestId("stale-notice")).toHaveText(copy["stale.gone"]);
   await expect(editor.getByText("I utilize ink. They utilise chalk.", { exact: true })).toBeVisible();
   expect(posts).toBe(0);
 });

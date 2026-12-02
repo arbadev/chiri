@@ -54,7 +54,7 @@ Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is
 - **J6.2** Choose **Regenerate**. The co-author asks again on the text as it now is; the fresh suggestion's marks are solid again, and **Accept** is back.
 - **J6.3** Type in the seed-shelf paragraph again, then choose **Dismiss**. The suggestion closes and everything you typed stays.
 - **J6.4** *(hard by hand)* Ask for **Improve** on the seed-shelf paragraph again, and type in it while the co-author is still working. The suggestion arrives already out of date, with the same bar.
-- **J6.5** Ask for **Improve** on the seed-shelf paragraph once more, then select that whole paragraph and delete it. The suggestion closes, and a line above the text says “This passage changed since the suggestion was made.” until you type again.
+- **J6.5** Ask for **Improve** on the seed-shelf paragraph once more, then select that whole paragraph and delete it. The suggestion closes, and a line above the text says “The text this suggestion was for is gone.” until you type again.
 
 ## 7. When it cannot help
 
@@ -110,6 +110,7 @@ const n = 2
 - **J9.4** Open the app where the browser cannot store: stop `npm run dev` (Ctrl C), run a production build in demo mode with `npm run build && SUGGESTION_PROVIDER=fake npm start` and open its network address, or open the app with site data blocked. The header says “Can't save in this browser. Copy your text before leaving.”; writing and suggestions work, and last until you reload or close the tab, which the browser asks you to confirm.
 - **J9.5** *(hard by hand)* Keep writing after the browser's storage fills up. The header shows that same sentence, your words stay on screen to copy, and **Ask AI** is no longer offered.
 - **J9.6** *(hard by hand)* Open the page when the stored draft cannot be read. The sheet says “The previous draft was unreadable. A backup was kept and a new draft opened.” above the starter note.
+- **J9.7** *(hard by hand)* In a new tab, ask for **Improve** on the seed-shelf paragraph, then keep writing after the browser's storage fills up. The suggestion stays: **Accept** and the Refine field are greyed out, and the bar says “Saving is blocked; see the notice at the top.” Once the browser can save again and you type, they come back and **Accept** works.
 
 ## 10. Keys, long passages and small screens
 
@@ -120,6 +121,8 @@ const n = 2
 - **J10.5** Press Esc and widen the window again. Copy the seed-shelf paragraph and paste it at its end until the paragraph is taller than the window, a dozen times or so; then press Ctrl/⌘ K and choose **Shorten**. The bar stays at the foot of the window with the first change in view, and settles under the passage when you scroll to its end.
 - **J10.6** With **Theme** on **System**, as it starts, switch your system between light and dark. The page follows.
 - **J10.7** Open **Theme** in the header. It lists **System**, **Paper**, **Slate**, **Newsprint** and **Lamplight**, with **System** chosen. Choose **Lamplight**: at once the page and the waiting suggestion take a deep blue desk and an amber pen. Reload, and the page opens that way. With the list open, the arrow keys try each look in turn, and Enter or Esc closes it. Choose **System** to follow your system again.
+- **J10.8** *(hard by hand)* Ask for **Shorten** on that long paragraph again and, while the co-author works, type at the end of the list. When the suggestion arrives the page stays where you are typing, and the bar offers **Show change**, which brings the first change into view.
+- **J10.9** Press Esc, select a few words with Shift and the arrow keys, and press Tab. The focus goes straight to **Ask AI**, and Enter opens the bar.
 
 ## 11. A real model
 

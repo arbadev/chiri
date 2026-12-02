@@ -649,6 +649,13 @@ Final verification, run by the project lead:
 - Acceptance: a heading whose text ends in a space and number signs ("C# ##", "Issue #"), typed or pasted, is stored with that run escaped (`# C# \##`) and reloads with the same text; pasted Markdown with a real closing sequence reads as before. A link address with a space, typed as `[text](<address>)`, pasted as that Markdown or pasted as rich HTML, is stored between angle brackets with `\`, `<` and `>` escaped, and reloads and copies as the same link. Round-trip and browser tests fail on main; opening never writes; gate and secret scan pass.
 - Guardrails: Markdown render hooks and the typed-link rule in `markdown/extensions.ts` only, each with a `shortcut:` note naming Tiptap 3.35.1's behaviour, plus one README limits sentence on typed links; no dependency, no Tiptap patch, no change to paste, copy, storage or the suggestion flow. Asked for during review: the Markdown browser tests' `propose()` helper waits for the scripted reply before it checks the session state.
 
+### ENG-H7 · The suggestion flow and the keyboard: six defects reviewers wrote down
+
+- Status: Done
+- Area: Tech · Council: engineer, experience, skeptic (two passes) · From DSN-P3's open decisions 4, 5 and 7 and ENG-S1's open decisions 2 and 4
+- Acceptance: (1) Ctrl/⌘ K keeps its default prevented while saving is blocked and nothing is open, so a Mac's Control K never deletes to the end of the paragraph; (2) with text selected, the next Tab stop is **Ask AI**, also after the menu's plugin registers again; (3) both reveal rules measure the bar where it comes to rest, so a reason that wraps never covers the first changed line; (4) a reply that finds the writer typing outside the passage leaves the page where it is, is announced, and offers **Show change**; one that finds the writer where they asked is revealed as before; (5) a passage that is gone gets its own notice, "The text this suggestion was for is gone."; (6) while saving is blocked, Accept, Refine, Regenerate and Try again wait, disabled, under "Saving is blocked; see the notice at the top.", and come back once saving works; a save that fails under them closes nothing. SPEC §3.7 and the user journey (J6.5, new J9.7, J10.8, J10.9) agree. Gate, secret scan and five browser runs pass.
+- Guardrails: no dependency; the Markdown modules, storage adapters and the out-of-date rule are unchanged; one CSS rule seats **Show change**; a prompt still closes when its own save fails.
+
 ---
 
 ## Card 3 — Later: multiple documents (in progress)

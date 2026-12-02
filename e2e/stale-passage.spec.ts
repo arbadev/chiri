@@ -226,7 +226,7 @@ for (const outOfDateFirst of [false, true]) {
     });
     await page.keyboard.press("Backspace");
     await state(editor, "idle");
-    await expect(page.getByTestId("stale-notice")).toHaveText(copy["stale.notice"]);
+    await expect(page.getByTestId("stale-notice")).toHaveText(copy["stale.gone"]);
     await expect(page.getByTestId("regenerate")).toHaveCount(0);
   });
 }

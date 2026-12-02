@@ -258,10 +258,10 @@ test("edits while prompting, in flight and pending use mapped blocks, never the 
     editor.view.dispatch(editor.state.tr.delete(start, start + doc.child(1).nodeSize));
   });
   await state(editor, "idle");
-  await expect(page.getByText(copy["stale.notice"])).toBeVisible();
+  await expect(page.getByText(copy["stale.gone"])).toBeVisible();
   await expect(page.getByTestId("regenerate")).toHaveCount(0);
   await prefix(editor, "Fresh ");
-  await expect(page.getByText(copy["stale.notice"])).toHaveCount(0);
+  await expect(page.getByText(copy["stale.gone"])).toHaveCount(0);
 });
 
 test("retry after an edit sends current text and revision; every fake failure is actionable", async ({ page }) => {

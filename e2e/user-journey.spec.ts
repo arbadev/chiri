@@ -13,6 +13,7 @@ function step(id: string, body: () => Promise<void>) {
 const seedShelf = "We are able to make use of the seed shelf by the kitchen door this spring. A number of neighbors have left beans and peas in small paper bags. Take a handful in order to start a row of your own.";
 const items = ["Write the variety on the bag.", "Leave a few seeds for the next person."];
 const outOfDate = "This passage changed since the suggestion was made.";
+const gone = "The text this suggestion was for is gone.";
 const cannotSave = "Can't save in this browser. Copy your text before leaving.";
 /** The sample stage 8 shows, read from the document so the walk pastes what the writer is told to paste. */
 const notes = /````markdown\n([\s\S]+?)\n````/.exec(journey)![1]!;
@@ -561,7 +562,7 @@ test("Stage 6: keep writing", async ({ page }) => {
     await state(editor, "idle");
     await expect(bar).toHaveCount(0);
     const line = page.getByRole("main").getByTestId("stale-notice");
-    await expect(line).toHaveText(outOfDate);
+    await expect(line).toHaveText(gone);
     expect(await line.evaluate(el => el.getBoundingClientRect().bottom <= document.querySelector('[data-testid="editor"]')!.getBoundingClientRect().top)).toBe(true);
     await page.keyboard.press("ArrowDown");
     await expect(line).toBeVisible();
@@ -918,6 +919,34 @@ test("Stage 9: saving and tabs", async ({ page, context }) => {
     await expect(sheet.getByRole("listitem")).toHaveText(items);
     expect(await tab.evaluate(() => Object.entries(localStorage).filter(([key]) => key.includes(":backup:")).map(([, kept]) => kept))).toEqual(["{unreadable"]);
   });
+  await step("J9.7", async () => {
+    const tab = await context.newPage(), sheet = await open(tab), accept = tab.getByTestId("accept"), refine = tab.getByTestId("refine");
+    const full = (on: boolean) => tab.evaluate(on => {
+      const w = window as unknown as { allowedSetItem?: Storage["setItem"] };
+      w.allowedSetItem ??= Storage.prototype.setItem;
+      Storage.prototype.setItem = on ? () => { throw new DOMException("Full", "QuotaExceededError"); } : w.allowedSetItem;
+    }, on);
+    await caret(seed(sheet));
+    await tab.keyboard.press("ControlOrMeta+k");
+    await tab.getByTestId("quick-improve").click();
+    await state(sheet, "pending");
+    await full(true);
+    await typeAtEnd(tab, " Full.");
+    await expect(sheet).toHaveAttribute("data-save-state", "unavailable");
+    await state(sheet, "pending");
+    await expect(accept).toBeDisabled();
+    await expect(refine).toBeDisabled();
+    await expect(tab.locator(".action-bar").getByText("Saving is blocked; see the notice at the top.")).toBeVisible();
+    await full(false);
+    await typeAtEnd(tab, " Room.", 1);
+    await expect(sheet).toHaveAttribute("data-save-state", "saved");
+    await expect(accept).toBeEnabled();
+    await expect(refine).toBeEnabled();
+    await accept.click();
+    await state(sheet, "idle");
+    await expect(seed(sheet)).toHaveText(/^We can use the seed shelf/);
+    await expect(sheet.getByRole("listitem").last()).toHaveText(`${items[1]} Full. Room.`);
+  });
 });
 
 test("Stage 10: keys, long passages and small screens", async ({ page }) => {
@@ -1064,5 +1093,45 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     expect((await look()).desk).toBe("rgb(16, 22, 21)");
     await page.emulateMedia({ colorScheme: "light" });
+  });
+  await step("J10.8", async () => {
+    await state(editor, "idle");
+    const lastItem = editor.getByRole("listitem").last(), show = page.getByTestId("show");
+    const release = await hold(page);
+    let scrolled = 0;
+    try {
+      await caret(seed(editor), 2);
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.getByTestId("quick-shorten").click();
+      await state(editor, "generating");
+      await caretAtEnd(lastItem);
+      await page.keyboard.type(" Noted.");
+      scrolled = await page.evaluate(() => scrollY);
+    } finally { release(true); }
+    await state(editor, "pending");
+    await settled(editor);
+    // The page does not scroll; the bar above the list only takes its pending shape.
+    expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+    await expect(lastItem).toBeInViewport({ ratio: 1 });
+    expect(await layout()).toMatchObject({ firstChangeInView: false });
+    await expect(show).toHaveText("Show change");
+    await expect(show).toBeInViewport({ ratio: 1 });
+    await show.click();
+    expect(await layout()).toMatchObject({ firstChangeInView: true });
+  });
+  await step("J10.9", async () => {
+    await page.keyboard.press("Escape");
+    await state(editor, "idle");
+    await caret(editor.getByRole("paragraph").first());
+    const words = "Try the draft";
+    for (let selecting = 0; selecting < words.length; selecting++) await page.keyboard.press("Shift+ArrowRight");
+    await expect.poll(() => selected(page)).toBe(words);
+    await expect(page.getByTestId("ask")).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(page.getByTestId("ask")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(prompt).toBeFocused();
+    await page.keyboard.press("Escape");
+    await state(editor, "idle");
   });
 });

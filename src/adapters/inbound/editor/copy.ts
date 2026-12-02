@@ -16,7 +16,9 @@ export const copy = {
   "pending.accept": "Accept",
   "pending.reject": "Reject",
   "pending.refine.placeholder": "Refine: shorter, more formal…",
+  "pending.show": "Show change",
   "stale.notice": "This passage changed since the suggestion was made.",
+  "stale.gone": "The text this suggestion was for is gone.",
   "stale.regenerate": "Regenerate",
   "stale.dismiss": "Dismiss",
   noChange: "No change suggested.",
@@ -35,6 +37,7 @@ export const copy = {
   "provider.unconfigured": "Not set up",
   "save.saved": "Saved",
   "save.saving": "Saving…",
+  "save.blocked": "Saving is blocked; see the notice at the top.",
   "announce.ready": "Suggestion ready: {rationale}",
 
   wordmark: "Chiri",

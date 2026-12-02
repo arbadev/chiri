@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { TiptapEditorHTMLElement } from "@tiptap/react";
+import { copy } from "../src/adapters/inbound/editor/copy";
 import { MAX_INSTRUCTION_LENGTH } from "../src/domain/limits";
 
 async function openDocument(page: Page, markdown: string) {
@@ -67,6 +68,30 @@ test("the floating button names its action and its shortcut, and draws no mark",
   await expect(ask.locator("kbd")).toHaveText("Ctrl/⌘ K");
   await expect(ask.locator("kbd")).toBeVisible();
   expect(await ask.evaluate(el => ["::before", "::after"].map(p => getComputedStyle(el, p).content))).toEqual(["none", "none"]);
+});
+
+test("with text selected, one Tab reaches Ask AI, also after the menu's plugin registers again", async ({ page }) => {
+  const editor = await openDocument(page, "We utilize very clear words.\n\nA second paragraph.");
+  const ask = page.getByRole("button", { name: "Ask AI", exact: true });
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await expect(ask).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(ask).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("prompt")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeFocused();
+  await expect(ask).toBeVisible();
+  // Registering any plugin rebuilds every plugin view, and the menu's view makes its wrapper a tab stop again.
+  await editor.evaluate(el => {
+    const tiptap = (el as TiptapEditorHTMLElement).editor!;
+    const Plugin = tiptap.state.plugins[0]!.constructor as new (spec: object) => Parameters<typeof tiptap.registerPlugin>[0];
+    tiptap.registerPlugin(new Plugin({}));
+  });
+  await expect(ask).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(ask).toBeFocused();
 });
 
 test("page shortcuts dismiss, focus the bar and accept even after clicking the header", async ({ page }) => {
@@ -354,6 +379,109 @@ test("inserted blocks that fit arrive above the sticky bar, down to the last one
   }
   // With room to spare, the bar rests in the page its own gap below the passage, not over its slip edge.
   expect(barTop - insertions[insertions.length - 1]!.bottom).toBeGreaterThanOrEqual(gap - 1);
+});
+
+// Holds the next reply until released; a real model's reason can be longer than the demo's.
+async function holdReply(page: Page, rationale?: string) {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/suggestions", async route => {
+    await held;
+    if (!rationale) return route.continue();
+    const { suggestion } = await (await route.fetch()).json();
+    await route.fulfill({ json: { suggestion: { ...suggestion, rationale } } });
+  }, { times: 1 });
+  return release;
+}
+
+test("a reason that wraps never covers the first changed line of a change too long to fit", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const unchanged = "We recorded the ninth pot and folded the label beneath the rim. The next person will have a date to look for. ";
+  const editor = await openDocument(page, ["# Field report", ...Array(4).fill(unchanged.repeat(2).trim()), ...Array(26).fill("We utilize very clear words.")].join("\n\n"));
+  const reason = "Cut “utilize” and “very” from every line and kept the rest, so each sentence says the same thing in fewer, plainer words.";
+  const release = await holdReply(page, reason);
+  await editor.locator("h1").click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(editor).toHaveAttribute("data-session-state", "generating");
+  // The first line to change rests just above the working bar, where only the reply's taller bar can cover it.
+  await settledBar(page);
+  await editor.locator(":scope > p").nth(4).evaluate(el =>
+    scrollBy(0, el.getBoundingClientRect().bottom - (document.querySelector(".action-bar")!.getBoundingClientRect().top - 10)));
+  release();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await expect(editor.locator("#suggestion-reason")).toHaveText(reason);
+  await expectFirstChangeReadable(page);
+});
+
+const belowTheFold = [...Array(30).fill("An unchanged paragraph above the passage."), "We utilize very clear words."].join("\n\n");
+
+test("a reply that finds the writer typing elsewhere leaves the page still, is announced, and Show change brings it into view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const editor = await openDocument(page, belowTheFold), first = editor.locator(":scope > p").first();
+  const release = await holdReply(page);
+  await editor.getByText("We utilize very clear words.").click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(editor).toHaveAttribute("data-session-state", "generating");
+  await first.click();
+  await page.keyboard.insertText("Still writing. ");
+  const top = () => first.evaluate(el => el.getBoundingClientRect().top), before = await top();
+  release();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await expect(page.getByRole("main").locator('[role="status"][aria-live="polite"]')).toHaveText("Suggestion ready: Demo mode: tightened the wording.");
+  await settledBar(page);
+  expect(await top()).toBeCloseTo(before, 0);
+  await expect(editor.locator("del").first()).not.toBeInViewport();
+  const show = page.getByTestId("show");
+  await expect(show).toHaveText(copy["pending.show"]);
+  await expect(show).toBeInViewport({ ratio: 1 });
+  await show.click();
+  await expectFirstChangeReadable(page);
+});
+
+test("dismissing a failed refinement while typing far below brings the suggestion back without moving the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const editor = await openDocument(page, ["We utilize very clear words.", ...Array(30).fill("An unchanged paragraph below the passage.")].join("\n\n"));
+  const last = editor.locator(":scope > p").last(), show = page.getByTestId("show");
+  await editor.getByText("We utilize very clear words.").click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await page.getByTestId("refine").fill("fail:GeneratorUnavailable");
+  await page.getByTestId("refine").press("Enter");
+  await expect(editor).toHaveAttribute("data-session-state", "failed");
+  await last.click();
+  await page.keyboard.insertText("Still writing. ");
+  // The bar out of sight above changes height; the browser keeps what is on screen in place, to a fraction of a pixel.
+  const top = () => last.evaluate(el => el.getBoundingClientRect().top), before = await top();
+  await page.keyboard.press("Escape");
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await settledBar(page);
+  expect(Math.abs(await top() - before)).toBeLessThan(2);
+  await expect(show).not.toBeInViewport();
+  // The bar is out of sight above: Ctrl/⌘ K brings it into view, and Show change the change itself.
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByTestId("refine")).toBeFocused();
+  await expect(show).toBeInViewport({ ratio: 1 });
+  await show.click();
+  await expectFirstChangeReadable(page);
+});
+
+test("a reply for a writer who only scrolled away, without typing, still brings the change into view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const editor = await openDocument(page, belowTheFold);
+  const release = await holdReply(page);
+  await editor.getByText("We utilize very clear words.").click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(editor).toHaveAttribute("data-session-state", "generating");
+  await page.evaluate(() => scrollTo(0, 0));
+  release();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await expectFirstChangeReadable(page);
+  await expect(page.getByTestId("show")).toHaveCount(0);
 });
 
 test.describe("coarse pointer", () => {

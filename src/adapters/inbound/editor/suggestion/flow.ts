@@ -40,7 +40,7 @@ export function selectionTarget(editor: Editor, selection: TextRange = editor.st
   return { target, range: { from, to } };
 }
 
-type Notice = "stale.notice" | "ask.nothingToEdit" | null;
+type Notice = "stale.gone" | "ask.nothingToEdit" | null;
 
 export function connectSuggestion(editor: Editor, documents: Documents, render: (session: Session) => void, notice: (message: Notice) => void) {
   editor.registerPlugin(overlayPlugin);
@@ -49,6 +49,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   const bar = document.createElement("div");
   bar.contentEditable = "false";
   const previews = new WeakMap<Suggestion, Fragment>();
+  // Replies that found the writer typing outside the passage: they arrive without scrolling, and their bar offers to show them.
+  const quiet = new WeakSet<Suggestion>();
+  let typedElsewhere = false;
   let requestNumber = 0;
   let submitted: { base: Document; target: TextRange; range: TextRange };
   let mapping: Mapping | undefined;
@@ -90,6 +93,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     editor.view.dispatch(event._tag === "accept" ? closeHistory(tr) : tr);
     render(state);
   }, async ({ requestId, instruction, history, focus }, signal) => {
+    typedElsewhere = false;
     const { base, range, target } = submitted;
     if (focus && !focusKey.getState(editor.state)?.find().length) return targetGone();
     const input = { documentId: base.id, baseRevision: base.revision, markdown: base.markdown, target, instruction, history, ...(focus && { focus }) };
@@ -113,6 +117,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       if (carried) drawnSeams = seams(liveRange, parsed.content);
       const suggestion = carried ?? made;
       previews.set(suggestion, parsed.content);
+      if (typedElsewhere) quiet.add(suggestion);
       session.dispatch({ _tag: "received", requestId, suggestion, document: current }, { diff });
     } catch {
       session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
@@ -128,7 +133,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     session.dispatch({ _tag: "ask", target: selection.target, focus }, { range: selection.range });
   }
   function close() {
-    const tag = session.current()._tag;
+    const state = session.current(), tag = state._tag;
+    // A suggestion this brings back after the writer typed elsewhere must not pull them to it either.
+    if (typedElsewhere && "attempt" in state && state.attempt.previous) quiet.add(state.attempt.previous.suggestion);
     session.dispatch({ _tag: tag === "pending" ? "reject" : tag === "stale" || tag === "failed" ? "dismiss" : "cancel" });
     editor.view.focus();
   }
@@ -138,7 +145,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   }
   function targetGone() {
     closeAll();
-    notice("stale.notice");
+    notice("stale.gone");
   }
   // Start from a committed revision with no write in flight, and from the passage where it is now.
   async function flushed(before: Session) {
@@ -147,7 +154,8 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       snapshot = editor.state.doc;
       base = await documents.flush();
       if (editor.isDestroyed || session.current() !== before) return;
-      if (!base) return closeAll();
+      // Saving is blocked: a prompt closes as before; a suggestion or a failed request stays, and its bar says why.
+      if (!base) return before._tag === "prompting" ? closeAll() : undefined;
     } while (snapshot !== editor.state.doc);
     if (base !== documents.current()) return;
     const { range } = overlay();
@@ -207,6 +215,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const first = range && editor.state.doc.nodeAt(range.from);
     // Multiple blocks always have a Markdown separator. Only a lone target can serialize to nothing.
     if (!range || !first || (range.to - range.from === first.nodeSize && !editor.markdown!.serialize(first.toJSON()))) return targetGone();
+    if (editor.state.selection.from < range.from || editor.state.selection.to > range.to) typedElsewhere = true;
     const shown = state._tag === "pending" ? state : "attempt" in state && state.attempt.previous?._tag === "pending" ? state.attempt.previous : null;
     if (!shown) return;
     // Untouched blocks keep their identity, so typing elsewhere, even just above, renders no other block.
@@ -219,39 +228,43 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     editor.view.dispatch(editor.state.tr.setMeta(overlayKey, { ...overlay(), diff: diffDecorations(editor.state.doc, range, preview) }));
   });
   editor.on("destroy", () => session.destroy());
-  function reveal(prompting: boolean) {
-    const { range } = overlay(), controls = bar.querySelector(".action-bar");
-    if (!range || !controls) return;
-    const docked = getComputedStyle(controls).position === "fixed";
-    if (prompting && !docked) return;
-    const line = ((prompting && editor.view.dom.querySelector("[data-selection-focus]")) || editor.view.dom.querySelector(prompting ? "mark" : "del, ins"))?.getClientRects()[0];
-    if (!line) return;
-    const top = Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
-    const bottom = Math.min(window.innerHeight, controls.getBoundingClientRect().top);
-    const start = Math.min(editor.view.coordsAtPos(range.from).top, line.top);
-    const end = prompting ? editor.view.coordsAtPos(range.to, -1).bottom : line.bottom;
-    // Show the whole passage when it fits; otherwise prioritize the first changed line.
-    const fits = end - start <= bottom - top;
-    const y = fits ? start : line.top;
-    if (y < top || (fits ? end : line.bottom) > bottom) window.scrollBy(0, Math.floor(y - top));
-    if (session.current()._tag !== "pending") return;
-    // A whole pending change that fits between the header and the bar also brings its last line above the bar,
-    // measured where the bar comes to rest once its arrival animation ends.
-    const clearLastLine = () => void Promise.allSettled(controls.getAnimations().map(animation => animation.finished)).then(() => {
-      if (!controls.isConnected) return;
+  function reveal(prompting: boolean, asked = false) {
+    const controls = bar.querySelector(".action-bar"), shown = session.current();
+    if (!controls || (prompting && getComputedStyle(controls).position !== "fixed")) return;
+    if (!asked && "suggestion" in shown && quiet.has(shown.suggestion)) return;
+    const scroll = () => {
+      const { range } = overlay();
+      const line = ((prompting && editor.view.dom.querySelector("[data-selection-focus]")) || editor.view.dom.querySelector(prompting ? "mark" : "del, ins"))?.getClientRects()[0];
+      if (!range || !line || !controls.isConnected) return;
+      const top = Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
+      const bottom = Math.min(window.innerHeight, controls.getBoundingClientRect().top);
+      const start = Math.min(editor.view.coordsAtPos(range.from).top, line.top);
+      const end = prompting ? editor.view.coordsAtPos(range.to, -1).bottom : line.bottom;
+      // Show the whole passage when it fits; otherwise prioritize the first changed line.
+      const fits = end - start <= bottom - top;
+      const y = fits ? start : line.top;
+      if (y < top || (fits ? end : line.bottom) > bottom) window.scrollBy(0, Math.floor(y - top));
+      if (session.current()._tag !== "pending") return;
+      // A whole pending change that fits between the header and the bar also brings its last line above the bar.
       const changes = Array.from(editor.view.dom.querySelectorAll("del, ins"), change => change.getBoundingClientRect());
       const first = Math.min(...changes.map(change => change.top)), last = Math.max(...changes.map(change => change.bottom));
       const barTop = Math.min(window.innerHeight, controls.getBoundingClientRect().top);
       // Past the overlap, the bar's own gap lets it rest in the page below the passage, where its slip edge meets it.
       const gap = parseFloat(getComputedStyle(bar).marginBlockStart) || 0;
       if (last > barTop && last - first <= barTop - top) window.scrollBy(0, Math.min(Math.ceil(last - barTop + gap), Math.floor(first - top)));
-    });
-    // The bar takes its final shape when Tiptap applies the editor's state attribute, after this layout effect.
-    if (editor.view.dom.getAttribute("data-session-state") === "pending") return clearLastLine();
-    const settled = new MutationObserver(() => { settled.disconnect(); clearLastLine(); });
+    };
+    if (prompting) return scroll();
+    // Measure a suggestion's bar where it comes to rest: in the shape Tiptap gives it with the editor's state attribute,
+    // after this layout effect, and once its arrival animation ends.
+    const settle = () => void Promise.allSettled(controls.getAnimations().map(animation => animation.finished)).then(scroll);
+    if (editor.view.dom.getAttribute("data-session-state") === shown._tag) return settle();
+    const settled = new MutationObserver(() => { settled.disconnect(); settle(); });
     settled.observe(editor.view.dom, { attributeFilter: ["data-session-state"] });
   }
-  return { bar, ask, close, request, accept: () => void accept(), reveal, current: session.current };
+  return {
+    bar, ask, close, request, accept: () => void accept(), reveal, current: session.current,
+    show: () => reveal(false, true), arrivedQuietly: (suggestion: Suggestion) => quiet.has(suggestion),
+  };
 }
 
 export type SuggestionFlow = ReturnType<typeof connectSuggestion>;

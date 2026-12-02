@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { TiptapEditorHTMLElement } from "@tiptap/react";
+import { copy } from "../src/adapters/inbound/editor/copy";
 
 async function open(page: Page) {
   await page.goto("/");
@@ -9,11 +10,36 @@ async function open(page: Page) {
 }
 
 async function noAsk(page: Page) {
-  const editor = page.getByTestId("editor");
-  await editor.locator("p").first().dblclick();
+  const editor = page.getByTestId("editor"), first = editor.locator("p").first();
+  await first.dblclick();
   await expect(page.getByTestId("ask")).not.toBeVisible();
+  const text = (await first.textContent())!;
   await editor.press("ControlOrMeta+k");
+  // On a Mac, Control K is also the native "delete to the end of the paragraph", with a selection and at the caret.
+  await editor.press("Control+k");
+  await editor.press("ArrowLeft");
+  await editor.press("Control+k");
+  await expect(first).toHaveText(text);
   await expect(editor).toHaveAttribute("data-session-state", "idle");
+}
+
+// Storage that refuses every write until it is allowed again, as a full quota does.
+const refuseSaves = (page: Page, refuse: boolean) => page.evaluate(refuse => {
+  const w = window as unknown as { allowedSetItem?: Storage["setItem"] };
+  w.allowedSetItem ??= Storage.prototype.setItem;
+  Storage.prototype.setItem = refuse ? () => { throw new DOMException("Full", "QuotaExceededError"); } : w.allowedSetItem;
+}, refuse);
+
+// Types at the end of the block holding `text`. The caret is placed by script: two clicks on one spot read as a double-click.
+async function typeAtEnd(page: Page, text: string, typed: string) {
+  await page.getByTestId("editor").evaluate((el, text) => {
+    const tiptap = (el as TiptapEditorHTMLElement).editor!;
+    let end = -1;
+    tiptap.state.doc.forEach((node, pos) => { if (end < 0 && node.textContent.includes(text)) end = pos + node.nodeSize - 1; });
+    tiptap.commands.setTextSelection(end);
+    tiptap.view.focus();
+  }, text);
+  await page.keyboard.insertText(typed);
 }
 
 async function expectPhoneWarning(page: Page) {
@@ -147,6 +173,110 @@ test("a failed save closes the prompt without a request and leaves the writer's 
   await noAsk(page);
   expect(sent).toEqual([]);
 });
+
+test("while storage refuses saves, a pending suggestion keeps its bar, says why, and comes back once saving works", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  const editor = await open(page), first = editor.locator(":scope > p").first();
+  const accept = page.getByTestId("accept"), refine = page.getByTestId("refine"), why = page.getByText(copy["save.blocked"], { exact: true });
+  await editor.locator(":scope > p").filter({ hasText: "seed shelf" }).click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await refuseSaves(page, true);
+  await typeAtEnd(page, "Try the draft below", " Kept.");
+  await expect(editor).toHaveAttribute("data-save-state", "unavailable");
+  await expect(accept).toBeDisabled();
+  await expect(refine).toBeDisabled();
+  await expect(why).toBeVisible();
+  await expect(page.getByTestId("reject")).toBeEnabled();
+  // Tab, as if to refine, stops at the reason: words typed there close nothing and never reach the document.
+  await page.keyboard.press("Tab");
+  await expect(why).toBeFocused();
+  // Nor does the page jump: Space on the line would otherwise scroll it, smoothly, a screen down.
+  await page.evaluate(() => new Promise(resolve => { scrollTo(0, 0); requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
+  const scrolls = page.evaluate(() => new Promise<boolean>(resolve => {
+    addEventListener("scroll", () => resolve(true), { once: true });
+    setTimeout(() => resolve(false), 1000);
+  }));
+  await page.keyboard.type("shorter please");
+  expect(await scrolls).toBe(false);
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await expect(first).toHaveText(/anything you accept\. Kept\.$/);
+  await page.keyboard.press("ControlOrMeta+Enter");
+  // Wait for the save that Accept tried, so it cannot land after storage is allowed again.
+  await page.evaluate(() => navigator.locks.request(`chiri:document:${localStorage.getItem("chiri:current-document")}`, () => undefined));
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  // Typing on while storage still refuses keeps the decisions waiting: no flash of "Saving…".
+  await typeAtEnd(page, "Try the draft below", " More.");
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+  expect([await editor.getAttribute("data-save-state"), await accept.isDisabled()]).toEqual(["unavailable", true]);
+  await refuseSaves(page, false);
+  await typeAtEnd(page, "Try the draft below", " Again.");
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  await expect(accept).toBeEnabled();
+  await expect(refine).toBeEnabled();
+  await expect(why).toHaveCount(0);
+  await accept.click();
+  await expect(editor).toHaveAttribute("data-session-state", "idle");
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem(`chiri:document:${localStorage.getItem("chiri:current-document")}`)!).markdown as string);
+  await expect.poll(stored).toContain("anything you accept. Kept. More. Again.\n\nWe can use the seed shelf");
+});
+
+test("a conflict found by Accept's own save keeps the suggestion, applies nothing and says why", async ({ page: a, context }) => {
+  const first = await open(a), seed = first.locator(":scope > p").filter({ hasText: "seed shelf" });
+  const original = (await seed.textContent())!;
+  await seed.click();
+  await a.keyboard.press("ControlOrMeta+k");
+  await a.getByTestId("quick-improve").click();
+  await expect(first).toHaveAttribute("data-session-state", "pending");
+  const b = await context.newPage(), second = await open(b);
+  await typeAtEnd(b, "Try the draft below", " Theirs.");
+  await expect(second).toHaveAttribute("data-save-state", "saved");
+  // Accept right after typing: its own save is the one that meets the other tab's revision.
+  await typeAtEnd(a, "Try the draft below", " Mine.");
+  await a.keyboard.press("ControlOrMeta+Enter");
+  await expect(first).toHaveAttribute("data-save-state", "conflict");
+  await expect(first).toHaveAttribute("data-session-state", "pending");
+  await expect(a.getByTestId("accept")).toBeDisabled();
+  await expect(a.getByTestId("refine")).toBeDisabled();
+  await expect(a.getByText(copy["save.blocked"], { exact: true })).toBeVisible();
+  await a.getByTestId("reject").click();
+  await expect(first).toHaveAttribute("data-session-state", "idle");
+  await expect(seed).toHaveText(original);
+  await expect(first).toContainText(" Mine.");
+});
+
+for (const [name, reach, action] of [
+  ["a failed request", async (page: Page) => {
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.getByTestId("prompt").fill("fail:GeneratorUnavailable");
+    await page.getByTestId("prompt").press("Enter");
+  }, "retry"],
+  ["an out-of-date suggestion", async (page: Page) => {
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.getByTestId("quick-improve").click();
+    await expect(page.getByTestId("editor")).toHaveAttribute("data-session-state", "pending");
+    await typeAtEnd(page, "seed shelf", " Changed.");
+  }, "regenerate"],
+] as const) {
+  test(`while storage refuses saves, ${name} keeps its bar and says why until saving works`, async ({ page }) => {
+    const editor = await open(page), why = page.getByText(copy["save.blocked"], { exact: true });
+    await editor.locator(":scope > p").filter({ hasText: "seed shelf" }).click();
+    await reach(page);
+    await expect(editor).toHaveAttribute("data-session-state", action === "retry" ? "failed" : "stale");
+    await refuseSaves(page, true);
+    await typeAtEnd(page, "Try the draft below", " Kept.");
+    await expect(editor).toHaveAttribute("data-save-state", "unavailable");
+    await expect(page.getByTestId(action)).toBeDisabled();
+    await expect(why).toBeVisible();
+    await expect(page.getByTestId("dismiss")).toBeEnabled();
+    await refuseSaves(page, false);
+    await typeAtEnd(page, "Try the draft below", " Again.");
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    await expect(page.getByTestId(action)).toBeEnabled();
+    await expect(why).toHaveCount(0);
+  });
+}
 
 for (const mode of ["blocked storage", "plain HTTP"]) {
   test(`${mode} at launch keeps an editable, unsaved session with working suggestions`, async ({ page }) => {
