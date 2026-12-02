@@ -28,10 +28,13 @@ const kinds = [
 
 function read(path) {
   const text = readFileSync(join(archive, path), 'utf8'), lines = text.split('\n');
-  const session = { path, own: [], commits: [], lines: lines.filter(Boolean).length };
+  const session = { path, own: [], commits: [], committed: [], lines: lines.filter(Boolean).length };
   lines.forEach((line, i) => {
     let r; try { r = JSON.parse(line); } catch { return; }
     if (typeof r?.timestamp === 'string') { session.start ??= r.timestamp; session.end = r.timestamp; }
+    // Lines on which this session runs `git commit` itself; a tool's output may quote another session's.
+    const tool = /"type":"tool_result"|"toolUseResult"|"role":"toolResult"/.test(line);
+    if (!tool && /\bgit(?: +-[Cc] +\S+)* +commit\b/.test(line)) session.committed.push(line);
     const words = r && said(r);
     if (typeof words !== 'string' && !Array.isArray(words)) return;
     const message = typeof words === 'string' ? words : words.map(block => block?.text ?? '').join(' ');
@@ -50,10 +53,19 @@ try {
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || a.path.localeCompare(b.path));
   if (!sessions.length) throw new Error('No session with a timestamp to guide');
   const lead = sessions.reduce((best, s) => s.own.length > best.own.length ? s : best);
-  // Author dates: when a commit was written; rebasing onto main rewrote the commit dates.
-  for (const line of execFileSync('git', ['log', '--reverse', '--format=%h %aI'], { encoding: 'utf8' }).split('\n').filter(Boolean)) {
-    const [hash, date] = line.split(' ');
-    (sessions.findLast(s => Date.parse(s.start) <= Date.parse(date)) ?? sessions[0]).commits.push(hash);
+  // A commit goes to the session whose own `git commit` line holds its subject as a whole line of the message, between
+  // quotes or line ends as JSON writes them: a rebase keeps the subject, and parallel sessions make time windows wrong.
+  // A commit no such line holds, such as a merge git wrote, goes to the last session started before its author date
+  // (rebasing onto main rewrote the commit dates).
+  const ends = ['\\"', "'", '\\n'], byTime = [];
+  const log = execFileSync('git', ['log', '--reverse', '--format=%h%x09%aI%x09%s'], { encoding: 'utf8' });
+  for (const line of log.split('\n').filter(Boolean)) {
+    const [hash, date, ...words] = line.split('\t'), subject = JSON.stringify(words.join('\t')).slice(1, -1);
+    const holds = committed => ends.some(a => ends.some(b => committed.includes(a + subject + b)));
+    const ran = subject ? sessions.filter(s => s.committed.some(holds)) : [];
+    if (!ran.length) byTime.push(hash);
+    const among = ran.length ? ran : sessions;
+    (among.findLast(s => Date.parse(s.start) <= Date.parse(date)) ?? among[0]).commits.push(hash);
   }
   const commits = c => c.length ? `${c.length} (\`${c[0]}\`${c.length > 1 ? ` … \`${c.at(-1)}\`` : ''})` : '';
   const size = (statSync(join(archive, lead.path)).size / 1e6).toFixed(1);
@@ -66,7 +78,11 @@ try {
     "## The owner's messages in the lead session", '',
     '| Line | Local time | First 80 characters |', '| --- | --- | --- |', ...lead.own, '',
     '## Sessions in order', '',
-    'The task is the first status file a session names (an orchestrator session names many); commits are those on this branch authored from its start to the next.', '',
+    'The task is the first status file a session names (an orchestrator session names many). A commit is listed '
+      + 'under the session whose own `git commit` line holds its subject, which a rebase keeps. ' + (byTime.length
+        ? `No session's line holds the subject of ${byTime.map(h => `\`${h}\``).join(', ')}, `
+          + 'such as a merge git wrote; each is listed under the last session started before its author date.'
+        : 'Every commit on this branch was found that way.'), '',
     '| Local start | First task named | Session | Commits |', '| --- | --- | --- | --- |',
     ...sessions.map(s => `| ${local(s.start)} | ${s === lead ? 'lead' : s.task} | \`${s.path}\` | ${commits(s.commits)} |`), '',
   ].join('\n'));

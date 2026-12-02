@@ -22,7 +22,7 @@ function run(script, ...args) {
   return { code: r.status, output: r.stdout + r.stderr };
 }
 const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', ...args], { encoding: 'utf8', env: env() });
-const commit = date => execFileSync('git', ['-C', repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '--allow-empty', '-m', date],
+const commit = (date, subject = date) => execFileSync('git', ['-C', repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '--allow-empty', '-m', subject],
   { env: { ...env(), GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } });
 // SOURCES.md: the session sources, then this made-up project's own folders.
 const sources = (...lines) => put(at('SOURCES.md'), ['```text', ...lines, '```', '', '```text', '~/work/chiri', '~/pool/*/chiri', '```', ''].join('\n'));
@@ -161,6 +161,39 @@ test('the guide lists the owner\'s typed and queued messages, not tool results o
   ]) expect(guide.split('\n').filter(l => l.includes(line)), line).toHaveLength(1);
   for (const word of ['queued words', 'tool output', 'notice words', 'meta words', 'summary words', 'queued notice', 'hook words', 'assistant words', 'Read the brief']) {
     expect(guide.includes(word), word).toBe(false);
+  }
+});
+
+test('the guide lists each commit under the session that ran `git commit` with its subject, and by time only when none did', () => {
+  const t = minutes => new Date(Date.UTC(2026, 10, 30, 3, 20) + minutes * 6e4).toISOString().replace('.000', '');
+  const jsonl = rows => rows.map(row => JSON.stringify(row)).join('\n') + '\n';
+  const bash = (minutes, command) => ({ type: 'assistant', timestamp: t(minutes), message: { role: 'assistant', content: [{ type: 'tool_use', name: 'Bash', input: { command } }] } });
+  const heredoc = "git -C /x/a commit -F - <<'EOF'\nDrop the old rule\n\nWhy it went.\nEOF";
+  // A and B run in parallel, B started later: by time alone, every commit A made after B started would be B's.
+  put(at('-w-a/a.jsonl'), jsonl([
+    { type: 'user', origin: { kind: 'human' }, timestamp: t(0), message: { role: 'user', content: 'Start.' } },
+    bash(20, 'git -C /x/a commit -m "Keep the plan"'),
+    bash(40, heredoc),
+  ]));
+  put(at('-w-b/b.jsonl'), jsonl([
+    { type: 'user', origin: { kind: 'task-notification' }, timestamp: t(10), message: { role: 'user', content: 'Begin.' } },
+    // A subject that A's only starts, and a tool's output that quotes A's command, credit nothing to the wrong session.
+    bash(30, "git commit -m 'Keep the plan small'"),
+    { type: 'user', toolUseResult: {}, timestamp: t(42), message: { role: 'user', content: [{ type: 'tool_result', content: heredoc }] } },
+  ]));
+  put(at('--p--/c.jsonl'), jsonl([
+    { type: 'session', timestamp: t(50) },
+    { type: 'message', timestamp: t(55), message: { role: 'assistant', content: [{ type: 'toolCall', name: 'bash', arguments: { command: 'git commit -m "Pi made this"' } }] } },
+  ]));
+  for (const [minutes, subject] of [[21, 'Keep the plan'], [31, 'Keep the plan small'], [43, 'Drop the old rule'], [56, 'Pi made this'], [57, 'Made elsewhere']]) {
+    commit(t(minutes), subject);
+  }
+  const [h1, h2, h3, h4, h5] = git('log', '--reverse', '--format=%h').trim().split('\n');
+  expect(run('guide-ai-sessions').code).toBe(0);
+  const guide = readFileSync(at('GUIDE.md'), 'utf8');
+  for (const cell of [`\`-w-a/a.jsonl\` | 2 (\`${h1}\` … \`${h3}\`) |`, `\`-w-b/b.jsonl\` | 1 (\`${h2}\`) |`, `\`--p--/c.jsonl\` | 2 (\`${h4}\` … \`${h5}\`) |`,
+    `No session's line holds the subject of \`${h5}\`, such as a merge git wrote; each is listed under the last session started before its author date.`]) {
+    expect(guide.split('\n').filter(l => l.includes(cell)), cell).toHaveLength(1);
   }
 });
 
