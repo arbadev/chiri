@@ -57,10 +57,10 @@ const leadsNowhere = (address: string | null, id: string | null, last: string | 
   address === null || (id !== null && last === id);
 
 function DocumentView({
-  starterMarkdown, openDocument, provider, at, serial, home, nowhere, documents, onOpened, onTitle, claimedEnter, createFailed, shared = false,
+  starterMarkdown, openDocument, provider, at, serial, home, nowhere, documents, onOpened, onTitle, claimedEnter, createFailed, here, shared = false,
 }: {
   starterMarkdown: string; openDocument: OpenDocument; provider: string | null; at: string | null; serial: number; claimedEnter: RefObject<boolean>;
-  home: () => void; nowhere: boolean; documents: Documents; createFailed: boolean; shared?: boolean;
+  home: () => void; nowhere: boolean; documents: Documents; createFailed: boolean; here: () => string | null; shared?: boolean;
   onOpened: (opened: Opened) => void; onTitle: (serial: number, title: string) => void;
 }) {
   const suggestions = useSuggestionSession();
@@ -144,8 +144,10 @@ function DocumentView({
       onTitle(serial, name);
     };
     const starter = canonicalMarkdown(editor.schema.nodeFromJSON(manager.parse(starterMarkdown)), manager);
-    const loaded = await Effect.runPromise(Effect.result(openDocument(starter, at, () => !editor.isDestroyed)));
-    if (editor.isDestroyed) return;
+    // The location changes before Tiptap destroys the abandoned view.
+    const current = () => !editor.isDestroyed && (!shared || here() === at);
+    const loaded = await Effect.runPromise(Effect.result(openDocument(starter, at, current)));
+    if (!current()) return;
     if (Result.isFailure(loaded) && (shared || (at !== null && (loaded.failure._tag === "DocumentNotFound" || loaded.failure._tag === "RepositoryError")))) {
       const unreadable = loaded.failure._tag !== "DocumentNotFound";
       const sheet = unreadable ? copy[shared ? "documents.sharedUnreadable" : "documents.unreadable"] : copy["missing.title"];
@@ -566,7 +568,7 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, l
 
   return <>
     <DocumentView key={shown.key} {...view} at={shown.address} serial={shown.key} home={home} nowhere={nowhere}
-      documents={documents} onOpened={opens} onTitle={titles} claimedEnter={claimedEnter} createFailed={createFailed} />
+      documents={documents} onOpened={opens} onTitle={titles} claimedEnter={claimedEnter} createFailed={createFailed} here={here} />
     {/* Outside the manuscript and its masthead, so that it lasts from one document to the next. */}
     <p className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true" data-testid="announcement">{announcement}</p>
   </>;

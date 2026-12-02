@@ -90,11 +90,12 @@ test("a late response for an abandoned address cannot reset the last-opened poin
   const finished = page.waitForEvent("requestfinished", r => r.url().endsWith(`/api/documents/${a}`));
   await page.goBack();
   await started;
-  await page.goForward();
-  await expect(editor(page)).toHaveText(b);
+  const missing = `/d/${randomUUID()}`;
+  // Move the address before the pending response arrives. No successful next open can repair a wrong pointer.
+  await page.evaluate(path => { history.pushState(null, "", path); window.dispatchEvent(new PopStateEvent("popstate")); }, missing);
   hold.resolve();
   await finished;
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(page.getByRole("main")).toContainText(copy["missing.shared"]);
   await page.goto("/");
   await expect(editor(page)).toHaveText(b);
   await expect(page).toHaveURL(new RegExp(`/d/${b}$`));

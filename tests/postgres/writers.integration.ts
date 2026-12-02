@@ -4,11 +4,11 @@ import postgres from "postgres";
 import { expect, test } from "vitest";
 import { initializeDocuments, makePostgresRepository } from "../../src/adapters/outbound/document/postgres";
 import { DocumentId, Revision } from "../../src/domain/model";
+import { raceDatabaseUrl } from "./location";
 
 // Temporary tables are session-private. This separate proof creates one fresh document in an explicitly disposable database.
 test("two independent database sessions racing the same revision produce one winner", async () => {
-  const url = process.env.DATABASE_URL;
-  if (!url || !URL.canParse(url) || new URL(url).pathname !== "/chiri_race_test") throw new Error("Point DATABASE_URL at a disposable database named chiri_race_test");
+  const url = raceDatabaseUrl(process.env.DATABASE_URL);
   const clients = [0, 1].map(() => postgres(url, { max: 1, connect_timeout: 5, onnotice: () => {} }));
   try {
     await Effect.runPromise(initializeDocuments(clients[0]!));
