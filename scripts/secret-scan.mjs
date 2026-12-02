@@ -179,9 +179,10 @@ function jsonDepth(line, depth) {
 }
 
 function jsonStringEnd(record, at) {
-  // One step per escape, not per character, so a long string fits V8's regex stack; (?:[^"]+|\\.)* would backtrack exponentially.
+  // Strings in order, a run or an escape per step: fits V8's regex stack, linear time, and a string that never closes ends the walk.
   // shortcut: one string of about 900,000 \u escapes still overflows, and the scan fails closed; walk strings by hand if one does.
-  for (const m of record.matchAll(/"[^"\\\x00-\x1f]*(?:\\(?:["\\/bfnrt]|u[\da-fA-F]{4})[^"\\\x00-\x1f]*)*"/g)) {
+  for (const m of record.matchAll(/[^"]+|"[^"\\\x00-\x1f]*(?:\\(?:["\\/bfnrt]|u[\da-fA-F]{4})[^"\\\x00-\x1f]*)*"/gy)) {
+    if (m[0][0] !== '"') continue;
     const end = m.index + m[0].length - 1;
     if (at <= m.index) break;
     if (at >= end) continue;

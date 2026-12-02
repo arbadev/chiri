@@ -9,8 +9,9 @@ const scripts = resolve(import.meta.dirname, '../../scripts');
 let root, repo;
 function put(path, data) { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, data); }
 function run(script, ...args) {
+  // A script that hangs fails its test: a synchronous spawn would otherwise hold the gate.
   const r = spawnSync(process.execPath, [join(scripts, script + '.mjs'), ...args], {
-    cwd: repo, encoding: 'utf8', env: { HOME: root, PATH: '/usr/bin:/bin' },
+    cwd: repo, encoding: 'utf8', env: { HOME: root, PATH: '/usr/bin:/bin' }, timeout: 60_000,
   });
   if (r.error) throw r.error;
   return { code: r.status, output: r.stdout + r.stderr };
@@ -212,19 +213,23 @@ test('an incomplete PEM block does not hide another token later in the record or
   expect(readFileSync(file, 'utf8') === json(mask, mask) + '\r\n' + plain(mask, mask)).toBe(true);
 });
 
-test('one record over 8 MiB holding a private-key header is reported and masked without overflowing the stack', () => {
+test('one record over 8 MiB holding a private-key header, whole or cut off inside its string, is reported and masked in time', () => {
   // Session-like prose, JSON-escaped: a quote or a line end every few characters, all in one string.
-  const prose = 'He said "keep the seed packets dry" and left.\n'.repeat(270_000);
+  const prose = 'He said "keep the seed packets dry" and left.\n'.repeat(270_000), begin = '-----BEGIN ' + 'RSA PRIVATE KEY-----';
   const row = text => JSON.stringify({ text, keep: '☃' });
+  // A copy of a session still being written can stop before the string closes; the armor then takes the plain path.
+  const cut = `{"text":${JSON.stringify(prose + begin + ' and more').slice(0, -1)}`;
   const file = join(session(), 'long.jsonl');
-  put(file, row(prose + '-----BEGIN ' + 'RSA PRIVATE KEY-----' + ' and more'));
-  expect(statSync(file).size).toBeGreaterThan(12 * 2 ** 20);
-  for (const masking of [false, true]) {
-    expect(masking ? scan('--mask', 'ai-sessions') : scan()).toEqual({
-      code: masking ? 0 : 1, output: `ai-sessions/long.jsonl:1: private key block\nSecret scan: 1 hit(s)${masking ? ' masked' : ''}.\n`,
-    });
+  for (const [record, masked] of [[row(prose + begin + ' and more'), row(prose + mask)], [cut, cut.replace(begin, mask)]]) {
+    put(file, record);
+    expect(statSync(file).size).toBeGreaterThan(12 * 2 ** 20);
+    for (const masking of [false, true]) {
+      expect(masking ? scan('--mask', 'ai-sessions') : scan()).toEqual({
+        code: masking ? 0 : 1, output: `ai-sessions/long.jsonl:1: private key block\nSecret scan: 1 hit(s)${masking ? ' masked' : ''}.\n`,
+      });
+    }
+    expect(readFileSync(file, 'utf8') === masked).toBe(true);
   }
-  expect(readFileSync(file, 'utf8') === row(prose + mask)).toBe(true);
 });
 
 test('masking preserves every surrounding byte, stream boundaries, CRLF and missing final newline', () => {
