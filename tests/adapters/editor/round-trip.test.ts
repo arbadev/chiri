@@ -148,6 +148,12 @@ test.each([
   ["a step whose code holds tabs", "1. Build:\n\n   ```make\n   all:\n   \techo hi\n   ```", "all:\n\techo hi"],
   ["a step indented with tabs", "1.\tInstall:\n\n\t```sh\n\tnpm ci\n\t```", "npm ci"],
   ["a step indented four spaces", "1. Install:\n\n    ```sh\n    npm ci\n    ```", "npm ci"],
+  ["a step with two spaces after its marker", "1.  Install:\n\n    ```sh\n    npm ci\n    ```", "npm ci"],
+  ["a tab-indented step whose code is indented", "1. Define:\n\n\t```py\n\tdef f():\n\t\treturn 1\n\t```", "def f():\n\treturn 1"],
+  ["a tab-indented Makefile step", "1. Build:\n\n\t```make\n\tall:\n\t\techo hi\n\t```", "all:\n\techo hi"],
+  ["a step whose closing fence sits further in", "1. Define:\n\n   Then:\n\n   ```py\n   def f():\n       return 1\n    ```", "def f():\n    return 1"],
+  ["a step whose fence opens further in than it closes", "1. Define:\n\n    ```py\n    def f():\n   ```", "def f():"],
+  ["a step whose code keeps its own indentation past a deeper closing fence", "1. Step:\n\n   ```\n     x\n     ```", "  x"],
   ["a step whose fence follows its text directly", "1. Install:\n   ```sh\n   npm ci\n   ```\n2. Run it.", "npm ci"],
   ["a step with code after a paragraph", "1. Define:\n\n   Then:\n\n   ```py\n   def f():\n       return 1\n   ```", "def f():\n    return 1"],
   ["a numbered step in a bullet", "- Parent\n\n  1. Install:\n\n     ```sh\n     npm ci\n     ```", "npm ci"],
@@ -198,13 +204,28 @@ test("a target holding a numbered step with a code block maps to exactly its sto
 test.each([
   "Run **`npm run dev`** first.", "Set *`strict`* on.", "Drop ~~`flag`~~ now.", "Run **npm `run` dev** first.",
   "See [`useEditor`](https://example.com/api) for details.", "Read [**`setup`**](https://example.com/setup) first.",
-  "Keep **where the owner keeps `.env.local`** private.",
+  "Keep **where the owner keeps `.env.local`** private.", "Call [`api`](https://example.com/api)`()` now.",
+  "Use `npm`**`ci`** here.", "Type `Vec<`*`T`*`>` here.",
 ] as const)("code inside another mark passes the paste check, innermost, with the same bytes: %s", source => {
   const doc = schema.nodeFromJSON(manager.parse(source));
   expect(() => doc.check()).not.toThrow();
   doc.descendants(node => { if (node.marks.some(mark => mark.type.name === "code")) expect(node.marks.at(-1)!.type.name).toBe("code"); });
   expect(canonicalMarkdown(doc, manager)).toBe(source);
   expect(reload(source)).toBe(source);
+});
+
+test.each([
+  ["bold over part of a code span", [["npm ", []], ["run", ["bold"]], [" dev", []]], "Run `npm` **`run`** `dev` now.", ["npm", "run", "dev"]],
+  ["a link over part of a code span", [["Element", ["link"]], [".querySelector()", []]], "Run [`Element`](https://example.com/x)`.querySelector()` now.", ["Element", ".querySelector()"]],
+  ["code over bold and plain words", [["npm", ["bold"]], [" run", []]], "Run **`npm`** `run` now.", ["npm", "run"]],
+] as const)("%s is written outside the code and reads back the same", (_shape, pieces, stored, code) => {
+  const marks = (names: readonly string[]) => [...names.map(type => type === "link" ? { type, attrs: { href: "https://example.com/x" } } : { type }), { type: "code" }];
+  const content = [{ type: "text", text: "Run " }, ...pieces.map(([text, names]) => ({ type: "text", text, marks: marks(names) })), { type: "text", text: " now." }];
+  expect(canonicalMarkdown(schema.nodeFromJSON({ type: "doc", content: [{ type: "paragraph", content }] }), manager)).toBe(stored);
+  const reloaded = schema.nodeFromJSON(manager.parse(stored)), spans: string[] = [];
+  reloaded.descendants(node => { if (node.marks.some(mark => mark.type.name === "code")) spans.push(node.text!); });
+  expect(spans).toEqual(code);
+  expect(canonicalMarkdown(reloaded, manager)).toBe(stored);
 });
 
 test("a reference link whose text is code keeps its address", () => {
@@ -233,6 +254,16 @@ test.each([
   expect(canonicalMarkdown(doc, manager)).toBe(stored);
   expect(schema.nodeFromJSON(manager.parse(stored)).eq(doc)).toBe(true);
   expect(reload(stored)).toBe(stored);
+});
+
+test("a linked badge whose address holds & keeps its text and its link over reloads", () => {
+  const source = "[![build](https://img.shields.io/b.svg?branch=main&event=push)](https://ci.example.com)";
+  const stored = reload(source);
+  expect(stored).toBe("[!\\[build\\](https://img.shields.io/b.svg?branch=main&amp;event=push)](https://ci.example.com)");
+  expect(reload(stored)).toBe(stored);
+  const doc = schema.nodeFromJSON(manager.parse(stored));
+  expect(doc.textContent).toBe("![build](https://img.shields.io/b.svg?branch=main&event=push)");
+  expect(doc.firstChild!.firstChild!.marks.map(mark => mark.attrs.href)).toEqual(["https://ci.example.com"]);
 });
 
 test("a written link beside a literal image keeps its address", () => {

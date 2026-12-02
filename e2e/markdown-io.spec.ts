@@ -469,3 +469,36 @@ test("copying part of a table kept as text copies its text with line ends", asyn
   await editor.press("ControlOrMeta+a");
   expect((await clipboard(editor)).plain).toBe(table);
 });
+
+test("bold applied to part of inline code is stored outside the code and reads back as bold code", async ({ page }) => {
+  const editor = await start(page, "Run `npm run dev` now.");
+  await editor.evaluate(el => {
+    const e = (el as TiptapEditorHTMLElement).editor!;
+    e.state.doc.descendants((node, pos) => { if (node.text === "npm run dev") e.chain().focus().setTextSelection({ from: pos + 4, to: pos + 7 }).run(); });
+  });
+  await editor.press("ControlOrMeta+b");
+  await expectStored(page, "Run `npm` **`run`** `dev` now.");
+  await page.reload();
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  await expect(editor.locator("code")).toHaveText(["npm", "run", "dev"]);
+  await expect(editor.locator("strong code")).toHaveText("run");
+  await unchangedOnReload(page, editor, "Run `npm` **`run`** `dev` now.");
+});
+
+test("rich HTML with a link inside code keeps the link and the code", async ({ page }) => {
+  const editor = await start(page, "");
+  await paste(editor, "Call Element.querySelector() once.", '<p>Call <code><a href="https://example.com/x">Element</a>.querySelector()</code> once.</p>');
+  await expect(editor.locator("a")).toHaveAttribute("href", "https://example.com/x");
+  await unchangedOnReload(page, editor, "Call [`Element`](https://example.com/x)`.querySelector()` once.");
+  await expect(editor.locator("code")).toHaveText(["Element", ".querySelector()"]);
+});
+
+test("an accepted reply with a link over part of a code span is stored as shown", async ({ page }) => {
+  const editor = await start(page, "We utilize maps.");
+  await propose(page, editor, "Call [`api`](https://example.com/api)`()` here.");
+  await page.getByTestId("accept").click();
+  await expect(editor).toHaveAttribute("data-session-state", "idle");
+  await unchangedOnReload(page, editor, "Call [`api`](https://example.com/api)`()` here.");
+  await expect(editor.locator("a code")).toHaveText("api");
+  await expect(editor.locator("a")).toHaveAttribute("href", "https://example.com/api");
+});

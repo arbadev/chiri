@@ -1,4 +1,4 @@
-import { Extension, type JSONContent } from "@tiptap/core";
+import { decodeHtmlEntities, Extension, type JSONContent } from "@tiptap/core";
 import { Code } from "@tiptap/extension-code";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Heading } from "@tiptap/extension-heading";
@@ -9,12 +9,14 @@ import { Markdown, MarkdownManager } from "@tiptap/markdown";
 import { isHistoryTransaction } from "@tiptap/pm/history";
 import StarterKit from "@tiptap/starter-kit";
 
-import { bareAddress, escapeBlockStarts, fencesPastItemText, listIndent, listItemToken, proseInline, proseToken, unmodeledHtml, withoutAutolinks } from "./prose";
+import { bareAddress, escapeBlockStarts, fencesPastItemText, listIndent, listItemToken, proseInline, proseToken, splitCodeSpans, unmodeledHtml, withoutAutolinks } from "./prose";
 
 // Only neighbours affect the bullet, never the index of an unrelated paragraph elsewhere in the document.
 const bulletMarkers = new WeakMap<JSONContent, string>();
 const tableLexer = new MarkdownManager().instance;
 const orderedTokenizer = OrderedList.config.markdownTokenizer!;
+// A backslash escape, or an entity Tiptap decodes in text.
+const markdownTextEscape = /\\([!-/:-@[-`{-~])|&(?:#\d{1,7}|#[xX][\da-fA-F]{1,6}|lt|gt|quot|amp);/g;
 
 export const extensions = [
   StarterKit.configure({ trailingNode: false, bulletList: false, orderedList: false, listItem: false, code: false, codeBlock: false, paragraph: false, heading: false, link: false }),
@@ -23,8 +25,9 @@ export const extensions = [
   ...["table", "image"].map(name => Extension.create({
     name: `literal_${name}`, markdownTokenName: name,
     parseMarkdown(token, h) {
-      const text = h.createTextNode(token.raw!.trimEnd());
-      return name === "table" ? h.createNode("paragraph", {}, [text]) : text;
+      if (name === "table") return h.createNode("paragraph", {}, [h.createTextNode(token.raw!.trimEnd())]);
+      // Read the image as the text it stands for, as stored text reads back: link text turns `!\[` into an image again.
+      return h.createTextNode(token.raw!.trimEnd().replace(markdownTextEscape, (match, char?: string) => char ?? decodeHtmlEntities(match)));
     },
   })),
   Extension.create({
@@ -73,7 +76,7 @@ export const extensions = [
   Heading.extend({
     parseMarkdown(token, h) { return this.parent!(proseToken(token), h); },
     // An ATX heading ends at the first physical newline.
-    renderMarkdown(node, h, ctx) { return this.parent!(node, h, ctx).replaceAll("  \n", "<br>"); },
+    renderMarkdown(node, h, ctx) { return this.parent!(splitCodeSpans(node), h, ctx).replaceAll("  \n", "<br>"); },
   }),
   BulletList.extend({
     renderMarkdown(node, h, ctx) {
@@ -88,7 +91,7 @@ export const extensions = [
       tokenize(src, tokens, lexer) {
         // Find the list's lines without lexing them, then tokenize those lines with the item indentation corrected.
         const raw = orderedTokenizer.tokenize(src, tokens, { inlineTokens: () => [], blockTokens: () => [] })?.raw;
-        const list = raw && orderedTokenizer.tokenize(listIndent(raw) + src.slice(raw.length), tokens, lexer);
+        const list = raw && orderedTokenizer.tokenize(listIndent(raw), tokens, lexer);
         return list ? { ...fencesPastItemText(list), raw } : undefined;
       },
     },
@@ -116,7 +119,7 @@ export const extensions = [
     },
     renderMarkdown(node, h, ctx) {
       const previous = ctx.previousNode?.type, only = node.content?.length === 1 ? node.content[0] : undefined;
-      let markdown = this.parent!(node, h, ctx);
+      let markdown = this.parent!(splitCodeSpans(node), h, ctx);
       if (!only?.marks?.length && only?.text?.includes("\n")) {
         // A paste at the table's edge can leave one multiline text node that is no longer a table.
         const [table] = tableLexer.lexer(only.text);

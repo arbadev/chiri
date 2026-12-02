@@ -236,3 +236,13 @@ test("leaving a document nobody edited does not save it", async ({ page, context
   expect(await record(next)).toEqual(seeded);
   expect(await documentWrites(next)).toBe(0);
 });
+
+test("a linked badge whose address holds & keeps its text and its link over three reloads", async ({ page }) => {
+  const el = await open(page);
+  await paste(el, "# Docs\n\n[![build](https://img.shields.io/b.svg?branch=main&event=push)](https://ci.example.com)");
+  const badge = el.locator("a");
+  await expect(badge).toHaveAttribute("href", "https://ci.example.com");
+  await expect(badge).toHaveJSProperty("textContent", "![build](https://img.shields.io/b.svg?branch=main&event=push)");
+  for (let i = 0; i < 3; i++) await unchangedOnReload(page, el);
+  await expect(badge).toHaveJSProperty("textContent", "![build](https://img.shields.io/b.svg?branch=main&event=push)");
+});

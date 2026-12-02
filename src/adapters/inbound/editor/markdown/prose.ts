@@ -1,4 +1,4 @@
-import { encodeHtmlEntities, type MarkdownToken } from "@tiptap/core";
+import { encodeHtmlEntities, type JSONContent, type MarkdownToken } from "@tiptap/core";
 import { detectMarkerType, ORDERED_LIST_MARKER_PATTERN } from "@tiptap/extension-list";
 
 export const bareAddress = /:\/\/|www\.|@/i;
@@ -48,27 +48,55 @@ export function listItemToken(token: MarkdownToken): MarkdownToken {
   return { ...token, tokens: [{ type: "paragraph", tokens: inline }, ...blocks] };
 }
 
-const orderedItem = new RegExp(`^(\\s*)(${ORDERED_LIST_MARKER_PATTERN})[.)]\\s`);
+const orderedItem = new RegExp(`^(\\s*)(${ORDERED_LIST_MARKER_PATTERN})[.)](\\s+)(.?)`);
+// Columns as CommonMark counts them: a tab reaches the next multiple of four.
+const column = (text: string, from = 0) => [...text].reduce((at, char) => char === "\t" ? at + 4 - at % 4 : at + 1, from);
 
-// shortcut: Tiptap 3.35.1's ordered-list tokenizer de-indents an item's continuation lines without its "." or ")",
-// so this removes that column first; drop it when Tiptap fixes the tokenizer (the reload tests then fail).
+// shortcut: Tiptap 3.35.1's ordered-list tokenizer cuts an item's continuation lines by characters, without the item's
+// "." or ")". This rewrites each line's indentation so that cut ends at the CommonMark content column; drop it when
+// Tiptap fixes the tokenizer (the reload tests then fail).
 export function listIndent(list: string): string {
-  let column = Infinity;
+  let cut = 0, content = 0;
   return list.split("\n").map(line => {
     const item = orderedItem.exec(line);
-    if (item && (/^\d+$/.test(item[2]!) || detectMarkerType(item[2]!))) column = item[1]!.length + item[2]!.length + 1;
-    else if (line.length - line.trimStart().length > column) return line.slice(0, column) + line.slice(column + 1);
-    return line;
+    if (item && (/^\d+$/.test(item[2]!) || detectMarkerType(item[2]!))) {
+      cut = item[1]!.length + item[2]!.length + 1;
+      const after = column(item[1]! + item[2]!) + 1, gap = column(item[3]!, after) - after;
+      content = after + (gap > 4 || !item[4] ? 1 : gap);
+      return line;
+    }
+    const lead = /^[ \t]*/.exec(line)![0];
+    let at = 0, i = 0;
+    while (i < lead.length && at < content) at = column(lead[i++]!, at);
+    // A tab across the content column keeps its columns past it, as spaces.
+    return lead ? " ".repeat(cut + Math.max(0, at - content)) + line.slice(i) : line;
   }).join("\n");
 }
 
-// The same tokenizer trims an item's first block, so a fence set further in than the item's text (four spaces under
-// "1.") keeps that indentation only in its code and closing fence; remove it as CommonMark does.
+// The same tokenizer trims the first block after an item's text, so a fence set further in than that text keeps the
+// lost indentation in its code lines; measure it on the fence's own line and remove it, as CommonMark does.
 export function fencesPastItemText(token: MarkdownToken): MarkdownToken {
   if (token.type === "list" && token.ordered) return { ...token, items: token.items!.map(fencesPastItemText) };
-  if (token.type === "list_item") return { ...token, tokens: token.tokens!.map(fencesPastItemText) };
-  const pad = token.type === "code" ? /^([`~])\1\1[\s\S]*\n( +)\1{3,}[ \t]*$/.exec(token.raw!)?.[2]!.length : 0;
-  return pad && token.text ? { ...token, text: token.text.replace(new RegExp(`^ {1,${pad}}`, "gm"), "") } : token;
+  if (token.type !== "list_item") return token;
+  const [marker, ...lines] = token.raw!.split("\n"), item = orderedItem.exec(marker!)!, first = item[4] ? 1 : 0;
+  const tokens = token.tokens!.map(fencesPastItemText), code = tokens[first];
+  const fence = code?.type === "code" && code.text && /^(?:`{3,}|~{3,})/.test(code.raw!) ? code.raw!.split("\n")[0]! : "";
+  const line = fence && lines.find(next => next.trimStart() === fence);
+  const pad = line ? line.length - line.trimStart().length - item[1]!.length - item[2]!.length - 1 : 0;
+  if (pad > 0) tokens[first] = { ...code, text: code!.text!.replace(new RegExp(`^ {1,${pad}}`, "gm"), "") };
+  return { ...token, tokens };
+}
+
+// Tiptap's writer keeps a code span open while another mark opens or closes inside it, writing that mark's syntax into
+// the code. Giving each code piece its other marks as attributes makes the span close and reopen around them.
+export function splitCodeSpans(node: JSONContent): JSONContent {
+  if (!node.content) return node;
+  return { ...node, content: node.content.map(child => {
+    const others = child.marks?.filter(mark => mark.type !== "code");
+    return others && others.length < child.marks!.length
+      ? { ...child, marks: child.marks!.map(mark => mark.type === "code" ? { ...mark, attrs: { with: JSON.stringify(others) } } : mark) }
+      : child;
+  }) };
 }
 
 const orderedPrefix = new RegExp(`^([^\\S\\r\\n]*)(${ORDERED_LIST_MARKER_PATTERN})([.)])(?=\\s|$)`, "gm");
