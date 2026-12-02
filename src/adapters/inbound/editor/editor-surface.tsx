@@ -406,8 +406,9 @@ function DocumentView({
  * Refs: `now` is the document on screen, `opened` its id and `entry` its place in the tab's history; `exit` and `stay`
  * are its way out and its answer to a question still up; `wanted` is the address the location should end at; `parting`
  * the document just left, until the next is announced; `came` the last document left, which the slip offers first;
- * `choice` the writer's latest way out, which replaces one still waiting for its save; `creating` a New document under way; `title` and `product` the tab's names for the document and for the product;
- * `move` goes to an address once the document on screen is left.
+ * `choice` the writer's latest way out, which replaces one still waiting for its save; `creating` a New document under
+ * way; `title` and `product` the tab's names for the document and for the product; `move` goes to an address once the
+ * document on screen is left.
  */
 export function EditorSurface({ address, here, go, lastOpened, createDocument, listDocuments, ...view }: {
   starterMarkdown: string; openDocument: OpenDocument; provider: string | null;
