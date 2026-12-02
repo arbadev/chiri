@@ -125,7 +125,7 @@ These names are the states of the suggestion session in the code (§4.2) and the
 
 | State | Entered when | The writer sees | Actions |
 |---|---|---|---|
-| `idle` | Start; after accept, reject or dismiss | The plain document; the Ask control when there is a selection or on `Ctrl/⌘ K` | Ask |
+| `idle` | Start; after accept, reject or dismiss | The plain document; the Ask control when there is a selection or on `Ctrl/⌘ K`, but not while saving is blocked | Ask |
 | `prompting` | Ask is opened on a target | Target softly highlighted; a prompt bar with quick actions and an instruction field | Submit, Cancel |
 | `generating` | An instruction, refine, regenerate or retry is sent | Target marked as being worked on; a progress indicator; when refining, the previous diff stays visible, dimmed | Cancel |
 | `pending` | A suggestion arrives and its passage is unchanged | The tracked change in place, the rationale, the action bar | Accept, Reject, Refine; Show change while a quiet arrival's change is out of view |
@@ -174,7 +174,7 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 
 | Key | Where | Does |
 |---|---|---|
-| `Ctrl/⌘ K` | Page | Open Ask on the selection or current block, or focus the open bar; explain when there is no target |
+| `Ctrl/⌘ K` | Page | Open Ask on the selection or current block, or focus the open bar; explain when there is no target. Nothing while saving is blocked and no bar is open, or on a sheet with no document |
 | `Enter` | Instruction field | Submit the instruction for this target |
 | `Esc` | Anywhere while prompting or generating | Cancel |
 | `Ctrl/⌘ Enter` | Anywhere while a bar is open | Accept when pending; nothing in any other state |
@@ -266,7 +266,7 @@ Target: WCAG 2.2 AA.
 - In every theme, measured: body text at least 7:1 and other text at least 4.5:1 on their grounds; non-text indicators (control edges, the focus ring, a selection against the paper) at least 3:1; insert and delete washes at least 1.2:1 from the paper, with changed words at least 7:1 on their wash, also under a selection.
 - The whole flow works from the keyboard. Controls have a 2px focus ring, offset by 3px on a button, worn on its own edge by a field and inset on a menu row, and are at least 24 × 24 CSS px. In the writing area the text cursor is the focus indicator. A button that is off is hollow and framed by a hairline, not only paler; a field that is off is its paper veiled in ink, behind the same hairline. Both keep their size.
 - The Theme menu is a button with an accessible name and a list of radio buttons, so the chosen theme is exposed as the checked one.
-- An arriving suggestion is announced politely; Accept and Refine in the named Chiri group also reference its rationale. Controls show their accept, escape and Ask keys in mono and expose active shortcuts to assistive technology. Request failures and unsaved conflict/unavailable states are alerts. Routine saves are not announced; saving that works again after a refusal is announced once, politely.
+- An arriving suggestion is announced politely; Accept and Refine in the named Chiri group also reference its rationale. Controls show their accept, escape and Ask keys in mono and expose active shortcuts to assistive technology. Request failures and unsaved conflict/unavailable states are alerts. Routine saves are not announced; saving that works again after a refusal is announced once, politely. A move to another document is announced politely: how the last one was left, whether its suggestion closed, then what opened.
 - Insertions and deletions are exposed as such to assistive technology (`<ins>` and `<del>`, or equivalent labelling).
 - Focus returns to the editor with the selection unchanged after reject, dismiss or cancel; after accept, a selection inside the target collapses at the end of the accepted text, and a selection outside follows the editor's normal position mapping.
 - No information by colour alone; no motion under `prefers-reduced-motion`.
