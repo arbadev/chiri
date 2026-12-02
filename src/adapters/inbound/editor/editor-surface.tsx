@@ -57,10 +57,10 @@ const leadsNowhere = (address: string | null, id: string | null, last: string | 
   address === null || (id !== null && last === id);
 
 function DocumentView({
-  starterMarkdown, openDocument, provider, at, serial, home, nowhere, documents, onOpened, onTitle, claimedEnter,
+  starterMarkdown, openDocument, provider, at, serial, home, nowhere, documents, onOpened, onTitle, claimedEnter, shared = false,
 }: {
   starterMarkdown: string; openDocument: OpenDocument; provider: string | null; at: string | null; serial: number; claimedEnter: RefObject<boolean>;
-  home: () => void; nowhere: boolean; documents: Documents;
+  home: () => void; nowhere: boolean; documents: Documents; shared?: boolean;
   onOpened: (opened: Opened) => void; onTitle: (serial: number, title: string) => void;
 }) {
   const suggestions = useSuggestionSession();
@@ -145,12 +145,9 @@ function DocumentView({
     const starter = canonicalMarkdown(editor.schema.nodeFromJSON(manager.parse(starterMarkdown)), manager);
     const loaded = await Effect.runPromise(Effect.result(openDocument(starter, at)));
     if (editor.isDestroyed) return;
-    if (Result.isFailure(loaded) && at !== null && (loaded.failure._tag === "DocumentNotFound" || loaded.failure._tag === "RepositoryError")) {
-      // shortcut: a refused read means this browser refuses its storage, which holds while documents live in browser
-      // storage; once ENG-7 stores them on a server, a network failure must not read as either sheet.
-      // A refused read names its own reason in the header and the tab too, where a missing document says "Not found".
-      const unreadable = loaded.failure._tag === "RepositoryError";
-      const sheet = unreadable ? copy["documents.unreadable"] : copy["missing.title"];
+    if (Result.isFailure(loaded) && (shared || (at !== null && (loaded.failure._tag === "DocumentNotFound" || loaded.failure._tag === "RepositoryError")))) {
+      const unreadable = loaded.failure._tag !== "DocumentNotFound";
+      const sheet = unreadable ? copy[shared ? "documents.sharedUnreadable" : "documents.unreadable"] : copy["missing.title"];
       const name = unreadable ? sheet : copy["missing.short"];
       setMissing(sheet);
       setTitle(name);
@@ -361,9 +358,7 @@ function DocumentView({
       </span>
       {missing ? <div className={styles.missing}>
         <h1 ref={sheetHeading} tabIndex={-1}>{missing}</h1>
-        {/* shortcut: true while documents are kept in browser storage; reword or drop it when ENG-7 stores them on a
-            server. Only a missing document's sheet says it: a refused store's heading gives its own reason. */}
-        {missing === copy["missing.title"] && <p>{copy["missing.why"]}</p>}
+        {missing === copy["missing.title"] && <p>{copy[shared ? "missing.shared" : "missing.why"]}</p>}
         <button type="button" className="primary" onClick={() => documents.create()}>{copy["documents.new"]}</button>
       </div> : <EditorContent editor={editor} />}
       {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} blocked={blocked} />}
@@ -373,7 +368,7 @@ function DocumentView({
           nowhere, it is the current page. */}
       <Link href="/" prefetch={false} className="wordmark" aria-current={nowhere ? "page" : undefined}
         onNavigate={event => { event.preventDefault(); home(); }}>{copy.wordmark}</Link>
-      <DocumentsMenu className={styles.title} name={title} untitled={title === copy["document.untitled"]} documents={documents}
+      <DocumentsMenu shared={shared} className={styles.title} name={title} untitled={title === copy["document.untitled"]} documents={documents}
         describe={describe} titled={name => titledMarkdown(name, editor!.schema, editor!.markdown!)} drops={holdsSuggestion(session)} asking={guard !== null}
         focusWriting={() => editor?.view.focus()} />
       <span className={`caption ${styles.provider}`}>
@@ -385,7 +380,7 @@ function DocumentView({
           The polite region after it says "Saved" once saving works again after a refusal; routine saves leave it. */}
       <span className={`state-name ${styles.save}`} data-save={displaySaveState}
         role={displaySaveState === "conflict" || displaySaveState === "unavailable" ? "alert" : undefined}>
-        {displaySaveState !== "opening" && copy[`save.${displaySaveState}`]}
+        {displaySaveState !== "opening" && (shared && displaySaveState === "unavailable" ? copy["save.sharedUnavailable"] : copy[`save.${displaySaveState}`])}
       </span>
       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
         {refused && !blocked && copy["save.saved"]}
@@ -420,7 +415,7 @@ function DocumentView({
  * address once the document on screen is left.
  */
 export function EditorSurface({ address, here, go, lastOpened, createDocument, listDocuments, ...view }: {
-  starterMarkdown: string; openDocument: OpenDocument; provider: string | null;
+  shared?: boolean; starterMarkdown: string; openDocument: OpenDocument; provider: string | null;
   // The address the router renders, and the one in the location bar now: a document's, or null for the root.
   address: string | null; here: () => string | null;
   go: (to: string | null, replace: boolean) => void; lastOpened: () => string | null;

@@ -29,8 +29,8 @@ const label = ({ title, opening }: NonNullable<Current>): ReactNode => title ?? 
  * document on screen named but not offered, the others (the one the writer came from first, then newest first), then
  * New document. Ctrl/⌘ O opens and closes it; Esc closes it, after the question about leaving and before a suggestion.
  */
-export function DocumentsMenu({ name, untitled, documents, describe, titled, drops, asking, focusWriting, className }: {
-  name: string; untitled: boolean; documents: Documents;
+export function DocumentsMenu({ name, untitled, documents, describe, titled, drops, asking, focusWriting, className, shared }: {
+  name: string; untitled: boolean; documents: Documents; shared: boolean;
   // The document on screen as it stands, and the Markdown of a new document with a given name.
   describe: () => Current; titled: (name: string) => string;
   // Leaving would close a suggestion; the question about leaving is up, and answers keys first.
@@ -53,7 +53,7 @@ export function DocumentsMenu({ name, untitled, documents, describe, titled, dro
   // till then the list stays on its way, since none of its rows can be told from the document on screen.
   const current = slip && slip.current === null ? describe() : slip?.current ?? null;
   const list = !name && typeof found !== "string" ? "loading" : found;
-  const { others, named, here, line, mark: first } = listing(list, current, slip?.cameFrom ?? null, query);
+  const { others, named, here, line, mark: first } = listing(list, current, slip?.cameFrom ?? null, query, shared);
   const keyed = !!slip && (slip.keyed || typed);
   const mark = !keyed ? null : moved ?? first;
   const optionId = (index: number | null) => index === null ? undefined : `${id}-${others[index]?.id ?? "new"}`;

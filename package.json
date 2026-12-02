@@ -14,6 +14,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test",
+    "e2e:shared": "playwright test --config tests/shared/playwright.config.ts",
+    "test:postgres": "vitest run --config tests/postgres/vitest.config.ts",
     "eval": "node scripts/eval.ts",
     "check": "npm run typecheck && npm run lint && npm test",
     "gate": "npm run check && npm run e2e",
@@ -30,6 +32,7 @@
     "@tiptap/starter-kit": "3.35.1",
     "effect": "4.1.7",
     "next": "16.4.6",
+    "postgres": "3.4.8",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

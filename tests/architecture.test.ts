@@ -10,7 +10,7 @@ const allowed: Record<string, readonly string[]> = {
   composition: ["composition", "adapters", "application", "domain"],
   app: ["app", "composition", "application", "domain", "design", "content"], design: ["design"], content: ["content"],
 };
-const layerOf = (file: string) => relative(src, file).split(sep)[0]!;
+const layerOf = (file: string) => file === join(src, "instrumentation.ts") ? "app" : relative(src, file).split(sep)[0]!;
 const roots = [join(src, "composition/server.ts"), join(src, "composition/browser.ts")];
 const destination = (file: string, name: string) => name.startsWith("@/") ? resolve(src, name.slice(2))
   : name.startsWith(".") || isAbsolute(name) ? resolve(dirname(file), name) : null;
@@ -106,7 +106,8 @@ test("JavaScript helpers cannot bypass the TypeScript layer boundary", () => {
 });
 
 test("domain and application depend only on Effect and their own layers", () => {
-  const violations: string[] = [];
+  const startup = join(src, "instrumentation.ts");
+  const violations = forbiddenImports(startup, readFileSync(startup, "utf8"));
   for (const layer of Object.keys(allowed)) {
     const root = join(src, layer);
     for (const name of readdirSync(root, { recursive: true, encoding: "utf8" })) {

@@ -4,6 +4,7 @@ import { Effect, Layer, Option, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { usePathname } from "next/navigation";
 import { createElement } from "react";
+import { makeHttpRepository } from "../adapters/outbound/document/http";
 import { makeInMemoryRepository } from "../adapters/outbound/document/in-memory";
 import { EditorSurface } from "../adapters/inbound/editor/editor-surface";
 import {
@@ -134,9 +135,32 @@ const go = (to: string | null, replace: boolean) => window.history[replace ? "re
 const addressIn = (pathname: string) => /^\/d\/([^/]+)$/.exec(pathname)?.[1] ?? null;
 const here = () => addressIn(window.location.pathname);
 
-export function BrowserEditor(props: { starterMarkdown: string; provider: string | null }) {
+const sharedLayer = withIds(makeHttpRepository());
+const sharedKey = "chiri:shared-current";
+const lastShared = () => lastOpened(undefined, sharedKey);
+function openShared(starter: string, at: string | null) {
+  const open = Effect.gen(function*() {
+    const id = Option.getOrNull(decodeId(at ?? lastShared()));
+    if (at !== null && !id) return yield* Effect.fail(new DocumentNotFound());
+    const document = at !== null && id ? yield* openDocument(id) : yield* loadOrCreateDocument(id, starter);
+    // Only a pointer and unsaved tab text live here. A blocked browser store cannot switch the remote repository.
+    yield* storageIO(() => window.localStorage).pipe(Effect.flatMap(storage => rememberCurrentId(storage, document.id, sharedKey)), Effect.ignore);
+    const tab = storageIO(() => tabCheckpoint(window.sessionStorage, document.id, "chiri:shared-pending:"));
+    const { draft, recovered } = yield* tab.pipe(Effect.flatMap(checkpoint => checkpoint.read), Effect.orElseSucceed(() => ({ draft: null, recovered: false })));
+    return { document, draft, recovered, repository: sharedLayer, unavailable: false, address: document.id,
+      checkpoint: (draft: Document | null) => Effect.flatMap(tab, checkpoint => checkpoint.write(draft)) };
+  }).pipe(Effect.provide(sharedLayer));
+  // Two first visits from the same browser should not both create a starter.
+  return at === null && navigator.locks ? withStorageLock(sharedKey, open) : open;
+}
+const sharedDocuments = { lastOpened: lastShared, openDocument: openShared,
+  createDocument: (text?: string) => createDocument(text).pipe(Effect.provide(sharedLayer)),
+  listDocuments: () => listDocuments().pipe(Effect.provide(sharedLayer)) };
+const localDocuments = { lastOpened, openDocument: openAt, createDocument: newDocument, listDocuments: documents };
+
+export function BrowserEditor(props: { starterMarkdown: string; provider: string | null; shared?: boolean }) {
   const address = addressIn(usePathname() ?? "");
   return createElement(EditorSurface, {
-    ...props, address, here, go, lastOpened, openDocument: openAt, createDocument: newDocument, listDocuments: documents,
+    ...props, address, here, go, ...(props.shared ? sharedDocuments : localDocuments),
   });
 }

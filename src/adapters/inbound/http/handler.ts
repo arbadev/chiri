@@ -3,33 +3,13 @@ import { unreportedUsage, type SuggestionGenerator } from "../../../application/
 import { requestSuggestion, suggestionTags } from "../../../application/request-suggestion";
 import { InvalidRequest } from "../../../domain/errors";
 import { decodeSuggestionRequest } from "../../../domain/request";
+import { readBody } from "./body";
 import { FailureResponse, failureStatus, SuggestionResponse } from "./contract";
 
 type HttpError = typeof FailureResponse.Type.error;
 
 function failure({ _tag, message, rationale }: HttpError) {
   return Response.json({ error: { _tag, message, ...(_tag === "NoChangeSuggested" ? { rationale } : {}) } }, { status: failureStatus[_tag] });
-}
-
-// Six fully JSON-escaped 100k strings plus their instructions and the envelope fit in 4 MiB.
-const maxBodyBytes = 4 * 1024 * 1024;
-async function readBody(request: Request): Promise<unknown> {
-  const type = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
-  if (!request.body || type !== "application/json") throw new InvalidRequest({ field: "body" });
-  const reader = request.body.getReader(), decoder = new TextDecoder("utf-8", { fatal: true });
-  let bytes = 0, text = "";
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) return JSON.parse(text + decoder.decode());
-      bytes += value.byteLength;
-      if (bytes > maxBodyBytes) throw new InvalidRequest({ field: "body" });
-      text += decoder.decode(value, { stream: true });
-    }
-  } catch (e) {
-    void reader.cancel().catch(() => {});
-    throw e;
-  } finally { reader.releaseLock(); }
 }
 
 const encodeSuggestion = Schema.encodeSync(SuggestionResponse);

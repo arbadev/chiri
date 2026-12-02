@@ -23,7 +23,11 @@ Stop the dev server (Ctrl C), run `npx playwright install chromium` once, then `
 
 ### Run with Docker
 
-From the repository root, build and run in demo mode at <http://localhost:3000>:
+**To share documents between browser profiles**, run `docker compose up --build` from the repository root (Compose 2.24+). Open <http://localhost:3000>, create a document, then open its `/d/<id>` address in the other browser. Both read the same PostgreSQL document. Reload to see a later save; if two writers save from the same revision, one wins and the other keeps their text to copy. This is not live co-editing.
+
+The app waits for the private database and creates its table on startup. `docker compose down` keeps documents in the named volume; **`docker compose down -v` deletes them**. The fixed database credentials in `compose.yaml` are for this local stack only. The database port is not published; the app binds to loopback. Anyone who can reach the app can list, read and edit all its documents: use a trusted tunnel to reach the same server from another device, not a public deployment without access control. For another app port use `PORT=3100 docker compose up --build`.
+
+Provider choice is independent: Compose uses `.env.local` if present and the fake otherwise. Without server `DATABASE_URL`, `npm run dev`, `npm run build && npm start`, and the standalone image keep browser storage. Existing browser documents are not uploaded. To run the standalone demo without a database:
 
 ```sh
 docker build -t chiri .
@@ -32,16 +36,16 @@ docker run --rm -p 127.0.0.1:3000:3000 chiri
 
 For a real model, put the provider and key settings from the table above in your private `.env.local`, then run `docker run --rm --env-file .env.local -p 127.0.0.1:3000:3000 chiri`. Docker reads the file at runtime; it is not copied into the image. To change the app port, set `-e PORT=3100` and publish `127.0.0.1:3100:3100` instead.
 
-Or run `docker compose up --build` (Compose 2.24 or newer). It uses `.env.local` if present and runs in demo mode without it. For a different port, run `PORT=3100 docker compose up --build`.
+Shared checks (outside the setup-free gate): `npm run test:postgres` uses `DATABASE_URL` and a fresh temporary schema per test. `SHARED_BASE_URL=http://127.0.0.1:3100 npm run e2e:shared` runs the two-browser proof against a running disposable Compose stack on that port; it creates documents.
 
 ## What I built
 
 1. Markdown pasted from VS Code or as plain text becomes headings, lists and prose, and copies back as Markdown; a Theme menu offers five looks.
 2. Select words and choose **Ask AI**, or press **Ctrl/⌘ K** for the block holding the cursor. Type an instruction or pick a quick action, then read the tracked change and its reason in place. The model sees the whole document but edits only that passage; the preview isn’t saved.
 3. **Accept** replaces the touched blocks in one edit; **Ctrl/⌘ Z** takes it back and **Ctrl/⌘ Shift Z** restores it. **Reject** keeps the original. To refine instead, type a follow-up in the bar and press **Enter**.
-4. Each document saves in this browser at its own address, and its title in the header opens the others (**Ctrl/⌘ O**): find one by name, go back to the one you came from, or start a new one, named or blank ([journey stage 13](docs/user-journey.md#13-finding-and-making-documents)). Every way out asks before dropping unsaved edits (**Stay** keeps your place and the tab’s history; [stage 12](docs/user-journey.md#12-documents-by-address)).
+4. Each document saves at its own address (in this browser by default, on the server with Compose), and its title in the header opens the others (**Ctrl/⌘ O**): find one by name, go back to the one you came from, or start a new one, named or blank ([journey stage 13](docs/user-journey.md#13-finding-and-making-documents)). Every way out asks before dropping unsaved edits (**Stay** keeps your place and the tab’s history; [stage 12](docs/user-journey.md#12-documents-by-address)).
 
-Dependencies point inward, so the [rules](SPEC.md#42-domain-model) don’t depend on the editor, storage or provider: **app → composition → adapters → application → domain**. `SuggestionGenerator` has demo, Claude and OpenRouter adapters; `DocumentRepository` uses local storage, or memory when storage can’t open; `CollaborationTransport` is planned, not shipped.
+Dependencies point inward, so the [rules](SPEC.md#42-domain-model) don’t depend on the editor, storage or provider: **app → composition → adapters → application → domain**. `SuggestionGenerator` has demo, Claude and OpenRouter adapters; `DocumentRepository` uses local storage (memory when unavailable), or HTTP to PostgreSQL in shared mode; `CollaborationTransport` is planned, not shipped.
 
 ## Where to look
 

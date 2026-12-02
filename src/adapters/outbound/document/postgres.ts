@@ -1,0 +1,56 @@
+import { Clock, Effect, Schema } from "effect";
+import postgres from "postgres";
+import type { DocumentRepository } from "../../../application/ports/document-repository";
+import { DocumentAlreadyExists, DocumentNotFound, RepositoryError, RevisionConflict } from "../../../domain/errors";
+import { Document, type DocumentId } from "../../../domain/model";
+import { documentOpening, documentTitle } from "../../../domain/title";
+
+const query = <A>(run: () => PromiseLike<A>) => Effect.tryPromise({ try: run, catch: () => new RepositoryError() });
+
+export function initializeDocuments(sql: postgres.Sql) {
+  return query(() => sql`CREATE TABLE IF NOT EXISTS documents (
+    id uuid PRIMARY KEY, markdown text NOT NULL, revision bigint NOT NULL CHECK (revision >= 0),
+    title text, opening text NOT NULL, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL
+  )`);
+}
+
+export function makePostgresRepository(sql: postgres.Sql): typeof DocumentRepository.Service {
+  return {
+    get: id => Effect.gen(function*() {
+      const [row] = yield* query(() => sql`SELECT id, markdown, revision::float8 AS revision FROM documents WHERE id = ${id}`);
+      if (!row) return yield* Effect.fail(new DocumentNotFound());
+      return yield* Schema.decodeUnknownEffect(Document)(row).pipe(Effect.mapError(() => new RepositoryError()));
+    }),
+    create: document => Effect.gen(function*() {
+      const now = new Date(yield* Clock.currentTimeMillis), { id, markdown, revision } = document;
+      const rows = yield* query(() => sql`INSERT INTO documents (id, markdown, revision, title, opening, created_at, updated_at)
+        VALUES (${id}, ${markdown}, ${revision}, ${documentTitle(markdown)}, ${documentOpening(markdown)}, ${now}, ${now})
+        ON CONFLICT (id) DO NOTHING RETURNING id`);
+      if (!rows.length) return yield* Effect.fail(new DocumentAlreadyExists());
+      return document;
+    }),
+    save: (document, expected) => Effect.gen(function*() {
+      const now = new Date(yield* Clock.currentTimeMillis), { id, markdown, revision } = document;
+      // PostgreSQL rechecks the guarded UPDATE after a competing writer commits. The same statement distinguishes a missing id.
+      const [outcome] = yield* query(() => sql<{ saved: boolean; present: boolean }[]>`WITH changed AS (
+        UPDATE documents SET markdown = ${markdown}, revision = ${revision}, title = ${documentTitle(markdown)},
+          opening = ${documentOpening(markdown)}, updated_at = ${now}
+        WHERE id = ${id} AND revision = ${expected} AND revision < ${revision} RETURNING id
+      ) SELECT EXISTS (SELECT FROM changed) AS saved, EXISTS (SELECT FROM documents WHERE id = ${id}) AS present`);
+      if (!outcome?.saved) return yield* Effect.fail(outcome?.present ? new RevisionConflict() : new DocumentNotFound());
+      return document;
+    }),
+    list: () => query(() => sql<{ id: DocumentId; title: string | null; opening: string; updated_at: Date }[]>`
+      SELECT id, title, opening, updated_at FROM documents ORDER BY updated_at DESC, id`).pipe(
+      Effect.map(rows => rows.map(({ id, title, opening, updated_at }) => ({ id, title, opening, savedAt: updated_at.getTime() }))),
+    ),
+  };
+}
+
+export function connectDocuments(url: string) {
+  return Effect.gen(function*() {
+    const sql = yield* Effect.try({ try: () => postgres(url, { max: 5, connect_timeout: 5, onnotice: () => {} }), catch: () => new RepositoryError() });
+    yield* initializeDocuments(sql).pipe(Effect.onError(() => Effect.promise(() => sql.end({ timeout: 0 }))));
+    return makePostgresRepository(sql);
+  });
+}

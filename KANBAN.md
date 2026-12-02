@@ -118,7 +118,8 @@ Changes outside owned paths: none, or the list with reasons
 | `SuggestionGenerator` | OpenRouter | Ships, card 2 | AI-3 |
 | `DocumentRepository` | In-memory | Ships, card 1 | ENG-2 |
 | `DocumentRepository` | Browser local storage | Ships, card 1 | ENG-4 |
-| `DocumentRepository` | PostgreSQL, standalone or Supabase-hosted | Planned, card 3 | ENG-7 |
+| Inbound | HTTP document routes | Ships, card 3 | ENG-7 |
+| `DocumentRepository` | HTTP (browser), PostgreSQL (server) | Ships, card 3 | ENG-7 |
 | `DocumentRepository` | Supabase API | Not planned unless its API or Realtime is used | — |
 | `CollaborationTransport` | Port, in-memory fake, chosen network transport | Planned, card 4 | ENG-9 |
 
@@ -755,7 +756,7 @@ Final verification, run by the project lead:
 | PRD-3 | Multi-document flows | Product | Gate | 20 m | Criteria written for create, list and open, including what happens to a pending suggestion on switching |
 | DSN-3 | Document list and switcher | Design | PRD-3 | 30 m | List, empty and current-document states specified, styled and keyboard reachable |
 | ENG-6 | Repository contract for many documents, routing by ID | Tech | PRD-3 | 90 m | Create, list and open work on the local or in-memory repository; the contract suite passes for every shipped adapter |
-| ENG-7 | PostgreSQL adapter, standalone or Supabase-hosted | Tech | ENG-6 | 120 m | The same contract suite passes against real Postgres reached only through a connection string; a stale save is rejected; switching storage is configuration only |
+| ENG-7 | Shared PostgreSQL documents over HTTP | Tech | ENG-6 | 180 m | Done: the same repository contract passes on HTTP and real PostgreSQL; two profiles can open a Compose document and an older save cannot overwrite it |
 | QA-4 | Cross-document safety e2e | QA | ENG-6 | 40 m | A suggestion pending in document A cannot be applied in document B, and still applies in A only while its passage in A is unchanged |
 
 ### ENG-6a · Many documents: repository contract and use cases
@@ -783,6 +784,13 @@ Final verification, run by the project lead:
 - Guardrails: no dependency, icon library or web font; the suggestion flow and bar, the Markdown modules and the session scripts untouched. Outside the owned paths, each with its reason in the report: `documentOpening` beside `documentTitle` in `src/domain/title.ts`; `listDocuments` and a `createDocument` that takes Markdown, passed to the shell by `src/composition/browser.ts`; in `editor-surface.tsx` beyond the masthead, the shell's `open(to)` and `create(markdown)` with their refs, and in `connect()` the title line and the caret of a document made by name; the title-line rules for `.writing` in `editor-surface.module.css` and their sentence in design.md; the exact list assertions of `tests/adapters/editor/persistence.test.ts` and `tests/application/document-library.test.ts` gain the new field; SPEC §§3.6, 3.9 and 4.4 and the sentence after the §3.7 table; README risk 2's figures.
 - Deviation from DSN-X1 §15.4: while the list is on its way, past 150 ms too, nothing is marked and the arrows and Enter wait, so Ctrl/⌘ O and a quick Enter never start a document in place of switching back; §15.4 marked New document while loading. The phone's dock is not `aria-modal`: a screen reader keeps the expanded title, which closes it.
 - Hand-off: (ENG-7) a server `list()` must derive `opening` from the start of each document's Markdown (`documentOpening` reads at most 1,000 characters after the title line), or store it beside the title; the slip's unreadable line reuses "Can't read documents in this browser.", which, like `missing.why`, speaks of browser storage; with a slower list the slip shows its loading rows and marks nothing until the list is in; New document's search for the blank sheet treats a failed list as no blank sheet, so it makes another. (Card 3) New document finds the blank sheet by listing first, so two tabs asking at once can land on the same blank sheet and meet the tab-conflict rule once both type; on a full store a document New document keeps in memory is still not in the list the slip reads (ENG-6b1's note), and each New document there makes another; with this browser's storage blocked, an address says it cannot read documents while the slip, listing this page's memory, says "No documents yet."; Shift Tab from the writing leaves the page (the sheet comes first), so without the shortcut the control is two Tabs away, after the wordmark. (Owner) the title line is a proposal: a single paragraph pasted onto it becomes the title, as a heading keeps its kind under a paste, and so does the first of several paragraphs pasted from a web page, while several plain-text or Markdown blocks replace it; declining it is one line in `connect()`, two CSS rules, J13.2's sentence and its assertions, and keeping it could make a paste onto the empty line land as body text.
+
+### ENG-7 · Shared PostgreSQL document storage
+
+- Status: Done
+- Definition: share saved documents between browsers on the same trusted server, not live co-editing. Keep `DocumentRepository` as the only storage port. `DATABASE_URL` selects PostgreSQL on the server; the browser learns the mode from the page and selects HTTP or the unchanged browser store.
+- Acceptance: (1) the shared contract passes on real PostgreSQL through `DATABASE_URL` and on HTTP through the real handler; summaries include `opening` and one guarded statement rejects stale writes. (2) Two isolated browsers can create/open, reload another writer's save and keep a losing draft. (3) With no database, dev, production and the gate keep browser storage. (4) Missing/read-refused copy matches the mode. (5) Compose starts a pinned healthy private database with a named volume and the server initializes its table. (6) Schema and size checks, validated UUIDs, bound queries and redacted failures. (7) One exact-version client. (8) README, SPEC §§3.7, 4 and 8 and journey limits match. (9) Gate and secret scan pass without a lost test.
+- Guardrails: only the two composition roots select adapters, only the PostgreSQL adapter contains SQL; no suggestion, Markdown or visual changes. Check `npm run test:postgres` and `npm run e2e:shared` separately from the setup-free gate. No auth, data migration or merge of simultaneous edits.
 
 ## Card 4 — Later: real-time co-editing (waits for card 3 and the owner's sync choices)
 

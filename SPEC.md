@@ -243,6 +243,7 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | `document.label` | Document text |
 | `save.conflict` | Another tab saved a newer version. Copy your edits before closing this tab. |
 | `save.unavailable` | Can't save in this browser. Copy your text before leaving. |
+| `save.sharedUnavailable` | Can't save to this server. Copy your text before leaving. |
 | `save.recovered` | The previous draft was unreadable. A backup was kept and a new draft opened. |
 | `theme.label` | Theme |
 | `theme.system` | System |
@@ -253,9 +254,11 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | `tab.title` | {title} - Chiri |
 | `missing.title` | There is no document at this address. |
 | `missing.why` | Documents are kept in the browser that wrote them. |
+| `missing.shared` | This document isn't stored on this server. |
 | `missing.short` | Not found |
 | `documents.new` | New document |
 | `documents.unreadable` | Can't read documents in this browser. |
+| `documents.sharedUnreadable` | Can't read documents from this server. |
 | `documents.control` | Document, {title} |
 | `documents.label` | Documents |
 | `documents.find` | Find a document, or name a new one |
@@ -280,7 +283,7 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | `announce.leftUnsaved` | Left “{title}” without saving. |
 | `announce.suggestionClosed` | Closed the suggestion in “{title}”. |
 
-`missing.why` shows only on the sheet for an address with no document, whose header and tab read `missing.short`. When this browser refuses its storage, the sheet, the header and the tab read `documents.unreadable` instead. `documents.control` names the document's title in the header for assistive technology, and `documents.loading` is heard, not shown; a save time in the slip reads `documents.justNow` within a minute, the time today, `documents.yesterday`, the weekday within a week, then the day and month, in the reader's locale, and `documents.undated` for a document saved before save times were kept.
+`missing.why` shows only on the sheet for an address with no document, whose header and tab read `missing.short`. When this browser refuses its storage, the sheet, the header and the tab read `documents.unreadable` instead. In shared mode those states use `missing.shared` and `documents.sharedUnreadable`, respectively; a failed read is never reported as a missing document. `documents.control` names the document's title in the header for assistive technology, and `documents.loading` is heard, not shown; a save time in the slip reads `documents.justNow` within a minute, the time today, `documents.yesterday`, the weekday within a week, then the day and month, in the reader's locale, and `documents.undated` for a document saved before save times were kept.
 
 ### 3.8 Accessibility
 
@@ -309,15 +312,16 @@ src/
   application/     use cases and ports; imports `effect` and `domain`
   adapters/
     inbound/
-      http/        POST /api/suggestions: decode, use case, encode
+      http/        suggestion and document handlers: decode, call use case or port, encode
       editor/      Tiptap integration, suggestion UI, microcopy
     outbound/
       suggestion/  claude, openrouter (card 2), fake, prompt, output schema
-      document/    local-storage, in-memory (planned: postgres)
+      document/    local-storage, in-memory, HTTP (browser), PostgreSQL (server)
   composition/     server.ts and browser.ts: the only places adapters are chosen
   design/          tokens and base styles
   content/         starter document
-  app/             Next.js shell: layout, page, api/suggestions/route.ts
+  app/             Next.js shell: layout, pages, API route re-exports
+  instrumentation.ts  startup hook calls server composition
 ```
 
 Dependencies point inward only: `app` → `composition` → `adapters` → `application` → `domain`.
@@ -409,7 +413,8 @@ Ports are Effect services (`Context.Service`) provided by `Layer`s. `save` takes
 | `SuggestionGenerator` | OpenRouter | Ships, card 2 (required before submission) |
 | `DocumentRepository` | In-memory | Ships, card 1 |
 | `DocumentRepository` | Browser local storage | Ships, card 1 |
-| `DocumentRepository` | PostgreSQL, standalone or Supabase-hosted | Planned, card 3 |
+| Inbound | HTTP document routes (§4.6) | Ships, card 3 |
+| `DocumentRepository` | HTTP client (browser); PostgreSQL (server, via connection string) | Ships, card 3 |
 | `DocumentRepository` | Supabase API | Not planned unless Supabase's API or Realtime is actually used |
 | `CollaborationTransport` | The port, an in-memory fake, the chosen network transport | Planned, card 4 |
 
@@ -435,7 +440,7 @@ The HTTP reader stops at 4 MiB of UTF-8 JSON, including streamed bodies. All POS
 
 Limits, enforced when decoding: `markdown` up to 100,000 characters; the target non-empty, inside the document and up to 20,000 characters; optional `focus` 1 to 20,000 UTF-16 units (plain text, not Markdown offsets); `instruction` 1 to 500 characters; `history` up to 5 turns. These constants live in one shared module.
 
-The handler is written against the Web `Request` and `Response`; the Next.js route file only re-exports it.
+The handlers use Web `Request` and `Response`; the Next.js route files only re-export them. With shared storage, `GET /api/documents` lists summaries, `POST` creates from a document (201), `GET /api/documents/<uuid>` reads, and `PUT` there saves `{ document, expectedRevision }`; the address and body id must match. Successful writes return the document. Bodies must be JSON, at most 4 MiB; Markdown is limited to 100,000 UTF-16 units of PostgreSQL text (valid Unicode, no NUL). Responses are not cached. Errors contain only `{ error: { _tag } }`, not SQL, credentials or the document.
 
 ### 4.7 Typed failures
 
@@ -450,14 +455,15 @@ The handler is written against the Web `Request` and `Response`; the Next.js rou
 | `GeneratorMisconfigured` | Adapter, composition | 503 | Missing or rejected key, unknown provider or model. Never contains key material. |
 | `UnexpectedFailure` | Route | 500 | Anything unexpected; a fixed generic message, nothing from the request or the environment. |
 | `DocumentMismatch`, `StaleSuggestion` | Domain | — | Apply refused, in the browser. |
-| `RevisionConflict`, `DocumentNotFound`, `DocumentAlreadyExists`, `RepositoryError` | Repository | — until card 3 | Storage outcomes. |
+| `RevisionConflict`, `DocumentNotFound`, `DocumentAlreadyExists`, `RepositoryError` | Document routes | 409, 404, 409, 503 | Stale save, missing id, duplicate create, unavailable storage. |
 
 ### 4.8 Composition and configuration
 
-`src/composition/server.ts` picks the generator; `src/composition/browser.ts` picks the repository. No other module imports an adapter implementation.
+`src/composition/server.ts` picks the generator and server repository. The runtime-rendered page sends only a shared-storage boolean to `src/composition/browser.ts`, which chooses the HTTP repository or the existing local-storage/memory path. A failed server request never switches to a private copy.
 
 | Variable | Used by | Default | Notes |
 |---|---|---|---|
+| `DATABASE_URL` | Server | Unset | Enables shared PostgreSQL storage, independent of the AI provider. Never sent to the browser. |
 | `SUGGESTION_PROVIDER` | Server | `fake` | `claude`, `openrouter` or `fake`. With `fake` the header shows "Demo mode". |
 | `ANTHROPIC_API_KEY` | Claude adapter | — | Secret. |
 | `ANTHROPIC_WORKSPACE_ID` | Claude adapter | Unset | Required for an organization-scoped key. Sent as `anthropic-workspace-id`. Leave unset or empty for a key scoped to one workspace; otherwise use printable ASCII without spaces. |
@@ -607,23 +613,23 @@ Checks: `npm run typecheck`, `npm run lint`, `npm test`, `npm run e2e`; `npm run
 
 Regression rule: no test is removed, skipped or loosened, the gate's configuration is not edited to make something pass, and the count of passing tests never drops.
 
-## 8. Later: multiple documents (card 3)
+## 8. Multiple documents (card 3)
 
-- **Flows:** create, list, open. The document's name in the header opens the documents slip (`Ctrl/⌘ O`, §3.6): it names the open document without offering it, then lists the others of this browser's library, the one the writer came from first, then newest first, each with its save time. Its field finds a name, or an untitled document's first words, case and accents aside; a name no document has offers New document “that name”, chosen only by a deliberate arrow key, which opens on the line under its title. Until the list is in, nothing is marked and the arrows and Enter wait, so Ctrl/⌘ O and a quick Enter never start a document in place of switching back. One route per document: `/d/<documentId>`, which opens that document and never creates one; the tab is named after the document, then Chiri. `/` opens the document this browser had open last, at its address, and on a first visit creates the starter. An address with no document says so and offers New document, which opens the one empty document (below); nothing is created without it. When this browser refuses its storage, the sheet says instead that it cannot read documents here.
+- **Flows:** create, list, open. The document's name in the header opens the documents slip (`Ctrl/⌘ O`, §3.6): it names the open document without offering it, then lists the others of the active library, the one the writer came from first, then newest first, each with its save time. Its field finds a name, or an untitled document's first words, case and accents aside; a name no document has offers New document “that name”, chosen only by a deliberate arrow key, which opens on the line under its title. Until the list is in, nothing is marked and the arrows and Enter wait, so Ctrl/⌘ O and a quick Enter never start a document in place of switching back. One route per document: `/d/<documentId>`, which opens that document and never creates one; the tab is named after the document, then Chiri. `/` opens the document this browser had open last, at its address, and on a first visit creates the starter. An address with no document says so and offers New document, which opens the one empty document (below); nothing is created without it. When this browser refuses its storage, the sheet says instead that it cannot read documents here.
 - **Safety:** IDs and revisions are already in every document and suggestion. A suggestion made in document A fails with `DocumentMismatch` anywhere else, and switching documents never carries a pending suggestion across: leaving a document closes it, since it was never saved, and says so; the documents slip says it before the writer chooses. The owner may later prefer the suggestion that waits, as DSN-X1 prototyped.
 - **One blank sheet:** a document with neither a title nor words is never listed, and New document goes back to it when there is one; there is no delete, so empty documents cannot pile up.
 - **Title line:** an empty document opens on a level-one heading drawn as its place to start. An empty heading is written as nothing, so opening it writes no byte and keeps its revision. DSN-X1 proposed it; the owner may decline it and keep the plain first line.
 - **Leaving:** every way out of a document (Back and Forward between addresses, the wordmark, the documents slip) leaves before the address changes and waits for a save in flight; when saving has failed it asks first. Stay keeps the page where it was and returns the tab to the document's own history entry, so Back and Forward lead where they did (a browser without the Navigation API gets a new entry); Leave without saving drops this tab's copy of those edits. Back in the same tab, a document reopens with the caret and scroll where the writer left it; undo starts fresh.
-- **Storage or memory:** a page chooses once, by the library's rule, and the editor and the library share the choice and one memory. The starter only that memory holds stays at the root's address, since no address would find it after a reload; the root reopens it for as long as the page lives. A document New document makes in memory has its address only until the page closes.
+- **Browser mode, storage or memory:** a page chooses once, by the library's rule, and the editor and the library share the choice and one memory. The starter only that memory holds stays at the root's address, since no address would find it after a reload; the root reopens it for as long as the page lives. A document New document makes in memory has its address only until the page closes.
 - **A damaged record** at an address gives way to a new document, as at the root, only for the document this browser had open last or to rescue this tab's draft of it; otherwise the address shows the sheet.
 - **Contract:** `list()` returns every stored document's id, title, opening and save time, newest save first. Adapters take the save time from Effect's `Clock` on every create and save and keep it in the record; a record written before card 3 lists without one until it is saved again. The shared contract suite runs against every adapter.
 - **Title:** the text of the heading that opens the document, the rule the editor's header uses, so the list and the header agree; a document that opens with anything else is untitled.
-- **Opening:** the first words after the title, read as the title is (`documentOpening` beside `documentTitle`): the words of the first block that has any, its lines and list items kept apart, cut at a word near 120 characters, and "" when nothing follows the title. Derived when listing, never stored, so it tells an untitled document apart.
-- **Storage steps:** local or in-memory first. Then a PostgreSQL adapter reached only through a connection string (`DATABASE_URL`), which therefore targets standalone Postgres and Supabase-hosted Postgres alike.
-- **Table:** `documents(id uuid primary key, title text, markdown text, revision integer, created_at, updated_at)`. Save is `UPDATE … WHERE id = $1 AND revision = $2`; zero rows updated is `RevisionConflict`.
-- **Runtime shift:** when storage moves to the server, document routes are added as inbound adapters, and the browser keeps the same use cases behind an HTTP repository adapter.
+- **Opening:** the first words after the title, read as the title is (`documentOpening` beside `documentTitle`): the words of the first block that has any, its lines and list items kept apart, cut at a word near 120 characters, and "" when nothing follows the title. Local adapters derive it when listing. PostgreSQL derives and stores it beside the title on create/save so listing need not fetch full manuscripts.
+- **Shared storage:** Compose runs PostgreSQL 18.6 on a private network and keeps its named volume across `down` (not `down -v`). The only connection setting is server `DATABASE_URL` (PostgreSQL protocol, independent of hosting). An app with no `DATABASE_URL` uses browser storage as before; documents are not migrated between the two.
+- **Table:** the server creates `documents` on startup if missing: UUID key, Markdown, integer revision (`bigint`), title, opening and creation/update timestamps. One parameterized statement checks the expected revision and that the new revision advances, updates the row and distinguishes a missing id from a lost race.
+- **Sharing:** browsers on the same server use the same document use cases through an HTTP `DocumentRepository`. The last-opened pointer and each tab's unsaved checkpoint remain in that browser under separate shared-mode keys. A reload sees committed edits; a stale save leaves the writer's text to copy rather than merging. There are no accounts or access controls; anyone with access to the server has access to the whole library.
 - **Supabase:** a separate Supabase adapter is added only if Supabase's API or Realtime is actually used.
-- The PostgreSQL client library is chosen at the start of the card, under the documentation rule (§10.4).
+- `postgres` 3.4.8 (Postgres.js) supplies bound parameters, pooling and TypeScript declarations in one dependency. `npm run test:postgres` runs the repository contract in a temporary database schema; `npm run e2e:shared` runs against a supplied Compose URL. Neither is part of the database-free gate.
 
 ## 9. Later: real-time co-editing (card 4)
 

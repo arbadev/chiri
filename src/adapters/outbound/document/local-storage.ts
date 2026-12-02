@@ -45,7 +45,7 @@ export function readCurrentId(storage: Storage) {
   });
 }
 
-export const rememberCurrentId = (storage: Storage, id: DocumentId) => storageIO(() => storage.setItem(currentKey, id));
+export const rememberCurrentId = (storage: Storage, id: DocumentId, key = currentKey) => storageIO(() => storage.setItem(key, id));
 
 // A denied lock or checkpoint must not hide the persisted text behind the starter, or write without a lock.
 export const lastReadable = (storage: Storage, getTab: () => Storage) => storageIO(() => {
@@ -94,13 +94,13 @@ export function strandedDraft(getStorage: () => Storage, getTab: () => Storage) 
 }
 
 // The id of the document this browser had open last, as stored; null when there is none or storage is blocked.
-export function lastOpened(getStorage = () => window.localStorage) {
-  try { return getStorage().getItem(currentKey); } catch { return null; }
+export function lastOpened(getStorage = () => window.localStorage, key = currentKey) {
+  try { return getStorage().getItem(key); } catch { return null; }
 }
 
 // Page teardown may interrupt a Web Lock request. Keep the uncommitted bytes in this tab until saved.
-export function tabCheckpoint(storage: Storage, id: DocumentId) {
-  const key = pendingKey(id);
+export function tabCheckpoint(storage: Storage, id: DocumentId, prefix = pendingPrefix) {
+  const key = prefix + id;
   return {
     read: storageIO(() => {
       const raw = storage.getItem(key);

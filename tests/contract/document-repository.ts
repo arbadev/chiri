@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Clock, Effect, Result } from "effect";
 import { TestClock } from "effect/testing";
 import { describe, expect, test } from "vitest";
 import type { DocumentRepository } from "../../src/application/ports/document-repository";
@@ -9,8 +9,8 @@ import { document, otherId } from "../fixtures/eng-2";
 type Repository = typeof DocumentRepository.Service;
 
 // `openTwoTabs` opens two tabs on one new store; a store no other tab can reach hands out the same repository twice.
-export function documentRepositoryContract(name: string, make: () => Repository, openTwoTabs = (): readonly [Repository, Repository] => {
-  const repo = make();
+export function documentRepositoryContract(name: string, make: (clock?: Clock.Clock) => Repository, openTwoTabs = (clock?: Clock.Clock): readonly [Repository, Repository] => {
+  const repo = make(clock);
   return [repo, repo];
 }) {
   describe(`${name}: DocumentRepository`, () => {
@@ -20,18 +20,18 @@ export function documentRepositoryContract(name: string, make: () => Repository,
     const next = (markdown: string, from = document) => ({ ...from, markdown, revision: Revision.make(from.revision + 1) });
 
     test("an empty store lists nothing", () => timed(Effect.gen(function*() {
-      expect(yield* make().list()).toEqual([]);
+      expect(yield* make(yield* Clock.Clock).list()).toEqual([]);
     })));
 
     test("a document lists with its id, the title from its opening heading and when it was saved", () => timed(Effect.gen(function*() {
-      const repo = make();
+      const repo = make(yield* Clock.Clock);
       yield* TestClock.adjust("1 second");
       yield* repo.create(document);
       expect(yield* repo.list()).toEqual([{ id: document.id, title: "📝 Notes", opening: "Deadlines are very important.", savedAt: 1000 }]);
     })));
 
     test("several documents list newest save first, and a save moves its document to the front", () => timed(Effect.gen(function*() {
-      const repo = make();
+      const repo = make(yield* Clock.Clock);
       for (const each of [document, { ...document, id: otherId }, third]) {
         yield* TestClock.adjust("1 second");
         yield* repo.create(each);
@@ -44,7 +44,7 @@ export function documentRepositoryContract(name: string, make: () => Repository,
     })));
 
     test("the title changes when the opening heading changes, and is null without one; the opening follows the text", () => timed(Effect.gen(function*() {
-      const repo = make();
+      const repo = make(yield* Clock.Clock);
       const renamed = next("# Field notes\n\nDeadlines are very important.");
       const untitled = next("Deadlines first.\n\n# A later heading", renamed);
       yield* repo.create(document);
@@ -55,7 +55,7 @@ export function documentRepositoryContract(name: string, make: () => Repository,
     })));
 
     test("each document lists with its first words after the title, bounded, and an empty one with neither title nor words", () => timed(Effect.gen(function*() {
-      const repo = make();
+      const repo = make(yield* Clock.Clock);
       const long = { ...third, markdown: `# Long\n\n${"Seed swap notes ".repeat(40)}` };
       const empty = { ...document, id: otherId, markdown: "" };
       yield* repo.create(long);
@@ -69,7 +69,7 @@ export function documentRepositoryContract(name: string, make: () => Repository,
     })));
 
     test("a document created or saved in another tab appears in this tab's next list", () => timed(Effect.gen(function*() {
-      const [here, there] = openTwoTabs();
+      const [here, there] = openTwoTabs(yield* Clock.Clock);
       yield* TestClock.adjust("1 second");
       yield* here.create(third);
       expect(yield* here.list()).toEqual([{ id: third.id, title: null, opening: "Notes without a heading.", savedAt: 1000 }]);
@@ -102,6 +102,13 @@ export function documentRepositoryContract(name: string, make: () => Repository,
       await Effect.runPromise(repo.save(winner, document.revision));
       expect((await Effect.runPromise(Effect.flip(repo.save({ ...winner, markdown: "late" }, document.revision))))._tag).toBe("RevisionConflict");
       expect(await Effect.runPromise(repo.get(document.id))).toEqual(winner);
+    });
+    test("when two writers save against one revision, exactly one wins", async () => {
+      const [a, b] = openTwoTabs();
+      await Effect.runPromise(a.create(document));
+      const results = await Promise.all([a, b].map((r, i) => Effect.runPromise(Effect.result(r.save(next(`writer ${i}`), document.revision)))));
+      expect(results.filter(Result.isFailure).map(r => r.failure._tag)).toEqual(["RevisionConflict"]);
+      expect(results.filter(Result.isSuccess).map(r => r.success)).toEqual([await Effect.runPromise(b.get(document.id))]);
     });
     test("a save cannot reuse or roll back a revision", async () => {
       const repo = make();

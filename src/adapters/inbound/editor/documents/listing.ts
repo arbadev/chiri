@@ -23,7 +23,7 @@ const shown = ({ title, opening }: Named) => title ?? opening;
  * The slip's list for a query: the other documents (the one the writer came from first, then newest first, as list()
  * gives them), the name New document would take, the line that says what there is, and the row marked to begin with.
  */
-export function listing(found: Found, current: Current, cameFrom: string | null, query: string) {
+export function listing(found: Found, current: Current, cameFrom: string | null, query: string, shared = false) {
   const asked = fold(query.trim()), all = typeof found === "string" ? [] : found;
   const listed = all.filter(document => !isBlank(document) && document.id !== current?.id);
   const others = listed.filter(document => fold(shown(document)).includes(asked))
@@ -32,7 +32,7 @@ export function listing(found: Found, current: Current, cameFrom: string | null,
   const names = [...listed, ...(current ? [current] : [])].flatMap(({ title }) => title === null ? [] : [fold(title)]);
   const named = asked && !names.includes(asked) ? query.trim() : null;
   const here = current !== null && !isBlank(current);
-  const line = found === "unreadable" ? copy["documents.unreadable"] : found === "loading" ? copy["documents.loading"]
+  const line = found === "unreadable" ? copy[shared ? "documents.sharedUnreadable" : "documents.unreadable"] : found === "loading" ? copy["documents.loading"]
     : found === "waiting" || others.length ? null
     : asked ? (here && fold(shown(current)).includes(asked) ? null : copy["documents.none"])
     : here ? copy["documents.noOthers"] : copy["documents.empty"];
