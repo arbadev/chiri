@@ -385,7 +385,7 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, .
   const [shown, setShown] = useState({ key: 0, address });
   const [announcement, setAnnouncement] = useState("");
   // Whether the wordmark leads nowhere, as home() judges it.
-  const [nowhere, setNowhere] = useState(false);
+  const [nowhere, setNowhere] = useState(address === null);
   const now = useRef(shown), wanted = useRef(address), exit = useRef<Leave | null>(null), stay = useRef<(() => void) | null>(null);
   const opened = useRef<string | null>(null), entry = useRef<number | null>(null);
   const parting = useRef<Left | null>(null), creating = useRef(false), title = useRef(""), product = useRef("");
@@ -436,10 +436,11 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, .
     const pop = () => {
       const to = here();
       if (to !== now.current.address) return settle(to, leaveShown());
-      // Back at the document on screen before it was left: no question, and its own title.
+      // Back at the document on screen before it was left: no question, and its own title. Stay's own return answers
+      // nothing, so a question the writer raised since it stays up.
+      if (wanted.current !== to) stay.current?.();
       wanted.current = to;
       entry.current = historyIndex();
-      stay.current?.();
       if (title.current) document.title = tabTitle(title.current);
     };
     // Another tab can open a document last, and so change where the wordmark leads.

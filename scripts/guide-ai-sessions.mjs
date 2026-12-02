@@ -32,9 +32,13 @@ function read(path) {
   lines.forEach((line, i) => {
     let r; try { r = JSON.parse(line); } catch { return; }
     if (typeof r?.timestamp === 'string') { session.start ??= r.timestamp; session.end = r.timestamp; }
-    // Lines on which this session runs `git commit` itself; a tool's output may quote another session's.
-    const tool = /"type":"tool_result"|"toolUseResult"|"role":"toolResult"/.test(line);
-    if (!tool && /\bgit(?: +-[Cc] +\S+)* +commit\b/.test(line)) session.committed.push(line);
+    // The `git commit` commands this session ran itself, from its tool calls (Claude Code's input, Pi's arguments). Text
+    // that only quotes one, such as a message, a prompt or a tool's output, ran nothing.
+    for (const block of Array.isArray(r?.message?.content) ? r.message.content : []) {
+      const command = block?.input?.command ?? block?.arguments?.command;
+      const runs = typeof command === 'string' && /(?:^|[\s;&|(])git(?:\s+-[Cc]\s+\S+)*\s+commit\b/.test(command);
+      if (runs) session.committed.push(command);
+    }
     const words = r && said(r);
     if (typeof words !== 'string' && !Array.isArray(words)) return;
     const message = typeof words === 'string' ? words : words.map(block => block?.text ?? '').join(' ');
@@ -53,15 +57,15 @@ try {
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || a.path.localeCompare(b.path));
   if (!sessions.length) throw new Error('No session with a timestamp to guide');
   const lead = sessions.reduce((best, s) => s.own.length > best.own.length ? s : best);
-  // A commit goes to the session whose own `git commit` line holds its subject as a whole line of the message, between
-  // quotes or line ends as JSON writes them: a rebase keeps the subject, and parallel sessions make time windows wrong.
-  // A commit no such line holds, such as a merge git wrote, goes to the last session started before its author date
-  // (rebasing onto main rewrote the commit dates).
-  const ends = ['\\"', "'", '\\n'], byTime = [];
+  // A commit goes to the session whose own `git commit` command holds its subject as a whole line of the message,
+  // between quotes or line ends: a rebase keeps the subject, and parallel sessions make time windows wrong. A commit no
+  // such command holds, such as a merge git wrote, goes to the last session started before its author date (rebasing
+  // onto main rewrote the commit dates).
+  const ends = ['"', "'", '\n'], byTime = [];
   const log = execFileSync('git', ['log', '--reverse', '--format=%h%x09%aI%x09%s'], { encoding: 'utf8' });
   for (const line of log.split('\n').filter(Boolean)) {
-    const [hash, date, ...words] = line.split('\t'), subject = JSON.stringify(words.join('\t')).slice(1, -1);
-    const holds = committed => ends.some(a => ends.some(b => committed.includes(a + subject + b)));
+    const [hash, date, ...words] = line.split('\t'), subject = words.join('\t');
+    const holds = command => ends.some(a => ends.some(b => command.includes(a + subject + b)));
     const ran = subject ? sessions.filter(s => s.committed.some(holds)) : [];
     if (!ran.length) byTime.push(hash);
     const among = ran.length ? ran : sessions;
@@ -79,8 +83,8 @@ try {
     '| Line | Local time | First 80 characters |', '| --- | --- | --- |', ...lead.own, '',
     '## Sessions in order', '',
     'The task is the first status file a session names (an orchestrator session names many). A commit is listed '
-      + 'under the session whose own `git commit` line holds its subject, which a rebase keeps. ' + (byTime.length
-        ? `No session's line holds the subject of ${byTime.map(h => `\`${h}\``).join(', ')}, `
+      + 'under the session whose own `git commit` command holds its subject, which a rebase keeps. ' + (byTime.length
+        ? `No session's command holds the subject of ${byTime.map(h => `\`${h}\``).join(', ')}, `
           + 'such as a merge git wrote; each is listed under the last session started before its author date.'
         : 'Every commit on this branch was found that way.'), '',
     '| Local start | First task named | Session | Commits |', '| --- | --- | --- | --- |',

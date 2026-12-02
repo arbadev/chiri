@@ -173,26 +173,28 @@ test('the guide lists each commit under the session that ran `git commit` with i
   put(at('-w-a/a.jsonl'), jsonl([
     { type: 'user', origin: { kind: 'human' }, timestamp: t(0), message: { role: 'user', content: 'Start.' } },
     bash(20, 'git -C /x/a commit -m "Keep the plan"'),
+    // A commit on the second line of one command is run all the same.
+    bash(25, 'git -C /x/a add -A\ngit -C /x/a commit -m "Stage it all"'),
     bash(40, heredoc),
   ]));
   put(at('-w-b/b.jsonl'), jsonl([
     { type: 'user', origin: { kind: 'task-notification' }, timestamp: t(10), message: { role: 'user', content: 'Begin.' } },
-    // A subject that A's only starts, and a tool's output that quotes A's command, credit nothing to the wrong session.
+    // A subject that A's only starts, and words or a tool's output that quote A's commands, credit nothing to B.
     bash(30, "git commit -m 'Keep the plan small'"),
+    { type: 'assistant', timestamp: t(32), message: { role: 'assistant', content: [{ type: 'text', text: 'A ran git -C /x/a commit -m "Keep the plan".' }] } },
     { type: 'user', toolUseResult: {}, timestamp: t(42), message: { role: 'user', content: [{ type: 'tool_result', content: heredoc }] } },
   ]));
   put(at('--p--/c.jsonl'), jsonl([
     { type: 'session', timestamp: t(50) },
     { type: 'message', timestamp: t(55), message: { role: 'assistant', content: [{ type: 'toolCall', name: 'bash', arguments: { command: 'git commit -m "Pi made this"' } }] } },
   ]));
-  for (const [minutes, subject] of [[21, 'Keep the plan'], [31, 'Keep the plan small'], [43, 'Drop the old rule'], [56, 'Pi made this'], [57, 'Made elsewhere']]) {
-    commit(t(minutes), subject);
-  }
-  const [h1, h2, h3, h4, h5] = git('log', '--reverse', '--format=%h').trim().split('\n');
+  const subjects = ['Keep the plan', 'Stage it all', 'Keep the plan small', 'Drop the old rule', 'Pi made this', 'Made elsewhere'];
+  for (const [i, minutes] of [21, 26, 31, 43, 56, 57].entries()) commit(t(minutes), subjects[i]);
+  const [h1, , h3, h4, h5, h6] = git('log', '--reverse', '--format=%h').trim().split('\n');
   expect(run('guide-ai-sessions').code).toBe(0);
   const guide = readFileSync(at('GUIDE.md'), 'utf8');
-  for (const cell of [`\`-w-a/a.jsonl\` | 2 (\`${h1}\` … \`${h3}\`) |`, `\`-w-b/b.jsonl\` | 1 (\`${h2}\`) |`, `\`--p--/c.jsonl\` | 2 (\`${h4}\` … \`${h5}\`) |`,
-    `No session's line holds the subject of \`${h5}\`, such as a merge git wrote; each is listed under the last session started before its author date.`]) {
+  for (const cell of [`\`-w-a/a.jsonl\` | 3 (\`${h1}\` … \`${h4}\`) |`, `\`-w-b/b.jsonl\` | 1 (\`${h3}\`) |`, `\`--p--/c.jsonl\` | 2 (\`${h5}\` … \`${h6}\`) |`,
+    `No session's command holds the subject of \`${h6}\`, such as a merge git wrote; each is listed under the last session started before its author date.`]) {
     expect(guide.split('\n').filter(l => l.includes(cell)), cell).toHaveLength(1);
   }
 });

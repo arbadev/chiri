@@ -137,6 +137,8 @@ test("in one tab, leaving a document closes its suggestion, a suggestion for ano
   await editor(page).getByRole("listitem").last().click({ position: { x: 10, y: 8 } });
   await state(page, "pending");
   const place = await selection(page);
+  // The reply is revealed once its bar comes to rest; scrolling before that would let the reveal move the page after us.
+  await page.locator(".action-bar").evaluate(bar => Promise.all(bar.getAnimations().map(animation => animation.finished)).then(() => undefined));
   await page.evaluate(() => window.scrollTo(0, 120));
   const scrolled = await page.evaluate(() => window.scrollY);
   expect(scrolled).toBeGreaterThan(0);
@@ -478,8 +480,8 @@ test("Stay after Forward takes the tab back to the document's own entry: Back th
   await page.goBack();
   await expect(page).toHaveURL(`/d/${b}`);
   await saved(page);
-  const history = () => page.evaluate(() => ({ entries: navigation.entries().length, at: navigation.currentEntry!.index }));
-  const atB = await history();
+  const tabHistory = () => page.evaluate(() => ({ entries: navigation.entries().length, at: navigation.currentEntry!.index }));
+  const atB = await tabHistory();
   await refuseSaves(page, b);
   await caretAtEnd(editor(page).getByText("We utilize very clear words."));
   await page.keyboard.type(" Mine.");
@@ -489,8 +491,31 @@ test("Stay after Forward takes the tab back to the document's own entry: Back th
   await guard.getByRole("button", { name: copy["leave.stay"] }).click();
   await expect(guard).toHaveCount(0);
   await expect(page).toHaveURL(`/d/${b}`);
-  await expect.poll(history).toEqual(atB);
+  await expect.poll(tabHistory).toEqual(atB);
   await expect(editor(page)).toContainText("We utilize very clear words. Mine.");
+  // Stay's own return answers no question raised before it lands. Another tab opens C, so the mark leads there; the
+  // page holds Stay's step back until the mark's question is up.
+  const other = await context.newPage();
+  await other.goto(`/d/${c}`);
+  await saved(other);
+  await other.close();
+  await expect.poll(() => mark(page).getAttribute("aria-current")).toBeNull();
+  await page.evaluate(() => {
+    const go = window.history.go.bind(window.history);
+    window.history.go = delta => { window.history.go = go; addEventListener("release-go", () => go(delta), { once: true }); };
+  });
+  await page.goForward();
+  await guard.getByRole("button", { name: copy["leave.stay"] }).click();
+  await expect(guard).toHaveCount(0);
+  await mark(page).click();
+  await expect(guard).toBeVisible();
+  await page.evaluate(() => dispatchEvent(new Event("release-go")));
+  await expect(page).toHaveURL(`/d/${b}`);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(guard).toHaveCount(1);
+  await guard.getByRole("button", { name: copy["leave.stay"] }).click();
+  await expect(guard).toHaveCount(0);
+  await expect.poll(tabHistory).toEqual(atB);
   // Back asks again, since B still cannot save, and leaving reaches the sheet B was made on, not C.
   await page.goBack();
   await guard.getByRole("button", { name: copy["leave.leave"] }).click();
