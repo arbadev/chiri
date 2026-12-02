@@ -41,6 +41,11 @@ test("while the co-author works on selected words, Ctrl/⌘ Enter leaves them an
   await state(editor, "pending");
   await expect(paragraph.getByRole("insertion").filter({ hasText: "Several" })).toBeVisible();
   expect(await stored(page)).toEqual(before);
+  // Once pending, the same key accepts.
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await state(editor, "idle");
+  await expect.poll(async () => (await stored(page)).revision).toBe(before.revision + 1);
+  expect((await stored(page)).markdown).toContain("Several neighbors");
 });
 
 test("on a suggestion that went out of date, Ctrl/⌘ Enter inserts no line break", async ({ page }) => {

@@ -239,8 +239,9 @@ async function* inspect(path, report, kinds) {
       const footer = `-----END ${pem[1]}-----`, start = at + pem[0].length;
       let limit = (container || (record.includes('"') && isJson(record))) ? jsonStringEnd(record, at) : undefined;
       // No quote closes after the header on a line read as JSON, as when a session copied mid-write stops inside its string: mask to the end.
+      // A rest that reads as armor, or nothing, keeps the plain path, which follows a key's body onto the lines below.
       const rest = limit === undefined && container ? record.slice(start).replace(/\r?\n$/, '') : '';
-      if (rest.trim() && !/["\x00-\x1f]/.test(rest.replace(/\\[\s\S]/g, ''))) limit = start + rest.length;
+      if (!armorBody.test(rest) && !/["\x00-\x1f]/.test(rest.replace(/\\[\s\S]/g, ''))) limit = start + rest.length;
       if (limit !== undefined) {
         const end = record.indexOf(footer, start);
         at = end >= 0 && end + footer.length <= limit ? end + footer.length : limit;

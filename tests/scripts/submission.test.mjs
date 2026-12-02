@@ -164,6 +164,8 @@ test('private armor stops at its JSON string, plain body boundary or EOF; subseq
   const fields = first => JSON.stringify({ first, nested: { last: end } });
   const pretty = first => ['{', `  "first": ${JSON.stringify(first)}, "keep": 17, "last": ${JSON.stringify(end)}`, '}'].join(nl);
   const truncated = first => JSON.stringify({ items: { value: first }, keep: 17 }, null, 2);
+  // In a JSON-like file, a key's base64 can start on the header's line and run on to the footer below.
+  const glued = ['{', `  "key": "${begin}${data[0]}`, data[1], data[2], `${end}"`, '}'].join(nl);
   const fixtures = [
     ['mention.jsonl', around(row(note + begin + tail)), around(row(note + mask)), [2]],
     ['mention.txt', around(note + begin + tail), around(note + mask + tail), [2]],
@@ -179,6 +181,7 @@ test('private armor stops at its JSON string, plain body boundary or EOF; subseq
     ['siblings.jsonl', JSON.stringify([begin, begin]), JSON.stringify([mask, mask]), [1, 1]],
     ['pretty.json', pretty(begin + tail), pretty(mask), [2]],
     ['pretty-truncated.json', truncated(begin + tail), truncated(mask), [3]],
+    ['glued.json', glued, ['{', `  "key": "${mask}"`, '}'].join(nl), [2]],
     ['mixed.txt', block + nl + pretty('untouched'), mask + nl + pretty('untouched'), [1]],
   ];
   const manifest = column => fixtures.map(f => `${createHash('sha256').update(f[column]).digest('hex')}  ${f[0]}\n`).join('');
@@ -230,7 +233,7 @@ test('one record over 8 MiB holding a private-key header, whole or cut off insid
     }
     expect(readFileSync(file, 'utf8') === masked).toBe(true);
   }
-});
+}, 20_000); // Four scans of 12.8 MiB take one to two seconds; a slow machine keeps room, and the runner's 60 s still stops a hang.
 
 test('masking preserves every surrounding byte, stream boundaries, CRLF and missing final newline', () => {
   const pem = '-----BEGIN ' + 'PRIVATE KEY-----\r\nZm9v\r\n-----END ' + 'PRIVATE KEY-----';
