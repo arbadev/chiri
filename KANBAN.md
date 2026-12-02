@@ -601,6 +601,13 @@ Final verification, run by the project lead:
 - Acceptance: code in numbered steps (`1.`, `1)`, nested, indented, tabs) reads as written on paste and keeps stored bytes and revision over three reloads; code sits innermost inside a link, bold, italic or strikethrough on paste, load, accept and rich paste; a paste after a code span's end is Markdown; image addresses stay text, also in lists, quotes and badge lines; part of a text table copies with line ends; opening a document never writes. Gate and secret scan pass without weakening tests.
 - Guardrails: Markdown parse and render hooks, the paste and copy handlers and the opening baseline only; no dependency, no patch to Tiptap, no change to the write barrier or tab-conflict logic.
 
+### ENG-S1 · A suggestion survives edits outside its passage
+
+- Status: Done
+- Area: Tech · Council: engineer, experience, skeptic (two passes)
+- Acceptance: a pending or in-flight suggestion is carried onto the current revision while the Markdown of its passage, wherever the passage has moved, is byte for byte its `original` (`carrySuggestion`, with unit tests). Editing, joining, splitting or deleting the passage still makes it stale or closes it. Accept saves the writer's edits first, applies exactly the preview on top, and one undo takes back only the acceptance. Refine and Regenerate send the current document, its revision and the present target; the focus stays marked. The notice reads "This passage changed since the suggestion was made."; SPEC §3.7, §9.3, D12 and the README agree. Browser scenarios for each case; gate and secret scan pass.
+- Guardrails: the rule ignores who made the edit. Saving, the tab-conflict rule, the write barrier and the exit save are unchanged. No rebasing, merging, automatic apply or new dependency.
+
 ---
 
 ## Card 3 — Later: multiple documents (in progress)

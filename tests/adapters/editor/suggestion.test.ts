@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { MarkdownManager } from "@tiptap/markdown";
-import { Node } from "@tiptap/pm/model";
-import { Transform } from "@tiptap/pm/transform";
+import { Fragment, Node, Slice } from "@tiptap/pm/model";
+import { ReplaceStep, Transform } from "@tiptap/pm/transform";
 import { getSchema } from "@tiptap/react";
 import { Effect } from "effect";
 import { afterEach, expect, test, vi } from "vitest";
@@ -194,6 +194,18 @@ test("target boundaries follow preceding insertions and never migrate to a neigh
   expect(mapTarget(range, gone.mapping, gone.doc)).toBeNull();
   const overwritten = new Transform(tr.doc).replaceWith(range.from, range.to, parse("Unrelated").content);
   expect(mapTarget(range, overwritten.mapping, overwritten.doc)).toBeNull();
+});
+
+test("a block proposed at the passage start stays with it when paragraphs are pasted just above", () => {
+  const doc = parse("Above.\n\nWe utilize words.\n\nEnd.");
+  const range = { from: doc.firstChild!.nodeSize, to: doc.firstChild!.nodeSize + doc.child(1).nodeSize };
+  const diff = diffDecorations(doc, range, parse("Added first.\n\nWe utilize words.").content);
+  // A multi-paragraph paste at the end of "Above." replaces that paragraph's closing token, ending exactly at the passage.
+  const pasted = new Slice(Fragment.from([schema.nodes.paragraph!.create(), ...parse("Pasted one.\n\nPasted two.").content.content]), 1, 0);
+  const tr = new Transform(doc).step(new ReplaceStep(range.from - 1, range.from, pasted));
+  const moved = mapTarget(range, tr.mapping, tr.doc)!;
+  expect(tr.doc.textBetween(moved.from, moved.to)).toBe("We utilize words.");
+  expect(diff.map(tr.mapping, tr.doc).find().filter(d => d.spec.kind === "insert").map(d => d.from)).toEqual([moved.from]);
 });
 
 test("the session starts one request per generating entry, aborts, ignores late answers and preserves refine history", () => {

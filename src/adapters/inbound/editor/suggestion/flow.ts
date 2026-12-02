@@ -6,7 +6,7 @@ import { DecorationSet } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
 import { Effect, Result } from "effect";
 import { useState } from "react";
-import { isStale } from "../../../../domain/document";
+import { carrySuggestion } from "../../../../domain/document";
 import { InvalidGeneratorOutput, NoChangeSuggested } from "../../../../domain/errors";
 import type { Document, Suggestion, TextRange } from "../../../../domain/model";
 import type { Session } from "../../../../domain/session";
@@ -44,7 +44,21 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   let requestNumber = 0;
   let submitted: { base: Document; target: TextRange; range: TextRange };
   let mapping: Mapping | undefined;
+  // The passage's blocks, and the block before them, when the shown diff was last carried: a block's Markdown can depend on its predecessor.
+  let carriedBlocks: readonly Node[] = [];
   const parse = (markdown: string) => editor.schema.nodeFromJSON(editor.markdown!.parse(markdown));
+  const around = ({ from, to }: TextRange) => {
+    const { doc } = editor.state;
+    return doc.content.content.slice(Math.max(0, doc.resolve(from).index() - 1), doc.resolve(to).index());
+  };
+  // Who edited elsewhere doesn't matter: only the Markdown of the passage, wherever the mapping put it.
+  function carry(suggestion: Suggestion, document: Document, range: TextRange) {
+    const live = selectionTarget(editor, range);
+    const carried = live && Effect.runSync(Effect.result(carrySuggestion(suggestion, document, live.target)));
+    if (!carried || Result.isFailure(carried)) return null;
+    carriedBlocks = around(range);
+    return carried.success;
+  }
   const session = wireSession((state, event, drawing) => {
     const { range = overlay().range, diff = overlay().diff } = drawing ?? {};
     const attempting = state._tag === "generating" || state._tag === "failed";
@@ -77,10 +91,11 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       if (replacement === raw.original || parsed.content.eq(source.slice(range.from, range.to).content)) return session.dispatch({ _tag: "failure", requestId, error: new NoChangeSuggested({ rationale: raw.rationale }) });
       const current = documents.current(), liveRange = overlay().range;
       if (!liveRange) return targetGone();
-      const diff = sinceRequest.maps.length && isStale(raw, current)
-        ? diffDecorations(source, range, parsed.content).map(sinceRequest, editor.state.doc)
-        : diffDecorations(editor.state.doc, liveRange, parsed.content);
-      const suggestion = { ...raw, replacement };
+      const made = { ...raw, replacement }, carried = carry(made, current, liveRange);
+      const diff = carried
+        ? diffDecorations(editor.state.doc, liveRange, parsed.content)
+        : diffDecorations(source, range, parsed.content).map(sinceRequest, editor.state.doc);
+      const suggestion = carried ?? made;
       previews.set(suggestion, parsed.content);
       session.dispatch({ _tag: "received", requestId, suggestion, document: current }, { diff });
     } catch {
@@ -109,8 +124,8 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     closeAll();
     notice("stale.notice");
   }
-  async function request(action: "submit" | "refine" | "retry" | "regenerate", instruction = ""): Promise<void> {
-    const before = session.current();
+  // Start from a committed revision with no write in flight, and from the passage where it is now.
+  async function settled(before: Session) {
     let base: Document | null, snapshot: Node;
     do {
       snapshot = editor.state.doc;
@@ -122,28 +137,36 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const { range } = overlay();
     const live = range && selectionTarget(editor, range);
     if (!live) return targetGone();
+    return { base, ...live };
+  }
+  async function request(action: "submit" | "refine" | "retry" | "regenerate", instruction = ""): Promise<void> {
+    const before = session.current(), ready = await settled(before);
+    if (!ready) return;
     const requestId = String(++requestNumber);
     const original = before._tag === "stale" ? before.suggestion.original : before._tag === "failed"
       ? submitted.base.markdown.slice(submitted.target.from, submitted.target.to) : undefined;
-    const resetHistory = original !== undefined && original !== base.markdown.slice(live.target.from, live.target.to);
-    submitted = { base, ...live };
-    session.dispatch({ _tag: action, requestId, target: live.target, instruction, resetHistory });
+    const resetHistory = original !== undefined && original !== ready.base.markdown.slice(ready.target.from, ready.target.to);
+    submitted = ready;
+    session.dispatch({ _tag: action, requestId, target: ready.target, instruction, resetHistory });
     editor.view.focus();
   }
-  function accept() {
-    const state = session.current(), { range } = overlay();
-    if (state._tag !== "pending" || !range) return;
-    let suggestion = state.suggestion;
-    const current = documents.current();
-    if (isStale(suggestion, current)) return session.dispatch({ _tag: "documentChanged" });
+  async function accept() {
+    const before = session.current();
+    if (before._tag !== "pending") return;
+    // Typing elsewhere may still be saving; Accept applies on top of that stored revision.
+    const ready = await settled(before);
+    if (!ready) return;
+    const { base, range } = ready, carried = Effect.runSync(Effect.result(carrySuggestion(before.suggestion, base, ready.target)));
+    if (Result.isFailure(carried)) return session.dispatch({ _tag: "documentChanged" });
+    let suggestion = carried.success;
     const tr = closeHistory(editor.state.tr).setMeta("preventAutolink", true);
-    const replacement = previews.get(suggestion)!;
+    const replacement = previews.get(before.suggestion)!;
     const joins = listJoins(tr.doc, range, replacement);
     tr.replaceWith(range.from, range.to, replacement);
     if (joins.right) tr.join(tr.mapping.map(range.to));
     if (joins.left && replacement.size) tr.join(tr.mapping.map(range.from));
     const accepted = canonicalMarkdown(tr.doc, editor.markdown!);
-    const { markdown } = current;
+    const { markdown } = base;
     // Include only the separators/list numbering that the scoped transaction also changed.
     let start = 0, oldEnd = markdown.length, end = accepted.length;
     while (start < suggestion.target.from && markdown[start] === accepted[start]) start++;
@@ -162,12 +185,18 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   });
   editor.on("update", ({ transaction }) => {
     notice(null);
-    if (transaction.getMeta(acceptedEdit) || session.current()._tag === "idle") return;
+    const state = session.current();
+    if (transaction.getMeta(acceptedEdit) || state._tag === "idle") return;
     const { range } = overlay();
     const first = range && editor.state.doc.nodeAt(range.from);
     // Multiple blocks always have a Markdown separator. Only a lone target can serialize to nothing.
-    if (!range || !first || (range.to - range.from === first.nodeSize && !editor.markdown!.serialize(first.toJSON()))) targetGone();
-    else session.dispatch({ _tag: "documentChanged" });
+    if (!range || !first || (range.to - range.from === first.nodeSize && !editor.markdown!.serialize(first.toJSON()))) return targetGone();
+    const shown = state._tag === "pending" ? state : "attempt" in state && state.attempt.previous?._tag === "pending" ? state.attempt.previous : null;
+    if (!shown) return;
+    // Untouched blocks keep their identity, so typing elsewhere serializes nothing.
+    const blocks = around(range);
+    if (blocks.length === carriedBlocks.length && blocks.every((block, i) => block === carriedBlocks[i])) return;
+    if (!carry(shown.suggestion, documents.current(), range)) session.dispatch({ _tag: "documentChanged" });
   });
   editor.on("destroy", () => session.destroy());
   function reveal(prompting: boolean) {
@@ -202,7 +231,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const settled = new MutationObserver(() => { settled.disconnect(); clearLastLine(); });
     settled.observe(editor.view.dom, { attributeFilter: ["data-session-state"] });
   }
-  return { bar, ask, close, request, accept, reveal, current: session.current };
+  return { bar, ask, close, request, accept: () => void accept(), reveal, current: session.current };
 }
 
 export type SuggestionFlow = ReturnType<typeof connectSuggestion>;

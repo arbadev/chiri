@@ -1,0 +1,257 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import type { TiptapEditorHTMLElement } from "@tiptap/react";
+import { Effect, Schema } from "effect";
+import { SuggestionResponse } from "../src/adapters/inbound/http/contract";
+import { copy } from "../src/adapters/inbound/editor/copy";
+import { applySuggestion, carrySuggestion } from "../src/domain/document";
+import { Document, Revision } from "../src/domain/model";
+import { SuggestionRequest } from "../src/domain/request";
+import { selectText } from "./select-text";
+
+const passage = "We utilize very clear words. A second sentence stays.";
+const source = `# Notes\n\nFirst paragraph above.\n\n${passage}\n\nUnrelated ending.`;
+const above = "First paragraph above.";
+
+const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem(`chiri:document:${localStorage.getItem("chiri:current-document")}`)!) as unknown)
+  .then(Schema.decodeUnknownSync(Document));
+const state = (editor: Locator, name: string) => expect(editor).toHaveAttribute("data-session-state", name);
+const requested = (page: Page) => page.waitForRequest(req => req.url().endsWith("/api/suggestions"));
+const decode = (body: unknown) => Schema.decodeUnknownSync(SuggestionRequest)(body);
+// Each mark with the top-level block it sits in: equal fingerprints mean the same words in the same passage.
+const marks = (editor: Locator) => editor.locator("del, ins").evaluateAll(nodes => nodes.map(node =>
+  [node.tagName, node.textContent, node.closest("[data-testid=editor] > *")?.textContent]));
+const caret = (editor: Locator, text: string, offset = 0) => editor.evaluate((el, { text, offset }) => {
+  const tiptap = (el as TiptapEditorHTMLElement).editor!;
+  let at = -1;
+  tiptap.state.doc.descendants((node, pos) => {
+    if (at < 0 && node.isTextblock && node.textContent.includes(text)) at = pos + 1 + node.textContent.indexOf(text) + offset;
+    return at < 0;
+  });
+  tiptap.commands.setTextSelection(at);
+  tiptap.view.focus();
+}, { text, offset });
+const paste = (editor: Locator, text: string) => editor.evaluate((el, text) => {
+  const data = new DataTransfer();
+  data.setData("text/plain", text);
+  el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+}, text);
+const markdown = (editor: Locator) => editor.evaluate(el => {
+  const tiptap = (el as TiptapEditorHTMLElement).editor!;
+  return tiptap.state.doc.content.content.map(node => tiptap.markdown!.serialize(node.toJSON())).join("\n\n");
+});
+
+async function setup(page: Page) {
+  await page.goto("/");
+  const editor = page.getByTestId("editor");
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  await editor.evaluate((el, md) => (el as TiptapEditorHTMLElement).editor!.commands.setContent(md, { contentType: "markdown" }), source);
+  await expect.poll(async () => (await stored(page)).markdown).toBe(source);
+  return editor;
+}
+
+async function hold(page: Page) {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/suggestions", async route => { await held; await route.continue(); }, { times: 1 });
+  return release;
+}
+
+async function improve(page: Page, editor: Locator) {
+  await editor.getByText(passage).click();
+  await page.keyboard.press("ControlOrMeta+k");
+  const sent = requested(page);
+  await page.getByTestId("quick-improve").click();
+  return sent;
+}
+
+const suggestionOf = async (sent: ReturnType<typeof requested>) =>
+  Schema.decodeUnknownSync(SuggestionResponse)(await (await (await sent).response())!.json()).suggestion;
+
+async function outOfDate(page: Page, editor: Locator) {
+  await state(editor, "stale");
+  await expect(page.getByTestId("accept")).toBeDisabled();
+  await expect(page.getByTestId("stale-notice")).toHaveText(copy["stale.notice"]);
+  await expect(page.getByTestId("regenerate")).toBeVisible();
+  await expect(page.getByTestId("dismiss")).toBeVisible();
+}
+
+test("typing in another block keeps a pending suggestion; Accept applies the preview on top and one undo takes back only that", async ({ page }) => {
+  const editor = await setup(page);
+  const suggestion = await suggestionOf(improve(page, editor));
+  await state(editor, "pending");
+  const before = await marks(editor), base = await stored(page);
+  await editor.getByText("Unrelated ending.").click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(" Thanks.");
+  const typed = { ...base, markdown: source.replace("Unrelated ending.", "Unrelated ending. Thanks."), revision: Revision.make(base.revision + 1) };
+  await expect.poll(() => stored(page)).toEqual(typed);
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  await state(editor, "pending");
+  expect(await marks(editor)).toEqual(before);
+  await expect(page.getByTestId("accept")).toBeEnabled();
+  await expect(page.getByTestId("stale-notice")).toHaveCount(0);
+  await expect(editor.getByText(suggestion.rationale)).toBeVisible();
+  const from = typed.markdown.indexOf(passage);
+  const accepted = Effect.runSync(Effect.flatMap(carrySuggestion(suggestion, typed, { from, to: from + passage.length }), carried => applySuggestion(typed, carried)));
+  expect(accepted.markdown).toBe(typed.markdown.replace(passage, suggestion.replacement));
+  await page.getByTestId("accept").click();
+  await state(editor, "idle");
+  await expect(editor.getByText(suggestion.replacement, { exact: true })).toBeVisible();
+  await expect.poll(() => stored(page)).toEqual(accepted);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => stored(page)).toEqual({ ...typed, revision: accepted.revision + 1 });
+});
+
+test("typing in another block while the co-author works still lands the reply as pending", async ({ page }) => {
+  const editor = await setup(page);
+  const release = await hold(page), sent = improve(page, editor);
+  await state(editor, "generating");
+  await caret(editor, above, above.length);
+  await page.keyboard.insertText(" More.");
+  const typed = source.replace(above, `${above} More.`);
+  await expect.poll(async () => (await stored(page)).markdown).toBe(typed);
+  release();
+  const suggestion = await suggestionOf(sent);
+  await state(editor, "pending");
+  await expect(page.getByTestId("stale-notice")).toHaveCount(0);
+  for (const [, , block] of await marks(editor)) expect(block).toContain("clear words");
+  await page.getByTestId("accept").click();
+  await state(editor, "idle");
+  await expect.poll(async () => (await stored(page)).markdown).toBe(typed.replace(passage, suggestion.replacement));
+});
+
+for (const [name, edit] of [
+  ["typing inside it", async (page: Page, editor: Locator) => { await caret(editor, "clear words"); await page.keyboard.insertText("plain "); }],
+  ["joining it to the paragraph above", async (page: Page, editor: Locator) => { await caret(editor, passage); await page.keyboard.press("Backspace"); }],
+  ["joining the paragraph below to it", async (page: Page, editor: Locator) => { await caret(editor, "Unrelated ending."); await page.keyboard.press("Backspace"); }],
+  ["splitting it", async (page: Page, editor: Locator) => { await caret(editor, "A second"); await page.keyboard.press("Enter"); }],
+] as const) {
+  test(`${name} makes a pending suggestion out of date`, async ({ page }) => {
+    const editor = await setup(page);
+    await improve(page, editor);
+    await state(editor, "pending");
+    await edit(page, editor);
+    await outOfDate(page, editor);
+  });
+}
+
+test("typing inside the passage while the co-author works lands the reply out of date", async ({ page }) => {
+  const editor = await setup(page);
+  const release = await hold(page), sent = improve(page, editor);
+  await state(editor, "generating");
+  await caret(editor, "clear words");
+  await page.keyboard.insertText("plain ");
+  release();
+  await sent;
+  await outOfDate(page, editor);
+});
+
+test("deleting a pending passage closes the suggestion with the notice", async ({ page }) => {
+  const editor = await setup(page);
+  await improve(page, editor);
+  await state(editor, "pending");
+  await editor.evaluate((el, passage) => {
+    const tiptap = (el as TiptapEditorHTMLElement).editor!;
+    tiptap.state.doc.forEach((node, pos) => {
+      if (node.textContent === passage) tiptap.commands.setTextSelection({ from: pos + 1, to: pos + node.nodeSize - 1 });
+    });
+    tiptap.view.focus();
+  }, passage);
+  await page.keyboard.press("Backspace");
+  await state(editor, "idle");
+  await expect(page.getByTestId("stale-notice")).toHaveText(copy["stale.notice"]);
+  await expect(page.getByTestId("regenerate")).toHaveCount(0);
+});
+
+test("typing and pasting above a pending passage, then undoing both, keep its marks on its words and Accept on its text", async ({ page }) => {
+  const editor = await setup(page);
+  const suggestion = await suggestionOf(improve(page, editor));
+  await state(editor, "pending");
+  const before = await marks(editor);
+  await caret(editor, above, above.length);
+  await page.keyboard.insertText(" More.");
+  await paste(editor, "Pasted one.\n\nPasted two.");
+  await expect.poll(() => markdown(editor)).toBe(source.replace(above, `${above} More.\n\nPasted one.\n\nPasted two.`));
+  await state(editor, "pending");
+  expect(await marks(editor)).toEqual(before);
+  for (let undo = 0; undo < 3 && await markdown(editor) !== source; undo++) await page.keyboard.press("ControlOrMeta+z");
+  expect(await markdown(editor)).toBe(source);
+  await state(editor, "pending");
+  expect(await marks(editor)).toEqual(before);
+  await page.getByTestId("accept").click();
+  await state(editor, "idle");
+  await expect.poll(async () => (await stored(page)).markdown).toBe(source.replace(passage, suggestion.replacement));
+});
+
+test("a block proposed at the start of a passage stays with it when paragraphs are pasted just above", async ({ page }) => {
+  const editor = await setup(page);
+  await page.route("**/api/suggestions", async route => {
+    const { suggestion } = Schema.decodeUnknownSync(SuggestionResponse)(await (await route.fetch()).json());
+    await route.fulfill({ json: { suggestion: { ...suggestion, replacement: `Added first.\n\n${suggestion.original}` } } });
+  }, { times: 1 });
+  await improve(page, editor);
+  await state(editor, "pending");
+  await expect(editor.locator("ins")).toHaveText(["Added first."]);
+  await caret(editor, above, above.length);
+  await paste(editor, "Pasted one.\n\nPasted two.");
+  await state(editor, "pending");
+  const blocks = () => editor.locator(":scope > *").evaluateAll(nodes => nodes.map(node => node.textContent));
+  expect((await blocks()).slice(1, 6)).toEqual([above, "Pasted one.", "Pasted two.", "Added first.", passage]);
+  await page.getByTestId("accept").click();
+  await state(editor, "idle");
+  await expect.poll(async () => (await stored(page)).markdown).toBe(source.replace(above, `${above}\n\nPasted one.\n\nPasted two.\n\nAdded first.`));
+});
+
+test("Refine after an edit above sends the current document, its revision and the passage where it is now, keeping the focus", async ({ page }) => {
+  const editor = await setup(page), focused = "utilize very clear words. A second";
+  await selectText(editor.getByText(passage), focused);
+  await page.getByTestId("ask").click();
+  const first = requested(page);
+  await page.getByTestId("quick-improve").click();
+  const sent = decode((await first).postDataJSON());
+  await state(editor, "pending");
+  const focus = () => editor.locator("[data-selection-focus]").allTextContents().then(parts => parts.join(""));
+  expect(await focus()).toBe(focused);
+  await caret(editor, above, above.length);
+  await page.keyboard.insertText(" More.");
+  const typed = source.replace(above, `${above} More.`);
+  await expect.poll(async () => (await stored(page)).markdown).toBe(typed);
+  const current = await stored(page);
+  await state(editor, "pending");
+  expect(await focus()).toBe(focused);
+  const next = requested(page);
+  await page.getByTestId("refine").fill("Shorter");
+  await page.getByTestId("refine").press("Enter");
+  const input = decode((await next).postDataJSON());
+  expect(input).toMatchObject({ markdown: typed, baseRevision: current.revision, focus: focused });
+  expect(input.target.from).toBe(sent.target.from + " More.".length);
+  expect(input.markdown.slice(input.target.from, input.target.to)).toBe(passage);
+  expect(input.history).toHaveLength(1);
+  await state(editor, "pending");
+});
+
+test("Regenerate after edits inside and then above the passage sends the current document, its revision and the passage where it is now", async ({ page }) => {
+  const editor = await setup(page);
+  await selectText(editor.getByText(passage), "utilize");
+  await page.getByTestId("ask").click();
+  const first = requested(page);
+  await page.getByTestId("quick-improve").click();
+  const sent = decode((await first).postDataJSON());
+  await state(editor, "pending");
+  await caret(editor, passage, passage.length);
+  await page.keyboard.insertText(" Indeed.");
+  await state(editor, "stale");
+  await caret(editor, above, above.length);
+  await page.keyboard.insertText(" More.");
+  const typed = source.replace(above, `${above} More.`).replace(passage, `${passage} Indeed.`);
+  await expect.poll(async () => (await stored(page)).markdown).toBe(typed);
+  const current = await stored(page);
+  expect(await editor.locator("[data-selection-focus]").allTextContents()).toEqual(["utilize"]);
+  const next = requested(page);
+  await page.getByTestId("regenerate").click();
+  const input = decode((await next).postDataJSON());
+  expect(input).toMatchObject({ markdown: typed, baseRevision: current.revision, focus: "utilize", history: [] });
+  expect(input.target.from).toBe(sent.target.from + " More.".length);
+  expect(input.markdown.slice(input.target.from, input.target.to)).toBe(`${passage} Indeed.`);
+  await state(editor, "pending");
+});

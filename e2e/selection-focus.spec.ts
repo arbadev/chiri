@@ -112,7 +112,7 @@ test("selecting only the break between two paragraphs gives nothing-to-edit guid
   expect(posts).toBe(0);
 });
 
-test("a selection ending at the next paragraph stays marked and regenerates after an unrelated edit", async ({ page }) => {
+test("a selection ending at the next paragraph stays marked and refines after an unrelated edit", async ({ page }) => {
   const editor = await openDraft(page, "We utilize paper.\n\nUnrelated.\n\nThird paragraph.");
   await editor.evaluate(el => {
     const tiptap = (el as TiptapEditorHTMLElement).editor!;
@@ -126,10 +126,14 @@ test("a selection ending at the next paragraph stays marked and regenerates afte
     const tiptap = (el as TiptapEditorHTMLElement).editor!;
     tiptap.view.dispatch(tiptap.state.tr.insertText("!", tiptap.state.doc.content.size - 1));
   });
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
   expect((await editor.locator("[data-selection-focus]").allTextContents()).join("")).toBe("utilize paper.");
   const post = page.waitForRequest(req => req.url().endsWith("/api/suggestions"));
-  await page.getByTestId("regenerate").click();
+  await page.getByTestId("refine").fill("Shorter");
+  await page.getByTestId("refine").press("Enter");
   expect((await post).postDataJSON().focus).toBe("utilize paper.");
+  await expect(page.getByTestId("failure-message")).toHaveText("No change suggested.");
+  await page.getByTestId("dismiss").click();
   await expect(editor).toHaveAttribute("data-session-state", "pending");
 });
 

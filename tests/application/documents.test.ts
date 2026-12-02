@@ -3,8 +3,9 @@ import { expect, test } from "vitest";
 import { InMemoryDocumentRepository, makeInMemoryRepository } from "../../src/adapters/outbound/document/in-memory";
 import { acceptSuggestion, loadOrCreateDocument, recordEdit } from "../../src/application/documents";
 import { DocumentRepository } from "../../src/application/ports/document-repository";
+import { carrySuggestion, editDocument } from "../../src/domain/document";
 import { RepositoryError } from "../../src/domain/errors";
-import { document, otherId, suggestion } from "../fixtures/eng-2";
+import { document, original, otherId, suggestion } from "../fixtures/eng-2";
 
 test("create at revision zero, reload by id, recover from a dangling id without overwriting an existing document", () => {
   Effect.runSync(Effect.gen(function*() {
@@ -41,5 +42,23 @@ test("edit, accept and concurrent writes all use the expected revision; a failed
     const edited = yield* recordEdit(accepted, "new paragraph");
     expect(edited).toEqual({ ...accepted, markdown: "new paragraph", revision: 5 });
     expect(yield* repo.get(document.id)).toEqual(edited);
+  }).pipe(Effect.provide(InMemoryDocumentRepository)));
+});
+
+test("accept applies a carried suggestion on top of an edit elsewhere, and never to text other than its original", () => {
+  Effect.runSync(Effect.gen(function*() {
+    const repo = yield* DocumentRepository;
+    yield* repo.create(document);
+    const edited = yield* recordEdit(document, `Intro.\n\n${document.markdown}`);
+    // The old offsets now cover other text, even when stamped with the current revision.
+    expect((yield* Effect.flip(acceptSuggestion(edited, { ...suggestion, baseRevision: edited.revision })))._tag).toBe("StaleSuggestion");
+    const from = edited.markdown.indexOf(original), touched = editDocument(edited, edited.markdown.replace("very important", "vital"));
+    const passage = { from, to: from + "Deadlines are vital.".length };
+    expect((yield* Effect.flip(carrySuggestion(suggestion, touched, passage)))._tag).toBe("StaleSuggestion");
+    expect((yield* Effect.flip(acceptSuggestion(touched, { ...suggestion, baseRevision: touched.revision, target: passage })))._tag).toBe("StaleSuggestion");
+    expect(yield* repo.get(document.id)).toEqual(edited);
+    const accepted = yield* acceptSuggestion(edited, yield* carrySuggestion(suggestion, edited, { from, to: from + original.length }));
+    expect(accepted).toEqual({ ...edited, revision: edited.revision + 1, markdown: `Intro.\n\n${document.markdown.replace(original, suggestion.replacement)}` });
+    expect(yield* repo.get(document.id)).toEqual(accepted);
   }).pipe(Effect.provide(InMemoryDocumentRepository)));
 });

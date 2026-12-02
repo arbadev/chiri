@@ -50,6 +50,7 @@ Required behaviour, from the assessment:
 | D9 | The OpenRouter adapter speaks OpenRouter's own chat-completions API. | Any OpenRouter model works by configuration, and the two adapters differ on the wire, which is what the shared contract tests are for. |
 | D10 | The co-editing sync approach is decided before any code, from existing libraries. Current lean: Yjs through Tiptap's collaboration extension. | No hand-built CRDT; the decision is recorded with its convergence argument first (§9). |
 | D11 | Work is split by area and run by agent teams under a fixed evaluation sequence (§10). | Specialised agents per area, no regressions, tickets that advance on evidence. |
+| D12 | A pending or in-flight suggestion survives edits outside its passage: it is carried onto the current revision while the Markdown of its passage, wherever that has moved, is byte for byte its `original`, and goes stale only when that text changes or the passage is gone (§9.3). Applying still requires the current revision (D5). This supersedes the earlier wording, in §2.3, §3.3, §4.9 and §9.4, that any edit makes a suggestion stale. | A real model takes 8 to 18 seconds per suggestion, and one keystroke anywhere during that wait discarded it. Comparing the passage's exact Markdown still means a suggestion is never applied to text other than what it was made for, and the rule ignores who made the edit, so co-editing needs no special case. |
 
 ## 2. Product
 
@@ -196,7 +197,7 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | `pending.accept` | Accept |
 | `pending.reject` | Reject |
 | `pending.refine.placeholder` | Refine: shorter, more formal… |
-| `stale.notice` | The document changed since the suggestion was made. |
+| `stale.notice` | This passage changed since the suggestion was made. |
 | `stale.regenerate` | Regenerate |
 | `stale.dismiss` | Dismiss |
 | `noChange` | No change suggested. |
@@ -568,9 +569,9 @@ The port carries updates and presence between clients for one document. Adapters
 
 ### 9.3 An incoming edit and a pending suggestion
 
-Rule v1, the safe rule: any applied update, local or remote, advances the document revision. A pending suggestion whose base revision is no longer current becomes stale: its diff dims, Accept is blocked, and the writer regenerates against the current text or dismisses. Nothing is rebased or applied automatically. Pending suggestions are local view state and are not shared with the other writer.
+Any applied update, local or remote, advances the document revision. A pending or in-flight suggestion follows its passage through the update and is carried onto the new revision while the Markdown of that passage, wherever it now sits, is byte for byte the suggestion's `original` (`carrySuggestion` in the domain). When that text changes, including when the passage is joined to a neighbour or split, the suggestion becomes stale: its diff dims, Accept is blocked, and the writer regenerates against the current text or dismisses. When the passage is deleted, the suggestion closes with a notice. The rule does not ask who made the edit, so a remote update falls under it unchanged. Nothing is rebased, merged or applied automatically. Pending suggestions are local view state and are not shared with the other writer.
 
-A possible later refinement, not built with v1: narrow staleness to edits that touch the suggestion's target.
+This narrows rule v1, under which any update made a pending suggestion stale (D12).
 
 ### 9.4 Two-browser acceptance test
 

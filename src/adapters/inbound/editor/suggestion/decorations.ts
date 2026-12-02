@@ -14,7 +14,7 @@ const tokens: TokenEncoder<string | number> = {
   compareTokens: (a, b) => a === b,
 };
 
-function insertion(at: number, content: Fragment, block = false) {
+function insertion(at: number, content: Fragment, block = false, side = -2) {
   return Decoration.widget(at, view => {
     const ins = view.dom.ownerDocument.createElement("ins");
     if (block) ins.className = styles.block!;
@@ -24,7 +24,7 @@ function insertion(at: number, content: Fragment, block = false) {
     ins.tabIndex = -1;
     ins.setAttribute("aria-description", ins.textContent);
     return ins;
-  }, { side: -2, marks: [], kind: "insert", content });
+  }, { side, marks: [], kind: "insert", content });
 }
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -208,7 +208,9 @@ export function diffDecorations(doc: Node, range: TextRange, replacement: Fragme
           } else blocks(old.content, next.content, pos + 1);
         } else {
           if (old) decorations.push(Decoration.node(pos, pos + old.nodeSize, { nodeName: "del", class: styles.block! }, { kind: "delete-block" }));
-          if (next) decorations.push(insertion(pos + (old?.nodeSize ?? 0), Fragment.from(next), true));
+          // Like the target's own start, a block proposed there stays with the passage when text lands just above it.
+          const at = pos + (old?.nodeSize ?? 0);
+          if (next) decorations.push(insertion(at, Fragment.from(next), true, at === range.from ? 2 : -2));
         }
         pos += old?.nodeSize ?? 0;
       }

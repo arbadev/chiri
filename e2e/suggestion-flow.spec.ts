@@ -238,19 +238,20 @@ test("edits while prompting, in flight and pending use mapped blocks, never the 
   await expect(editor.locator("mark").first()).toBeVisible();
   await prefix(editor, "Again ");
   release();
-  await state(editor, "stale");
-  await expect(page.getByTestId("accept")).toBeDisabled();
-  await expect(page.getByTestId("stale-notice")).toBeVisible();
-  const regenerated = request(page);
-  await page.getByTestId("regenerate").click();
-  const next = Schema.decodeUnknownSync(SuggestionRequest)((await regenerated).postDataJSON());
+  await state(editor, "pending");
+  await expect(page.getByTestId("accept")).toBeEnabled();
+  await expect(page.getByTestId("stale-notice")).toHaveCount(0);
+  const refined = request(page);
+  await page.getByTestId("refine").fill("Shorter");
+  await page.getByTestId("refine").press("Enter");
+  const next = Schema.decodeUnknownSync(SuggestionRequest)((await refined).postDataJSON());
   expect(next.target.from).toBe(sent.target.from + "Again ".length);
   expect(next.markdown.slice(next.target.from, next.target.to)).toBe(original);
   expect(next.baseRevision).toBe(sent.baseRevision + 1);
   await state(editor, "pending");
   await prefix(editor, "Third ");
-  await state(editor, "stale");
   await expect(editor).toHaveAttribute("data-save-state", "saving");
+  await state(editor, "pending");
   await editor.evaluate(el => {
     const editor = (el as TiptapEditorHTMLElement).editor!, doc = editor.state.doc;
     const start = doc.firstChild!.nodeSize;

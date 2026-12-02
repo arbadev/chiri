@@ -16,7 +16,7 @@ export const copy = {
   "pending.accept": "Accept",
   "pending.reject": "Reject",
   "pending.refine.placeholder": "Refine: shorter, more formal…",
-  "stale.notice": "The document changed since the suggestion was made.",
+  "stale.notice": "This passage changed since the suggestion was made.",
   "stale.regenerate": "Regenerate",
   "stale.dismiss": "Dismiss",
   noChange: "No change suggested.",
