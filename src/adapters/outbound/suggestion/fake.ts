@@ -15,12 +15,12 @@ const phrases: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bin order to\b/gi, "to"], [/\bdue to the fact that\b/gi, "because"],
   [/\bat (?:this point in time|the present time)\b/gi, "now"], [/\ba (?:large )?number of\b/gi, "several"],
   [/\b(?:make use of|utilize)\b/gi, "use"], [/\ba lot of\b/gi, "many"],
-  [/\bsend comments in advance\b/gi, "comment beforehand"],
+  [/\bsend comments in advance(?=[.!?]|$)/gi, "comment beforehand"],
   [/\bare able to\b/gi, "can"], [/\bhas the ability to\b/gi, "can"], [/\bin the event that\b/gi, "if"],
 ];
 // shortcut: tone and sentence trims use listed English phrases, not judgments about arbitrary prose; use a real provider for those.
 const formalPhrases: typeof phrases = [
-  [/^quit stalling and\b/i, "please"],
+  [/^quit stalling and(?= bring the signed form\b)/i, "please"],
   [/\bseed shelf by the kitchen door\b/gi, "seed shelf adjacent to the kitchen door"],
   [/\bneighbors have left beans and peas(?=(?: in small paper bags)?[.!?])/gi, "neighbors have contributed beans and peas"],
   [/\btake a handful(?= (?:in order to|to) start a row\b)/gi, "collect a handful"],

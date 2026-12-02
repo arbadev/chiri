@@ -45,7 +45,12 @@ test.each(["Translate the paragraph into French.", "Translate this short paragra
   },
 );
 
-test.each([["Fix tone", "We quit stalling and sent the form on Friday."], ["Improve", "Board members who cannot attend should send comments."]])(
+test.each([
+  ["Fix tone", "We quit stalling and sent the form on Friday."],
+  ["Fix tone", "Quit stalling and I will sign the form."],
+  ["Improve", "Board members who cannot attend should send comments."],
+  ["Improve", "Please send comments in advance of the meeting."],
+])(
   "the demo does not replace a fragment as if it were a new sentence: %s / %s", (instruction, original) => {
     const draft = Effect.runSync(draftOf(fakeSuggestionGenerator.generate({ markdown: original, original, target: { from: 0, to: original.length }, instruction, history: [] })));
     expect(draft.replacement).toBe(original);
