@@ -188,6 +188,8 @@ test("while storage refuses saves, a pending suggestion keeps its bar, says why,
   await expect(accept).toBeDisabled();
   await expect(refine).toBeDisabled();
   await expect(why).toBeVisible();
+  // A screen reader that comes across them hears why they wait.
+  for (const control of [accept, refine]) await expect(control).toHaveAccessibleDescription("Demo mode: tightened the wording. Saving is blocked; see the notice at the top.");
   await expect(page.getByTestId("reject")).toBeEnabled();
   // Tab, as if to refine, stops at the reason: words typed there close nothing and never reach the document.
   await page.keyboard.press("Tab");
@@ -216,6 +218,7 @@ test("while storage refuses saves, a pending suggestion keeps its bar, says why,
   await expect(accept).toBeEnabled();
   await expect(refine).toBeEnabled();
   await expect(why).toHaveCount(0);
+  await expect(accept).toHaveAccessibleDescription("Demo mode: tightened the wording.");
   await accept.click();
   await expect(editor).toHaveAttribute("data-session-state", "idle");
   const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem(`chiri:document:${localStorage.getItem("chiri:current-document")}`)!).markdown as string);
@@ -244,6 +247,36 @@ test("a conflict found by Accept's own save keeps the suggestion, applies nothin
   await expect(first).toHaveAttribute("data-session-state", "idle");
   await expect(seed).toHaveText(original);
   await expect(first).toContainText(" Mine.");
+});
+
+test("a refinement whose own save fails keeps the suggestion and its words, and hands focus to the reason", async ({ page }) => {
+  const editor = await open(page), refine = page.getByTestId("refine");
+  await editor.locator(":scope > p").filter({ hasText: "seed shelf" }).click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  // Hold the storage lock so the edit is still saving when Refine is sent; that save then meets a full store.
+  await page.evaluate(() => {
+    void navigator.locks.request(`chiri:document:${localStorage.getItem("chiri:current-document")}`, () => new Promise<void>(resolve => addEventListener("release-save", () => resolve(), { once: true })));
+  });
+  await typeAtEnd(page, "Try the draft below", " Kept.");
+  const sent: string[] = [];
+  page.on("request", req => { if (req.url().endsWith("/api/suggestions")) sent.push(req.url()); });
+  await refine.fill("shorter");
+  await refine.press("Enter");
+  await refuseSaves(page, true);
+  await page.evaluate(() => dispatchEvent(new Event("release-save")));
+  await expect(editor).toHaveAttribute("data-save-state", "unavailable");
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  await expect(refine).toBeDisabled();
+  await expect(refine).toHaveValue("shorter");
+  await expect(page.getByTestId("save-blocked")).toBeFocused();
+  expect(sent).toEqual([]);
+  await refuseSaves(page, false);
+  await typeAtEnd(page, "Try the draft below", " Again.");
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  await expect(refine).toBeEnabled();
+  await expect(refine).toHaveValue("shorter");
 });
 
 for (const [name, reach, action] of [

@@ -19,7 +19,7 @@ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
   if (event.isComposing) return;
   const tag = flow.current()._tag, mod = event.metaKey || event.ctrlKey;
   // While saving is blocked the bar's first stop is the line that says why: typed there, nothing closes or lands in the text.
-  const focusBar = (selector: string) => flow.bar.querySelector<HTMLElement>(`[data-testid="save-blocked"], ${selector}`)?.focus();
+  const focusBar = (selector: string) => (flow.bar.querySelector<HTMLElement>('[data-testid="save-blocked"]') ?? flow.bar.querySelector<HTMLElement>(selector))?.focus();
   if (mod && event.key.toLowerCase() === "k") {
     if (tag === "idle") flow.ask();
     else focusBar("input, button:not(:disabled)");
@@ -64,6 +64,11 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
   const [value, setValue] = useState(tag === "failed" ? session.attempt.instruction : "");
   // What saves or sends would fail while saving is blocked: it waits here. A prompt keeps closing as before.
   const waits = blocked && tag !== "prompting";
+  const line = useRef<HTMLParagraphElement>(null);
+  // Chrome leaves focus on a control that becomes disabled: hand it to the line that says why.
+  useLayoutEffect(() => {
+    if (waits && document.activeElement?.matches(":disabled") && flow.bar.contains(document.activeElement)) line.current?.focus();
+  }, [waits, flow]);
   const retryable = tag !== "failed" || (session.error._tag !== "GeneratorMisconfigured" && session.error._tag !== "InvalidRequest");
   const instruction = value.trim();
   const canSubmit = !waits && !!instruction && (retryable || (tag === "failed" && instruction !== session.attempt.instruction));
@@ -71,18 +76,20 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
     e.preventDefault();
     if (canSubmit) void flow.request(tag === "failed" ? "retry" : tag === "prompting" ? "submit" : "refine", instruction);
   };
+  // A control that waits says why, also to a screen reader that comes across it disabled.
+  const described = (...ids: (string | false)[]) => ids.filter(Boolean).join(" ") || undefined;
   const button = (id: string, text: string, action: () => void, primary = false, disabled = false) => {
     const accept = id === "accept", escape = id === "cancel" || id === "reject" || id === "dismiss";
     return <button key={id} type="button" data-testid={id} className={primary ? "primary" : undefined} onClick={action} disabled={disabled}
-      aria-keyshortcuts={accept ? "Control+Enter Meta+Enter" : escape ? "Escape" : undefined} aria-describedby={accept ? "suggestion-reason" : undefined}>
+      aria-keyshortcuts={accept ? "Control+Enter Meta+Enter" : escape ? "Escape" : undefined} aria-describedby={described(accept && "suggestion-reason", disabled && "suggestion-blocked")}>
       {text}{(accept || escape) && <kbd aria-hidden="true">{copy[accept ? "key.accept" : "key.escape"]}</kbd>}
     </button>;
   };
   const field = (id: string, label: string) => <input name="instruction" maxLength={MAX_INSTRUCTION_LENGTH} data-testid={id} aria-label={label}
-    aria-describedby={tag === "pending" ? "suggestion-reason" : tag === "failed" ? "suggestion-message" : undefined}
+    aria-describedby={described(tag === "pending" && "suggestion-reason", tag === "failed" && "suggestion-message", waits && "suggestion-blocked")}
     placeholder={label} value={value} onChange={e => setValue(e.target.value)} autoFocus={tag === "prompting"} disabled={waits} />;
   // Space on the focused line would scroll the page away from the bar.
-  const why = waits && <p className={styles.rationale} data-testid="save-blocked" tabIndex={-1} onKeyDown={e => { if (e.key === " ") e.preventDefault(); }}>{copy["save.blocked"]}</p>;
+  const why = waits && <p ref={line} id="suggestion-blocked" className={styles.rationale} data-testid="save-blocked" tabIndex={-1} onKeyDown={e => { if (e.key === " ") e.preventDefault(); }}>{copy["save.blocked"]}</p>;
   const show = "suggestion" in session && flow.arrivedQuietly(session.suggestion) && button("show", copy["pending.show"], flow.show);
   let controls;
   switch (tag) {
@@ -121,7 +128,7 @@ function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag:
       </div>
       {why}
       {field("refine", copy["ask.placeholder"])}
-      <button type="submit" data-testid={retryable ? "retry" : undefined} disabled={!canSubmit}>{retryable ? copy.retry : copy["ask.button"]}</button>
+      <button type="submit" data-testid={retryable ? "retry" : undefined} disabled={!canSubmit} aria-describedby={described(waits && "suggestion-blocked")}>{retryable ? copy.retry : copy["ask.button"]}</button>
       {button("dismiss", copy["stale.dismiss"], flow.close)}
     </form>; break;
   }

@@ -122,7 +122,7 @@ const n = 2
 - **J10.6** With **Theme** on **System**, as it starts, switch your system between light and dark. The page follows.
 - **J10.7** Open **Theme** in the header. It lists **System**, **Paper**, **Slate**, **Newsprint** and **Lamplight**, with **System** chosen. Choose **Lamplight**: at once the page and the waiting suggestion take a deep blue desk and an amber pen. Reload, and the page opens that way. With the list open, the arrow keys try each look in turn, and Enter or Esc closes it. Choose **System** to follow your system again.
 - **J10.8** *(hard by hand)* Ask for **Shorten** on that long paragraph again and, while the co-author works, type at the end of the list. When the suggestion arrives the page stays where you are typing, and the bar offers **Show change**, which brings the first change into view.
-- **J10.9** Press Esc, select a few words with Shift and the arrow keys, and press Tab. The focus goes straight to **Ask AI**, and Enter opens the bar.
+- **J10.9** Press Esc, click at the start of the instructions and select a few words with Shift and the arrow keys, then press Tab. The focus goes straight to **Ask AI**, and Enter opens the bar.
 
 ## 11. A real model
 
