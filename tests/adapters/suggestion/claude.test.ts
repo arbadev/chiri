@@ -28,7 +28,7 @@ afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(
 
 describe("injected HTTP", () => {
   suggestionGeneratorContract("Claude", send => makeClaudeGenerator(send, 100), {
-    success: { fetch: canned(message), expected },
+    success: { fetch: canned(message), expected }, unmetered: { fetch: canned({ ...message, usage: undefined }) },
     undecodable: { fetch: canned({ ...message, content: [{ type: "text", text: "not JSON" }] }) },
     refusal: { fetch: canned({ ...message, stop_reason: "refusal" }) },
     unauthorized401: { fetch: canned(errors[401], 401) },

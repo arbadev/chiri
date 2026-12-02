@@ -8,7 +8,7 @@ import { original, request } from "../fixtures/eng-2";
 const noFetch: typeof fetch = () => { throw Error("the fake must not fetch"); };
 const script = (tag: SuggestionGeneratorError["_tag"]) => ({ fetch: noFetch, instruction: `fail:${tag}` });
 suggestionGeneratorContract("fake (scripted, no HTTP)", () => fakeSuggestionGenerator, {
-  success: { fetch: noFetch, expected: { replacement: "Deadlines are important.", rationale: "Demo mode: tightened the wording." } },
+  success: { fetch: noFetch, expected: { replacement: "Deadlines are important.", rationale: "Demo mode: tightened the wording." } }, unmetered: { fetch: noFetch },
   undecodable: script("InvalidGeneratorOutput"), refusal: script("GeneratorRefused"),
   unauthorized401: script("GeneratorMisconfigured"), forbidden403: script("GeneratorMisconfigured"),
   rateLimited429: script("GeneratorRateLimited"), provider5xx: script("GeneratorUnavailable"),

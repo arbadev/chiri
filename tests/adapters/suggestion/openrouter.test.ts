@@ -28,6 +28,7 @@ afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(
 
 suggestionGeneratorContract("OpenRouter", makeOpenRouterGenerator, {
   success: { fetch: reply(canned.success), expected: { replacement: "Deadlines matter.", rationale: "Remove filler." } },
+  unmetered: { fetch: reply({ ...canned.success, usage: undefined }) },
   undecodable: { fetch: reply(canned.undecodable) }, refusal: { fetch: reply(canned.refusal) },
   unauthorized401: { fetch: reply(canned.unauthorized401, 401) }, forbidden403: { fetch: reply(canned.forbidden403, 403) },
   rateLimited429: { fetch: reply(canned.rateLimited429, 429) }, provider5xx: { fetch: reply(canned.provider5xx, 502) },

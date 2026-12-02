@@ -33,19 +33,22 @@ const tokens = Schema.optionalKey(Schema.NullOr(Schema.Natural));
 // Usage comes with every response (openrouter.ai/docs/use-cases/usage-accounting); cost is in credits, whose base currency is the US dollar.
 const isMetered = Schema.is(Schema.Struct({
   prompt_tokens: Schema.Natural, completion_tokens: Schema.Natural,
-  prompt_tokens_details: Schema.optionalKey(Schema.NullOr(Schema.Struct({ cached_tokens: tokens, cache_write_tokens: tokens }))),
-  cost: Schema.optionalKey(Schema.Unknown), is_byok: Schema.optionalKey(Schema.Unknown),
+  prompt_tokens_details: Schema.optionalKey(Schema.Unknown), cost: Schema.optionalKey(Schema.Unknown), is_byok: Schema.optionalKey(Schema.Unknown),
 }));
+const isCacheCounts = Schema.is(Schema.Struct({ cached_tokens: tokens, cache_write_tokens: tokens }));
 const isCost = Schema.is(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)));
 const slug = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*(?::[a-z0-9-]+)?$/i;
 
 function openRouterUsage({ model: served, usage }: { readonly model?: unknown; readonly usage?: unknown }, sent: (field: string) => boolean): Usage {
   const model = typeof served === "string" && served.length <= 200 && slug.test(served) && !sent(served) ? served : "unavailable";
   if (!isMetered(usage)) return { ...unreportedUsage, model };
-  const cacheReadTokens = usage.prompt_tokens_details?.cached_tokens ?? 0, cacheWriteTokens = usage.prompt_tokens_details?.cache_write_tokens ?? 0;
+  const details = usage.prompt_tokens_details;
+  // Unreadable cache counts keep the token totals but rule out an estimate.
+  const cache = details == null ? { read: 0, write: 0 } : isCacheCounts(details) ? { read: details.cached_tokens ?? 0, write: details.cache_write_tokens ?? 0 } : undefined;
+  const cacheReadTokens = cache?.read ?? 0, cacheWriteTokens = cache?.write ?? 0;
   // A malformed reported cost is not replaced by a guess; with the writer's own provider key (BYOK) it is only OpenRouter's fee.
   const usd = usage.is_byok === true || (usage.cost != null && !isCost(usage.cost)) ? "unavailable" : isCost(usage.cost) ? usage.cost
-    : cacheReadTokens || cacheWriteTokens ? "unavailable" : estimateCost(model, usage.prompt_tokens, usage.completion_tokens);
+    : !cache || cacheReadTokens || cacheWriteTokens ? "unavailable" : estimateCost(model, usage.prompt_tokens, usage.completion_tokens);
   return {
     model, inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens,
     ...(cacheReadTokens ? { cacheReadTokens } : {}), ...(cacheWriteTokens ? { cacheWriteTokens } : {}),

@@ -101,6 +101,10 @@ describe("OpenRouter usage", () => {
     expect(await run({ ...success, usage: cached }))
       .toEqual({ model: "anthropic/claude-sonnet-5.5", inputTokens: 90, outputTokens: 15, cacheReadTokens: 60, cost: "unavailable" });
     expect((await run({ ...success, usage: { ...cached, cost: 0.0002 } })).cost).toEqual({ usd: 0.0002, source: "reported" });
+    // An unreadable cache breakdown keeps the token totals but rules out a guess.
+    const unreadable = { ...success.usage, prompt_tokens_details: { cached_tokens: "some" } };
+    expect(await run({ ...success, usage: unreadable })).toEqual({ model: "anthropic/claude-sonnet-5.5", inputTokens: 90, outputTokens: 15, cost: "unavailable" });
+    expect((await run({ ...success, usage: { ...unreadable, cost: 0.0002 } })).cost).toEqual({ usd: 0.0002, source: "reported" });
   });
 
   test("a paid completion that fails to decode keeps the usage it reported", async () => {

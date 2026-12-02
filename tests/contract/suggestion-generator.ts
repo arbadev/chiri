@@ -15,6 +15,8 @@ const expectedFailures = {
 type Scenario = { readonly fetch: typeof fetch; readonly instruction?: string };
 export type GeneratorScenarios = Record<keyof typeof expectedFailures, Scenario> & {
   readonly success: Scenario & { readonly expected: { readonly replacement: string; readonly rationale: string } };
+  /** A successful reply that carries no usage. */
+  readonly unmetered: Scenario;
 };
 
 export function suggestionGeneratorContract(name: string, make: (fetch: typeof globalThis.fetch) => typeof SuggestionGenerator.Service, scenarios: GeneratorScenarios) {
@@ -43,6 +45,10 @@ export function suggestionGeneratorContract(name: string, make: (fetch: typeof g
           expect(usage).toMatchObject({ inputTokens: "unavailable", outputTokens: "unavailable", cost: "unavailable" });
         }
       }
+      // A reply that succeeds without usage is not free: nothing was reported.
+      const unmetered = await Effect.runPromise(generation(scenarios.unmetered));
+      expect(unmetered.draft._tag).toBe("Success");
+      expect(unmetered.usage).toMatchObject({ inputTokens: "unavailable", outputTokens: "unavailable", cost: "unavailable" });
     });
   });
 }
