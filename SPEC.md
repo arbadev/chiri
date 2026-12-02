@@ -251,6 +251,7 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | `leave.unsaved` | This draft has edits that are not saved. |
 | `leave.stay` | Stay |
 | `leave.leave` | Leave without saving |
+| `announce.saved` | Saved “{title}”. |
 | `announce.opened` | Opened “{title}”. |
 | `announce.leftUnsaved` | Left “{title}” without saving. |
 | `announce.suggestionClosed` | Closed the suggestion in “{title}”. |

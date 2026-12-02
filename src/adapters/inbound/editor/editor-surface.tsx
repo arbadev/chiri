@@ -474,8 +474,10 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, .
     opened.current = id;
     const left = parting.current;
     parting.current = null;
+    // A document that was left says how: saved, or left without saving; then whether its suggestion closed, then what opened.
     if (key > 0) setAnnouncement([
-      left?.unsaved ? copy["announce.leftUnsaved"].replace("{title}", () => left.title) : "",
+      left?.unsaved ? copy["announce.leftUnsaved"].replace("{title}", () => left.title)
+        : left?.title ? copy["announce.saved"].replace("{title}", () => left.title) : "",
       left?.suggestion ? copy["announce.suggestionClosed"].replace("{title}", () => left.title) : "",
       id === null ? name : copy["announce.opened"].replace("{title}", () => name),
     ].filter(Boolean).join(" "));

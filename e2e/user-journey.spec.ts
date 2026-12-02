@@ -1193,7 +1193,7 @@ test("Stage 12: documents by address", async ({ page, context }) => {
     const caretAt = await editor.evaluate(el => (el as TiptapEditorHTMLElement).editor!.state.selection.from);
     await page.goBack();
     await expect(missingSheet).toBeVisible();
-    await expect(heard).toHaveText("Closed the suggestion in “Seed swap”. There is no document at this address.");
+    await expect(heard).toHaveText("Saved “Seed swap”. Closed the suggestion in “Seed swap”. There is no document at this address.");
     await page.goForward();
     await expect(editor).toHaveAttribute("data-save-state", "saved");
     expect(new URL(page.url()).pathname).toBe(seedSwap);

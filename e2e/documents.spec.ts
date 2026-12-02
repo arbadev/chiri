@@ -17,6 +17,7 @@ const tab = (page: Page, name: string) => expect(page).toHaveTitle(copy["tab.tit
 // The polite region outside the manuscript, which lasts from one document to the next.
 const announced = (page: Page) => page.getByTestId("announcement");
 const opened = (name: string) => copy["announce.opened"].replace("{title}", name);
+const savedAs = (name: string) => copy["announce.saved"].replace("{title}", name);
 const mark = (page: Page) => page.getByRole("banner").getByRole("link", { name: copy.wordmark, exact: true });
 /** A click just past the end of a one-line block: the End key does not move the cursor on every platform. */
 async function caretAtEnd(block: Locator) {
@@ -110,7 +111,7 @@ test("an address with no document says so, creates nothing, and New document ope
   // Back and Forward move between the two addresses without a page load.
   await page.goBack();
   await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
-  await expect(announced(page)).toHaveText(copy["missing.title"]);
+  await expect(announced(page)).toHaveText(`${savedAs(copy["document.untitled"])} ${copy["missing.title"]}`);
   // Focus lands on the sheet's words, not on New document, so a key meant for the text makes no document.
   await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeFocused();
   await page.goForward();
@@ -143,7 +144,7 @@ test("in one tab, leaving a document closes its suggestion, a suggestion for ano
   await mark(page).click();
   await expect(page).toHaveURL(`/d/${b}`);
   await saved(page);
-  await expect(announced(page)).toHaveText(`${copy["announce.suggestionClosed"].replace("{title}", starterTitle)} ${opened("Seed swap")}`);
+  await expect(announced(page)).toHaveText(`${savedAs(starterTitle)} ${copy["announce.suggestionClosed"].replace("{title}", starterTitle)} ${opened("Seed swap")}`);
   await state(page, "idle");
   await expect(editor(page).locator("ins, del, .action-bar")).toHaveCount(0);
   await tab(page, "Seed swap");
@@ -171,7 +172,7 @@ test("in one tab, leaving a document closes its suggestion, a suggestion for ano
   await page.goBack();
   await expect(page).toHaveURL(`/d/${a}`);
   await saved(page);
-  await expect(announced(page)).toHaveText(opened(starterTitle));
+  await expect(announced(page)).toHaveText(`${savedAs("Seed swap")} ${opened(starterTitle)}`);
   await expect(editor(page)).toBeFocused();
   expect(await selection(page)).toEqual(place);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled);
@@ -370,7 +371,7 @@ test("a request still in flight when the writer leaves is stopped, and lands nei
   await saved(page);
   await stopped;
   release();
-  await expect(announced(page)).toHaveText(opened("Seed swap"));
+  await expect(announced(page)).toHaveText(`${savedAs(starterTitle)} ${opened("Seed swap")}`);
   await state(page, "idle");
   await expect(editor(page).locator("ins, del, .action-bar")).toHaveCount(0);
   expect(await record(page, a)).toEqual(startA);
