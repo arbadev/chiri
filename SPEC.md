@@ -177,15 +177,20 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 | `Ctrl/⌘ K` | Page | Open Ask on the selection or current block, or focus the open bar; explain when there is no target. Nothing while saving is blocked and no bar is open, or on a sheet with no document |
 | `Enter` | Instruction field | Submit the instruction for this target |
 | `Esc` | Anywhere while prompting or generating | Cancel |
-| `Ctrl/⌘ Enter` | Anywhere while a bar is open | Accept when pending; nothing in any other state |
+| `Ctrl/⌘ Enter` | Anywhere while a bar is open, but in the documents slip | Accept when pending; nothing in any other state |
 | `Esc` | Anywhere while pending, stale or failed | Reject or dismiss |
-| `Esc` | Anywhere while the header asks about leaving | Stay. Esc reaches this question first, then a documents surface (card 3, once built), then the suggestion bar |
+| `Esc` | Anywhere while the header asks about leaving | Stay. Esc reaches this question first, then the documents slip, then the suggestion bar |
 | `Tab` | Text, while a bar is open | Move into the bar: its field when prompting or pending, otherwise its first enabled button; while saving is blocked, the line that says why (in a pending, stale or failed bar) |
 | `Ctrl/⌘ Z` | Editor, after accept | Undo the whole accepted change |
 | `Enter` or `Space` | Theme button | Open or close the list; focus goes to the chosen theme |
 | `↑` `↓` | Theme list | Move to and wear the next theme, one step per press |
 | `Enter` | Theme list | Keep the theme and close the list; focus goes back to where it was when the list opened (its button, from the keyboard) |
 | `Esc` | Theme list | Close the list, with focus back as for `Enter`; a pending suggestion is untouched. Focus moving anywhere else also closes the list |
+| `Ctrl/⌘ O` | Page | Open or close the documents slip, its field focused and the document the writer came from marked; nothing while the header asks about leaving. `Enter` or `Space` on the document's title in the header does the same |
+| `↑` `↓` | Documents slip | Move the mark through the documents and New document, wrapping |
+| `Enter` | Documents slip | Open the marked document or start the marked new one; nothing when nothing is marked or an input method is composing |
+| `Esc` | Documents slip | Close it; focus goes back where it was, the writing with its caret, selection and scroll. A pending suggestion is untouched |
+| `Tab` | Documents slip | Close it and move on; on a phone, where the slip is a dock over the page, focus stays in it until it closes |
 
 ### 3.7 Microcopy
 
@@ -249,6 +254,22 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | `missing.short` | Not found |
 | `documents.new` | New document |
 | `documents.unreadable` | Can't read documents in this browser. |
+| `documents.control` | Document, {title} |
+| `documents.label` | Documents |
+| `documents.find` | Find a document, or name a new one |
+| `documents.newNamed` | New document “{title}” |
+| `documents.current` | This document |
+| `documents.others` | Other documents |
+| `documents.noOthers` | No other documents yet. |
+| `documents.empty` | No documents yet. |
+| `documents.none` | No document has that name. |
+| `documents.loading` | Loading documents |
+| `documents.justNow` | Just now |
+| `documents.yesterday` | Yesterday |
+| `documents.undated` | Earlier |
+| `key.documents` | Ctrl/⌘ O |
+| `key.newNamed` | ↓ Enter |
+| `leave.drops` | Leaving drops the suggestion. The text stays as it is. |
 | `leave.unsaved` | This draft has edits that are not saved. |
 | `leave.stay` | Stay |
 | `leave.leave` | Leave without saving |
@@ -257,7 +278,7 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | `announce.leftUnsaved` | Left “{title}” without saving. |
 | `announce.suggestionClosed` | Closed the suggestion in “{title}”. |
 
-`missing.why` shows only on the sheet for an address with no document, whose header and tab read `missing.short`. When this browser refuses its storage, the sheet, the header and the tab read `documents.unreadable` instead.
+`missing.why` shows only on the sheet for an address with no document, whose header and tab read `missing.short`. When this browser refuses its storage, the sheet, the header and the tab read `documents.unreadable` instead. `documents.control` names the document's title in the header for assistive technology, and `documents.loading` is heard, not shown; a save time in the slip reads `documents.justNow` within a minute, the time today, `documents.yesterday`, the weekday within a week, then the day and month, in the reader's locale, and `documents.undated` for a document saved before save times were kept.
 
 ### 3.8 Accessibility
 
@@ -273,7 +294,7 @@ Target: WCAG 2.2 AA.
 
 ### 3.9 Later cards
 
-- **Card 3:** a list of documents (empty state, current document shown) in whichever of DSN-X1's three directions the owner picks: a menu under the document's name, a page of their own, or the desk behind the sheet. Switching never carries a pending suggestion into another document (§8).
+- **Card 3:** the document's name in the header opens a slip of this browser's documents (DSN-X1's direction A, the title menu): one field that finds a document or names a new one, the open document named but not offered, then the others, the one the writer came from first. Empty, loading and unreadable lists are drawn. Switching never carries a pending suggestion into another document (§8).
 - **Card 4:** presence (who else is here, the remote cursor), a clear stale notice when someone else's edit invalidates a pending suggestion, and connection states (connected, reconnecting, offline).
 
 ## 4. Architecture
@@ -367,7 +388,7 @@ interface DocumentRepository {
     Effect<Document, RevisionConflict | DocumentNotFound | RepositoryError>
   list(): Effect<ReadonlyArray<DocumentSummary>, RepositoryError>   // card 3; newest save first
 }
-interface DocumentSummary { id: DocumentId; title: string | null; savedAt: number | null }   // §8
+interface DocumentSummary { id: DocumentId; title: string | null; opening: string; savedAt: number | null }   // §8
 
 // Card 4. Defined when co-editing is built, after the sync decision (§9).
 interface CollaborationTransport { /* connect(documentId): send updates, receive updates, presence */ }
@@ -584,13 +605,16 @@ Regression rule: no test is removed, skipped or loosened, the gate's configurati
 
 ## 8. Later: multiple documents (card 3)
 
-- **Flows:** create, list, open. One route per document: `/d/<documentId>`, which opens that document and never creates one; the tab is named after the document, then Chiri. `/` opens the document this browser had open last, at its address, and on a first visit creates the starter. An address with no document says so and offers New document, which creates an empty document; nothing is created without it. When this browser refuses its storage, the sheet says instead that it cannot read documents here.
-- **Safety:** IDs and revisions are already in every document and suggestion. A suggestion made in document A fails with `DocumentMismatch` anywhere else, and switching documents never carries a pending suggestion across: leaving a document closes it, since it was never saved, and says so. The owner may later prefer the suggestion that waits, as DSN-X1 prototyped.
-- **Leaving:** every way out of a document (Back and Forward between addresses, the wordmark) waits for a save in flight; when saving has failed it asks first. Stay keeps the page where it was and returns the tab to the document's own history entry, so Back and Forward lead where they did (a browser without the Navigation API gets a new entry); Leave without saving drops this tab's copy of those edits. Back in the same tab, a document reopens with the caret and scroll where the writer left it; undo starts fresh.
+- **Flows:** create, list, open. The document's name in the header opens the documents slip (`Ctrl/⌘ O`, §3.6): it names the open document without offering it, then lists the others of this browser's library, the one the writer came from first, then newest first, each with its save time. Its field finds a name, or an untitled document's first words, case and accents aside; a name no document has offers New document “that name”, chosen only by a deliberate arrow key, which opens on the line under its title. One route per document: `/d/<documentId>`, which opens that document and never creates one; the tab is named after the document, then Chiri. `/` opens the document this browser had open last, at its address, and on a first visit creates the starter. An address with no document says so and offers New document, which opens the one empty document (below); nothing is created without it. When this browser refuses its storage, the sheet says instead that it cannot read documents here.
+- **Safety:** IDs and revisions are already in every document and suggestion. A suggestion made in document A fails with `DocumentMismatch` anywhere else, and switching documents never carries a pending suggestion across: leaving a document closes it, since it was never saved, and says so; the documents slip says it before the writer chooses. The owner may later prefer the suggestion that waits, as DSN-X1 prototyped.
+- **One blank sheet:** a document with neither a title nor words is never listed, and New document goes back to it when there is one; there is no delete, so empty documents cannot pile up.
+- **Title line:** an empty document opens on a level-one heading drawn as its place to start. An empty heading is written as nothing, so opening it writes no byte and keeps its revision. DSN-X1 proposed it; the owner may decline it and keep the plain first line.
+- **Leaving:** every way out of a document (Back and Forward between addresses, the wordmark, the documents slip) leaves before the address changes and waits for a save in flight; when saving has failed it asks first. Stay keeps the page where it was and returns the tab to the document's own history entry, so Back and Forward lead where they did (a browser without the Navigation API gets a new entry); Leave without saving drops this tab's copy of those edits. Back in the same tab, a document reopens with the caret and scroll where the writer left it; undo starts fresh.
 - **Storage or memory:** a page chooses once, by the library's rule, and the editor and the library share the choice and one memory. The starter only that memory holds stays at the root's address, since no address would find it after a reload; the root reopens it for as long as the page lives. A document New document makes in memory has its address only until the page closes.
 - **A damaged record** at an address gives way to a new document, as at the root, only for the document this browser had open last or to rescue this tab's draft of it; otherwise the address shows the sheet.
-- **Contract:** `list()` returns every stored document's id, title and save time, newest save first. Adapters take the save time from Effect's `Clock` on every create and save and keep it in the record; a record written before card 3 lists without one until it is saved again. The shared contract suite runs against every adapter.
+- **Contract:** `list()` returns every stored document's id, title, opening and save time, newest save first. Adapters take the save time from Effect's `Clock` on every create and save and keep it in the record; a record written before card 3 lists without one until it is saved again. The shared contract suite runs against every adapter.
 - **Title:** the text of the heading that opens the document, the rule the editor's header uses, so the list and the header agree; a document that opens with anything else is untitled.
+- **Opening:** the first words after the title, read as the title is (`documentOpening` beside `documentTitle`): the words of the first block that has any, its lines and list items kept apart, cut at a word near 120 characters, and "" when nothing follows the title. Derived when listing, never stored, so it tells an untitled document apart.
 - **Storage steps:** local or in-memory first. Then a PostgreSQL adapter reached only through a connection string (`DATABASE_URL`), which therefore targets standalone Postgres and Supabase-hosted Postgres alike.
 - **Table:** `documents(id uuid primary key, title text, markdown text, revision integer, created_at, updated_at)`. Save is `UPDATE … WHERE id = $1 AND revision = $2`; zero rows updated is `RevisionConflict`.
 - **Runtime shift:** when storage moves to the server, document routes are added as inbound adapters, and the browser keeps the same use cases behind an HTTP repository adapter.

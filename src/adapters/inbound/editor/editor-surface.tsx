@@ -172,8 +172,10 @@ function DocumentView({
         const near = (position: number) => tr.doc.resolve(Math.min(position, tr.doc.content.size));
         // A document created with a name opens on the empty line under its title.
         const { firstChild: title, lastChild: body } = tr.doc;
-        const named = tr.doc.childCount === 2 && title?.type.name === "heading" && !!title.content.size && body?.type.name === "paragraph" && !body.content.size;
-        tr.setSelection(place ? TextSelection.between(near(place.anchor), near(place.head)) : named ? Selection.atEnd(tr.doc) : Selection.atStart(tr.doc));
+        const named = tr.doc.childCount === 2 && title?.type.name === "heading" && !!title.content.size
+          && body?.type.name === "paragraph" && !body.content.size;
+        tr.setSelection(place ? TextSelection.between(near(place.anchor), near(place.head))
+          : named ? Selection.atEnd(tr.doc) : Selection.atStart(tr.doc));
         return true;
       }).run();
     updateTitle();

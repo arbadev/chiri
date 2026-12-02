@@ -142,7 +142,8 @@ export function DocumentsMenu({ name, untitled, opened, documents, describe, tit
 
   const described = [here && `${id}-here`, drops && `${id}-drops`, line && `${id}-line`].filter(Boolean).join(" ") || undefined;
   return <div ref={wrapper} className={`${styles.doc} ${className ?? ""}`}>
-    <button ref={button} type="button" className={styles.control} data-untitled={untitled || undefined}
+    {/* Until the document is named the masthead shows nothing here, as it did before the control. */}
+    <button ref={button} type="button" className={styles.control} data-untitled={untitled || undefined} hidden={!name}
       aria-label={copy["documents.control"].replace("{title}", () => name)} aria-haspopup="dialog" aria-expanded={!!slip}
       aria-controls={slip ? id : undefined} aria-keyshortcuts="Control+O Meta+O"
       onPointerDown={event => { tapped.current = event.pointerType === "touch"; before.current = document.activeElement; }}

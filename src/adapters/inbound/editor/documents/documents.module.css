@@ -9,6 +9,7 @@
   font-size: var(--text-size-ui); font-weight: 550; color: var(--text);
 }
 .control::before { content: ""; position: absolute; inset: min(0px, calc((100% - var(--control-height)) / 2)) 0; }
+.control[hidden] { display: none; }
 .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .control[data-untitled] .name { font-style: italic; color: var(--text-muted); }
 /* A chevron, drawn as the saved tick is, turns over while the slip is open. */
