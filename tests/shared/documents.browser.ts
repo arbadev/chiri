@@ -80,7 +80,7 @@ test("a clean shared Accept meets another browser's write without changing the m
     const winner = { id, markdown: `${proposalDocument} Another browser saved this.`, revision: 1 };
     expect(await (await request.get(address)).json()).toEqual(winner);
     await a.getByTestId("accept").click();
-    await expect(a.getByRole("banner").getByRole("alert")).toHaveText(copy["save.conflict"]);
+    await expect(a.getByRole("banner").getByRole("alert")).toHaveText(copy["save.conflictClean"]);
     await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
     await expect(a.getByTestId("accept")).toBeDisabled();
     await expect(editor(a)).toHaveAttribute("data-revision", "0");
@@ -93,6 +93,56 @@ test("a clean shared Accept meets another browser's write without changing the m
     await expect(editor(a)).toHaveAttribute("data-revision", "1");
     await expect(editor(a).locator("p").last()).toHaveText("Notes. Another browser saved this.");
   } finally { await isolated.close(); }
+});
+
+test("a clean shared conflict after Undo opens the saved words at the same address in a fresh tab", async ({ page: a, context, request }) => {
+  const id = randomUUID(), address = `/d/${id}`;
+  expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
+  const b = await context.newPage();
+  await a.goto(address);
+  await b.goto(address);
+  await saved(b);
+  await saved(a);
+  await editor(a).locator("p").last().click();
+  await a.keyboard.press("End");
+  await a.keyboard.insertText(" Newest saved words.");
+  await expect(editor(a)).toHaveAttribute("data-revision", "1");
+  await editor(b).locator("p").last().click();
+  await b.keyboard.insertText("My edit.");
+  const notice = b.getByRole("banner").getByRole("alert");
+  await expect(notice).toHaveText(copy["save.conflict"]);
+  await b.keyboard.press("ControlOrMeta+z");
+  await expect(editor(b).locator("p").last()).toHaveText("Notes.");
+  await expect(notice).toHaveText(copy["save.conflictClean"]);
+  const fresh = await context.newPage();
+  await fresh.goto(b.url());
+  await expect(editor(fresh)).toHaveAttribute("data-revision", "1");
+  await expect(editor(fresh).locator("p").last()).toHaveText("Notes. Newest saved words.");
+  await expect(editor(b)).toHaveAttribute("data-revision", "0");
+});
+
+test("recovered shared conflict copy distinguishes a draft from the committed text", async ({ page, request }) => {
+  const id = randomUUID(), winner = "Saved by the other writer.", draft = "My recovered draft.";
+  expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: "Prior saved words." } })).status()).toBe(201);
+  expect((await request.put(`/api/documents/${id}`, { data: {
+    document: { id, markdown: winner, revision: 1 }, expectedRevision: 0,
+  } })).status()).toBe(200);
+  await page.addInitScript(({ id, draft }) => {
+    sessionStorage.setItem(`chiri:shared-pending:${id}`, JSON.stringify({ id, markdown: draft, revision: 0 }));
+  }, { id, draft });
+  await page.goto(`/d/${id}`);
+  const sheet = editor(page), warning = page.getByRole("banner").getByRole("alert");
+  await expect(warning).toHaveText(copy["save.conflict"]);
+  await expect(sheet).toHaveText(draft);
+  await sheet.locator("p").click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.insertText(winner);
+  await expect(sheet).toHaveText(winner);
+  await expect(warning).toHaveText(copy["save.conflictClean"]);
+  await page.keyboard.type(" A note.");
+  await expect(sheet).toHaveText(`${winner} A note.`);
+  await expect(warning).toHaveText(copy["save.conflict"]);
+  await expect(sheet).toHaveAttribute("data-revision", "0");
 });
 
 for (const change of ["type", "reject", "later writer", "offline", "offline type", "offline reject"] as const) {

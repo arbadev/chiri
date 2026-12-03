@@ -73,6 +73,7 @@ function DocumentView({
   const suggestions = useSuggestionSession();
   const { session } = suggestions;
   const [saveState, setSaveState] = useState<SaveState>("opening");
+  const [conflictHasDraft, setConflictHasDraft] = useState(true);
   const displaySaveState = saveState === "memory" ? "unavailable" : saveState;
   const blocked = saveState === "conflict" || saveState === "unavailable";
   const flow = session._tag === "idle" && blocked ? null : suggestions.flow;
@@ -90,6 +91,7 @@ function DocumentView({
   const sheetHeading = useRef<HTMLHeadingElement>(null);
   // While set, the masthead asks before leaving a draft whose edits are not saved.
   const [guard, setGuard] = useState<{ stay: () => void; leave: () => void } | null>(null);
+  const guardRow = useRef<HTMLDivElement>(null);
   const sessionNow = useRef(session);
   useLayoutEffect(() => { sessionNow.current = session; }, [session]);
   // Only the root's first view shows the starter while it opens; any other starts blank, so no document flashes the starter.
@@ -135,18 +137,27 @@ function DocumentView({
   // After a switch, focus goes to the sheet's words, not to New document, so a key meant for the text makes no document.
   useEffect(() => { if (missing && serial > 0) sheetHeading.current?.focus(); }, [missing, serial]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!guard) return;
-    // Esc answers the guard before a pending suggestion: the suggestion keys listen on the document, after the window.
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !plainKey(event) || event.isComposing || event.keyCode === 229) return;
+    const [stay, leave] = guardRow.current!.querySelectorAll("button");
+    // The question owns these keys before the suggestion shortcuts can see them on the document.
+    const answer = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return;
+      const { key, target } = event;
+      const tab = key === "Tab" && !event.ctrlKey && !event.metaKey && !event.altKey;
+      const chooseStay = plainKey(event) && (key === "Escape" ||
+        ((key === "Enter" || key === " ") && target !== stay && target !== leave));
+      const command = commandKey(event) && ["k", "enter", "o"].includes(key.toLowerCase());
+      if (!tab && !chooseStay && !command) return;
       event.preventDefault();
       event.stopPropagation();
-      if (!event.repeat) guard.stay();
+      if (key === "Enter") claimedEnter.current = true;
+      if (tab) (target === stay ? leave : stay)?.focus({ preventScroll: true });
+      else if (chooseStay && !event.repeat) guard.stay();
     };
-    window.addEventListener("keydown", escape, true);
-    return () => window.removeEventListener("keydown", escape, true);
-  }, [guard]);
+    window.addEventListener("keydown", answer, true);
+    return () => window.removeEventListener("keydown", answer, true);
+  }, [guard, claimedEnter]);
 
   async function connect(editor: Editor) {
     const manager = editor.markdown!;
@@ -299,6 +310,15 @@ function DocumentView({
     let writing: Promise<boolean> | null = null, accepting: (() => boolean) | null = null, exited = false;
     let preparing = false, acceptRefusal: "refused" | "unconfirmed" | undefined;
     const current = () => editDocument(saved, canonicalMarkdown(editor.state.doc, manager));
+    // A stale recovery uses the draft as its save baseline, but the notice compares against the committed words.
+    let recoveredCommitted: string | undefined;
+    if (conflict) {
+      recoveredCommitted = initial.markdown;
+      try { recoveredCommitted = canonicalMarkdown(editor.schema.nodeFromJSON(manager.parse(initial.markdown)), manager); }
+      catch { /* Don't block recovery if the committed text can't be rendered. */ }
+    }
+    const updateConflictCopy = () => setConflictHasDraft(current().markdown !== (recoveredCommitted ?? saved.markdown));
+    if (conflict) updateConflictCopy();
     // Only real edits need recovery for a queued local Accept; a dismissed, unconfirmed PUT may have committed.
     function needsDraft(unconfirmed: boolean) {
       if (accepting) return current() !== saved || (unconfirmed && !accepting());
@@ -317,7 +337,8 @@ function DocumentView({
           conflict = result.failure._tag === "RevisionConflict";
           if (accepting) acceptRefusal = shared && result.failure._tag === "RepositoryError" ? "unconfirmed" : "refused";
           dirty = needsDraft(acceptRefusal === "unconfirmed");
-          if (!conflict) setRefused(true);
+          if (conflict) updateConflictCopy();
+          else setRefused(true);
           setSaveState(conflict ? "conflict" : "unavailable");
           if (dirty) stashDraft();
           else { if (!memory) release(); if (checkpointed) stash(null); }
@@ -349,7 +370,7 @@ function DocumentView({
       if (!remoteTransaction(transaction)) localEdits++;
       protect();
       dirty = true;
-      if (conflict) return;
+      if (conflict) { updateConflictCopy(); return; }
       // A refused save stays refused until one succeeds, so typing on does not flash the blocked bar back.
       if (!memory) setSaveState(state => state === "unavailable" ? state : "saving");
       clearTimeout(timer);
@@ -365,6 +386,7 @@ function DocumentView({
         const result = Effect.runSync(Effect.result(binding && sync ? binding.copy.save(sync.store, saved, active, true) : saveOnLeave!(next, saved.revision)));
         if (Result.isFailure(result)) {
           conflict = result.failure._tag === "RevisionConflict";
+          if (conflict) updateConflictCopy();
           setSaveState(conflict ? "conflict" : "unavailable");
           return false;
         }
@@ -529,7 +551,8 @@ function DocumentView({
           The polite region after it says "Saved" once saving works again after a refusal; routine saves leave it. */}
       <span className={`state-name ${styles.save}`} data-save={displaySaveState}
         role={displaySaveState === "conflict" || displaySaveState === "unavailable" ? "alert" : undefined}>
-        {displaySaveState !== "opening" && (shared && displaySaveState === "unavailable" ? copy["save.sharedUnavailable"] : copy[`save.${displaySaveState}`])}
+        {displaySaveState !== "opening" && (displaySaveState === "conflict" && !conflictHasDraft ? copy["save.conflictClean"]
+          : shared && displaySaveState === "unavailable" ? copy["save.sharedUnavailable"] : copy[`save.${displaySaveState}`])}
       </span>
       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
         {refused && !blocked && copy["save.saved"]}
@@ -539,7 +562,7 @@ function DocumentView({
         <span className="caption" style={{ gridColumn: "1 / -1", contain: "inline-size" }} role="status">
           {copy["ask.nothingToEdit"]}
         </span>}
-      {guard && <div className={styles.guard} role="group" aria-labelledby="leave-unsaved">
+      {guard && <div ref={guardRow} className={styles.guard} role="group" aria-labelledby="leave-unsaved">
         <p id="leave-unsaved" className="caption" role="alert">{copy["leave.unsaved"]}</p>
         <button type="button" className="primary" aria-keyshortcuts="Escape" autoFocus onClick={guard.stay}>
           {copy["leave.stay"]}<kbd aria-hidden="true">{copy["key.escape"]}</kbd>

@@ -35,10 +35,11 @@ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
   else if (mod && event.key === "Enter" && tag !== "idle") { if (tag === "pending" && !event.repeat) flow.accept(); }
   else if (plainKey(event) && event.key === "Escape" && tag !== "idle") { if (!event.repeat) flow.close(); }
   else if (event.key === "Tab" && !event.altKey && !event.ctrlKey && !event.metaKey && tag !== "idle" && event.target instanceof HTMLElement) {
-    const fromBar = flow.bar.contains(event.target);
+    const fromBar = flow.bar.contains(event.target), show = flow.bar.querySelector<HTMLButtonElement>("[data-floating-show]");
     if (!event.shiftKey && !fromBar && event.target.closest("[contenteditable=true]")) {
-      focusBar(flow, tag === "pending" || tag === "prompting" ? "input" : "button:not(:disabled)");
-    } else if (event.shiftKey && fromBar && (event.target.tabIndex === -1 ||
+      if (show) show.focus({ preventScroll: true });
+      else focusBar(flow, tag === "pending" || tag === "prompting" ? "input" : "button:not(:disabled)");
+    } else if (event.shiftKey && fromBar && (event.target.tabIndex === -1 || event.target === show ||
         event.target === flow.bar.querySelector("input:not(:disabled), button:not(:disabled)"))) flow.focusText();
     else return;
   } else return;
@@ -131,11 +132,26 @@ function changeInView(bar: HTMLElement) {
   return line.top >= top && line.bottom <= Math.min(innerHeight, controls.getBoundingClientRect().top);
 }
 
+type ShowRequest = { suggestion: Suggestion; deadline: number };
+
 export function SuggestionControls({ editor, flow, session, blocked }: { editor: Editor; flow: SuggestionFlow; session: Session; blocked: boolean }) {
   const { _tag: tag } = session;
   const idle = tag === "idle", prompting = tag === "prompting";
   const suggestion = "suggestion" in session ? session.suggestion : null;
   const menu = useRef<HTMLDivElement>(null), lastSeen = useRef<Suggestion | null>(null);
+  const scrolling = useRef(false), pendingShow = useRef<ShowRequest | null>(null);
+  useEffect(() => {
+    // shortcut: Safari <26.2, Firefox <109 and Chromium <114 reveal immediately; wheel motion can pass the revealed line there.
+    if (!("onscrollend" in document)) return;
+    const moving = () => { scrolling.current = true; };
+    const stopped = () => { scrolling.current = false; };
+    document.addEventListener("scroll", moving, { passive: true });
+    document.addEventListener("scrollend", stopped);
+    return () => {
+      document.removeEventListener("scroll", moving);
+      document.removeEventListener("scrollend", stopped);
+    };
+  }, []);
   const rested = useRef<Editor["state"] | null>(null);
   useLayoutEffect(() => {
     // Keep one plugin: a remount's delayed Strict Mode cleanup can remove the new menu.
@@ -191,7 +207,10 @@ export function SuggestionControls({ editor, flow, session, blocked }: { editor:
       clear();
     };
   }, [editor, flow, idle, blocked]);
-  useLayoutEffect(() => { if (prompting || suggestion) flow.reveal(prompting); }, [flow, prompting, suggestion]);
+  useLayoutEffect(() => {
+    if (pendingShow.current?.suggestion !== suggestion) pendingShow.current = null;
+    if (prompting || suggestion) flow.reveal(prompting);
+  }, [flow, prompting, suggestion]);
   return <>
     {/* Each plugin view makes its wrapper a tab stop; Tab should go straight to the Ask AI button. */}
     <BubbleMenu ref={menu} pluginKey={askMenu} editor={editor} updateDelay={0}
@@ -211,12 +230,15 @@ export function SuggestionControls({ editor, flow, session, blocked }: { editor:
         if (tag !== "generating" && e.target === e.currentTarget && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) resumeBar(flow, tag);
       }}
       onKeyDown={e => { if (e.key === " " && e.target instanceof HTMLElement && e.target.tabIndex === -1) e.preventDefault(); }}>
-      <Actions key={tag} session={session} flow={flow} blocked={blocked} lastSeen={lastSeen} />
+      <Actions key={tag} session={session} flow={flow} blocked={blocked} lastSeen={lastSeen} scrolling={scrolling} pendingShow={pendingShow} />
     </div>, flow.bar)}
   </>;
 }
 
-function Actions({ session, flow, blocked, lastSeen }: { session: Exclude<Session, { _tag: "idle" }>; flow: SuggestionFlow; blocked: boolean; lastSeen: RefObject<Suggestion | null> }) {
+function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow }: {
+  session: Exclude<Session, { _tag: "idle" }>; flow: SuggestionFlow; blocked: boolean;
+  lastSeen: RefObject<Suggestion | null>; scrolling: RefObject<boolean>; pendingShow: RefObject<ShowRequest | null>;
+}) {
   const { _tag: tag } = session;
   const [value, setValue] = useState(tag === "failed" ? session.attempt.instruction : "");
   // What saves or sends would fail while saving is blocked: it waits here. A prompt keeps closing as before.
@@ -228,37 +250,84 @@ function Actions({ session, flow, blocked, lastSeen }: { session: Exclude<Sessio
     if (waits && active?.matches(":disabled") && flow.bar.contains(active)) line.current?.focus();
     if (tag !== "generating" && active === flow.bar.firstElementChild) resumeBar(flow, tag);
   }, [waits, flow, session, tag]);
-  // A reply that found the writer elsewhere offers Show change while its change is out of view, until the change has been in
-  // view: judged as the bar takes its shape (the editor's state attribute, which the bar's layout follows; the 2px arrival
-  // animation is not waited for), after each scroll, and after Show change itself. It appears only once judged, so a change
-  // already in view leaves the bar as it would be. When it goes, keyboard focus on it moves to the bar's first stop, as
-  // Ctrl/⌘ K would; a pointer's moves to the bar itself, keeping a screen reader's place and opening no on-screen keyboard.
+  // Check once the bar takes its shape and again after edits, scrolling, or Show itself. A change the writer has seen
+  // does not need another trip. If Show held focus, return it to the first bar stop by keyboard or to the bar by pointer.
   const quiet = "suggestion" in session && flow.arrivedQuietly(session.suggestion) ? session.suggestion : null;
   const [away, setAway] = useState(false);
-  const judge = useRef(() => {});
+  const requestShow = useRef(() => {});
   useEffect(() => {
     if (!quiet || quiet === lastSeen.current) return;
     const editor = flow.bar.closest(".ProseMirror");
-    let seen = false;
-    const check = judge.current = () => {
-      if (seen) return;
+    let seen = false, timer: number | undefined;
+    const queued = () => pendingShow.current?.suggestion === quiet ? pendingShow.current : null;
+    const check = () => {
+      if (seen || queued()) return;
       seen = changeInView(flow.bar);
-      if (seen) lastSeen.current = quiet; // A different bar for this suggestion (e.g. stale) must not offer it again.
+      if (seen) {
+        lastSeen.current = quiet; // A different bar for this suggestion (e.g. stale) must not offer it again.
+        shaped.disconnect();
+      }
       const held = document.activeElement;
       if (seen && held instanceof HTMLElement && held.matches('[data-testid="show"]')) {
-        if (held.matches(":focus-visible")) focusBar(flow, 'input, button:not(:disabled):not([data-testid="show"])');
+        if (held.matches(":focus-visible")) focusBar(flow, 'input, button:not(:disabled):not([data-testid="show"])', { preventScroll: true });
         else flow.bar.querySelector<HTMLElement>('[role="group"]')?.focus({ preventScroll: true });
       }
       setAway(!seen);
     };
-    const shaped = new MutationObserver(() => {
-      if (editor?.getAttribute("data-session-state") === tag) { shaped.disconnect(); check(); }
-    });
+    const reveal = () => { flow.show(); requestAnimationFrame(check); };
+    const stopped = () => {
+      const requested = queued();
+      if (requested) {
+        const current = flow.current();
+        if (current._tag !== tag || !("suggestion" in current) || current.suggestion !== quiet) return;
+        window.clearTimeout(timer);
+        pendingShow.current = null;
+      }
+      check();
+      if (requested && !seen) reveal();
+    };
+    const wait = (deadline: number) => { timer = window.setTimeout(stopped, Math.max(0, deadline - performance.now())); };
+    requestShow.current = () => {
+      if (seen || queued()) return;
+      if (!scrolling.current) return reveal();
+      // A scroll need not send scrollend. Keep this click's deadline even if Actions remounts as stale.
+      const deadline = performance.now() + 900;
+      pendingShow.current = { suggestion: quiet, deadline };
+      wait(deadline);
+    };
+    const shaped = new MutationObserver(() => { if (editor?.getAttribute("data-session-state") === tag) check(); });
+    if (editor) shaped.observe(editor, { attributeFilter: ["data-session-state"], childList: true, characterData: true, subtree: true });
     if (editor?.getAttribute("data-session-state") === tag) check();
-    else if (editor) shaped.observe(editor, { attributeFilter: ["data-session-state"] });
-    document.addEventListener("scrollend", check);
-    return () => { seen = true; shaped.disconnect(); document.removeEventListener("scrollend", check); };
-  }, [quiet, flow, tag, lastSeen]);
+    const pending = queued();
+    if (pending) wait(pending.deadline);
+    document.addEventListener("scroll", check, { passive: true });
+    document.addEventListener("scrollend", stopped);
+    window.addEventListener("resize", check);
+    return () => {
+      seen = true; shaped.disconnect();
+      window.clearTimeout(timer);
+      document.removeEventListener("scroll", check);
+      document.removeEventListener("scrollend", stopped);
+      window.removeEventListener("resize", check);
+    };
+  }, [quiet, flow, tag, lastSeen, scrolling, pendingShow]);
+  const showButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const button = showButton.current, header = document.querySelector("header");
+    if (!button || !header) return;
+    // Watch the decisions' place in the bar, not the Show button that may leave that place.
+    const row = button.parentElement!;
+    let visibility: IntersectionObserver | undefined;
+    const masthead = new ResizeObserver(() => {
+      visibility?.disconnect();
+      visibility = new IntersectionObserver(([entry]) => {
+        if (entry) button.toggleAttribute("data-floating-show", entry.intersectionRatio < 1);
+      }, { rootMargin: `-${header.offsetHeight}px 0px 0px`, threshold: 1 });
+      visibility.observe(row);
+    });
+    masthead.observe(header);
+    return () => { masthead.disconnect(); visibility?.disconnect(); };
+  }, [away]);
   const retryable = tag !== "failed" || (session.error._tag !== "GeneratorMisconfigured" && session.error._tag !== "InvalidRequest");
   const instruction = value.trim();
   const canSubmit = !waits && !!instruction && (retryable || (tag === "failed" && instruction !== session.attempt.instruction));
@@ -281,8 +350,8 @@ function Actions({ session, flow, blocked, lastSeen }: { session: Exclude<Sessio
     placeholder={label} value={value} onChange={e => setValue(e.target.value)} autoFocus={tag === "prompting"} disabled={waits} />;
   const why = waits && <p ref={line} id="suggestion-blocked" className={styles.rationale} data-testid="save-blocked" tabIndex={-1}>{copy["save.blocked"]}</p>;
   // A change that came into view without a scroll is not scrolled to either: judge again once Show change has done its work.
-  const show = away && <button type="button" data-testid="show"
-    onClick={() => { flow.show(); requestAnimationFrame(() => judge.current()); }}>{copy["pending.show"]}</button>;
+  const show = away && <button ref={showButton} type="button" data-testid="show"
+    onClick={() => requestShow.current()}>{copy["pending.show"]}</button>;
   let controls;
   switch (tag) {
     case "prompting": controls = <form className="action-bar" onSubmit={submit}>
@@ -297,7 +366,7 @@ function Actions({ session, flow, blocked, lastSeen }: { session: Exclude<Sessio
     case "generating": controls = <>
       <span role="status" aria-label={copy.generating}>{copy.generating}</span>{button("cancel", copy["generating.cancel"], flow.close)}
     </>; break;
-    case "pending": controls = <form className="action-bar" onSubmit={submit}>
+    case "pending": controls = <form className="action-bar" data-quiet={quiet ? "" : undefined} onSubmit={submit}>
       <span id="suggestion-reason" className={styles.rationale}>{session.suggestion.rationale}</span>
       {why}
       {field("refine", copy["pending.refine.placeholder"])}
@@ -305,7 +374,7 @@ function Actions({ session, flow, blocked, lastSeen }: { session: Exclude<Sessio
         {show}{button("accept", copy["pending.accept"], flow.accept, true, waits)}{button("reject", copy["pending.reject"], flow.close)}
       </div>
     </form>; break;
-    case "stale": controls = <div className="action-bar" tabIndex={-1}>
+    case "stale": controls = <div className="action-bar" data-quiet={quiet ? "" : undefined} tabIndex={-1}>
       <p data-testid="stale-notice" className={styles.rationale}>{copy["stale.notice"]}</p>
       {why}
       <div className={styles.decisions}>

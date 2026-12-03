@@ -164,6 +164,36 @@ test("a stale tab merges both writers once, can Ask, and both reopen the same sa
   expect(await first.innerText()).toBe(await second.innerText());
 });
 
+test("after undoing a refused autosave, a clean conflict points to the saved words in a fresh tab", async ({ page: a, context }) => {
+  await context.route("**/api/collaboration/**", route => route.abort());
+  const first = await open(a), b = await context.newPage(), second = await open(b);
+  const original = await second.innerText();
+  await first.locator("p").first().click();
+  await a.keyboard.insertText("Newest saved words.");
+  await expect(first).toHaveAttribute("data-revision", "1");
+  // Healthy histories merge. Only the losing tab sees a history it cannot reconcile.
+  await b.evaluate(() => {
+    const key = `chiri:document:${localStorage.getItem("chiri:current-document")}`;
+    const get = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (name) {
+      const raw = get.call(this, name);
+      return raw && name === key ? JSON.stringify({ ...JSON.parse(raw), sync: "unreadable" }) : raw;
+    };
+  });
+  await second.locator("p").first().click();
+  await b.keyboard.insertText("My edit.");
+  const notice = b.getByRole("banner").getByRole("alert");
+  await expect(notice).toHaveText(copy["save.conflict"]);
+  await b.keyboard.press("ControlOrMeta+z");
+  await expect(second).toHaveText(original, { useInnerText: true });
+  await expect(notice).toHaveText(copy["save.conflictClean"]);
+  const fresh = await context.newPage();
+  await fresh.goto(b.url());
+  await expect(fresh.getByTestId("editor")).toHaveAttribute("data-revision", "1");
+  await expect(fresh.getByTestId("editor")).toContainText("Newest saved words.");
+  await expect(second).toHaveAttribute("data-revision", "0");
+});
+
 test("a failed save closes the prompt without a request and leaves the writer's words copyable", async ({ page }) => {
   const editor = await open(page);
   await editor.locator("p").first().click();
@@ -335,7 +365,7 @@ for (const action of ["conflict", "quota", "unavailable", "type", "refine", "rej
     await b.evaluate(() => dispatchEvent(new Event("release-accept")));
     if (action === "quota" || action === "unavailable" || action === "conflict") {
       await expect(first).toHaveAttribute("data-save-state", action === "conflict" ? "conflict" : "unavailable");
-      await expect(a.getByRole("banner").getByRole("alert")).toHaveText(copy[action === "conflict" ? "save.conflict" : "save.unavailable"]);
+      await expect(a.getByRole("banner").getByRole("alert")).toHaveText(copy[action === "conflict" ? "save.conflictClean" : "save.unavailable"]);
       await expect(first).toHaveAttribute("data-session-state", "pending");
       await expect(a.getByTestId("accept")).toBeDisabled();
       expect(await words()).toEqual(original);

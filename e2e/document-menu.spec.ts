@@ -222,6 +222,68 @@ test("every way to another document leaves through the document: a save in fligh
   await expect(announced(page)).toHaveText(`${copy["announce.leftUnsaved"].replace("{title}", "Seed swap")} ${copy["announce.opened"].replace("{title}", starterTitle)}`);
 });
 
+test("the leave question owns the keys while a refused save and proposal wait behind it", async ({ page }) => {
+  await page.route("**/api/collaboration/**", route => route.abort()); // Keep the refused edits in this tab only.
+  await open(page);
+  const starter = address(page), [other] = await keep(page, [{ markdown: "# Seed swap" }]);
+  await improve(page);
+  await refuseSaves(page, starter.slice("/d/".length));
+  const note = editor(page).getByRole("paragraph").filter({ hasText: "Try the draft below" });
+  await caretAtEnd(note);
+  await page.keyboard.type(" Unsaved.");
+  await expect(editor(page)).toHaveAttribute("data-save-state", "unavailable");
+  const caret = await caretAt(page), paragraphs = await editor(page).locator("p").count();
+  const stay = guard(page).getByRole("button", { name: copy["leave.stay"] });
+  const leave = guard(page).getByRole("button", { name: copy["leave.leave"] });
+  const askToLeave = async () => {
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(marked(page)).toHaveText(/^Seed swap/);
+    await page.keyboard.press("Enter");
+    await expect(stay).toBeFocused();
+  };
+  await askToLeave();
+  for (const modifier of ["Control", "Meta"]) {
+    for (const key of ["k", "Enter", "o"]) {
+      await page.keyboard.press(`${modifier}+${key}`);
+      await expect(stay).toBeFocused();
+      await expect(slip(page)).toHaveCount(0);
+      await state(page, "pending");
+    }
+  }
+  for (const [key, answer] of [["Shift+Tab", leave], ["Shift+Tab", stay], ["Tab", leave], ["Tab", stay]] as const) {
+    await page.keyboard.press(key);
+    await expect(answer).toBeFocused();
+  }
+  for (const answer of ["Escape", "Enter", "Space"]) {
+    if (answer === "Enter") {
+      await page.keyboard.down("Enter");
+      await expect(editor(page)).toBeFocused();
+      await page.keyboard.down("Enter"); // A held answer must not type in the newly focused manuscript.
+      await page.keyboard.up("Enter");
+    } else await page.keyboard.press(answer);
+    await expect(guard(page)).toHaveCount(0);
+    await expect(editor(page)).toBeFocused();
+    expect(address(page)).toBe(starter);
+    expect(await caretAt(page)).toBe(caret);
+    await expect(editor(page).locator("p")).toHaveCount(paragraphs);
+    await expect(note).toContainText(" Unsaved.");
+    await state(page, "pending");
+    await askToLeave(); // The next key really starts from the new question's Stay.
+  }
+  await page.keyboard.press("Tab");
+  await expect(leave).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(`/d/${other}`);
+  await saved(page);
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+o");
+  await expect(marked(page)).toHaveText(new RegExp(`^${starterTitle}`));
+  await page.keyboard.press("Enter");
+  await saved(page);
+  await expect(note).not.toContainText(" Unsaved.");
+  await state(page, "idle");
+});
+
 test("a second choice made while the first still waits for its save is the one that happens", async ({ page, context }) => {
   await open(page);
   const id = address(page).slice("/d/".length);

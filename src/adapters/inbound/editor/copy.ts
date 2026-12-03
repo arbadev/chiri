@@ -46,6 +46,7 @@ export const copy = {
   "document.untitled": "Untitled document",
   "document.label": "Document text",
   "save.conflict": "Another tab saved a newer version. Copy your edits before closing this tab.",
+  "save.conflictClean": "A newer version was saved. Open this address in a new tab to see it.",
   "save.copyDraft": "This tab has unsaved text. Copy it before closing.",
   "save.sharedUnavailable": "Can't save to this server. Copy your text before leaving.",
   "save.unavailable": "Can't save in this browser. Copy your text before leaving.",

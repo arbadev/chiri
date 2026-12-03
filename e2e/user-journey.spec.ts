@@ -901,7 +901,7 @@ test("Stage 8: Markdown in and out", async ({ page, context }) => {
 });
 
 test("Stage 9: saving and tabs", async ({ page, context }) => {
-  test.slow(); // The eight-step walk measured 17.5 s on a quiet machine.
+  test.slow(); // This walk includes several real reloads and saves across tabs.
   // These tabs meet only on disk. Disabling EventSource keeps Chromium's HTTP cache on across reloads; routing disables it.
   await context.addInitScript(() => { Object.defineProperty(window, "EventSource", { value: undefined }); });
   await page.clock.install();
@@ -1084,6 +1084,39 @@ test("Stage 9: saving and tabs", async ({ page, context }) => {
     await expect(sheet).toHaveAttribute("data-save-state", "saved");
     expect((await draft(other)).markdown).toBe(before.markdown);
     await expect(theirs.getByRole("listitem").last()).toHaveText(/ Another sentence\.$/);
+    await tab.reload();
+    await expect(sheet).toHaveAttribute("data-save-state", "saved");
+    await expect(sheet.getByRole("listitem").last()).toHaveText(/ Another sentence\.$/);
+  });
+  await step("J9.9", async () => {
+    await caret(seed(sheet));
+    await tab.keyboard.press("ControlOrMeta+k");
+    await tab.getByTestId("quick-improve").click();
+    await state(sheet, "pending");
+    const writer = await context.newPage(), theirs = await open(writer);
+    await typeAtEnd(writer, " A newer sentence.");
+    await passSaveDelay();
+    await expect(theirs).toHaveAttribute("data-save-state", "saved");
+    // The save can't merge an unreadable history. The newest saved copy itself is intact.
+    await tab.evaluate(() => {
+      const key = `chiri:document:${localStorage.getItem("chiri:current-document")}`;
+      const get = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (name) {
+        const raw = get.call(this, name);
+        return raw && name === key ? JSON.stringify({ ...JSON.parse(raw), sync: "unreadable" }) : raw;
+      };
+    });
+    await tab.getByTestId("accept").click();
+    await expect(tab.getByRole("banner").getByRole("alert")).toHaveText("A newer version was saved. Open this address in a new tab to see it.");
+    await state(sheet, "pending");
+    await expect(tab.getByTestId("reject")).toBeEnabled();
+    const fresh = await context.newPage();
+    await fresh.goto(tab.url());
+    const savedSheet = fresh.getByTestId("editor");
+    await expect(savedSheet).toHaveAttribute("data-save-state", "saved");
+    await expect(savedSheet.getByRole("listitem").last()).toHaveText(/ A newer sentence\.$/);
+    await tab.getByTestId("reject").click();
+    await state(sheet, "idle");
   });
 });
 
@@ -1298,6 +1331,41 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
     await frames(page);
     expect(await layout()).toMatchObject({ firstChangeInView: false });
     await expect(show).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await state(editor, "idle");
+
+    const instructions = editor.getByRole("paragraph").first();
+    const releaseAbove = await hold(page);
+    try {
+      await caret(instructions);
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.getByTestId("quick-shorten").click();
+      await state(editor, "generating");
+      await page.mouse.wheel(0, 10_000);
+      await expect(lastItem).toBeInViewport();
+      await caretAtEnd(lastItem);
+      await page.keyboard.type(" More notes.");
+    } finally { releaseAbove(true); }
+    await state(editor, "pending");
+    await expect(editor).toBeFocused();
+    await expect(lastItem).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("accept")).not.toBeInViewport();
+    await expect(show).toHaveText("Show change");
+    await expect(show).toBeInViewport({ ratio: 1 });
+    const floating = (await show.boundingBox())!;
+    await page.mouse.click(floating.x + floating.width / 2, floating.y + floating.height / 2);
+    await expect(show).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "Chiri" })).toBeFocused();
+    await settled(editor);
+    expect(await editor.evaluate(el => {
+      const change = el.querySelector("del, ins")!;
+      const text = document.createTreeWalker(change, NodeFilter.SHOW_TEXT).nextNode();
+      const range = document.createRange();
+      if (text) range.selectNodeContents(text);
+      const line = (text ? range : change).getClientRects()[0]!;
+      return line.top >= document.querySelector("header")!.getBoundingClientRect().bottom &&
+        line.bottom <= document.querySelector(".action-bar")!.getBoundingClientRect().top;
+    })).toBe(true);
   });
   await step("J10.9", async () => {
     await page.keyboard.press("Escape");
@@ -1409,8 +1477,17 @@ test("Stage 12: documents by address", async ({ page, context }) => {
     const guard = header.getByRole("group", { name: "This draft has edits that are not saved." });
     await expect(guard).toBeVisible();
     await expect(line).toHaveText("We utilize very clear words. Mine.");
-    await expect(guard.getByRole("button", { name: "Stay" })).toBeFocused();
-    await expect(guard.getByRole("button", { name: "Leave without saving" })).toBeVisible();
+    const stay = guard.getByRole("button", { name: "Stay" }), leave = guard.getByRole("button", { name: "Leave without saving" });
+    await expect(stay).toBeFocused();
+    await expect(leave).toBeVisible();
+    for (const key of ["ControlOrMeta+k", "ControlOrMeta+Enter", "ControlOrMeta+o"]) {
+      await page.keyboard.press(key);
+      await expect(stay).toBeFocused();
+    }
+    await page.keyboard.press("Shift+Tab");
+    await expect(leave).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(stay).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(guard).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe(seedSwap);

@@ -820,6 +820,198 @@ test("a reply that finds the writer typing elsewhere leaves the page still, is a
   await expect(page.getByRole("group", { name: copy.wordmark })).toBeFocused();
 });
 
+for (const width of [1280, 360]) {
+  for (const targetAbove of [true, false]) {
+    for (const input of ["pointer", "keyboard", "gliding pointer"] as const) {
+      test(`quiet reply: Show change for a passage ${targetAbove ? "above" : "below"} the writer at ${width}px by ${input}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        const target = "We utilize very clear words.", note = "Notes at the other end.";
+        const editor = await openDocument(page, [targetAbove ? target : note, ...Array(30).fill("An unchanged paragraph between them."), targetAbove ? note : target].join("\n\n"));
+        const release = await holdReply(page);
+        await editor.getByText(target).click();
+        await page.keyboard.press("ControlOrMeta+k");
+        await page.getByTestId("quick-improve").click();
+        await expect(editor).toHaveAttribute("data-session-state", "generating");
+        const writer = editor.getByRole("paragraph").filter({ hasText: note });
+        await page.evaluate(towardEnd => {
+          const start = scrollY;
+          let wheeled = false, scrolls = 0, reachedEnd = false;
+          document.addEventListener("wheel", event => {
+            wheeled = event.isTrusted && (towardEnd ? event.deltaY > 0 : event.deltaY < 0);
+          }, { once: true, passive: true });
+          document.addEventListener("scroll", () => {
+            if (!wheeled) return;
+            scrolls++;
+            document.body.dataset.wheelState = "moving";
+          }, { passive: true });
+          document.addEventListener("scrollend", () => {
+            if (!scrolls) return; // Ignore a scrollend from focusing the target before the wheel gesture.
+            const end = scrollY, count = scrolls;
+            const destination = towardEnd ? document.scrollingElement!.scrollHeight - innerHeight : 0;
+            if (!reachedEnd && (end === start || Math.abs(end - destination) > 1)) return;
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+              if (scrolls !== count || scrollY !== end) return;
+              reachedEnd = true;
+              document.body.dataset.wheelState = "still";
+            }));
+          });
+        }, targetAbove);
+        await page.mouse.wheel(0, targetAbove ? 10_000 : -10_000);
+        await expect(page.locator("body")).toHaveAttribute("data-wheel-state", "still");
+        await expect(writer).toBeInViewport();
+        await writer.click({ position: { x: 1, y: 10 } });
+        await page.keyboard.type("Still writing. ");
+        const writingPlace = () => writer.evaluate(el => ({
+          top: el.getBoundingClientRect().top,
+          caret: (el.closest(".ProseMirror") as TiptapEditorHTMLElement).editor!.state.selection.toJSON(),
+        }));
+        const before = await writingPlace();
+        release();
+        await expect(editor).toHaveAttribute("data-session-state", "pending");
+        await settledBar(page);
+        await expect(editor).toBeFocused();
+        const after = await writingPlace();
+        expect(after.top).toBeCloseTo(before.top, 0);
+        expect(after.caret).toEqual(before.caret);
+        await expect(editor.locator("del").first()).not.toBeInViewport();
+        const show = page.getByRole("button", { name: copy["pending.show"], exact: true });
+        await expect(show).toHaveCount(1);
+        await expect(show).toBeInViewport({ ratio: 1 });
+        await expect(page.locator("body")).toHaveAttribute("data-wheel-state", "still");
+        if (input === "keyboard") {
+          const scroll = await page.evaluate(() => scrollY);
+          await page.keyboard.press("Tab");
+          if (!targetAbove || width === 360) {
+            await expect(page.getByTestId("refine")).toBeFocused();
+            await page.keyboard.press("Tab");
+          }
+          await expect(show).toBeFocused();
+          expect(await page.evaluate(() => scrollY)).toBe(scroll);
+          await page.keyboard.press("Enter");
+        } else {
+          const { x, y, width: buttonWidth, height } = (await show.boundingBox())!;
+          const click = () => page.mouse.click(x + buttonWidth / 2, y + height / 2);
+          const gliding = input === "gliding pointer";
+          const before = await show.evaluate((button, gliding) => {
+            let moving = false, revealed = false;
+            const before = scrollY;
+            const readable = () => {
+              const change = document.querySelector("del, ins")!;
+              const text = document.createTreeWalker(change, NodeFilter.SHOW_TEXT).nextNode();
+              const range = document.createRange();
+              if (text) range.selectNodeContents(text);
+              const line = (text ? range : change).getClientRects()[0]!;
+              return line.top >= document.querySelector("header")!.getBoundingClientRect().bottom &&
+                line.bottom <= Math.min(innerHeight, document.querySelector(".action-bar")!.getBoundingClientRect().top);
+            };
+            document.addEventListener("scroll", () => { moving = true; }, { passive: true });
+            document.addEventListener("scrollend", () => { moving = false; });
+            button.addEventListener("click", event => {
+              if (!gliding) {
+                document.body.dataset.clickedWhileStill = String(event.isTrusted && !moving && scrollY === before && document.body.dataset.wheelState === "still");
+                requestAnimationFrame(() => { document.body.dataset.revealedInFirstFrame = String(readable()); });
+                return;
+              }
+              document.body.dataset.clickedDuringGlide = String(event.isTrusted && moving && scrollY !== before);
+              const check = () => { revealed ||= readable(); };
+              document.addEventListener("scroll", check, { passive: true });
+              document.addEventListener("scrollend", () => {
+                check();
+                document.body.dataset.revealedBeforeScrollend = String(revealed);
+                document.removeEventListener("scroll", check);
+              }, { capture: true, once: true });
+            }, { once: true });
+            return before;
+          }, gliding);
+          if (gliding) {
+            // One wheel tick can be instant at a narrow viewport; the browser sends wheel input over a timed gesture.
+            const cdp = await page.context().newCDPSession(page);
+            await Promise.all([
+              cdp.send("Input.synthesizeScrollGesture", {
+                x: width / 2, y: 400, yDistance: targetAbove ? 420 : -420, speed: 650, gestureSourceType: "mouse",
+              }),
+              page.waitForFunction(y => scrollY !== y, before).then(click),
+            ]);
+            await expect(page.locator("body")).toHaveAttribute("data-clicked-during-glide", "true");
+            await expect(page.locator("body")).toHaveAttribute("data-revealed-before-scrollend", "false");
+          } else {
+            await click();
+            await expect(page.locator("body")).toHaveAttribute("data-clicked-while-still", "true");
+            await expect(page.locator("body")).toHaveAttribute("data-revealed-in-first-frame", "true");
+          }
+        }
+        await expect(show).toHaveCount(0);
+        await expectFirstChangeReadable(page);
+        await expect(input === "keyboard" ? page.getByTestId("refine") : page.getByRole("group", { name: copy.wordmark })).toBeFocused();
+        await expect(editor).toHaveAttribute("data-session-state", "pending");
+      });
+    }
+  }
+}
+
+test("Show change reveals even when the page never receives the wheel's scrollend", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const editor = await openDocument(page, belowTheFold);
+  const release = await holdReply(page);
+  await editor.getByText("We utilize very clear words.").click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(editor).toHaveAttribute("data-session-state", "generating");
+  await editor.locator(":scope > p").first().click();
+  await page.keyboard.type("Still writing. ");
+  release();
+  const show = page.getByRole("button", { name: copy["pending.show"], exact: true });
+  await expect(show).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => {
+    const start = scrollY;
+    let wheeled = false;
+    document.addEventListener("wheel", event => { wheeled = event.isTrusted && event.deltaY > 0; }, { once: true });
+    window.addEventListener("scrollend", event => {
+      if (event.target !== document || !wheeled || scrollY <= start) return;
+      event.stopPropagation();
+      document.body.dataset.wheelEndSuppressed = "true";
+    }, { capture: true });
+  });
+  await page.mouse.move(640, 400);
+  await page.mouse.wheel(0, 160);
+  await expect(page.locator("body")).toHaveAttribute("data-wheel-end-suppressed", "true");
+  await expect(editor.locator("del").first()).not.toBeInViewport();
+  await expect(show).toBeInViewport({ ratio: 1 });
+  const { x, y, width, height } = (await show.boundingBox())!;
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await expect(show).toHaveCount(0, { timeout: 3000 });
+  await expectFirstChangeReadable(page);
+  await expect(page.getByRole("group", { name: copy.wordmark })).toBeFocused();
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+});
+
+test("scrolling past a quiet change retires Show change without a click", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const note = "Notes here.", target = "We utilize very clear words.", filler = Array(24).fill("An unchanged paragraph.");
+  const editor = await openDocument(page, [note, ...filler, target, ...filler].join("\n\n"));
+  const release = await holdReply(page);
+  await editor.getByText(target).click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(editor).toHaveAttribute("data-session-state", "generating");
+  await page.mouse.wheel(0, -10_000);
+  const writer = editor.getByRole("paragraph").filter({ hasText: note });
+  await expect(writer).toBeInViewport();
+  await writer.click();
+  await page.keyboard.type(" Mine.");
+  release();
+  const show = page.getByRole("button", { name: "Show change", exact: true });
+  await expect(show).toBeInViewport({ ratio: 1 });
+  const change = editor.locator("del").first();
+  await expect(change).not.toBeInViewport();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.synthesizeScrollGesture", { x: 640, y: 400, yDistance: -2500, speed: 2600, gestureSourceType: "mouse" });
+  await expect(change).not.toBeInViewport();
+  expect((await change.boundingBox())!.y).toBeLessThan(0);
+  await expect(show).toHaveCount(0);
+  await expect(editor).toBeFocused();
+});
+
 test("writing elsewhere while Send is waiting for a save makes the reply quiet", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const editor = await openDocument(page, belowTheFold), first = editor.locator(":scope > p").first();
@@ -906,31 +1098,39 @@ test("from the keyboard, Show change is one Tab after the Refine field, and then
   await expect(refine).toBeFocused();
 });
 
-test("Show change that the writer's own edit brought into view goes when pressed, though nothing scrolls", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  const editor = await openDocument(page, belowTheFold), show = page.getByTestId("show");
-  const release = await holdReply(page);
-  await editor.getByText("We utilize very clear words.").click();
-  await page.keyboard.press("ControlOrMeta+k");
-  await page.getByTestId("quick-improve").click();
-  await expect(editor).toHaveAttribute("data-session-state", "generating");
-  await editor.locator(":scope > p").first().click();
-  await page.keyboard.insertText("Still writing. ");
-  release();
-  await expect(editor).toHaveAttribute("data-session-state", "pending");
-  await expect(show).toHaveCount(1);
-  // The writer removes the paragraphs between: the change comes into view, and nothing scrolls.
-  await editor.evaluate(el => {
-    const tiptap = (el as TiptapEditorHTMLElement).editor!, doc = tiptap.state.doc;
-    let to = doc.child(0).nodeSize;
-    for (let i = 1; i < 30; i++) to += doc.child(i).nodeSize;
-    tiptap.chain().focus(null, { scrollIntoView: false }).deleteRange({ from: doc.child(0).nodeSize, to }).run();
+for (const width of [1280, 360]) {
+  test(`a ${width}px writer's own edit retires Show change without scrolling or clicking it`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const editor = await openDocument(page, belowTheFold), show = page.getByTestId("show");
+    const release = await holdReply(page);
+    await editor.getByText("We utilize very clear words.").click();
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.getByTestId("quick-improve").click();
+    await expect(editor).toHaveAttribute("data-session-state", "generating");
+    await editor.locator(":scope > p").first().click();
+    await page.keyboard.insertText("Still writing. ");
+    release();
+    await expect(editor).toHaveAttribute("data-session-state", "pending");
+    await expect(show).toHaveCount(1);
+    await expect(editor).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    // Select the intervening text without scrolling to the far end, then remove it with a real key.
+    const caret = await editor.evaluate(el => {
+      const tiptap = (el as TiptapEditorHTMLElement).editor!, doc = tiptap.state.doc;
+      let to = doc.child(0).nodeSize;
+      for (let i = 1; i < 30; i++) to += doc.child(i).nodeSize;
+      const from = doc.child(0).nodeSize + 1;
+      tiptap.commands.setTextSelection({ from, to: to - 1 });
+      return from;
+    });
+    await page.keyboard.press("Backspace");
+    await expectFirstChangeReadable(page);
+    await expect(show).toHaveCount(0);
+    await expect(editor).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    expect(await editor.evaluate(el => (el as TiptapEditorHTMLElement).editor!.state.selection.from)).toBe(caret);
   });
-  await expectFirstChangeReadable(page);
-  expect(await page.evaluate(() => scrollY)).toBe(0);
-  await show.click();
-  await expect(show).toHaveCount(0);
-});
+}
 
 test("a quiet reply that removes a block taller than the window is shown by its first line, and Show change then goes", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -991,9 +1191,9 @@ test("dismissing a failed refinement while typing far below brings the suggestio
   await settledBar(page);
   expect(Math.abs(await top() - before)).toBeLessThan(2);
   await expect(show).toHaveCount(1);
-  await expect(show).not.toBeInViewport();
-  // The bar is out of sight above: Ctrl/⌘ K brings it into view, and with it the one-line passage just above it, so
-  // Show change is no longer offered.
+  await expect(show).toBeInViewport({ ratio: 1 });
+  // Show change is within reach even though the bar is above. The shortcut still reaches Refine and the passage,
+  // so Show change is no longer offered.
   await page.keyboard.press("ControlOrMeta+k");
   await expect(page.getByTestId("refine")).toBeFocused();
   await expectFirstChangeReadable(page);
