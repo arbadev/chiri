@@ -253,7 +253,7 @@ test("a conflict found by Accept's own save keeps the suggestion, applies nothin
 });
 
 // A is clean: the write queued behind B's lock is the proposed replacement itself, not an earlier autosave.
-for (const action of ["conflict", "quota", "unavailable", "type", "refine", "reject", "documents slip"] as const) {
+for (const action of ["conflict", "quota", "unavailable", "type", "refine", "reject", "documents slip", "reject then reload", "type then reload"] as const) {
   test(`clean Accept waits for its own write: ${action}`, async ({ page: a, context }) => {
     const first = await open(a), b = await context.newPage(), second = await open(b);
     const words = () => first.evaluate(el => (el as TiptapEditorHTMLElement).editor!.getJSON());
@@ -263,7 +263,8 @@ for (const action of ["conflict", "quota", "unavailable", "type", "refine", "rej
     await a.keyboard.press("ControlOrMeta+k");
     await a.getByTestId("quick-improve").click();
     await expect(first).toHaveAttribute("data-session-state", "pending");
-    if (action === "conflict") {
+    const reload = action === "reject then reload" || action === "type then reload";
+    if (action === "conflict" || reload) {
       await typeAtEnd(b, "Try the draft below", " B's new sentence.");
       await expect(second).toHaveAttribute("data-save-state", "saved");
     }
@@ -282,8 +283,26 @@ for (const action of ["conflict", "quota", "unavailable", "type", "refine", "rej
     if (action === "quota") await refuseSaves(a, true);
     if (action === "unavailable") await a.evaluate(() => { Storage.prototype.getItem = () => { throw new DOMException("Denied", "SecurityError"); }; });
     if (action === "refine") await a.getByTestId("refine").fill("Keep my instruction");
-    if (action === "type") await typeAtEnd(a, "Try the draft below", " Still writing.");
-    if (action === "reject") await a.getByTestId("reject").click();
+    if (action === "type" || action === "type then reload") await typeAtEnd(a, "Try the draft below", " Still writing.");
+    if (action === "reject" || action === "reject then reload") await a.getByTestId("reject").click();
+    if (reload) {
+      const typed = action === "type then reload", { id, revision } = JSON.parse(before);
+      a.once("dialog", dialog => dialog.accept());
+      await a.reload(); // B still holds the lock. Only manuscript edits belong in the local recovery draft.
+      await expect(first).toHaveAttribute("data-save-state", typed ? "conflict" : "saved");
+      await expect(first).toHaveAttribute("data-revision", String(typed ? revision - 1 : revision));
+      const draft = await a.evaluate(id => sessionStorage.getItem(`chiri:pending:${id}`), id);
+      if (typed) {
+        await expect(first).toContainText(" Still writing.");
+        expect(draft).toContain(" Still writing.");
+      } else {
+        expect(await words()).toEqual(await second.evaluate(el => (el as TiptapEditorHTMLElement).editor!.getJSON()));
+        expect(draft).toBeNull();
+      }
+      await b.evaluate(() => dispatchEvent(new Event("release-accept")));
+      expect(await stored()).toBe(before);
+      return;
+    }
     if (action === "documents slip") {
       await a.keyboard.press("ControlOrMeta+o");
       await expect(a.getByRole("combobox")).toBeFocused();
@@ -297,6 +316,14 @@ for (const action of ["conflict", "quota", "unavailable", "type", "refine", "rej
       expect(await words()).toEqual(original);
       await typeAtEnd(a, "Try the draft below", " Kept after refusal.");
       await expect(first).toContainText(" Kept after refusal.");
+      if (action === "conflict") {
+        await a.keyboard.press("ControlOrMeta+z");
+        expect(await words()).toEqual(original);
+        a.once("dialog", dialog => dialog.accept());
+        await a.reload(); // An edit undone after a definite refusal isn't a draft either.
+        await expect(first).toHaveAttribute("data-save-state", "saved");
+        await expect(first).toContainText(" B's new sentence.");
+      }
     } else {
       await expect(first).toHaveAttribute("data-save-state", "saved");
       await expect(first).toHaveAttribute("data-session-state", action === "reject" || action === "documents slip" ? "idle" : "pending");

@@ -218,6 +218,12 @@ function DocumentView({
     let timer: ReturnType<typeof setTimeout> | undefined;
     let writing: Promise<boolean> | null = null, accepting: (() => boolean) | null = null, exited = false;
     let acceptRefusal: "refused" | "unconfirmed" | undefined;
+    const current = () => editDocument(saved, canonicalMarkdown(editor.state.doc, manager));
+    // Only real edits need recovery for a queued local Accept; a dismissed, unconfirmed PUT may have committed.
+    function needsDraft(unconfirmed: boolean) {
+      if (accepting) return current() !== saved || (unconfirmed && !accepting());
+      return writing !== null || acceptRefusal !== "refused" || current() !== saved;
+    }
     function commit(operation: ReturnType<typeof recordEdit> | ReturnType<typeof acceptSuggestion>, onSaved?: () => void) {
       protect();
       writing = Effect.runPromise(operation.pipe(Effect.provide(repository), Effect.result)).then(result => {
@@ -230,8 +236,7 @@ function DocumentView({
         } else if (result.failure._tag !== "StaleSuggestion") {
           conflict = result.failure._tag === "RevisionConflict";
           if (accepting) acceptRefusal = shared && result.failure._tag === "RepositoryError" ? "unconfirmed" : "refused";
-          // A rejected clean Accept isn't a draft. A lost PUT acknowledgement after a dismissal might be.
-          dirty = !accepting || current() !== saved || (acceptRefusal === "unconfirmed" && !accepting());
+          dirty = needsDraft(acceptRefusal === "unconfirmed");
           if (!conflict) setRefused(true);
           setSaveState(conflict ? "conflict" : "unavailable");
           if (dirty) stashDraft();
@@ -258,7 +263,6 @@ function DocumentView({
         commit(recordEdit(saved, markdown));
       }
     }
-    const current = () => editDocument(saved, canonicalMarkdown(editor.state.doc, manager));
     const changed = ({ transaction }: EditorEvents["update"]) => {
       updateTitle();
       if (transaction.getMeta(acceptedEdit)) return;
@@ -293,8 +297,8 @@ function DocumentView({
     const leaving = (event?: PageTransitionEvent) => {
       if (exited || (!dirty && !writing)) return;
       if (event?.persisted === false && finish()) { exited = true; return; }
-      // The visible baseline of a still-wanted Accept must not obscure the stored result on reload.
-      if (!accepting?.()) stashDraft();
+      if (needsDraft(shared)) stashDraft();
+      else if (checkpointed) stash(null);
       void flush();
     };
     if (dirty && !conflict) void flush();
