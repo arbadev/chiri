@@ -490,6 +490,25 @@ for (const where of ["elsewhere", "across the passage"] as const) {
   });
 }
 
+test("the other writer deleting the passage closes the suggestion with the gone notice, and the keyboard is back in the text", async ({ page, browser, baseURL }) => {
+  const guest = await browser.newContext();
+  try {
+    const { a, b } = await pair(page, guest, baseURL);
+    await ask(a);
+    await b.keyboard.press("Meta+ArrowUp");
+    await b.keyboard.press("Shift+ArrowDown");
+    await b.keyboard.press("Backspace");
+    await expect.poll(() => text(a)).toBe("other words.");
+    await expect(editor(a)).toHaveAttribute("data-session-state", "idle");
+    const gone = a.getByRole("main").getByTestId("stale-notice");
+    await expect(gone).toHaveText(copy["stale.gone"]);
+    await a.keyboard.type("Z");
+    await expect.poll(() => text(a)).toContain("Z");
+    await expect(gone).toHaveCount(0);
+    await expect.poll(() => text(b)).toBe(await text(a));
+  } finally { await guest.close(); }
+});
+
 test("one undo reverses exactly an Accept made right after typing, while the other writer types", async ({ page, browser, baseURL }) => {
   const guest = await browser.newContext();
   try {
