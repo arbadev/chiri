@@ -12,14 +12,14 @@ Chiri is a Markdown editor with an AI co-author. You can compare two wordings of
 
 In demo mode, the instruction `noop` shows the no-change state, and `fail:GeneratorRateLimited` or another of the five failure names in [journey stage 7](docs/user-journey.md#7-when-it-cannot-help) shows that failure.
 
-For a real model, set one row privately in `.env.local` and restart; an organization-scoped Claude key also needs `ANTHROPIC_WORKSPACE_ID` ([live checks](docs/live-checks.md)).
+For the [single-model walkthrough](docs/user-journey.md#11-a-real-model), set one row privately in `.env.local` and restart. These rows keep the provider badge. An organization-scoped Claude key also needs `ANTHROPIC_WORKSPACE_ID` ([live checks](docs/live-checks.md)).
 
 | Provider | Settings |
 | --- | --- |
 | Claude | `SUGGESTION_PROVIDER=claude` and your own `ANTHROPIC_API_KEY`. Defaults to Haiku 5.5 at low effort; set `CLAUDE_MODEL=claude-opus-5-5` to use Opus instead. |
-| OpenRouter | `SUGGESTION_PROVIDER=openrouter`, your own `OPENROUTER_API_KEY`, and either `OPENROUTER_MODEL=openai/gpt-6-luna` (optional `OPENROUTER_EFFORT`) or `OPENROUTER_MODELS` below. |
+| OpenRouter | `SUGGESTION_PROVIDER=openrouter`, your own `OPENROUTER_API_KEY`, and `OPENROUTER_MODEL=openai/gpt-6-luna` (optional `OPENROUTER_EFFORT`). Leave `OPENROUTER_MODELS` unset. |
 
-To offer a model menu, uncomment the measured `OPENROUTER_MODELS` example in `.env.example` **in your private copy**, then restart. It lists `provider/model` identifiers separated by commas, default first. Append `@none`, `@low` or another supported effort to an entry; an entry without `@effort` sends none of the reasoning settings. Only this list is offered, never the OpenRouter catalogue. The masthead remembers your choice in this browser for the next request; the pending change names the model that answered. Claude and Demo each offer one model, with no menu.
+To offer a model menu **instead of the single-model badge**, uncomment the measured `OPENROUTER_MODELS` example in `.env.example` **in your private copy**, then restart. It lists `provider/model` identifiers separated by commas, default first. Append `@none`, `@low` or another supported effort to an entry; an entry without `@effort` sends none of the reasoning settings. Only this list is offered, never the OpenRouter catalogue. The masthead remembers your choice in this browser for the next request; the pending change names the model that answered. Claude and Demo each offer one model, with no menu.
 
 Stop the dev server (Ctrl C), run `npx playwright install chromium` once, then `npm run gate` (about 90 seconds on my machine) for typechecking, lint, unit and browser tests without a paid call.
 

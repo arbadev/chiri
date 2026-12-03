@@ -58,6 +58,32 @@ test.each(["", " ", "test/one,", "no-provider", "test/one@", "test/one@@low", "t
   },
 );
 
+test.each(["claude", "openrouter"])("%s refuses a misplaced credential even when its key is absent or different", async provider => {
+  const keySetting = provider === "claude" ? "ANTHROPIC_API_KEY" : "OPENROUTER_API_KEY";
+  const misplaced = ["sk", provider === "claude" ? "ant" : "or-v1", "x".repeat(32)].join("-");
+  vi.stubEnv("SUGGESTION_PROVIDER", provider);
+  vi.stubEnv("OPENROUTER_MODELS", undefined);
+  vi.stubEnv(provider === "claude" ? "CLAUDE_MODEL" : "OPENROUTER_MODEL", misplaced);
+  for (const key of [undefined, "different-sentinel"]) {
+    vi.stubEnv(keySetting, key);
+    for (const response of [await GET(), await ask()]) {
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ error: { _tag: "GeneratorMisconfigured", message: "Check the suggestion provider, model and credentials." } });
+    }
+  }
+  expect(send).not.toHaveBeenCalled();
+  expect(JSON.stringify(vi.mocked(console.log).mock.calls).includes(misplaced)).toBe(false);
+});
+
+test("Claude shares its safe configured default between listing and generation", async () => {
+  vi.stubEnv("SUGGESTION_PROVIDER", "claude");
+  vi.stubEnv("ANTHROPIC_API_KEY", "test-claude");
+  vi.stubEnv("CLAUDE_MODEL", "model-test-sentinel");
+  expect((await GET()).status).toBe(503);
+  expect((await ask()).status).toBe(503);
+  expect(send).not.toHaveBeenCalled();
+});
+
 test("a configured list failure during membership validation is not logged as generation", async () => {
   vi.stubEnv("OPENROUTER_MODELS", "test/invalid@");
   expect((await ask(first)).status).toBe(503);

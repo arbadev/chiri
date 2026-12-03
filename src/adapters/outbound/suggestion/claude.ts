@@ -11,11 +11,14 @@ import { publicModel } from "./models";
 import { estimateCost, usInferenceMultiplier } from "./prices";
 import { buildPrompt } from "./prompt";
 
-const modelSetting = Config.schema(Schema.NonEmptyString, "CLAUDE_MODEL").pipe(Config.withDefault("claude-haiku-5-5"));
+const configuredModel = Effect.gen(function*() {
+  const setting = Config.schema(Schema.NonEmptyString, "CLAUDE_MODEL").pipe(Config.withDefault("claude-haiku-5-5"));
+  const id = yield* setting.parse(ConfigProvider.fromEnv()).pipe(Effect.mapError(() => new GeneratorMisconfigured()));
+  return (yield* publicModel(id)) ?? (yield* new GeneratorMisconfigured());
+});
 const settings = Config.all({
   key: Config.schema(Schema.Redacted(Schema.String.check(Schema.isPattern(/^\S+$/))), "ANTHROPIC_API_KEY"),
   workspace: Config.schema(Schema.String.check(Schema.isPattern(/^[!-~]+$/)), "ANTHROPIC_WORKSPACE_ID").pipe(Config.option),
-  model: modelSetting,
   effort: Config.schema(Schema.Literals(["low", "medium", "high", "xhigh", "max"]), "CLAUDE_EFFORT").pipe(Config.withDefault("low")),
   fallback: Config.schema(Schema.Literals(["default", "off"]), "CLAUDE_REFUSAL_FALLBACK").pipe(Config.withDefault("default")),
 });
@@ -49,10 +52,8 @@ const isUsInference = Schema.is(Schema.Struct({ inference_geo: Schema.Literal("u
 const claudeModel = /^claude-(?:[a-z]+-)?(?:preview|\d+(?:-\d+)*(?:-[a-z]+)?(?:-\d+)?)$/;
 
 function claudeUsage(
-  message: { readonly model?: unknown; readonly stop_reason?: unknown; readonly usage?: unknown } | null, sent: (field: string) => boolean,
+  message: { readonly stop_reason?: unknown; readonly usage?: unknown } | null, model: string,
 ): Usage {
-  const served = message?.model;
-  const model = publicModel(served) && claudeModel.test(served) && !sent(served) ? served : "unavailable";
   const usage = message?.usage;
   // A fallback's serving attempt occurs in both places. Never add the top level to the iterations.
   const attempts: unknown = usage && typeof usage === "object" && "iterations" in usage && usage.iterations != null ? usage.iterations : [usage];
@@ -75,7 +76,9 @@ export function callClaude(
   request: GenerateRequest, fetch: typeof globalThis.fetch = globalThis.fetch, privateField?: (field: string) => boolean, timeout = 60_000,
 ): Effect.Effect<Generation> {
   return Effect.gen(function*() {
-    const { key, workspace, model, effort, fallback } = yield* settings.parse(ConfigProvider.fromEnv()).pipe(
+    const model = yield* configuredModel;
+    if (request.model !== undefined && request.model !== model) return yield* new GeneratorMisconfigured();
+    const { key, workspace, effort, fallback } = yield* settings.parse(ConfigProvider.fromEnv()).pipe(
       Effect.mapError(() => new GeneratorMisconfigured()),
     );
     const { system, user } = buildPrompt(request, model);
@@ -100,17 +103,15 @@ export function callClaude(
     }).pipe(Effect.timeoutOrElse({ duration: timeout, orElse: () => Effect.fail(new GeneratorUnavailable()) }));
     // A proxy or provider that echoes request headers would hand the key or workspace back: never pass either to the browser or the log.
     const sent = (field: string) => field.includes(apiKey) || (Option.isSome(workspace) && field.includes(workspace.value));
-    return { draft: yield* Effect.result(readDraft(message, field => privateField?.(field) || sent(field))), usage: claudeUsage(message, sent) };
+    const served = yield* publicModel(message?.model);
+    return { draft: yield* Effect.result(readDraft(message, field => privateField?.(field) || sent(field))),
+      usage: claudeUsage(message, served && claudeModel.test(served) && !sent(served) ? served : "unavailable") };
   }).pipe(Effect.catch(error => Effect.succeed({ draft: Result.fail(error), usage: unreportedUsage })));
 }
 
 export function makeClaudeGenerator(fetch?: typeof globalThis.fetch, timeout?: number): typeof SuggestionGenerator.Service {
   return {
-    models: Effect.gen(function*() {
-      const model = yield* modelSetting.parse(ConfigProvider.fromEnv()).pipe(Effect.mapError(() => new GeneratorMisconfigured()));
-      if (!publicModel(model)) return yield* new GeneratorMisconfigured();
-      return [model];
-    }),
+    models: Effect.map(configuredModel, model => [model]),
     generate: request => callClaude(request, fetch, undefined, timeout),
   };
 }

@@ -17,8 +17,9 @@ const models = Effect.gen(function*() {
   const entries = list === undefined ? [[process.env.OPENROUTER_MODEL, effort?.trim() ? effort : undefined]]
     : list.split(",").map(entry => entry.trim().split("@"));
   const offered = new Map<string, string | undefined>();
-  for (const [id, setting, extra] of entries) {
-    if (!publicModel(id) || (list !== undefined && !slug.test(id)) || offered.has(id) || extra !== undefined || (setting !== undefined && !efforts.has(setting))) {
+  for (const [candidate, setting, extra] of entries) {
+    const id = yield* publicModel(candidate);
+    if (!id || (list !== undefined && !slug.test(id)) || offered.has(id) || extra !== undefined || (setting !== undefined && !efforts.has(setting))) {
       return yield* new GeneratorMisconfigured();
     }
     offered.set(id, setting);
@@ -52,8 +53,7 @@ const isCacheCounts = Schema.is(Schema.Struct({ cached_tokens: tokens, cache_wri
 const isCost = Schema.is(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)));
 const slug = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*(?::[a-z0-9-]+)?$/i;
 
-function openRouterUsage({ model: served, usage }: { readonly model?: unknown; readonly usage?: unknown }, sent: (field: string) => boolean): Usage {
-  const model = publicModel(served) && slug.test(served) && !sent(served) ? served : "unavailable";
+function openRouterUsage(model: string, usage: unknown): Usage {
   if (!isMetered(usage)) return { ...unreportedUsage, model };
   const details = usage.prompt_tokens_details;
   // Unreadable cache counts keep the token totals but rule out an estimate.
@@ -157,11 +157,13 @@ export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fe
     // A proxy or provider that echoes request headers would hand the key back in its reply: never pass it to the browser or the log.
     const sent = (field: string) => field.includes(apiKey);
     // The call was paid even if the rest of the completion is malformed, so its usage is read either way.
+    const meter = Predicate.isObject(json) ? json : {};
+    const served = yield* publicModel(meter.model);
     return {
       draft: Result.isFailure(completion)
         ? Result.fail(new InvalidGeneratorOutput())
         : yield* Effect.result(readDraft(completion.success, field => privateField?.(field) || sent(field))),
-      usage: openRouterUsage(Predicate.isObject(json) ? json : {}, sent),
+      usage: openRouterUsage(served && slug.test(served) && !sent(served) ? served : "unavailable", meter.usage),
     };
   }).pipe(Effect.catch(error => Effect.succeed({ draft: Result.fail(error), usage: unreportedUsage })));
 }
