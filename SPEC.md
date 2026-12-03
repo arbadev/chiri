@@ -503,7 +503,7 @@ The handlers use Web `Request` and `Response`; the Next.js route files only re-e
 | `CLAUDE_REFUSAL_FALLBACK` | Claude adapter | `default` | `off` disables Anthropic's server-side refusal fallback. |
 | `OPENROUTER_API_KEY` | OpenRouter adapter | — | Secret. |
 | `OPENROUTER_MODEL` | OpenRouter adapter | — | Required when the provider is `openrouter`; `.env.example` uses `openai/gpt-6-luna`. |
-| `OPENROUTER_EFFORT` | OpenRouter adapter | Unset | Optional: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. Use an effort the chosen model supports; an unknown or empty value is invalid. |
+| `OPENROUTER_EFFORT` | OpenRouter adapter | Unset | Optional: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. Use an effort the chosen model supports. Blank means unset; unknown non-blank values are invalid. |
 
 Switching provider is a change to `SUGGESTION_PROVIDER` and the matching settings, then a restart. No source change. With no configuration at all the app runs on the fake and says so.
 

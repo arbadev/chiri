@@ -132,7 +132,7 @@ The lead compared three Luna settings over two 32-request batches each. For unse
 
 Among settings within one pass of the best, choose the fewest output tokens, then the lower median latency. `none` tied for most passes and used 60% fewer output tokens than unset, so `.env.example` uses it for GPT Luna. It dropped the reason “to keep the day safe” in all four `selection-paragraph` attempts. There is no effort default in code.
 
-To repeat a 32-request batch, keep your key in `.env.local`, use the row's model, and run the paid eval twice with separate `--out` files. For an unset run, leave `OPENROUTER_EFFORT` absent from both `.env.local` and the shell; for a set run, pass the row's value to each command.
+To repeat a 32-request batch, keep your key in `.env.local`, use the row's model, and run the paid eval twice with separate `--out` files. For an unset run, leave `OPENROUTER_EFFORT` empty or remove the line in `.env.local`, and clear any non-empty shell value; for a set run, pass the row's value to each command.
 
 ```sh
 SUGGESTION_PROVIDER=openrouter OPENROUTER_MODEL=openai/gpt-6-luna npm run eval -- --live --out /tmp/luna-r1.json

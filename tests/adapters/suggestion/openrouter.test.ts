@@ -58,7 +58,8 @@ test("copying the example configures the first OpenRouter request", async () => 
   expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body)).model).toBe("openai/gpt-6-luna");
 });
 
-test("one chat completion carries the shared prompt and strict schema; no sampling parameters", async () => {
+test.each([undefined, "", " \t"])("one chat completion carries the shared prompt and strict schema without reasoning or sampling parameters (%#)", async effort => {
+  vi.stubEnv("OPENROUTER_EFFORT", effort);
   const send = vi.fn(reply(canned.success));
   const refinement = { ...input, history: [{ instruction: "shorten", replacement: "Deadlines matter." }] };
   await Effect.runPromise(draftOf(makeOpenRouterGenerator(send).generate(refinement)));
@@ -160,7 +161,7 @@ test("the single 60-second deadline aborts the pending fetch", async () => {
 test.each([
   ["OPENROUTER_API_KEY", undefined], ["OPENROUTER_MODEL", undefined],
   ["OPENROUTER_API_KEY", ""], ["OPENROUTER_MODEL", " "],
-  ["OPENROUTER_EFFORT", ""], ["OPENROUTER_EFFORT", "unknown"],
+  ["OPENROUTER_EFFORT", "unknown"],
 ] as const)("invalid %s fails at request time without HTTP (%#)", async (name, value) => {
   vi.stubEnv(name, value);
   const send = vi.fn(networkError);
