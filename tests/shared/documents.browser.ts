@@ -65,13 +65,14 @@ test("isolated browsers share a document; reload sees saves; their edits merge, 
 
 const original = "We utilize very clear words.";
 const proposalDocument = `# Proposal\n\n${original}\n\nNotes.`;
-async function pending(page: Page, id: string) {
-  await page.goto(`/d/${id}`);
-  await saved(page);
+async function propose(page: Page) {
   await editor(page).locator("p").first().click();
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByTestId("quick-improve").click();
   await expect(editor(page)).toHaveAttribute("data-session-state", "pending");
+}
+async function pending(page: Page, id: string) {
+  await page.goto(`/d/${id}`); await saved(page); await propose(page);
 }
 
 test("a clean shared Accept meets another browser's write and merges with it", async ({ page: a, browser, request, baseURL }) => {
@@ -407,6 +408,77 @@ for (const order of ["peer delete before answer", "peer delete after refusal", "
     } finally { await isolated.close(); }
   });
 }
+
+// Lose only this Accept's response and its follow-up reads; independent contexts and the database stay available.
+async function loseAccept(page: Page, id: string, store: boolean) {
+  const address = `**/api/documents/${id}`, read = Promise.withResolvers<void>(), missed = new Set<string>();
+  let checking = false;
+  await page.route(`${address}?history`, route => {
+    if (!checking) return route.continue();
+    missed.add(new URL(page.url()).pathname); read.resolve(); return route.abort();
+  });
+  await page.route(address, async route => { if (store) await route.fetch(); checking = true; await route.abort(); }, { times: 1 });
+  await page.keyboard.press("ControlOrMeta+Enter"); await read.promise;
+  return { missed, reconnect() { checking = false; } };
+}
+
+for (const stay of [true, false]) {
+  test(`an unanswered shared Accept at navigation: ${stay ? "Back then Stay" : "Leave without saving"}`, async ({ page, request }) => {
+    const id = randomUUID(), other = randomUUID(), pathname = `/d/${id}`, elsewhere = `/d/${other}`;
+    const document = proposalDocument.replace("# Proposal", `# ${id}`);
+    for (const [key, markdown] of [[id, document], [other, `# ${other}`]]) {
+      expect((await request.post("/api/documents", { data: { id: key, revision: 0, markdown } })).status()).toBe(201);
+    }
+    await page.route("**/api/collaboration/**", route => route.abort()); // No peer or relay can hold this tab's draft.
+    const choose = async (title: string) => {
+      await page.keyboard.press("ControlOrMeta+o"); await page.getByRole("combobox").fill(title);
+      await page.getByRole("option").getByText(title, { exact: true }).click();
+    };
+    await page.goto(elsewhere); await saved(page); await choose(id);
+    await expect(editor(page).locator("h1")).toHaveText(id); await saved(page); await propose(page);
+    const lost = await loseAccept(page, id, stay);
+    if (stay) {
+      await page.goBack(); await expect(page.getByRole("button", { name: copy["leave.stay"] })).toBeVisible();
+      // The address bar moved, but the original editable view still owns the sent write while the question is open.
+      await expect.poll(() => lost.missed.has(elsewhere)).toBe(true);
+      await expect(page.getByTestId("reject")).toBeDisabled(); await page.keyboard.press("Escape");
+      await expect(page).toHaveURL(new RegExp(`${pathname}$`)); lost.reconnect();
+      await expect(editor(page)).toHaveAttribute("data-session-state", "idle"); await saved(page);
+      const stored = await storedHistory(request, id); expect(stored.revision).toBe(1);
+      expect(stored.markdown).not.toBe(document); await expect(editor(page).locator("p").first()).toHaveText(stored.markdown.split("\n\n")[1]!);
+    } else {
+      await editor(page).locator("p").last().click(); await page.keyboard.press("End"); await page.keyboard.type("!");
+      const checkpoint = () => page.evaluate(id => sessionStorage.getItem(`chiri:shared-pending:${id}`), id);
+      await expect.poll(checkpoint).toContain("Notes.!"); await choose(other);
+      await page.getByRole("button", { name: copy["leave.leave"] }).click();
+      await expect(editor(page).locator("h1")).toHaveText(other); await saved(page);
+      await expect.poll(async () => await checkpoint() === null).toBe(true); lost.reconnect(); await page.goBack();
+      await expect(editor(page).locator("h1")).toHaveText(id); await saved(page); await expect(editor(page).locator("p").last()).toHaveText("Notes.");
+      expect((await storedHistory(request, id)).markdown).toBe(document);
+    }
+  });
+}
+
+test("an unanswered shared Accept at reload keeps a newly typed period with the same visible text", async ({ page: a, browser, request, baseURL }) => {
+  const id = randomUUID(), address = `/api/documents/${id}`;
+  expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
+  await a.route("**/api/collaboration/**", route => route.abort()); await pending(a, id);
+  const isolated = await browser.newContext({ baseURL: baseURL! });
+  try {
+    const b = await isolated.newPage(); await b.goto(`/d/${id}`); await saved(b);
+    const { lineage } = await storedHistory(request, id), lost = await loseAccept(a, id, false);
+    await editor(a).locator("p").last().click(); await a.keyboard.press("End"); await a.keyboard.press("Backspace"); await a.keyboard.type(".");
+    await expect(editor(a).locator("p").last()).toHaveText("Notes.");
+    await editor(b).locator("p").last().click(); await b.keyboard.press("End"); await b.keyboard.press("Backspace");
+    await expect.poll(() => storedHistory(request, id)).toMatchObject({ lineage, markdown: proposalDocument.slice(0, -1) });
+    await a.route(`**${address}`, route => { lost.reconnect(); return route.continue(); }, { times: 1 });
+    a.once("dialog", dialog => dialog.accept()); await a.reload(); await saved(a);
+    // B deleted the original period. A's new one survives once, but the never-stored Accept does not appear.
+    await expect(editor(a).locator("p").last()).toHaveText("Notes.");
+    await expect.poll(() => storedHistory(request, id)).toMatchObject({ lineage, markdown: proposalDocument });
+    await b.reload(); await saved(b); await expect(editor(b).locator("p").last()).toHaveText("Notes.");
+  } finally { await isolated.close(); }
+});
 
 test("a server read failure never opens an editable starter or claims a document is missing", async ({ page }) => {
   await page.route("**/api/documents**", route => route.abort());

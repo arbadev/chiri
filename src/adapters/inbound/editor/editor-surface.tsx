@@ -347,7 +347,7 @@ function DocumentView({
     if (conflict) updateConflictCopy();
     // Only the writer's live words belong in a checkpoint. The submitted change is private until confirmed.
     function needsDraft() {
-      if (accepting) return current() !== saved;
+      if (accepting) return shared ? dirty : current() !== saved; // Equal Markdown can contain new character identities.
       return writing !== null || acceptRefusal !== "refused" || current() !== saved;
     }
     function commit(operation: ReturnType<typeof recordEdit> | ReturnType<typeof acceptSuggestion> | ReturnType<SyncStore["save"]>, onSaved?: () => void) {
@@ -453,12 +453,14 @@ function DocumentView({
             if (!memory) setSaveState("saving");
             const releaseEcho = shared && binding.copy.deferEcho(staged.update);
             if (shared) unknown = Promise.withResolvers<null>();
+            // Back can move the address while Stay still owns this view and its unanswered write.
+            const mounted = () => !exited && !retiring && !editor.isDestroyed;
             const confirmed = () => {
-              if (exited || !active()) return;
+              if (!mounted()) return;
               show(transaction => binding.confirm(editor, staged.update, transaction));
               binding.copy.merge(staged.copy.held, fromDisk);
             };
-            const operation = shared ? saveSharedAccept(saved, binding.copy, staged, valid, () => !exited && active(), confirmed,
+            const operation = shared ? saveSharedAccept(saved, binding.copy, staged, valid, mounted, confirmed,
               () => { unknown?.resolve(null); if (dirty) stashDraft(); }).pipe(
                 Effect.tapErrorTag("RevisionConflict", () => sync.store.backup(binding.copy.snapshot())),
               ) : sync.store.save(saved, {
@@ -494,7 +496,7 @@ function DocumentView({
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", leaving);
     editor.on("destroy", () => {
-      if (shared && locked.current) { if (needsDraft()) stashDraft(); exited = true; }
+      if (shared && locked.current) { if (!exited && needsDraft()) stashDraft(); exited = true; }
       else if (accepting?.()) exited = true;
       leaving();
       document.removeEventListener("visibilitychange", onVisibility);
@@ -532,6 +534,7 @@ function DocumentView({
             resolve({ ...left(true), drop() {
               // The writer chose to let these edits go: this tab's copy goes too, so coming back opens the saved draft.
               clearTimeout(timer);
+              if (shared && locked.current) exited = true;
               dirty = false;
               stash(null);
             } });
