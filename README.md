@@ -17,7 +17,9 @@ For a real model, set one row privately in `.env.local` and restart; an organiza
 | Provider | Settings |
 | --- | --- |
 | Claude | `SUGGESTION_PROVIDER=claude` and your own `ANTHROPIC_API_KEY`. Defaults to Haiku 5.5 at low effort; set `CLAUDE_MODEL=claude-opus-5-5` to use Opus instead. |
-| OpenRouter | `SUGGESTION_PROVIDER=openrouter`, your own `OPENROUTER_API_KEY`, and `OPENROUTER_MODEL=openai/gpt-6-luna` (required, no default). `OPENROUTER_EFFORT` is optional and model-specific. |
+| OpenRouter | `SUGGESTION_PROVIDER=openrouter`, your own `OPENROUTER_API_KEY`, and either `OPENROUTER_MODEL=openai/gpt-6-luna` (optional `OPENROUTER_EFFORT`) or `OPENROUTER_MODELS` below. |
+
+To offer a model menu, uncomment the measured `OPENROUTER_MODELS` example in `.env.example` **in your private copy**, then restart. It lists `provider/model` identifiers separated by commas, default first. Append `@none`, `@low` or another supported effort to an entry; an entry without `@effort` sends none of the reasoning settings. Only this list is offered, never the OpenRouter catalogue. The masthead remembers your choice in this browser for the next request; the pending change names the model that answered. Claude and Demo each offer one model, with no menu.
 
 Stop the dev server (Ctrl C), run `npx playwright install chromium` once, then `npm run gate` (about 90 seconds on my machine) for typechecking, lint, unit and browser tests without a paid call.
 
@@ -132,7 +134,7 @@ The lead compared three Luna settings over two 32-request batches each. For unse
 
 Among settings within one pass of the best, choose the fewest output tokens, then the lower median latency. `none` tied for most passes and used 60% fewer output tokens than unset, so `.env.example` uses it for GPT Luna. It dropped the reason “to keep the day safe” in all four `selection-paragraph` attempts. There is no effort default in code.
 
-To repeat a 32-request batch, keep your key in `.env.local`, use the row's model, and run the paid eval twice with separate `--out` files. For an unset run, leave `OPENROUTER_EFFORT` empty or remove the line in `.env.local`, and clear any non-empty shell value; for a set run, pass the row's value to each command.
+To repeat a 32-request batch, keep your key in `.env.local`, leave `OPENROUTER_MODELS` unset, use the row's model, and run the paid eval twice with separate `--out` files. For an unset run, leave `OPENROUTER_EFFORT` empty or remove the line in `.env.local`, and clear any non-empty shell value; for a set run, pass the row's value to each command.
 
 ```sh
 SUGGESTION_PROVIDER=openrouter OPENROUTER_MODEL=openai/gpt-6-luna npm run eval -- --live --out /tmp/luna-r1.json

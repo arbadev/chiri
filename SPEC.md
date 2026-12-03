@@ -383,6 +383,7 @@ interface Suggestion {
   original: string            // markdown.slice(target.from, target.to) at baseRevision
   replacement: string         // proposed Markdown for the target
   rationale: string           // one sentence
+  model?: string              // serving id or "unavailable"; optional to read older replies
   instruction: string
   history: ReadonlyArray<Turn>
 }
@@ -400,6 +401,7 @@ The stale rule lives in one function, `carrySuggestion`: a suggestion moves to a
 
 | Use case | Runs in | Needs | Does |
 |---|---|---|---|
+| `listModels` | Server | `SuggestionGenerator` | Reads the configured public offers, default first; no network call |
 | `requestSuggestion` | Server | `SuggestionGenerator` | Validates the request against the document, calls the generator, turns an unchanged replacement into `NoChangeSuggested`, and returns the outcome (a `Suggestion` stamped with the document ID and base revision, or the typed failure) with the generator's usage (§5.7) |
 | `loadOrCreateDocument` | Browser | `DocumentRepository`, `SecureRandom` | Loads the current document, or creates one at revision 0 from the starter content through `createDocument` |
 | `createDocument`, `openDocument`, `listDocuments` | Browser | `DocumentRepository`; `createDocument` also `SecureRandom` | Card 3: creates a document at revision 0 under a new id, empty or from given Markdown; opens one by id, never creating it (a missing id is `DocumentNotFound`); lists every stored document, newest save first (§8) |
@@ -412,8 +414,9 @@ The editor reaches `requestSuggestion` through the HTTP route, using a small typ
 
 ```ts
 interface SuggestionGenerator {
+  models?: Effect<ReadonlyArray<string>, GeneratorMisconfigured> // supplied by every configured adapter; eval needs only generate
   generate(request: {
-    markdown: string; target: TextRange; original: string; focus?: string
+    markdown: string; target: TextRange; original: string; focus?: string; model?: string
     instruction: string; history: ReadonlyArray<Turn>
   }): Effect<{ draft: Result<{ replacement: string; rationale: string }, SuggestionGeneratorError>; usage: Usage }>
 }   // every generation reports its usage (§5.7), even when the provider answered and the draft then failed
@@ -454,6 +457,8 @@ Ports are Effect services (`Context.Service`) provided by `Layer`s. `save` takes
 
 ### 4.6 HTTP contract
 
+`GET /api/models` returns `{ provider, default, models: [{ id, name }] }` in offer order. The provider is a display label, not a switch; no key or effort crosses the boundary. The browser reads it once per page. A single offer leaves the existing chip alone. With multiple offers, a Theme-style menu remembers the writer's choice in browser storage, independent of the manuscript. If that choice disappears, use the first offer.
+
 `POST /api/suggestions`
 
 ```json
@@ -463,12 +468,15 @@ Ports are Effect services (`Context.Service`) provided by `Layer`s. `save` takes
   "markdown": "# Title\n\nFirst paragraph…",
   "target": { "from": 9, "to": 25 },
   "focus": "paragraph",
+  "model": "openai/gpt-6-luna",
   "instruction": "Shorten",
   "history": []
 }
 ```
 
-Success is `200` with `{ "suggestion": { … } }` in the shape of §4.2. A failure is `{ "error": { "_tag": "GeneratorRateLimited", "message": "…" } }` with the status of §4.7.
+`model` is optional: at most 200 ASCII model-id characters (letters, digits, `.`, `_`, `-`, one optional provider `/` and variant `:`). The server checks membership before generation; an invalid or unoffered id returns only `400 Invalid model.` Omission uses the first offer. Submit, Refine and Regenerate each capture the choice when asked, never changing an outstanding request or existing edit.
+
+Success is `200` with `{ "suggestion": { … } }` in the shape of §4.2. The pending rationale names the serving model from the reply, not the current preference. A failure is `{ "error": { "_tag": "GeneratorRateLimited", "message": "…" } }` with the status of §4.7.
 
 The HTTP reader stops at 4 MiB of UTF-8 JSON, including streamed bodies. All POST requests must use `application/json`. An invalid body returns the usual `400 InvalidRequest`.
 
@@ -505,8 +513,9 @@ The handlers use Web `Request` and `Response`; the Next.js route files only re-e
 | `CLAUDE_EFFORT` | Claude adapter | `low` | Interactive latency first; raise it if quality needs it. |
 | `CLAUDE_REFUSAL_FALLBACK` | Claude adapter | `default` | `off` disables Anthropic's server-side refusal fallback. |
 | `OPENROUTER_API_KEY` | OpenRouter adapter | — | Secret. |
-| `OPENROUTER_MODEL` | OpenRouter adapter | — | Required when the provider is `openrouter`; `.env.example` uses `openai/gpt-6-luna`. |
-| `OPENROUTER_EFFORT` | OpenRouter adapter | Unset | Optional: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. Use an effort the chosen model supports. Blank means unset; unknown non-blank values are invalid. |
+| `OPENROUTER_MODEL` | OpenRouter adapter | — | Single model when `OPENROUTER_MODELS` is unset; `.env.example` uses `openai/gpt-6-luna`. |
+| `OPENROUTER_MODELS` | OpenRouter adapter | Unset | Comma-separated `provider/model[@effort]`, first is default. Replaces both single-model settings. Empty entries, malformed ids or efforts, and duplicate ids are misconfiguration (503). |
+| `OPENROUTER_EFFORT` | OpenRouter adapter | Unset | Without a list, optional: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. Use an effort the chosen model supports. Blank means unset; unknown non-blank values are invalid. |
 
 Switching provider is a change to `SUGGESTION_PROVIDER` and the matching settings, then a restart. No source change. With no configuration at all the app runs on the fake and says so.
 
@@ -584,13 +593,13 @@ One Effect Schema, `SuggestionDraft`, produces the closed two-string wire schema
 |---|---|---|---|
 | Client | Official Anthropic TypeScript SDK, Messages API | Plain `fetch` to `https://openrouter.ai/api/v1/chat/completions` | None |
 | Structured output | The API's JSON-schema output format | `response_format` of type `json_schema`, strict, with `provider.require_parameters` | — |
-| Model | `CLAUDE_MODEL`, default `claude-haiku-5-5` | `OPENROUTER_MODEL` (required) | — |
-| Reasoning | `CLAUDE_EFFORT`, default `low` | `OPENROUTER_EFFORT` → `reasoning.effort` when set | — |
+| Model | `CLAUDE_MODEL`, default `claude-haiku-5-5` | `OPENROUTER_MODELS` allow-list or single `OPENROUTER_MODEL` | `deterministic-fake` |
+| Reasoning | `CLAUDE_EFFORT`, default `low` | Per-entry effort (or single `OPENROUTER_EFFORT`) → `reasoning.effort` when set | — |
 | Tests | Injected `fetch` with canned responses | The same | Direct |
 
 Claude sends explicit effort, no sampling parameters, and `output_config.format` for structured output. The adapter opts into `fallbacks: "default"` with `server-side-fallback-2026-07-01`; `off` uses the stable Messages API without that beta. Only `end_turn` is decoded. `refusal` is a refusal even if content looks valid; token/context limits never deliver partial edits.
 
-OpenRouter requires providers that honor all supplied parameters. When `OPENROUTER_EFFORT` is unset, it sends no `reasoning` field: supported efforts vary by model, so requiring one could exclude an otherwise compatible endpoint. Only `stop` plus string content is decoded. Filtered/refused responses, incomplete output and HTTP or embedded errors map to the same typed failures as Claude. An Anthropic-compatible endpoint remains a possible fallback, not a second call.
+OpenRouter requires providers that honor all supplied parameters. When the chosen model has no configured effort, it sends no `reasoning` field: supported efforts vary by model, so requiring one could exclude an otherwise compatible endpoint. Only `stop` plus string content is decoded. Filtered/refused responses, incomplete output and HTTP or embedded errors map to the same typed failures as Claude. An Anthropic-compatible endpoint remains a possible fallback, not a second call.
 
 ### 5.5 Failure handling
 

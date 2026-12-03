@@ -1,10 +1,10 @@
 import { Cause, Clock, Effect, Exit, type Layer, Logger, Result, Schema } from "effect";
 import { unreportedUsage, type SuggestionGenerator } from "../../../application/ports/suggestion-generator";
-import { requestSuggestion, suggestionTags } from "../../../application/request-suggestion";
-import { InvalidRequest } from "../../../domain/errors";
+import { listModels, requestSuggestion, suggestionTags } from "../../../application/request-suggestion";
+import { GeneratorMisconfigured, InvalidRequest } from "../../../domain/errors";
 import { decodeSuggestionRequest } from "../../../domain/request";
 import { readBody } from "./body";
-import { FailureResponse, failureStatus, SuggestionResponse } from "./contract";
+import { FailureResponse, failureStatus, modelName, SuggestionResponse } from "./contract";
 
 type HttpError = typeof FailureResponse.Type.error;
 
@@ -16,9 +16,20 @@ const encodeSuggestion = Schema.encodeSync(SuggestionResponse);
 // Each usage record leaves the server as one JSON line on stdout.
 const jsonLines = Logger.layer([Logger.consoleJson]);
 
-export function makeSuggestionHandler(
-  generator: () => { readonly name: string; readonly layer: Layer.Layer<SuggestionGenerator> } | { _tag: "GeneratorMisconfigured"; message: string },
-) {
+type Provider = { readonly name: string; readonly layer: Layer.Layer<SuggestionGenerator> };
+type Misconfigured = { _tag: "GeneratorMisconfigured"; message: string };
+
+export function makeModelsHandler(generator: () => (Provider & { label: string }) | Misconfigured) {
+  return async function getModels() {
+    const provider = generator();
+    if ("message" in provider) return failure(provider);
+    return Effect.runPromise(listModels.pipe(Effect.provide(provider.layer), Effect.map(ids => ids[0] === undefined
+      ? failure(new GeneratorMisconfigured()) : Response.json({ provider: provider.label, default: ids[0], models: ids.map(id => ({ id, name: modelName(id) })) },
+        { headers: { "Cache-Control": "private, no-cache" } })), Effect.catch(error => Effect.succeed(failure(error)))));
+  };
+}
+
+export function makeSuggestionHandler(generator: () => Provider | Misconfigured) {
   return async function postSuggestion(request: Request): Promise<Response> {
     try {
       const result = Effect.gen(function*() {
@@ -38,6 +49,7 @@ export function makeSuggestionHandler(
             : { usage, outcome: outcome.failure._tag, response: failure(outcome.failure) }),
           // Exactly one record for every request that reaches a generator, written once its response is ready.
           Effect.onExit(exit => Effect.gen(function*() {
+            if (Exit.isFailure(exit) && Cause.squash(exit.cause) instanceof InvalidRequest) return;
             const latencyMs = Math.round(Number((yield* Clock.monotonicTimeNanos) - started) / 1e6);
             const { outcome, usage } = Exit.isSuccess(exit) ? exit.value
               : { outcome: Cause.hasInterruptsOnly(exit.cause) ? "Interrupted" : "UnexpectedFailure", usage: unreportedUsage };

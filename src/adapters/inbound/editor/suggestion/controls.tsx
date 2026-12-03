@@ -8,6 +8,7 @@ import type { Suggestion } from "../../../../domain/model";
 import type { Session } from "../../../../domain/session";
 import { copy } from "../copy";
 import { commandKey, plainKey } from "../keys";
+import { attributedRationale } from "./client";
 import { selectionTarget, type SuggestionFlow } from "./flow";
 import styles from "./suggestion.module.css";
 
@@ -376,7 +377,7 @@ function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow }: {
     // One form for both, so that going out of date leaves the Refine field, its words and its caret in place.
     case "pending": case "stale": controls = <form className="action-bar" data-quiet={quiet ? "" : undefined}
       tabIndex={tag === "stale" ? -1 : undefined} onSubmit={submit}>
-      {tag === "pending" ? <span id="suggestion-reason" className={styles.rationale}>{session.suggestion.rationale}</span>
+      {tag === "pending" ? <span id="suggestion-reason" className={styles.rationale}>{attributedRationale(session.suggestion)}</span>
         : <p id="suggestion-stale" data-testid="stale-notice" className={styles.rationale}>{copy["stale.notice"]}</p>}
       {why}
       {field("refine", copy["pending.refine.placeholder"])}

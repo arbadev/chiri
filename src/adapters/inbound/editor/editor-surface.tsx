@@ -23,6 +23,8 @@ import { commandKey, plainKey } from "./keys";
 import { canonicalMarkdown } from "./markdown/blocks";
 import { clipboardProps } from "./markdown/clipboard";
 import { collaborationExtensions, extensions, manuscriptMarkdown, manuscriptSchema } from "./markdown/extensions";
+import { ModelMenu } from "./model-menu";
+import { attributedRationale } from "./suggestion/client";
 import { SuggestionControls, shortcut } from "./suggestion/controls";
 import { acceptedEdit, useSuggestionSession } from "./suggestion/flow";
 import { ThemeMenu } from "./theme-menu";
@@ -552,7 +554,7 @@ function DocumentView({
       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
       {suggestions.notice === "stale.gone" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" {...suggestions.goneProps}>{copy["stale.gone"]}</p>}
       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
-        {session._tag === "stale" ? copy["stale.notice"] : session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => session.suggestion.rationale)}
+        {session._tag === "stale" ? copy["stale.notice"] : session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => attributedRationale(session.suggestion))}
       </span>
       {missing ? <div className={styles.missing} data-collab={shared ? undefined : connection}>
         <h1 ref={sheetHeading} tabIndex={-1}>{missing}</h1>
@@ -576,11 +578,8 @@ function DocumentView({
         {shown === "connected" && others.length ? <>{joinedBefore}{writersHere(others)}{joinedAfter}</> : said}
         {shown === "connected" && !others.length && at !== null && at === urlAddress && <> {copy["collab.connected.invite"]}</>}
       </p>}
-      <span className={`caption ${styles.provider}`}>
-        {provider === "fake" ? copy["demo.badge"]
-          : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`]
-          : copy["provider.unconfigured"]}
-      </span>
+      <ModelMenu label={provider === "fake" ? copy["demo.badge"]
+        : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`] : copy["provider.unconfigured"]} />
       {/* Only a save that fails is announced: "Saving…" and "Saved" after each pause in typing would bury it.
           The polite region after it says "Saved" once saving works again after a refusal; routine saves leave it. */}
       <span className={`state-name ${styles.save}`} data-save={displaySaveState}

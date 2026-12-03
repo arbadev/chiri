@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 export class InvalidRequest extends Schema.TaggedError<InvalidRequest>()("InvalidRequest", {
-  field: Schema.Literals(["body", "documentId", "baseRevision", "markdown", "target", "focus", "instruction", "history"]),
+  field: Schema.Literals(["body", "documentId", "baseRevision", "markdown", "target", "focus", "instruction", "history", "model"]),
 }) {
   override get message() { return `Invalid ${this.field}.`; }
 }

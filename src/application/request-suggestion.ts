@@ -1,15 +1,21 @@
 import { Effect, Result } from "effect";
-import { InvalidGeneratorOutput, NoChangeSuggested } from "../domain/errors";
+import { GeneratorMisconfigured, InvalidGeneratorOutput, InvalidRequest, NoChangeSuggested } from "../domain/errors";
 import { insertionLimit } from "../domain/limits";
 import { SuggestionId, type Suggestion } from "../domain/model";
 import { decodeSuggestionRequest, type SuggestionRequest } from "../domain/request";
 import { SuggestionGenerator } from "./ports/suggestion-generator";
 
-/** Returns the outcome with what it cost; only an invalid request fails, before anything is generated. */
+export const listModels = Effect.gen(function*() {
+  const generator = yield* SuggestionGenerator;
+  return yield* (generator.models ?? Effect.fail(new GeneratorMisconfigured()));
+});
+
+/** Returns the outcome with what it cost. Validate any model choice before generating. */
 export function requestSuggestion(input: unknown) {
   return Effect.gen(function*() {
     const { documentId, baseRevision, ...request } = yield* decodeSuggestionRequest(input);
     const { markdown, target, instruction, history } = request;
+    if (request.model !== undefined && !(yield* listModels).includes(request.model)) return yield* new InvalidRequest({ field: "model" });
     const original = markdown.slice(target.from, target.to);
     // Nothing that can throw runs after a paid call, so its usage is never lost.
     // Not SecureRandom, which makes document ids: a suggestion id is never stored, so no caller has to provide it.
@@ -19,7 +25,7 @@ export function requestSuggestion(input: unknown) {
     const outcome = Result.flatMap(draft, ({ replacement, rationale }): Result.Result<Suggestion, NoChangeSuggested | InvalidGeneratorOutput> => {
       if (target.emptyLine && replacement.length > insertionLimit(markdown.length, original.length)) return Result.fail(new InvalidGeneratorOutput());
       if (replacement === original || (target.emptyLine && /^(?:\s|&nbsp;)*$/.test(replacement))) return Result.fail(new NoChangeSuggested({ rationale }));
-      return Result.succeed({ id, documentId, baseRevision, target, original, replacement, rationale, instruction, history });
+      return Result.succeed({ id, documentId, baseRevision, target, original, replacement, rationale, model: usage.model, instruction, history });
     });
     return { outcome, usage };
   });

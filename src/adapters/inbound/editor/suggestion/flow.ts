@@ -15,7 +15,7 @@ import type { Session } from "../../../../domain/session";
 import { remoteTransaction } from "../collaboration/binding";
 import { plainKey } from "../keys";
 import { blockRange, canonicalMarkdown, markdownBlocks } from "../markdown/blocks";
-import { postSuggestion } from "./client";
+import { postSuggestion, requestModel } from "./client";
 import { diffDecorations, emptyOverlay, listJoins, overlayKey, overlayPlugin } from "./decorations";
 import { focusKey, focusPlugin, selectionFocus } from "./focus";
 import { transactionMapping } from "./mapping";
@@ -91,7 +91,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   let requestNumber = 0, decision = 0;
   // Typing or submitting a refinement also supersedes a waiting Accept; it must not close the field.
   bar.addEventListener("input", () => decision++);
-  let submitted: { base: Document; target: TextRange; range: TextRange };
+  let submitted: { base: Document; target: TextRange; range: TextRange; model: string | undefined };
   let mapping: Mapping | undefined;
   // The passage's blocks, and what their Markdown reads of the blocks before them, when the shown diff was last carried.
   let carriedBlocks: ReadonlyArray<Node | string> = [];
@@ -139,9 +139,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     editor.view.dispatch(event._tag === "accept" ? closeHistory(tr) : tr);
     render(state);
   }, async ({ requestId, instruction, history, focus }, signal) => {
-    const { base, range, target } = submitted;
+    const { base, range, target, model } = submitted;
     if (focus && !focusKey.getState(editor.state)?.find().length) return targetGone();
-    const input = { documentId: base.id, baseRevision: base.revision, markdown: base.markdown, target, instruction, history, ...(focus && { focus }) };
+    const input = { documentId: base.id, baseRevision: base.revision, markdown: base.markdown, target, instruction, history, ...(focus && { focus }), ...(model && { model }) };
     const source = editor.state.doc;
     const sinceRequest = mapping = new Mapping();
     const result = await Effect.runPromise(Effect.result(postSuggestion(input, signal)));
@@ -243,7 +243,10 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     decision++;
     // A clicked button does not receive focus in every browser. Take ownership before waiting for saves.
     if (!bar.contains(document.activeElement)) holdBar();
-    const before = session.current(), atSend = outsideEdits, ready = await flushed(before);
+    const before = session.current(), atSend = outsideEdits;
+    const model = await requestModel();
+    if (editor.isDestroyed || session.current() !== before) return;
+    const ready = await flushed(before);
     if (!ready || session.current() !== before) return;
     const requestId = String(++requestNumber);
     const original = before._tag === "stale" ? before.suggestion.original : before._tag === "failed"
@@ -251,7 +254,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const previousTarget = before._tag === "stale" ? before.suggestion.target : submitted?.target;
     const resetHistory = original !== undefined && !(previousTarget?.emptyLine && ready.target.emptyLine) &&
       original !== ready.base.markdown.slice(ready.target.from, ready.target.to);
-    submitted = ready;
+    submitted = { ...ready, model };
     sentAfter = atSend;
     // Regenerate asks with the field's words, or with the suggestion's own instruction when the field is empty.
     session.dispatch(action === "regenerate" ? { _tag: action, requestId, target: ready.target, resetHistory, ...(instruction && { instruction }) }

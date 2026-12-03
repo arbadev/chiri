@@ -1,4 +1,4 @@
-import { Config, ConfigProvider, Effect, Layer, Option, Predicate, Redacted, Result, Schema } from "effect";
+import { Config, ConfigProvider, Effect, Layer, Predicate, Redacted, Result, Schema } from "effect";
 import {
   SuggestionGenerator, unreportedUsage, type GenerateRequest, type Generation, type Usage,
 } from "../../../application/ports/suggestion-generator";
@@ -6,17 +6,24 @@ import {
   GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, GeneratorUnavailable, InvalidGeneratorOutput, type SuggestionGeneratorError,
 } from "../../../domain/errors";
 import { decodeDraft, type SuggestionDraft, suggestionDraftJsonSchema } from "./draft";
+import { publicModel } from "./models";
 import { estimateCost } from "./prices";
 import { buildPrompt } from "./prompt";
 
-const nonBlank = Schema.String.check(Schema.isPattern(/\S/));
-const config = Config.all({
-  key: Config.schema(Schema.Redacted(nonBlank), "OPENROUTER_API_KEY"),
-  model: Config.schema(nonBlank, "OPENROUTER_MODEL"),
-  effort: Config.schema(Schema.Union([
-    Schema.Literals(["none", "minimal", "low", "medium", "high", "xhigh", "max"]),
-    Schema.String.check(Schema.isPattern(/^\s*$/)),
-  ]), "OPENROUTER_EFFORT").pipe(Config.option),
+const keySetting = Config.schema(Schema.Redacted(Schema.String.check(Schema.isPattern(/\S/))), "OPENROUTER_API_KEY");
+const efforts = new Set(["none", "minimal", "low", "medium", "high", "xhigh", "max"]);
+const models = Effect.gen(function*() {
+  const list = process.env.OPENROUTER_MODELS, effort = process.env.OPENROUTER_EFFORT;
+  const entries = list === undefined ? [[process.env.OPENROUTER_MODEL, effort?.trim() ? effort : undefined]]
+    : list.split(",").map(entry => entry.trim().split("@"));
+  const offered = new Map<string, string | undefined>();
+  for (const [id, setting, extra] of entries) {
+    if (!publicModel(id) || (list !== undefined && !slug.test(id)) || offered.has(id) || extra !== undefined || (setting !== undefined && !efforts.has(setting))) {
+      return yield* new GeneratorMisconfigured();
+    }
+    offered.set(id, setting);
+  }
+  return offered;
 });
 
 const apiError = Schema.optionalKey(Schema.NullOr(Schema.Struct({ code: Schema.Number, metadata: Schema.optionalKey(Schema.Unknown) })));
@@ -46,7 +53,7 @@ const isCost = Schema.is(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)));
 const slug = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*(?::[a-z0-9-]+)?$/i;
 
 function openRouterUsage({ model: served, usage }: { readonly model?: unknown; readonly usage?: unknown }, sent: (field: string) => boolean): Usage {
-  const model = typeof served === "string" && served.length <= 200 && slug.test(served) && !sent(served) ? served : "unavailable";
+  const model = publicModel(served) && slug.test(served) && !sent(served) ? served : "unavailable";
   if (!isMetered(usage)) return { ...unreportedUsage, model };
   const details = usage.prompt_tokens_details;
   // Unreadable cache counts keep the token totals but rule out an estimate.
@@ -117,8 +124,10 @@ function readDraft(
 /** A paid call counts in the usage record even when its draft fails: keep the serving model and usage after a refusal or an invalid draft. */
 export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fetch, privateField?: (field: string) => boolean): Effect.Effect<Generation> {
   return Effect.gen(function*() {
-    const { key, model, effort } = yield* config.parse(ConfigProvider.fromEnv())
-      .pipe(Effect.mapError(() => new GeneratorMisconfigured()));
+    const offered = yield* models, model = request.model ?? offered.keys().next().value;
+    if (model === undefined || !offered.has(model)) return yield* new GeneratorMisconfigured();
+    const effort = offered.get(model);
+    const key = yield* keySetting.parse(ConfigProvider.fromEnv()).pipe(Effect.mapError(() => new GeneratorMisconfigured()));
     const { system, user } = buildPrompt(request);
     const apiKey = Redacted.value(key).trim();
     const response = yield* Effect.tryPromise({
@@ -130,7 +139,7 @@ export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fe
             model, messages: [{ role: "system", content: system }, { role: "user", content: user }],
             response_format: { type: "json_schema", json_schema: { name: "suggestion", strict: true, schema: suggestionDraftJsonSchema } },
             provider: { require_parameters: true }, max_completion_tokens: 16_000,
-            ...(Option.isSome(effort) && effort.value.trim() ? { reasoning: { effort: effort.value } } : {}),
+            ...(effort === undefined ? {} : { reasoning: { effort } }),
           }),
         });
         if (!response.ok) {
@@ -158,7 +167,7 @@ export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fe
 }
 
 export function makeOpenRouterGenerator(send: typeof fetch): typeof SuggestionGenerator.Service {
-  return { generate: request => callOpenRouter(request, send) };
+  return { models: Effect.map(models, offered => [...offered.keys()]), generate: request => callOpenRouter(request, send) };
 }
 
 export const OpenRouterSuggestionGenerator = Layer.succeed(SuggestionGenerator, makeOpenRouterGenerator((url, init) => fetch(url, init)));

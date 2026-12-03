@@ -1,5 +1,5 @@
 import { Context, type Effect, type Result } from "effect";
-import type { SuggestionGeneratorError } from "../../domain/errors";
+import type { GeneratorMisconfigured, SuggestionGeneratorError } from "../../domain/errors";
 import type { TextRange, Turn } from "../../domain/model";
 
 export type { SuggestionGeneratorError } from "../../domain/errors";
@@ -9,6 +9,7 @@ export interface GenerateRequest {
   readonly target: TextRange;
   readonly original: string;
   readonly focus?: string;
+  readonly model?: string;
   readonly instruction: string;
   readonly history: ReadonlyArray<Turn>;
 }
@@ -39,5 +40,7 @@ export interface Generation {
 }
 
 export class SuggestionGenerator extends Context.Service<SuggestionGenerator, {
+  /** Server offers in default-first order. Generate-only consumers such as the eval runner need no catalogue. */
+  readonly models?: Effect.Effect<ReadonlyArray<string>, GeneratorMisconfigured>;
   readonly generate: (request: GenerateRequest) => Effect.Effect<Generation>;
 }>()("chiri/SuggestionGenerator") {}

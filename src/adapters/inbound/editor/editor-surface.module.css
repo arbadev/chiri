@@ -34,8 +34,10 @@
 /* Masthead menus sit together at the end, their marks and words on the page margin. They speak at the masthead's
    size and never set the row's height: compact to the eye, a full target to the hand. */
 .tools { display: flex; gap: var(--space-1); margin-inline-end: calc(-1 * var(--space-2)); }
-.tools :global(.menu-button) { position: relative; min-height: 0; block-size: var(--control-height-compact); padding-inline: var(--space-2); font-size: var(--text-size-small); font-weight: 500; }
-.tools :global(.menu-button)::after { content: ""; position: absolute; inset: min(0px, calc((100% - var(--control-height)) / 2)); }
+button.provider > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.provider { max-inline-size: min(18ch, 35vw); }
+.header :global(.menu-button) { position: relative; min-height: 0; block-size: var(--control-height-compact); padding-inline: var(--space-2); font-size: var(--text-size-small); font-weight: 500; }
+.header :global(.menu-button)::after { content: ""; position: absolute; inset: min(0px, calc((100% - var(--control-height)) / 2)); }
 /* A half-inked disc: the ink and paper of whichever theme is worn. */
 .theme::before {
   content: ""; inline-size: 1em; block-size: 1em; border: 1.5px solid; border-radius: 50%;

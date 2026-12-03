@@ -4,6 +4,8 @@ import { MAX_INSTRUCTION_LENGTH, MAX_MARKDOWN_LENGTH, MIN_INSTRUCTION_LENGTH } f
 export const DocumentId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("DocumentId"));
 export type DocumentId = typeof DocumentId.Type;
 
+export const ModelId = Schema.String.check(Schema.isMaxLength(200), Schema.isPattern(/^[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)?(?::[a-z0-9-]+)?$/i));
+
 const Offset = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 export const Revision = Offset.pipe(Schema.brand("Revision"));
 export type Revision = typeof Revision.Type;
@@ -45,6 +47,7 @@ export const Suggestion = Schema.Struct({
   original: Schema.String,
   replacement: Schema.String,
   rationale: Schema.String,
+  model: Schema.optionalKey(ModelId),
   instruction: Schema.String,
   history: Schema.Array(Turn),
 }).check(Schema.makeFilter(({ target, original }) =>

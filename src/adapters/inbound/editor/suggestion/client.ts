@@ -3,8 +3,40 @@ import {
   GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, GeneratorUnavailable, InvalidGeneratorOutput, InvalidRequest, NoChangeSuggested,
   type SuggestionRequestError,
 } from "../../../../domain/errors";
+import type { Suggestion } from "../../../../domain/model";
 import type { SuggestionRequest } from "../../../../domain/request";
-import { FailureResponse, SuggestionResponse } from "../../http/contract";
+import { FailureResponse, ModelsResponse, modelName, SuggestionResponse } from "../../http/contract";
+
+const modelKey = "chiri.model";
+let catalogue: typeof ModelsResponse.Type | undefined, chosen: string | undefined;
+let loading: Promise<typeof catalogue> | undefined;
+
+export function offeredModels() {
+  return loading ??= fetch("/api/models", { cache: "no-store" }).then(async response => {
+    if (!response.ok) return;
+    const offers = Schema.decodeUnknownSync(ModelsResponse)(await response.json());
+    if (offers.models[0].id !== offers.default) return;
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(modelKey); } catch { /* Storage is optional. */ }
+    chosen = offers.models.find(m => m.id === saved)?.id ?? offers.default;
+    return catalogue = offers;
+  }).catch(() => undefined);
+}
+
+export function chooseModel(id: string) {
+  chosen = id;
+  try { localStorage.setItem(modelKey, id); } catch { /* The choice still holds for this page. */ }
+}
+export const currentModel = () => chosen;
+export async function requestModel() {
+  if (!catalogue) await offeredModels();
+  return catalogue && catalogue.models.length > 1 ? chosen : undefined;
+}
+export function attributedRationale({ model, rationale }: Suggestion) {
+  if (!model || model === "deterministic-fake") return rationale; // Demo already names itself in its reason.
+  const name = catalogue?.models.find(m => m.id === model)?.name ?? modelName(model);
+  return `${name} · ${rationale}`;
+}
 
 function requestError(error: typeof FailureResponse.Type.error): SuggestionRequestError {
   switch (error._tag) {

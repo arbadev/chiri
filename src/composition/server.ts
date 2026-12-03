@@ -5,7 +5,7 @@ import { makeDocumentHandlers } from "../adapters/inbound/http/documents";
 import { connectDocuments } from "../adapters/outbound/document/postgres";
 import type { DocumentRepository } from "../application/ports/document-repository";
 import { RepositoryError } from "../domain/errors";
-import { makeSuggestionHandler } from "../adapters/inbound/http/handler";
+import { makeModelsHandler, makeSuggestionHandler } from "../adapters/inbound/http/handler";
 import { ClaudeSuggestionGenerator } from "../adapters/outbound/suggestion/claude";
 import { FakeSuggestionGenerator } from "../adapters/outbound/suggestion/fake";
 import { OpenRouterSuggestionGenerator } from "../adapters/outbound/suggestion/openrouter";
@@ -39,8 +39,11 @@ export function getProviderName() {
   return names.find((name) => name === configured) ?? null;
 }
 
-export const postSuggestion = makeSuggestionHandler(() => {
+function generator() {
   const name = getProviderName();
-  if (name !== null) return { name, layer: providers[name] };
-  return { _tag: "GeneratorMisconfigured", message: `Accepted providers: ${names.join(", ")}.` };
-});
+  if (name !== null) return { name, label: { fake: "Demo mode", openrouter: "OpenRouter", claude: "Claude" }[name], layer: providers[name] };
+  return { _tag: "GeneratorMisconfigured" as const, message: `Accepted providers: ${names.join(", ")}.` };
+}
+
+export const postSuggestion = makeSuggestionHandler(generator);
+export const getModels = makeModelsHandler(generator);

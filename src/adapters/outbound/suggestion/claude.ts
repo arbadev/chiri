@@ -7,13 +7,15 @@ import {
   GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, GeneratorUnavailable, InvalidGeneratorOutput,
 } from "../../../domain/errors";
 import { decodeDraft, suggestionDraftJsonSchema, type SuggestionDraft } from "./draft";
+import { publicModel } from "./models";
 import { estimateCost, usInferenceMultiplier } from "./prices";
 import { buildPrompt } from "./prompt";
 
+const modelSetting = Config.schema(Schema.NonEmptyString, "CLAUDE_MODEL").pipe(Config.withDefault("claude-haiku-5-5"));
 const settings = Config.all({
   key: Config.schema(Schema.Redacted(Schema.String.check(Schema.isPattern(/^\S+$/))), "ANTHROPIC_API_KEY"),
   workspace: Config.schema(Schema.String.check(Schema.isPattern(/^[!-~]+$/)), "ANTHROPIC_WORKSPACE_ID").pipe(Config.option),
-  model: Config.schema(Schema.NonEmptyString, "CLAUDE_MODEL").pipe(Config.withDefault("claude-haiku-5-5")),
+  model: modelSetting,
   effort: Config.schema(Schema.Literals(["low", "medium", "high", "xhigh", "max"]), "CLAUDE_EFFORT").pipe(Config.withDefault("low")),
   fallback: Config.schema(Schema.Literals(["default", "off"]), "CLAUDE_REFUSAL_FALLBACK").pipe(Config.withDefault("default")),
 });
@@ -50,7 +52,7 @@ function claudeUsage(
   message: { readonly model?: unknown; readonly stop_reason?: unknown; readonly usage?: unknown } | null, sent: (field: string) => boolean,
 ): Usage {
   const served = message?.model;
-  const model = typeof served === "string" && served.length <= 200 && claudeModel.test(served) && !sent(served) ? served : "unavailable";
+  const model = publicModel(served) && claudeModel.test(served) && !sent(served) ? served : "unavailable";
   const usage = message?.usage;
   // A fallback's serving attempt occurs in both places. Never add the top level to the iterations.
   const attempts: unknown = usage && typeof usage === "object" && "iterations" in usage && usage.iterations != null ? usage.iterations : [usage];
@@ -103,7 +105,14 @@ export function callClaude(
 }
 
 export function makeClaudeGenerator(fetch?: typeof globalThis.fetch, timeout?: number): typeof SuggestionGenerator.Service {
-  return { generate: request => callClaude(request, fetch, undefined, timeout) };
+  return {
+    models: Effect.gen(function*() {
+      const model = yield* modelSetting.parse(ConfigProvider.fromEnv()).pipe(Effect.mapError(() => new GeneratorMisconfigured()));
+      if (!publicModel(model)) return yield* new GeneratorMisconfigured();
+      return [model];
+    }),
+    generate: request => callClaude(request, fetch, undefined, timeout),
+  };
 }
 
 export const ClaudeSuggestionGenerator = Layer.succeed(SuggestionGenerator, makeClaudeGenerator());

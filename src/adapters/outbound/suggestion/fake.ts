@@ -238,6 +238,7 @@ function script(request: GenerateRequest): Result.Result<Draft, SuggestionGenera
 const usage = { ...unreportedUsage, model: "deterministic-fake" };
 
 export const fakeSuggestionGenerator: typeof SuggestionGenerator.Service = {
+  models: Effect.succeed([usage.model]),
   generate: (request) => Effect.succeed({ draft: script(request), usage }),
 };
 

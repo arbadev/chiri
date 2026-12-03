@@ -455,6 +455,31 @@ Changes outside owned paths: none, or the list with reasons
 
 **Out of scope.** A second adapter, shared base, composition changes, other providers, new dependencies or paid calls by the worker.
 
+### ENG-11 · Choose the model in the editor
+
+- Status: Done
+- Area: Engineering · Thinking: max · Council: engineer, skeptic, experience (two passes)
+- Owns: model request/response, suggestion port/use case and adapters, HTTP handlers/route and composition, editor model menu, choice and pending attribution, their tests, and these provider documents.
+
+**Definition.** A writer can choose among models the server owner has offered, without changing another writer's choice, an outstanding request or a pending edit.
+
+**Acceptance criteria**
+
+1. OpenRouter accepts `OPENROUTER_MODELS` with an optional effort per entry and the measured example. Without it offer the configured single model. Claude offers its configured model; Demo offers one.
+2. The generator port and use case list offers default first and carry the choice through every adapter. Keep the architecture check green.
+3. An optional bounded request id selects only an offered model; refuse any other before a paid call without echo. Preserve the default request body. Name the serving model in the reply.
+4. `GET /api/models` gives the provider label, identifiers, display names and default; no secrets, catalogue fetch or provider switching.
+5. With multiple offers, reuse Theme's radio menu and keyboard/focus behavior in the provider chip; at 1280 and 360 px the masthead does not grow. One offer keeps the plain chip.
+6. Persist the choice per browser and fall back quietly when removed. Submit, Refine and Regenerate use their own send-time choice; no effect on existing suggestions or other writers.
+7. Name the model on the pending bar for sighted and screen-reader users, without another row.
+8. Keep demo appearance, existing tests, eval script/format, prompts and fixture expectations unchanged.
+9. Test parsing, malformed config, default/refusal and the route; repeat each new demo/HTTP-stubbed browser case 20 times alone (keyboard selection, request body, reload and attribution).
+10. The lead alone samples two selected models with the owner's key at the supplied commit.
+11. Update the README, `.env.example`, SPEC port/request/route/config, adapter README and ticket.
+12. Loaded-host gate, secret scan and mock eval pass with before/after counts; no deleted, skipped or loosened tests.
+
+**Out of scope.** Presence, storage, session rules, redesign, new dependencies, fetching the provider catalogue and worker-paid calls. DSN-6 owns the final menu design.
+
 ---
 
 ## Submission gate

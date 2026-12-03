@@ -1,10 +1,11 @@
 import { Effect, Schema, SchemaIssue } from "effect";
 import { InvalidRequest } from "./errors";
 import { MAX_HISTORY_TURNS, MAX_MARKDOWN_LENGTH, MAX_TARGET_LENGTH } from "./limits";
-import { coversEmptyLine, DocumentId, Instruction, Revision, TextRange, Turn } from "./model";
+import { coversEmptyLine, DocumentId, Instruction, ModelId, Revision, TextRange, Turn } from "./model";
 
 export const SuggestionRequest = Schema.Struct({
   documentId: DocumentId,
+  model: Schema.optionalKey(ModelId),
   baseRevision: Revision,
   markdown: Schema.String.check(Schema.isMaxLength(MAX_MARKDOWN_LENGTH)),
   target: TextRange,
