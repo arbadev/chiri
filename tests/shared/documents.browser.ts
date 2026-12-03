@@ -193,11 +193,15 @@ for (const change of ["type", "reject", "offline", "offline type", "offline reje
       await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.sharedUnavailable"]);
       if (!rejected) await expect(page.getByTestId("accept")).toBeDisabled();
     } else await saved(page);
-    // ENG-10: an Accept the server stored after the writer typed is taken back out of the text, the same words in new
-    // characters; until AI-4 maps a passage through such a replacement, that closes its bar.
+    // The mapped passage survives the server's replacement and its withdrawal, but the old proposal is out of date.
     const retracted = !offline && typed !== "";
-    await expect(editor(page)).toHaveAttribute("data-session-state", rejected || retracted ? "idle" : "pending");
-    if (!rejected && !retracted) await page.getByTestId("reject").click();
+    await expect(editor(page)).toHaveAttribute("data-session-state", rejected ? "idle" : retracted ? "stale" : "pending");
+    if (retracted) {
+      await page.keyboard.press("ControlOrMeta+k");
+      await expect(page.getByTestId("regenerate")).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(editor(page)).toHaveAttribute("data-session-state", "idle");
+    } else if (!rejected) await page.getByTestId("reject").click();
     await expect(editor(page).locator("p").first()).toHaveText(original);
     await expect(editor(page).locator("p").last()).toHaveText(`Notes.${typed}`);
     expect(await (await request.get(address)).json()).toEqual({ id, markdown: proposalDocument + (offline ? "" : typed), revision: offline ? 0 : 2 });
@@ -455,12 +459,14 @@ test("two isolated browsers on one shared address type at opposite ends and at o
   } finally { await isolated.close(); }
 });
 
-test("an unreadable stored history is kept as a backup in the browser and refused; the text reopens from its Markdown", async ({ page, request }) => {
+for (const via of ["link", "root"] as const) test(`an unreadable stored history is kept as a backup in the browser and refused; the text reopens from its Markdown via ${via}`, async ({ page, request }) => {
   const id = randomUUID(), address = `/api/documents/${id}`;
   expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
   // Valid base64, but no history the editor can read.
   expect((await request.put(address, { data: { document: { id, revision: 0, markdown: proposalDocument }, expectedRevision: 0, sync: "AAAA" } })).status()).toBe(200);
-  await page.goto(`/d/${id}`);
+  if (via === "root") await page.addInitScript(id => localStorage.setItem("chiri:shared-current", id), id);
+  await page.goto(via === "root" ? "/" : `/d/${id}`);
+  await expect(page).toHaveURL(new RegExp(`/d/${id}$`));
   await expect(page.getByRole("status").filter({ hasText: copy["save.recovered"] })).toBeVisible();
   await saved(page);
   await connected(page);

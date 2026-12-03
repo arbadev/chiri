@@ -179,7 +179,8 @@ function DocumentView({
     };
     const starter = canonicalMarkdown(manuscriptSchema.nodeFromJSON(manuscriptMarkdown.parse(starterMarkdown)), manuscriptMarkdown);
     // The location changes before Tiptap destroys the abandoned view.
-    const stillHere = () => !editor.isDestroyed && (!shared || here() === at);
+    let expectedAddress = at;
+    const stillHere = () => !editor.isDestroyed && (!shared || here() === expectedAddress);
     const loaded = opened.current ? Result.succeed(opened.current) : await Effect.runPromise(Effect.result(openDocument(starter, at, stillHere)));
     if (!stillHere()) return;
     if (Result.isFailure(loaded) && (shared || loaded.failure.draft !== undefined || (at !== null && (loaded.failure._tag === "DocumentNotFound" || loaded.failure._tag === "RepositoryError")))) {
@@ -249,6 +250,7 @@ function DocumentView({
       setMissing(copy["collab.waiting"]); setTitle(copy["collab.waiting"]); setConnection("waiting");
       if (!sync.missing) setCopyable(value.draft?.markdown ?? value.document.markdown);
       onTitle(serial, copy["collab.waiting"]);
+      expectedAddress = value.address; // Opening `/` replaces it with this exact address before the room can answer.
       onOpened({ serial, id: null, address: value.address, title: copy["collab.waiting"] });
       listen(value);
       return;
@@ -537,6 +539,7 @@ function DocumentView({
       cancelled = true;
       asking?.();
     };
+    expectedAddress = address;
     onOpened({ serial, id: initial.id, address, title: titleNow(), leave, stay });
   }
 
