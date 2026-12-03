@@ -204,7 +204,7 @@ for (const change of ["type", "reject", "offline", "offline type", "offline reje
   });
 }
 
-for (const choice of ["type", "reject", "keep after lost reply"] as const) {
+for (const choice of ["type", "reject", "replace a selection", "reject then replace a selection", "keep after lost reply"] as const) {
   test(`a shared Accept with its response held: later writer, ${choice}`, async ({ page: a, browser, request, baseURL }) => {
     const id = randomUUID(), address = `/api/documents/${id}`;
     expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
@@ -230,12 +230,18 @@ for (const choice of ["type", "reject", "keep after lost reply"] as const) {
       await committed.promise;
       const accepted = (await storedHistory(request, id)).markdown.split("\n\n")[1]!;
       expect(accepted).not.toBe(original);
-      let notes = "Notes.";
-      if (choice === "reject") await a.keyboard.press("Escape");
-      else if (choice === "type") {
+      let notes = "Notes.", passage = original;
+      if (choice.startsWith("reject")) await a.keyboard.press("Escape");
+      if (choice.endsWith("replace a selection")) {
+        await editor(a).locator("p").first().click(); await a.keyboard.press("Home");
+        for (let i = 0; i < 5; i++) await a.keyboard.press("ArrowRight");
+        await a.keyboard.press("Shift+ArrowRight"); await a.keyboard.type("X");
+        passage = original.slice(0, 5) + "X" + original.slice(6);
+        await expect(editor(a).locator("p").first()).toContainText(passage);
+      } else if (choice === "type") {
         await editor(a).locator(":scope > p").last().click(); await a.keyboard.press("End");
         await a.keyboard.type(" A typed."); notes += " A typed.";
-      } else {
+      } else if (choice === "keep after lost reply") {
         reply.resolve();
         await expect(a.getByRole("banner").getByRole("alert")).toHaveText(copy["save.sharedUnavailable"]);
       }
@@ -243,12 +249,16 @@ for (const choice of ["type", "reject", "keep after lost reply"] as const) {
       await editor(b).locator("h1").click(); await b.keyboard.press("End"); await b.keyboard.type(" B typed.");
       await expect(editor(b).locator("p").first()).toHaveText(accepted);
       await expect(editor(a).locator("h1")).toHaveText("Proposal B typed.");
-      const wanted = choice === "keep after lost reply" ? accepted : original;
+      const wanted = choice === "keep after lost reply" ? accepted : passage;
       await expect.poll(() => text(a)).toBe(`Proposal B typed.${wanted}${notes}`);
       letAThrough.resolve(); reply.resolve();
       await expect.poll(() => text(b)).toBe(`Proposal B typed.${wanted}${notes}`);
       await Promise.all([saved(a), saved(b)]);
       await expect.poll(() => storedHistory(request, id)).toMatchObject({ lineage, markdown: `# Proposal B typed.\n\n${wanted}\n\n${notes}` });
+      if (choice.endsWith("replace a selection")) {
+        await a.reload(); await connected(a); await saved(a);
+        await expect.poll(() => text(a)).toBe(`Proposal B typed.${wanted}${notes}`);
+      }
       if (choice === "keep after lost reply") {
         await expect(editor(a)).toHaveAttribute("data-session-state", "idle");
         await expect(a.getByTestId("stale-notice")).toHaveCount(0);
@@ -458,21 +468,25 @@ test("an unreadable stored history is kept as a backup in the browser and refuse
   expect(await backups(page, id)).toEqual([{ id, markdown: proposalDocument, sync: "AAAA" }]);
 });
 
-test("another document's history stored over this one is not merged: the writer's words are backed up and the conflict shown", async ({ page, request }) => {
+for (const action of ["type", "Accept"] as const) test(`another document's history stored over this one is not merged: ${action} backs up the writer's words and shows the conflict`, async ({ page, request }) => {
   const id = randomUUID(), other = randomUUID(), address = `/api/documents/${id}`;
   for (const each of [id, other]) expect((await request.post("/api/documents", { data: { id: each, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
   await page.goto(`/d/${other}`);
   await saved(page);
   const foreign = (await (await request.get(`/api/documents/${other}?history`)).json()).sync;
-  await page.goto(`/d/${id}`);
+  if (action === "Accept") await pending(page, id); else await page.goto(`/d/${id}`);
   await saved(page);
+  const own = (await (await request.get(`${address}?history`)).json()).sync;
   await connected(page);
   // As a separately started copy would, another history replaces this one on the server.
   expect((await request.put(address, { data: { document: { id, revision: 1, markdown: proposalDocument }, expectedRevision: 0, sync: foreign } })).status()).toBe(200);
-  await editor(page).locator("p").last().click();
-  await page.keyboard.insertText(" Mine.");
-  await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.conflict"]);
-  await expect(editor(page).locator("p").last()).toHaveText("Notes. Mine.");
+  const extra = action === "type" ? " Mine." : "";
+  if (action === "type") { await editor(page).locator("p").last().click(); await page.keyboard.insertText(extra); }
+  else await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy[action === "type" ? "save.conflict" : "save.conflictClean"]);
+  await expect(editor(page).locator("p").last()).toHaveText("Notes." + extra);
   expect(await (await request.get(`${address}?history`)).json()).toEqual({ id, markdown: proposalDocument, revision: 1, sync: foreign });
-  expect((await backups(page, id)).map(kept => kept.markdown)).toContain(`${proposalDocument} Mine.`);
+  const kept = await backups(page, id);
+  expect(kept.map(draft => draft.markdown)).toContain(proposalDocument + extra);
+  if (action === "Accept") expect(kept).toContainEqual({ id, markdown: proposalDocument, sync: own });
 });

@@ -46,8 +46,11 @@ export class Manuscript {
   destroy() { this.doc.destroy(); }
   get held(): NonNullable<Held> { return { lineage: this.lineage, state: Y.encodeStateAsUpdate(this.doc) }; }
   private get checkpoint() {
-    const live = this.held.state;
-    return this.correction ? Y.mergeUpdates([live, this.correction]) : live;
+    if (!this.correction) return this.held.state;
+    const fork = Manuscript.fromBytes(this.held.state), origin = Symbol("retracted");
+    const steps = new Y.UndoManager(fork.doc.getXmlFragment(field), { trackedOrigins: new Set([origin]) });
+    try { Y.applyUpdate(fork.doc, this.correction, origin); steps.undo(); return fork.held.state; }
+    finally { steps.destroy(); fork.destroy(); }
   }
   snapshot() { return { markdown: canonicalMarkdown(textOf(this.doc), manuscriptMarkdown), sync: encode(this.checkpoint) }; }
   mergeRecord(record: string) {
@@ -78,35 +81,27 @@ export class Manuscript {
     return stop;
   }
 
-  // Capture the pre-Accept history, not the live history at acknowledgement: the latter may already contain these
-  // steps. Undo only them on the fork and deliver the result in one update, never a replay of the Markdown.
-  retraction(update: Uint8Array) {
-    const before = this.held.state;
-    return () => {
-      const fork = Manuscript.fromBytes(before), origin = Symbol("retracted");
-      const steps = new Y.UndoManager(fork.doc.getXmlFragment(field), { trackedOrigins: new Set([origin]) });
-      try {
-        Y.applyUpdate(fork.doc, update, origin);
-        fork.merge(this.held);
-        steps.undo();
-        // A refused request must leave the pending bar alone. Checkpoint the correction, publish it only on confirmation.
-        this.correction = fork.held.state;
-      } finally { steps.destroy(); fork.destroy(); }
-    };
-  }
+  // The view does not contain the staged update: prepare the inverse *before* integrating any evidence of it.
+  // Apply the writer's latest edits first. A character they too deleted must not be resurrected by undoing the Accept.
+  withdraw(update: Uint8Array) { this.correction = update; }
 
-  publishRetraction(confirmed: Uint8Array) {
-    if (!this.correction) return;
-    const undo = this.correction; this.correction = undefined;
+  publishRetraction() {
+    const confirmed = this.correction;
+    if (!confirmed) return;
+    const undo = this.checkpoint; this.correction = undefined;
     // Let the binding map the confirmed replacement and its undo separately; a text-identical update can hide a lost overlay.
     this.receive(confirmed, fromDisk); this.receive(undo, fromDisk);
   }
 
   // Keep a competing tab's merge private until the write succeeds. Refusal must leave the live draft alone.
   save(store: SyncStore, base: Document, current: () => boolean, exit: boolean) {
-    const fork = Manuscript.fromBytes(this.checkpoint);
+    const correction = this.correction, fork = Manuscript.fromBytes(this.checkpoint);
     return store.save(base, fork, current, exit)
-      .pipe(Effect.tap(() => Effect.sync(() => this.merge(fork.held, fromDisk))),
+      .pipe(Effect.tap(() => Effect.sync(() => {
+        // This fork already carries the correction it just saved. Never synthesize a second undo for the same Accept.
+        if (correction === this.correction) this.correction = undefined;
+        this.merge(fork.held, fromDisk);
+      })),
         Effect.tapErrorTag("RevisionConflict", () => store.backup(this.snapshot())), Effect.ensuring(Effect.sync(() => fork.doc.destroy())));
   }
 

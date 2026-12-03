@@ -436,21 +436,22 @@ function DocumentView({
             let decided = false, withdrawn = false;
             const confirm = () => {
               if (decided || exited || retiring) return;
+              // A changed refinement field is a newer decision too. An automatic close from a peer isn't a Reject.
+              if (shared && !valid() && holdsSuggestion(sessionNow.current)) submitted?.withdraw();
               decided = true;
               submitted?.stop();
-              if (withdrawn) binding.copy.publishRetraction(staged.update);
+              if (withdrawn) binding.copy.publishRetraction();
               else if (!shared || valid()) show(transaction => binding.confirm(editor, staged.update, transaction));
             };
             const operation = sync.store.save(saved, {
               mergeRecord: record => staged.copy.mergeRecord(record) && staged.copy.merge(binding.copy.held),
               snapshot() {
                 if (shared && !submitted && !decided) {
-                  const undo = binding.copy.retraction(staged.update);
                   const unwatch = binding.copy.watchFor(staged.update, confirm);
                   const stop = () => { unwatch(); submitted = undefined; };
                   submitted = { stop, withdraw() {
                     if (withdrawn) return;
-                    withdrawn = true; undo();
+                    withdrawn = true; binding.copy.withdraw(staged.update);
                     // The closing tab must already carry the correction, even if the reply never arrives.
                     dirty = true; protect(); stashDraft();
                     clearTimeout(timer); timer = setTimeout(flush, saveDelay);
@@ -460,7 +461,7 @@ function DocumentView({
               },
               confirmed() { confirm(); binding.copy.merge(staged.copy.held, fromDisk); },
             }, valid, false);
-            commit(operation);
+            commit(shared ? operation.pipe(Effect.tapErrorTag("RevisionConflict", () => sync.store.backup(binding.copy.snapshot()))) : operation);
             void writing!.finally(() => staged.copy.doc.destroy());
             void flush();
           };
