@@ -291,6 +291,34 @@ for (const choice of ["type", "reject", "replace a selection", "reject then repl
   });
 }
 
+test("a reconnect carrying both the stored Accept and another paragraph's edit shows just the latter before confirmation", async ({ page: a, browser, request, baseURL }) => {
+  const id = randomUUID(), address = `/api/documents/${id}`, key = `chiri:shared-pending:${id}`;
+  expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
+  await pending(a, id); await connected(a);
+  const isolated = await browser.newContext({ baseURL: baseURL! }), checking = Promise.withResolvers<void>();
+  let blockReads = false, relay = false;
+  try {
+    await a.route(`**${address}?history`, route => { if (!blockReads) return route.continue(); checking.resolve(); return route.abort(); });
+    await a.route(`**${address}`, async route => { await route.fetch(); blockReads = true; await route.abort(); }, { times: 1 });
+    await a.keyboard.press("ControlOrMeta+Enter"); await checking.promise;
+    const accepted = (await storedHistory(request, id)).markdown.split("\n\n")[1]!; expect(accepted).not.toBe(original);
+    const b = await isolated.newPage(); await b.route("**/api/collaboration/**", route => relay ? route.continue() : route.abort());
+    await b.goto(`/d/${id}`); await saved(b); await expect(editor(b).locator("p").first()).toHaveText(accepted);
+    await editor(b).locator("p").last().click(); await b.keyboard.press("End");
+    for (let i = 0; i < "Notes.".length; i++) await b.keyboard.press("Shift+ArrowLeft");
+    await b.keyboard.insertText("Live words."); await saved(b);
+    relay = true; await connected(b);
+    const draft = `# Proposal\n\n${original}\n\nLive words.`;
+    await expect.poll(() => text(a)).toBe(`Proposal${original}Live words.`);
+    await expect(a.getByTestId("save-blocked")).toHaveText(copy["save.accepting"]);
+    await expect.poll(() => a.evaluate(key => JSON.parse(sessionStorage.getItem(key) ?? "null")?.markdown, key)).toBe(draft);
+    blockReads = false; await saved(a); await expect(editor(a).locator("p").first()).toHaveText(accepted);
+    await a.keyboard.press("ControlOrMeta+z");
+    await expect.poll(() => text(b)).toBe(`Proposal${original}Live words.`);
+    await expect.poll(() => storedHistory(request, id)).toMatchObject({ markdown: draft });
+  } finally { blockReads = false; relay = true; await isolated.close(); }
+});
+
 test("an edit to the passage after the shared Accept is sent disables Regenerate until the stored answer", async ({ page: a, browser, request, baseURL }) => {
   const id = randomUUID(), address = `/api/documents/${id}`;
   expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
@@ -662,6 +690,32 @@ test("a fresh guest refuses a readable history paired with different words, not 
   await expect(rescue).toHaveValue(original); await expect(rescue).not.toBeEditable(); await expect(editor(page)).toHaveCount(0);
   await page.keyboard.type("x"); expect(await backups(page, id)).toEqual([{ id, markdown: original, sync }]);
   expect(await (await request.get(`/api/documents/${id}?history`)).json()).toEqual({ ...document, sync });
+});
+
+test("a returning writer keeps the exact tab pair when its readable history lacks their words", async ({ page, request }) => {
+  const id = randomUUID(), source = "* one\n* two", raw = source + "\n\nMy unsaved words.";
+  expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: source } })).status()).toBe(201);
+  await page.goto(`/d/${id}`); await saved(page);
+  const stored = await (await request.get(`/api/documents/${id}?history`)).json(), key = `chiri:shared-pending:${id}`;
+  const inject = (markdown: string) => page.evaluate(({ key, doc }) => sessionStorage.setItem(key, JSON.stringify(doc)), { key, doc: { ...stored, markdown } });
+  await inject("- one\n- two"); await page.reload(); await saved(page); await expect(editor(page).locator("li")).toHaveCount(2);
+  expect(await backups(page, id)).toEqual([]);
+  await page.addInitScript(() => {
+    const put = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key.startsWith("chiri:shared-backup:") && sessionStorage.getItem("refuse-backup")) throw new DOMException("full", "QuotaExceededError");
+      put.call(this, key, value);
+    };
+  });
+  await inject(raw); await page.evaluate(() => sessionStorage.setItem("refuse-backup", "1")); await page.reload();
+  const rescue = page.getByRole("textbox", { name: copy["save.copyDraft"] });
+  await expect(rescue).toHaveValue(raw); await expect(rescue).not.toBeEditable();
+  expect(await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)!), key)).toEqual({ ...stored, markdown: raw });
+  expect(await backups(page, id)).toEqual([]);
+  await page.evaluate(() => sessionStorage.removeItem("refuse-backup")); await page.reload(); await expect(rescue).toHaveValue(raw);
+  expect(await backups(page, id)).toEqual([{ id, markdown: raw, sync: stored.sync }]);
+  await page.reload(); await saved(page); await expect(editor(page).locator("li")).toHaveCount(2);
+  expect(await (await request.get(`/api/documents/${id}?history`)).json()).toEqual(stored);
 });
 
 for (const action of ["type", "Accept"] as const) test(`another document's history stored over this one is not merged: ${action} backs up the writer's words and shows the conflict`, async ({ page, request }) => {

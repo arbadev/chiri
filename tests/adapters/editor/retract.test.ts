@@ -53,6 +53,30 @@ test.each([false, true])("a confirmed replacement has one Undo even when echoed 
   for (const copy of [a, b]) { expect(copy.snapshot().markdown).toBe(`${words} B typed.`); copy.destroy(); } staged.copy.destroy();
 });
 
+test("a mixed reconnect snapshot delivers independent replacement text, but not the unanswered Accept", () => {
+  const a = Manuscript.seed(words + "\n\nNotes."), state = editor(a), staged = a.stage(state.tr.insertText("new", 4, 7));
+  const b = Manuscript.fromBytes(staged.copy.held.state), release = a.deferEcho(staged.update);
+  const note = (b.doc.getXmlFragment("default").get(1) as Y.XmlElement).get(0) as Y.XmlText;
+  note.delete(0, 5); note.insert(0, "Live");
+  // B sends exactly one packet after reconnecting. A's live text and its reopenable checkpoint must agree.
+  a.merge(b.held);
+  const draft = Manuscript.read(a.snapshot().sync);
+  for (const copy of [a, draft]) { expect(copy.snapshot().markdown).toBe(words + "\n\nLive."); expect(copy.contains(staged.update)).toBe(false); }
+  Y.applyUpdate(a.doc, staged.update, accepted); release(); b.merge(a.held);
+  expect(b.snapshot().markdown).toBe("My new words.\n\nLive."); undo(state); b.merge(a.held);
+  for (const copy of [a, b, draft]) { expect(copy.snapshot().markdown).toBe(words + "\n\nLive."); copy.destroy(); } staged.copy.destroy();
+});
+
+test("a peer edit anchored inside the unanswered insertion waits without entering the tab checkpoint", () => {
+  const a = Manuscript.seed(words), before = a.snapshot(), staged = a.stage(editor(a).tr.insertText("new", 4, 7));
+  const b = Manuscript.fromBytes(staged.copy.held.state), release = a.deferEcho(staged.update);
+  letters(b).insert(4, "!"); expect(b.snapshot().markdown).toBe("My n!ew words.");
+  a.merge(b.held); expect(a.snapshot()).toEqual(before);
+  Y.applyUpdate(a.doc, staged.update, accepted); release();
+  expect(a.snapshot().markdown).toBe("My n!ew words."); expect(a.contains(b.held.state) && b.contains(a.held.state)).toBe(true);
+  a.destroy(); b.destroy(); staged.copy.destroy();
+});
+
 for (const outcome of ["acknowledged", "stored, reply lost", "not stored, reply lost", "fence loses to delayed PUT"] as const) {
   test(`confirm the result from the store without resending the staged steps: ${outcome}`, async () => {
     const a = Manuscript.seed(words), state = editor(a), staged = a.stage(state.tr.insertText("new", 4, 7));
@@ -101,20 +125,42 @@ test.each(["acknowledged", "stored but unanswered", "peer already deleted"] as c
   undo(state); expect(a.snapshot().markdown).toBe(owned ? words : "My od words."); a.destroy(); staged.copy.destroy();
 });
 
-test.each([false, true])("a damaged recovery read after a lost reply never sends the submitted change again (advanced: %s)", async advanced => {
-  const a = Manuscript.seed(words), staged = a.stage(editor(a).tr.insertText("new", 4, 7)), repo = makeInMemoryRepository();
+test.each(["same revision", "advanced", "advanced foreign history"])("a damaged or incompatible recovery read after a lost reply never sends the submitted change again: %s", async order => {
+  const a = Manuscript.seed(words), foreign = Manuscript.seed(words), staged = a.stage(editor(a).tr.insertText("new", 4, 7)), repo = makeInMemoryRepository();
   Effect.runSync(repo.create(base)); Effect.runSync(repo.saveEntry(base, a.snapshot().sync, base.revision));
   let reads = 0, proposals = 0, shown = false;
   const save = saveSharedAccept(base, a, staged, () => true, () => true, () => { shown = true; }, () => {});
   const result = await Effect.runPromise(Effect.result(save.pipe(Effect.provideService(DocumentRepository, { ...repo,
-    getEntry: id => Effect.map(repo.getEntry(id), entry => ++reads === 2 ? { sync: "AAAA", document: advanced
-      ? { ...entry.document, revision: Revision.make(base.revision + 1) } : entry.document } : entry),
-    saveEntry: (doc, sync, at) => Effect.suspend(() => doc.markdown !== words && ++proposals === 1
-      ? Effect.fail(new RepositoryError()) : repo.saveEntry(doc, sync, at)),
+    getEntry: id => Effect.map(repo.getEntry(id), entry => ++reads === 2 && order !== "advanced foreign history" ? { ...entry, sync: "AAAA" } : entry),
+    saveEntry: (doc, sync, at) => Effect.gen(function*() {
+      if (doc.markdown !== words && ++proposals === 1) {
+        if (order !== "same revision") yield* repo.saveEntry({ ...base, revision: Revision.make(at + 1) },
+          (order === "advanced foreign history" ? foreign : a).snapshot().sync, at);
+        return yield* Effect.fail(new RepositoryError());
+      }
+      return yield* repo.saveEntry(doc, sync, at);
+    }),
   }))));
-  expect(proposals).toBe(1); expect(result).toMatchObject({ _tag: "Failure", failure: { _tag: advanced ? "RevisionConflict" : "RepositoryError" } });
+  expect(proposals).toBe(1); expect(reads).toBe(order === "advanced foreign history" ? 2 : 3);
+  expect(result).toMatchObject({ _tag: "Failure", failure: { _tag: order === "advanced foreign history" ? "RevisionConflict" : "RepositoryError" } });
   expect(shown).toBe(false);
-  expect(Effect.runSync(repo.getEntry(base.id)).document.markdown).toBe(words); a.destroy(); staged.copy.destroy();
+  expect(Effect.runSync(repo.getEntry(base.id)).document.markdown).toBe(words); a.destroy(); foreign.destroy(); staged.copy.destroy();
+});
+
+test("a committed insertion behind a damaged advanced read is confirmed once by the next healthy read", async () => {
+  const a = Manuscript.seed(words), state = editor(a), staged = a.stage(state.tr.insertText("new", 4, 7)), repo = makeInMemoryRepository();
+  Effect.runSync(repo.create(base)); Effect.runSync(repo.saveEntry(base, a.snapshot().sync, base.revision));
+  let reads = 0, writes = 0, confirms = 0;
+  const save = saveSharedAccept(base, a, staged, () => true, () => true, own => {
+    expect(own).toBe(true); confirms++; Y.applyUpdate(a.doc, staged.update, accepted);
+  }, () => {});
+  const result = await Effect.runPromise(Effect.result(save.pipe(Effect.provideService(DocumentRepository, { ...repo,
+    getEntry: id => Effect.map(repo.getEntry(id), entry => ++reads === 2 ? { ...entry, sync: "AAAA" } : entry),
+    saveEntry: (doc, bytes, at) => Effect.gen(function*() { writes++; yield* repo.saveEntry(doc, bytes, at); return yield* Effect.fail(new RepositoryError()); }),
+  }))));
+  expect(result._tag).toBe("Success"); expect([reads, writes, confirms]).toEqual([3, 1, 1]);
+  expect(a.snapshot().markdown).toBe("My new words."); expect(undo(state)).toBe(true); expect(a.snapshot().markdown).toBe(words);
+  a.destroy(); staged.copy.destroy();
 });
 
 // shortcut: ordinary Undo restores everything the Accept removed, including a character the other writer deleted meanwhile, because the sync library records that a character is deleted but not by whom; upgrade if the editor needs independent delete intent.

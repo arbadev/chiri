@@ -49,7 +49,7 @@ export function saveSharedAccept(base: Document, live: Manuscript, staged: Retur
                 if (copy.contains(staged.update)) { staged.copy.merge(copy.held); return document; }
                 if (document.revision !== prior.document.revision) return yield* Effect.fail(unanswered());
                 if ((yield* Effect.result(put(document, bytes!)))._tag === "Success") return yield* Effect.fail(unanswered());
-              } else if (document.revision !== prior.document.revision) return yield* Effect.fail(new RevisionConflict());
+              } else if (copy && document.revision !== prior.document.revision) return yield* Effect.fail(new RevisionConflict());
             } finally { copy?.destroy(); }
           } else if (latest.failure._tag === "DocumentNotFound") return yield* Effect.fail(unanswered());
           yield* Effect.sleep(delay);

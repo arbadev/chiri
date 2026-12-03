@@ -209,15 +209,18 @@ const keepShared = (id: DocumentId, kept?: { markdown: string; sync?: string }) 
 });
 // Refuse a readable history paired with someone else's words before *any* shared reader can save over them.
 class UnpairedText extends RepositoryError { constructor(readonly copyable: string) { super(); } }
+const keptMismatch = (id: DocumentId, markdown: string, sync: string) => Effect.gen(function*() {
+  let history: ReturnType<typeof openHistory> | undefined;
+  try { history = openHistory(sync); } catch { /* Back up before the existing unreadable-history recovery. */ }
+  try { if (history?.matchesMarkdown(markdown)) return false; } finally { history?.destroy(); }
+  yield* keepShared(id, { markdown, sync }).pipe(Effect.mapError(() => new UnpairedText(markdown)));
+  return history !== undefined;
+});
 const http = makeHttpRepository();
 const sharedRepository = { ...http, getEntry: (id: DocumentId) => Effect.gen(function*() {
   const entry = yield* http.getEntry(id), { markdown } = entry.document;
-  if (!entry.sync) return entry;
-  let history: ReturnType<typeof openHistory> | undefined;
-  try { history = openHistory(entry.sync); } catch { /* Back up the pair before the existing unreadable-history recovery. */ }
-  try { if (history?.matchesMarkdown(markdown)) return entry; } finally { history?.destroy(); }
-  yield* keepShared(id, { markdown, sync: entry.sync }).pipe(Effect.mapError(() => new UnpairedText(markdown)));
-  return history ? yield* Effect.fail(new UnpairedText(markdown)) : entry;
+  if (entry.sync && (yield* keptMismatch(id, markdown, entry.sync))) return yield* Effect.fail(new UnpairedText(markdown));
+  return entry;
 }) };
 const sharedLayer = withIds(sharedRepository);
 // The server keeps each history beside its text. Past a document's first history every write advances the revision,
@@ -271,6 +274,11 @@ function openShared(starter: string, at: string | null, current: () => boolean) 
     const pending = id ? yield* sharedTab(id).pipe(Effect.flatMap(tab => tab.read), Effect.orElseSucceed(() => empty)) : empty;
     const { draft, recovered } = pending, draftRecord = "sync" in pending && typeof pending.sync === "string" ? pending.sync : null;
     const unreadable = (error: { readonly _tag: string }) => ({ _tag: error._tag, draft: draft?.markdown ?? (error instanceof UnpairedText ? error.copyable : null) });
+    if (draft && draftRecord !== null && (yield* keptMismatch(draft.id, draft.markdown, draftRecord).pipe(Effect.mapError(unreadable)))) {
+      // The exact raw pair is safely backed up. Offer its words now; the next open can use the undamaged server copy.
+      if (current()) yield* sharedTab(draft.id).pipe(Effect.flatMap(tab => tab.write(null)), Effect.mapError(unreadable));
+      return yield* Effect.fail({ _tag: "RepositoryError", draft: draft.markdown });
+    }
     // With a pending draft even the root must not replace a missing document with a starter.
     const opened = id && (at !== null || draft) ? yield* openDocument(id).pipe(Effect.mapError(unreadable)) : yield* loadOrCreateDocument(id, starter);
     const { document, sync: record } = yield* sharedEntry(opened.id).pipe(Effect.mapError(unreadable));

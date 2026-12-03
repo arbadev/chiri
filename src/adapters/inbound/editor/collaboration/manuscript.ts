@@ -19,7 +19,7 @@ const encode = (bytes: Uint8Array) => {
 
 /** One history. The lineage travels inside its bytes, including in the tab checkpoint. */
 export class Manuscript {
-  private holdEcho: ((bytes: Uint8Array) => boolean) | undefined;
+  private duringAccept: ((bytes: Uint8Array) => void) | undefined;
   private constructor(readonly doc: Y.Doc, readonly lineage: Lineage) {}
 
   static seed(markdown: string) {
@@ -65,22 +65,28 @@ export class Manuscript {
   }
   contains(update: Uint8Array) { return Y.snapshotContainsUpdate(Y.snapshot(this.doc), update); }
   receive(bytes: Uint8Array, origin = received) {
-    if (origin !== received || !this.holdEcho?.(bytes)) Y.applyUpdate(this.doc, bytes, origin);
+    if (origin === received && this.duringAccept) this.duringAccept(bytes);
+    else Y.applyUpdate(this.doc, bytes, origin);
   }
-  // A peer can echo our stored write before the HTTP reply. Let the acknowledgement give it its local Undo step first.
-  // Other peer edits pass straight through. An echo never decides whether a write succeeded.
+  // Only the store confirms the Accept. A peer's reconnect snapshot can contain both its echo and unrelated typing.
   deferEcho(update: Uint8Array) {
-    const base = Y.snapshot(this.doc);
-    let held: Uint8Array | undefined;
-    this.holdEcho = bytes => {
-      // Inspect this packet against the pre-Accept history, never against a previously withheld echo.
-      const { structs, ds } = Y.decodeUpdate(bytes), clocks = new Map(base.sv);
-      for (const s of structs) clocks.set(s.id.client, Math.max(clocks.get(s.id.client) ?? 0, s.id.clock + s.length));
-      if (!Y.snapshotContainsUpdate(Y.createSnapshot(Y.mergeDeleteSets([base.ds, ds]), clocks), update)) return false;
-      held = held ? Y.mergeUpdates([held, bytes]) : bytes;
-      return true;
+    const base = this.held.state, proposed = new Y.Doc(), visible = new Y.Doc(), peers = new Y.Doc();
+    for (const fork of [proposed, visible, peers]) Y.applyUpdate(fork, base);
+    Y.applyUpdate(proposed, update);
+    // The first fork emits only what is new beyond the proposal (including deletions). The second emits only
+    // what integrates without it. Neither its missing dependencies nor any proposed bytes enter the tab checkpoint.
+    proposed.on("update", bytes => Y.applyUpdate(visible, bytes));
+    visible.on("update", bytes => Y.applyUpdate(this.doc, bytes, received));
+    const local = (bytes: Uint8Array, origin: unknown) => {
+      if (origin !== received) { Y.applyUpdate(visible, bytes); Y.applyUpdate(proposed, bytes); }
     };
-    return () => { this.holdEcho = undefined; if (held) this.receive(held); };
+    this.doc.on("update", local);
+    this.duringAccept = bytes => { Y.applyUpdate(peers, bytes); Y.applyUpdate(proposed, bytes); };
+    return () => {
+      this.duringAccept = undefined; this.doc.off("update", local);
+      this.receive(Y.encodeStateAsUpdate(peers)); // Release only what the peers really sent, never the private proposal.
+      for (const fork of [proposed, visible, peers]) fork.destroy();
+    };
   }
 
   // Keep a competing tab's merge private until the write succeeds. Refusal must leave the live draft alone.
