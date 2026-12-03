@@ -41,10 +41,12 @@ export function chooseModel(id: string) {
   try { localStorage.setItem(modelKey, id); } catch { /* The choice still holds for this page. */ }
 }
 export async function requestModel() {
-  const saved = choice ? undefined : rememberedModel();
+  const id = choice?.id ?? rememberedModel();
   const selection = await offeredModels();
-  // If discovery failed, only the server may decide if the remembered id is still offered.
-  return selection ? selection.offers.models.length > 1 ? selection.id : undefined : saved;
+  if (!selection) return id; // Let the server validate the captured id if discovery failed.
+  const { models, default: fallback } = selection.offers;
+  if (models.length === 1) return undefined;
+  return models.some(model => model.id === id) ? id : fallback;
 }
 export function attributedRationale({ model, rationale }: Suggestion) {
   if (!model || model === "deterministic-fake") return rationale; // Demo already names itself in its reason.

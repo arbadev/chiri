@@ -65,6 +65,40 @@ test("the model menu fits both mastheads, takes real keys and remembers the writ
   await expect(header.getByRole("alert")).toHaveCount(0);
 });
 
+test("another tab cannot redirect a submitted request while its model list loads", async ({ page, context }) => {
+  const peer = await context.newPage();
+  await peer.route("**/api/models", route => route.fulfill({ json: list() }));
+  await peer.goto("/");
+  await button(peer, first).click();
+  await expect(radio(peer, first)).toBeFocused();
+  await peer.keyboard.press("ArrowDown");
+  await peer.keyboard.press("Enter");
+  await expect(button(peer, second)).toBeFocused();
+
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route("**/api/models", async route => { await promise; await route.fulfill({ json: list() }); });
+  await page.route("**/api/suggestions", respond);
+  await page.goto("/");
+  const editor = page.getByTestId("editor");
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  await editor.getByRole("paragraph").filter({ hasText: "seed shelf" }).click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByTestId("prompt")).toBeFocused();
+  await page.keyboard.type("Improve");
+  const post = sent(page);
+  await page.keyboard.press("Enter");
+  await expect(editor).toHaveAttribute("data-session-state", "generating");
+  await peer.keyboard.press("Enter");
+  await expect(radio(peer, second)).toBeFocused();
+  await peer.keyboard.press("ArrowUp");
+  await peer.keyboard.press("Enter");
+  await expect(button(peer, first)).toBeFocused();
+  resolve();
+  expect((await post).postDataJSON().model).toBe(second.id);
+  await expect(page.locator("#suggestion-reason")).toHaveText(`${second.name} · Remove filler.`);
+  await expect(button(page, first)).toBeVisible();
+});
+
 test("failed discovery cannot spend on a different model, and the next lookup restores the menu", async ({ page }) => {
   await page.addInitScript(id => localStorage.setItem("chiri.model", id), second.id);
   const { promise, resolve } = Promise.withResolvers<void>();
