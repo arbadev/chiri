@@ -140,6 +140,26 @@ collaborationTest("in-flight hide flushes share a 64 KiB UTF-8 budget and a larg
   expect(settled.map(r => r._tag === "Failure" && r.failure._tag)).toEqual(["LineageMismatch", "TransportUnavailable", "TransportUnavailable"]);
 }));
 
+collaborationTest("initial failures and pageshow during backoff cannot pre-empt the retry or precede the first joined", Effect.gen(function* () {
+  const h = harness(), doc = yield* makeTestDoc;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  h.hold();
+  const writer = yield* openTestWriter(h.transport, doc);
+  h.streams[0]!.onerror!();
+  window.dispatchEvent(new Event("pageshow"));
+  yield* Effect.promise(async () => {
+    await vi.advanceTimersByTimeAsync(249); expect(h.streams).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(h.streams).toHaveLength(2);
+    h.streams[1]!.onerror!();
+    await vi.advanceTimersByTimeAsync(499); expect(h.streams).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1); expect(h.streams).toHaveLength(3);
+  });
+  h.release(events => events);
+  vi.useRealTimers();
+  expect((yield* writer.receive("joined")).held).toBeNull();
+}));
+
 test("malformed inbound messages are never delivered; terminal EventSource failures back off until a valid hello", async () => {
   const h = harness();
   await Effect.runPromise(Effect.scoped(Effect.gen(function* () {

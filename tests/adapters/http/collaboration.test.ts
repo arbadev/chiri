@@ -106,7 +106,9 @@ test("a late join receives only the newest valid presence of each writer", async
 test("capacity is bounded without evicting held state; an empty disconnected room frees its slot", async () => {
   const relay = makeCollaborationRelay(), message = seed("retained"), held = at(), empty = at(randomUUID());
   try {
-    for (let i = 0; i < 32; i++) expect((await relay.get(new Request(url(i)), held)).status).toBe(200);
+    const active = (await relay.get(new Request(url(0)), held)).body!.getReader();
+    await active.read();
+    for (let i = 1; i < 32; i++) expect((await relay.get(new Request(url(i)), held)).status).toBe(200);
     expect((await relay.get(new Request(url(32)), held)).status).toBe(503);
     const spare = await relay.get(new Request(url()), empty);
     for (let i = 0; i < 126; i++) expect((await relay.post(post(message), at(randomUUID()))).status).toBe(201);
@@ -115,6 +117,7 @@ test("capacity is bounded without evicting held state; an empty disconnected roo
     await spare.body!.cancel();
     expect((await relay.post(post(message), waiting)).status).toBe(201);
     expect((await relay.post(post(message), held)).status).toBe(201);
+    expect(new TextDecoder().decode((await active.read()).value)).toContain(message.update);
   } finally { relay.stop(); }
 });
 

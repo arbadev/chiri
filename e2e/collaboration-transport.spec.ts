@@ -27,6 +27,7 @@ test("eight tabs on one origin: the foreground writer still syncs and receives a
   const { output } = await build.generate({ format: "iife", name: "relayTest" });
   await build.close();
   const id = randomUUID(), tabs: Page[] = [];
+  let refusedFirst = false;
   const state = (page: Page) => page.evaluate(() => window.relayTest.state());
   for (let i = 0; i < 8; i++) {
     const tab = await tabsContext.newPage();
@@ -36,10 +37,13 @@ test("eight tabs on one origin: the foreground writer still syncs and receives a
     await tab.goto(baseURL!);
     await tab.addScriptTag({ content: output[0].code });
     // A native EventSource stops retrying on 503. The adapter must open the next one itself.
-    if (!i) await tab.route(`**/api/collaboration/${id}?*`, route => route.fulfill({ status: 503 }), { times: 1 });
+    if (!i) await tab.route(`**/api/collaboration/${id}?*`, route => { refusedFirst = true; return route.fulfill({ status: 503 }); }, { times: 1 });
     await tab.evaluate(id => window.relayTest.connect(id), id);
-    await expect.poll(() => state(tab)).toMatchObject({ joins: 1, reconnects: i ? 0 : 1 });
-    if (!i) await tab.evaluate(() => window.relayTest.type("shared", true));
+    await expect.poll(() => state(tab)).toMatchObject({ joins: 1, reconnects: 0 });
+    if (!i) {
+      expect(refusedFirst).toBe(true);
+      await tab.evaluate(() => window.relayTest.type("shared", true));
+    }
   }
   const front = tabs[7]!, first = tabs[0]!;
   expect(await first.evaluate(() => document.hidden)).toBe(true);
@@ -56,6 +60,6 @@ test("eight tabs on one origin: the foreground writer still syncs and receives a
     }, suggestion);
     expect(result.suggestion).toMatchObject({ original: suggestion.markdown.slice(suggestion.target.from, suggestion.target.to) });
     await first.bringToFront();
-    await expect.poll(() => state(first)).toEqual({ joins: 2, reconnects: 2, text: "shared edit" });
+    await expect.poll(() => state(first)).toEqual({ joins: 2, reconnects: 1, text: "shared edit" });
   } finally { await remote.cancel(); }
 });

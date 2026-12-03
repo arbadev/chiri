@@ -28,12 +28,13 @@ export function makeSseTransport(): typeof CollaborationTransport.Service {
       const url = `/api/collaboration/${encodeURIComponent(id)}?client=${clientId}`;
       const abort = new AbortController();
       let source: EventSource | undefined, retry: ReturnType<typeof setTimeout> | undefined;
-      let closed = false, reconnecting = false, backoff = 250;
+      let closed = false, connected = false, backoff = 250;
       const emit = (event: Incoming) => Queue.offerUnsafe(queue, event);
       function disconnect() {
         source?.close(); source = undefined;
         clearTimeout(retry); retry = undefined;
-        if (!closed && !reconnecting) { reconnecting = true; emit({ _tag: "reconnecting" }); }
+        if (!closed && connected) emit({ _tag: "reconnecting" });
+        connected = false;
       }
       function reconnect() {
         if (closed || retry !== undefined) return;
@@ -44,17 +45,20 @@ export function makeSseTransport(): typeof CollaborationTransport.Service {
         }
       }
       function open() {
-        if (closed || document.hidden || source) return;
+        if (closed || document.hidden || source || retry !== undefined) return;
         try {
           const stream = new EventSource(url);
           source = stream;
           const listen = (name: string, decode: (data: unknown) => Incoming) => stream.addEventListener(name, (event: MessageEvent<string>) => {
             if (source !== stream) return;
-            try { emit(decode(JSON.parse(event.data))); } catch { reconnect(); }
+            try {
+              if (name !== "hello" && !connected) return reconnect();
+              emit(decode(JSON.parse(event.data)));
+            } catch { reconnect(); }
           });
           listen("hello", data => {
             const event = joined(data);
-            backoff = 250; reconnecting = false;
+            backoff = 250; connected = true;
             return event;
           });
           listen("presence", data => ({ _tag: "presence", ...delta(data) }));
