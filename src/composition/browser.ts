@@ -198,7 +198,6 @@ const go = (to: string | null, replace: boolean) => window.history[replace ? "re
 const addressIn = (pathname: string) => /^\/d\/([^/]+)$/.exec(pathname)?.[1] ?? null;
 const here = () => addressIn(window.location.pathname);
 
-const sharedRepository = makeHttpRepository(), sharedLayer = withIds(sharedRepository);
 const sharedKey = "chiri:shared-current";
 const lastShared = () => lastOpened(undefined, sharedKey);
 const sharedTab = (id: DocumentId) => storageIO(() => tabCheckpoint(window.sessionStorage, id, "chiri:shared-pending:"));
@@ -208,6 +207,19 @@ const keepShared = (id: DocumentId, kept?: { markdown: string; sync?: string }) 
   for (let i = 0; i < storage.length; i++) if (storage.key(i)?.startsWith(prefix) && storage.getItem(storage.key(i)!) === raw) return;
   storage.setItem(prefix + Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(36)).join(""), raw);
 });
+// Refuse a readable history paired with someone else's words before *any* shared reader can save over them.
+class UnpairedText extends RepositoryError { constructor(readonly copyable: string) { super(); } }
+const http = makeHttpRepository();
+const sharedRepository = { ...http, getEntry: (id: DocumentId) => Effect.gen(function*() {
+  const entry = yield* http.getEntry(id), { markdown } = entry.document;
+  if (!entry.sync) return entry;
+  let history: ReturnType<typeof openHistory> | undefined;
+  try { history = openHistory(entry.sync); } catch { /* Back up the pair before the existing unreadable-history recovery. */ }
+  try { if (history?.matchesMarkdown(markdown)) return entry; } finally { history?.destroy(); }
+  yield* keepShared(id, { markdown, sync: entry.sync }).pipe(Effect.mapError(() => new UnpairedText(markdown)));
+  return history ? yield* Effect.fail(new UnpairedText(markdown)) : entry;
+}) };
+const sharedLayer = withIds(sharedRepository);
 // The server keeps each history beside its text. Past a document's first history every write advances the revision,
 // so the save check alone tells this browser whether another one wrote since it read.
 function sharedHistory(id: DocumentId): SyncStore {
@@ -258,7 +270,7 @@ function openShared(starter: string, at: string | null, current: () => boolean) 
     const empty = { draft: null, recovered: false };
     const pending = id ? yield* sharedTab(id).pipe(Effect.flatMap(tab => tab.read), Effect.orElseSucceed(() => empty)) : empty;
     const { draft, recovered } = pending, draftRecord = "sync" in pending && typeof pending.sync === "string" ? pending.sync : null;
-    const unreadable = (error: { readonly _tag: string }) => ({ _tag: error._tag, draft: draft?.markdown ?? null });
+    const unreadable = (error: { readonly _tag: string }) => ({ _tag: error._tag, draft: draft?.markdown ?? (error instanceof UnpairedText ? error.copyable : null) });
     // With a pending draft even the root must not replace a missing document with a starter.
     const opened = id && (at !== null || draft) ? yield* openDocument(id).pipe(Effect.mapError(unreadable)) : yield* loadOrCreateDocument(id, starter);
     const { document, sync: record } = yield* sharedEntry(opened.id).pipe(Effect.mapError(unreadable));

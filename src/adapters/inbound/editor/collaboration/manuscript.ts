@@ -56,6 +56,13 @@ export class Manuscript {
     this.receive(other.state, origin);
     return true;
   }
+  matchesMarkdown(markdown: string) {
+    const rendered = canonicalMarkdown(textOf(this.doc), manuscriptMarkdown);
+    if (rendered === markdown) return true;
+    // Adding history to a legacy row deliberately preserves its original Markdown spelling.
+    try { return rendered === canonicalMarkdown(manuscriptSchema.nodeFromJSON(manuscriptMarkdown.parse(markdown)), manuscriptMarkdown); }
+    catch { return false; }
+  }
   contains(update: Uint8Array) { return Y.snapshotContainsUpdate(Y.snapshot(this.doc), update); }
   receive(bytes: Uint8Array, origin = received) {
     if (origin !== received || !this.holdEcho?.(bytes)) Y.applyUpdate(this.doc, bytes, origin);
@@ -63,14 +70,17 @@ export class Manuscript {
   // A peer can echo our stored write before the HTTP reply. Let the acknowledgement give it its local Undo step first.
   // Other peer edits pass straight through. An echo never decides whether a write succeeded.
   deferEcho(update: Uint8Array) {
-    const incoming = Manuscript.fromBytes(this.held.state);
-    let held = false;
-    this.holdEcho = bytes => { Y.applyUpdate(incoming.doc, bytes); return held ||= incoming.contains(update); };
-    return () => {
-      this.holdEcho = undefined;
-      if (held) this.receive(incoming.held.state);
-      incoming.destroy();
+    const base = Y.snapshot(this.doc);
+    let held: Uint8Array | undefined;
+    this.holdEcho = bytes => {
+      // Inspect this packet against the pre-Accept history, never against a previously withheld echo.
+      const { structs, ds } = Y.decodeUpdate(bytes), clocks = new Map(base.sv);
+      for (const s of structs) clocks.set(s.id.client, Math.max(clocks.get(s.id.client) ?? 0, s.id.clock + s.length));
+      if (!Y.snapshotContainsUpdate(Y.createSnapshot(Y.mergeDeleteSets([base.ds, ds]), clocks), update)) return false;
+      held = held ? Y.mergeUpdates([held, bytes]) : bytes;
+      return true;
     };
+    return () => { this.holdEcho = undefined; if (held) this.receive(held); };
   }
 
   // Keep a competing tab's merge private until the write succeeds. Refusal must leave the live draft alone.

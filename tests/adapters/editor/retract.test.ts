@@ -9,6 +9,7 @@ import { manuscriptSchema } from "../../../src/adapters/inbound/editor/markdown/
 import { makeInMemoryRepository } from "../../../src/adapters/outbound/document/in-memory";
 import { DocumentRepository } from "../../../src/application/ports/document-repository";
 import { RepositoryError } from "../../../src/domain/errors";
+import { Revision } from "../../../src/domain/model";
 import { document as fixture } from "../../fixtures/eng-2";
 
 const words = "My old words.", base = { ...fixture, markdown: words }, accepted = Symbol("confirmed local accept");
@@ -79,6 +80,42 @@ for (const outcome of ["acknowledged", "stored, reply lost", "not stored, reply 
     expect(a.snapshot().markdown).toBe(stored.document.markdown); a.destroy(); staged.copy.destroy();
   });
 }
+
+test.each(["acknowledged", "stored but unanswered", "peer already deleted"] as const)("a deletion has a local Undo only when attributed: %s", async outcome => {
+  const a = Manuscript.seed(words), state = editor(a), staged = a.stage(state.tr.delete(5, 6)), repo = makeInMemoryRepository();
+  Effect.runSync(repo.create(base)); Effect.runSync(repo.saveEntry(base, a.snapshot().sync, base.revision));
+  if (outcome === "peer already deleted") {
+    const peer = Manuscript.fromBytes(a.held.state); letters(peer).delete(4, 1);
+    const { markdown, sync } = peer.snapshot();
+    Effect.runSync(repo.saveEntry({ ...base, markdown, revision: Revision.make(base.revision + 1) }, sync, base.revision)); peer.destroy();
+  }
+  let owned: boolean | undefined;
+  const operation = saveSharedAccept(base, a, staged, () => true, () => true, own => {
+    owned = own; if (own) Y.applyUpdate(a.doc, staged.update, accepted); a.merge(staged.copy.held);
+  }, () => {});
+  await Effect.runPromise(operation.pipe(Effect.provideService(DocumentRepository, { ...repo,
+    saveEntry: (doc, bytes, at) => repo.saveEntry(doc, bytes, at).pipe(Effect.flatMap(stored =>
+      outcome === "stored but unanswered" ? Effect.fail(new RepositoryError()) : Effect.succeed(stored))),
+  })));
+  expect(owned).toBe(outcome === "acknowledged"); expect(a.snapshot().markdown).toBe("My od words.");
+  undo(state); expect(a.snapshot().markdown).toBe(owned ? words : "My od words."); a.destroy(); staged.copy.destroy();
+});
+
+test.each([false, true])("a damaged recovery read after a lost reply never sends the submitted change again (advanced: %s)", async advanced => {
+  const a = Manuscript.seed(words), staged = a.stage(editor(a).tr.insertText("new", 4, 7)), repo = makeInMemoryRepository();
+  Effect.runSync(repo.create(base)); Effect.runSync(repo.saveEntry(base, a.snapshot().sync, base.revision));
+  let reads = 0, proposals = 0, shown = false;
+  const save = saveSharedAccept(base, a, staged, () => true, () => true, () => { shown = true; }, () => {});
+  const result = await Effect.runPromise(Effect.result(save.pipe(Effect.provideService(DocumentRepository, { ...repo,
+    getEntry: id => Effect.map(repo.getEntry(id), entry => ++reads === 2 ? { sync: "AAAA", document: advanced
+      ? { ...entry.document, revision: Revision.make(base.revision + 1) } : entry.document } : entry),
+    saveEntry: (doc, sync, at) => Effect.suspend(() => doc.markdown !== words && ++proposals === 1
+      ? Effect.fail(new RepositoryError()) : repo.saveEntry(doc, sync, at)),
+  }))));
+  expect(proposals).toBe(1); expect(result).toMatchObject({ _tag: "Failure", failure: { _tag: advanced ? "RevisionConflict" : "RepositoryError" } });
+  expect(shown).toBe(false);
+  expect(Effect.runSync(repo.getEntry(base.id)).document.markdown).toBe(words); a.destroy(); staged.copy.destroy();
+});
 
 // shortcut: ordinary Undo restores everything the Accept removed, including a character the other writer deleted meanwhile, because the sync library records that a character is deleted but not by whom; upgrade if the editor needs independent delete intent.
 test("ordinary Undo before receiving a peer's overlapping replacement restores the shared deletion but keeps their insertion", () => {

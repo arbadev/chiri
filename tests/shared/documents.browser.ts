@@ -265,6 +265,12 @@ for (const choice of ["type", "reject", "replace a selection", "reject then repl
       await expect(editor(b).locator("p").first()).toHaveText(accepted);
       // Even B echoing the stored edit does not apply it as an unowned edit in A's view.
       await expect.poll(() => text(a)).toContain(original); await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
+      if (choice === "keep after lost reply") {
+        // B has seen the stored passage. Its next independent keystroke still reaches A before storage answers.
+        await saved(b); await editor(b).locator("p").last().click(); await b.keyboard.press("End"); await b.keyboard.type(" Live.");
+        notes += " Live."; await expect(editor(a).locator("p").last()).toHaveText(notes);
+        await expect.poll(() => text(a)).toContain(original);
+      }
       letAThrough.resolve(); reply.resolve();
       const wanted = accepted;
       await expect.poll(() => text(a)).toBe(`Proposal B typed.${wanted}${notes}`);
@@ -403,6 +409,12 @@ for (const order of ["peer delete before answer", "peer delete after refusal", "
       await expect.poll(() => storedHistory(request, id)).toMatchObject({ lineage, markdown: `# Proposal\n\n${after}\n\n${notes}` });
       unknown = false;
       for (const p of [a, b]) await expect.poll(() => text(p)).toBe(`Proposal${after}${notes}`);
+      if (order === "peer delete before answer") {
+        await expect(editor(a)).toHaveAttribute("data-session-state", "idle");
+        await a.keyboard.press("ControlOrMeta+z"); // The stored deletion is B’s; A has no local change to undo.
+        await expect.poll(() => text(a)).toBe(`Proposal${after}${notes}`); await saved(a);
+        await expect.poll(() => text(b)).toBe(`Proposal${after}${notes}`);
+      }
       await a.reload(); await connected(a); await expect.poll(() => text(a)).toBe(`Proposal${after}${notes}`);
       expect(await storedHistory(request, id)).toMatchObject({ lineage, markdown: `# Proposal\n\n${after}\n\n${notes}` });
     } finally { await isolated.close(); }
@@ -632,6 +644,24 @@ for (const via of ["link", "root"] as const) test(`an unreadable stored history 
   expect(entry).toMatchObject({ id, markdown: proposalDocument, revision: 1 });
   expect(entry.sync).not.toBe("AAAA");
   expect(await backups(page, id)).toEqual([{ id, markdown: proposalDocument, sync: "AAAA" }]);
+});
+
+test("a fresh guest refuses a readable history paired with different words, not equivalent legacy spelling", async ({ page, request }) => {
+  const id = randomUUID(), other = randomUUID(), original = "Keep these words.", legacy = "* one\n* two";
+  for (const [key, markdown] of [[id, original], [other, legacy]]) {
+    expect((await request.post("/api/documents", { data: { id: key, revision: 0, markdown } })).status()).toBe(201);
+  }
+  await page.goto(`/d/${other}`); await saved(page); await page.reload(); await saved(page);
+  await expect(editor(page).locator("li")).toHaveCount(2); expect(await backups(page, other)).toEqual([]);
+  const legacyRow = await (await request.get(`/api/documents/${other}?history`)).json();
+  expect(legacyRow).toMatchObject({ markdown: legacy, revision: 0 });
+  const document = { id, markdown: original, revision: 0 }, sync = legacyRow.sync;
+  expect((await request.put(`/api/documents/${id}`, { data: { document, expectedRevision: 0, sync } })).status()).toBe(200);
+  await page.goto(`/d/${id}`);
+  const rescue = page.getByRole("textbox", { name: copy["save.copyDraft"] });
+  await expect(rescue).toHaveValue(original); await expect(rescue).not.toBeEditable(); await expect(editor(page)).toHaveCount(0);
+  await page.keyboard.type("x"); expect(await backups(page, id)).toEqual([{ id, markdown: original, sync }]);
+  expect(await (await request.get(`/api/documents/${id}?history`)).json()).toEqual({ ...document, sync });
 });
 
 for (const action of ["type", "Accept"] as const) test(`another document's history stored over this one is not merged: ${action} backs up the writer's words and shows the conflict`, async ({ page, request }) => {

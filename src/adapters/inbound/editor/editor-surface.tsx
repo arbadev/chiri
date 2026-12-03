@@ -455,9 +455,9 @@ function DocumentView({
             if (shared) unknown = Promise.withResolvers<null>();
             // Back can move the address while Stay still owns this view and its unanswered write.
             const mounted = () => !exited && !retiring && !editor.isDestroyed;
-            const confirmed = () => {
+            const confirmed = (own = true) => {
               if (!mounted()) return;
-              show(transaction => binding.confirm(editor, staged.update, transaction));
+              show(transaction => { if (own) binding.confirm(editor, staged.update, transaction); });
               binding.copy.merge(staged.copy.held, fromDisk);
             };
             const operation = shared ? saveSharedAccept(saved, binding.copy, staged, valid, mounted, confirmed,
