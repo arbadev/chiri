@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import type { TiptapEditorHTMLElement } from "@tiptap/react";
 import { copy } from "../../src/adapters/inbound/editor/copy";
+import { storedHistory } from "./history";
 
 const editor = (page: Page) => page.getByTestId("editor");
 const saved = (page: Page) => expect(editor(page)).toHaveAttribute("data-save-state", "saved");
@@ -164,10 +165,10 @@ test("a recovered shared draft without its history is kept to copy, and the comm
   await expect(sheet).toHaveAttribute("data-revision", String((await (await request.get(`/api/documents/${id}`)).json()).revision));
 });
 
-for (const change of ["type", "reject", "later writer", "offline", "offline type", "offline reject"] as const) {
+for (const change of ["type", "reject", "offline", "offline type", "offline reject"] as const) {
   test(`a shared Accept with its response held: ${change}`, async ({ page, request }) => {
     const id = randomUUID(), address = `/api/documents/${id}`, offline = change.startsWith("offline");
-    const typed = change.endsWith("type") || change === "later writer" ? " My new sentence." : "", rejected = change.endsWith("reject");
+    const typed = change.endsWith("type") ? " My new sentence." : "", rejected = change.endsWith("reject");
     expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
     await pending(page, id);
     const sent = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
@@ -187,10 +188,6 @@ for (const change of ["type", "reject", "later writer", "offline", "offline type
         await page.keyboard.press("End");
         await page.keyboard.insertText(typed);
       } else if (rejected) await page.getByTestId("reject").click();
-      // ENG-10: text alone no longer replaces a document that has a history, so this later writer is refused.
-      if (change === "later writer") expect((await request.put(address, { data: {
-        document: { id, markdown: "# Later writer", revision: 2 }, expectedRevision: 1,
-      } })).status()).toBe(409);
     } finally { release.resolve(); }
     if (offline) {
       await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.sharedUnavailable"]);
@@ -207,7 +204,62 @@ for (const change of ["type", "reject", "later writer", "offline", "offline type
   });
 }
 
-for (const action of ["reload before acknowledgement", "lost acknowledgement", "reject then lose acknowledgement", "lose acknowledgement then reject", "reject and retry offline"] as const) {
+for (const choice of ["type", "reject", "keep after lost reply"] as const) {
+  test(`a shared Accept with its response held: later writer, ${choice}`, async ({ page: a, browser, request, baseURL }) => {
+    const id = randomUUID(), address = `/api/documents/${id}`;
+    expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
+    const isolated = await browser.newContext({ baseURL: baseURL! });
+    const committed = Promise.withResolvers<void>(), reply = Promise.withResolvers<void>(), letAThrough = Promise.withResolvers<void>();
+    try {
+      await pending(a, id);
+      const b = await isolated.newPage();
+      await b.goto(`/d/${id}`);
+      await Promise.all([connected(a), connected(b)]);
+      const { lineage } = await storedHistory(request, id);
+      await a.route(`**${address}`, async route => {
+        const response = await route.fetch();
+        committed.resolve(); await reply.promise;
+        if (choice === "keep after lost reply") await route.abort(); else await route.fulfill({ response });
+      }, { times: 1 });
+      // B must really read the committed Accept and relay it before A's reply, not receive A's later choice first.
+      await a.route(`**/api/collaboration/${id}?*`, async route => {
+        if (route.request().method() === "POST" && route.request().postDataJSON().type === "update") await letAThrough.promise;
+        await route.continue();
+      });
+      await a.keyboard.press("ControlOrMeta+Enter");
+      await committed.promise;
+      const accepted = (await storedHistory(request, id)).markdown.split("\n\n")[1]!;
+      expect(accepted).not.toBe(original);
+      let notes = "Notes.";
+      if (choice === "reject") await a.keyboard.press("Escape");
+      else if (choice === "type") {
+        await editor(a).locator(":scope > p").last().click(); await a.keyboard.press("End");
+        await a.keyboard.type(" A typed."); notes += " A typed.";
+      } else {
+        reply.resolve();
+        await expect(a.getByRole("banner").getByRole("alert")).toHaveText(copy["save.sharedUnavailable"]);
+      }
+      expect((await request.put(address, { data: { document: { id, markdown: "# Later writer", revision: 2 }, expectedRevision: 1 } })).status()).toBe(409);
+      await editor(b).locator("h1").click(); await b.keyboard.press("End"); await b.keyboard.type(" B typed.");
+      await expect(editor(b).locator("p").first()).toHaveText(accepted);
+      await expect(editor(a).locator("h1")).toHaveText("Proposal B typed.");
+      const wanted = choice === "keep after lost reply" ? accepted : original;
+      await expect.poll(() => text(a)).toBe(`Proposal B typed.${wanted}${notes}`);
+      letAThrough.resolve(); reply.resolve();
+      await expect.poll(() => text(b)).toBe(`Proposal B typed.${wanted}${notes}`);
+      await Promise.all([saved(a), saved(b)]);
+      await expect.poll(() => storedHistory(request, id)).toMatchObject({ lineage, markdown: `# Proposal B typed.\n\n${wanted}\n\n${notes}` });
+      if (choice === "keep after lost reply") {
+        await expect(editor(a)).toHaveAttribute("data-session-state", "idle");
+        await expect(a.getByTestId("stale-notice")).toHaveCount(0);
+        await a.keyboard.press("ControlOrMeta+z"); // One local undo reverses just the confirmed Accept, not B's words.
+        await expect.poll(() => text(b)).toBe(`Proposal B typed.${original}${notes}`);
+      }
+    } finally { letAThrough.resolve(); reply.resolve(); await isolated.close(); }
+  });
+}
+
+for (const action of ["reload before acknowledgement", "reject then reload before acknowledgement", "lost acknowledgement", "reject then lose acknowledgement", "lose acknowledgement then reject", "reject and retry offline"] as const) {
   test(`a committed shared Accept: ${action}`, async ({ page, request }) => {
     const id = randomUUID(), address = `/api/documents/${id}`;
     expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
@@ -226,8 +278,8 @@ for (const action of ["reload before acknowledgement", "lost acknowledgement", "
       expect(stored.revision).toBe(1);
       expect(stored.markdown).not.toBe(proposalDocument);
       const rejected = action.includes("reject");
-      if (action === "reject then lose acknowledgement") await page.getByTestId("reject").click();
-      if (action !== "reload before acknowledgement") {
+      if (action === "reject then lose acknowledgement" || action === "reject then reload before acknowledgement") await page.keyboard.press("Escape");
+      if (!action.endsWith("reload before acknowledgement")) {
         drop.resolve();
         await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.sharedUnavailable"]);
         if (rejected && action !== "reject then lose acknowledgement") await page.getByTestId("reject").click();

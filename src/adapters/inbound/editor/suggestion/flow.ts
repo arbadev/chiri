@@ -25,7 +25,7 @@ export const acceptedEdit = "chiri-accept";
 type Documents = {
   current(): Document;
   flush(): Promise<Document | null>;
-  dismissed(): void;
+  dismissed(reason: "writer" | "gone"): void;
   localEdits?: () => number;
   accept(suggestion: Suggestion, stillCurrent: () => boolean, show: (dispatch?: (tr: Transaction) => void) => void, tr: Transaction): void;
 };
@@ -191,17 +191,17 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     notice(null);
     session.dispatch({ _tag: "ask", target: selection.target, focus }, { range: selection.range });
   }
-  function close(refocus = true) {
+  function close(refocus = true, reason: "writer" | "gone" = "writer") {
     const state = session.current(), tag = state._tag;
     // A suggestion this brings back after the writer typed elsewhere must not pull them to it either.
     if (outsideEdits > sentAfter && "attempt" in state && state.attempt.previous) quiet.add(state.attempt.previous.suggestion);
-    if (tag === "pending" || tag === "stale") documents.dismissed();
+    if (tag === "pending" || tag === "stale") documents.dismissed(reason);
     session.dispatch({ _tag: tag === "pending" ? "reject" : tag === "stale" || tag === "failed" ? "dismiss" : "cancel" });
     if (refocus) editor.view.focus();
   }
-  function closeAll(refocus = true) {
+  function closeAll(refocus = true, reason: "writer" | "gone" = "writer") {
     // Closing a failed refinement restores its old diff; dismiss that too.
-    while (session.current()._tag !== "idle") close(refocus);
+    while (session.current()._tag !== "idle") close(refocus, reason);
   }
   // The binding can remove the whole bar during the redraw, before the update event sees focus.
   const remoteWithBarFocus = new WeakSet<Transaction>();
@@ -209,7 +209,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     if (transaction.docChanged && remoteTransaction(transaction) && bar.contains(document.activeElement)) remoteWithBarFocus.add(transaction);
   });
   function targetGone(remote?: Transaction) {
-    closeAll(!remote);
+    closeAll(!remote, "gone");
     notice(remote && remoteWithBarFocus.has(remote) ? "goneFromBar" : "stale.gone");
   }
   // Another writer may never stop typing: wait for this writer's save, or for their next edit, then take the live text.

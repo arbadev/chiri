@@ -1,6 +1,5 @@
 import { Effect, Stream } from "effect";
 import { applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from "y-protocols/awareness";
-import * as Y from "yjs";
 import type { CollaborationChannel, CollaborationTransport } from "../../../../application/ports/collaboration-transport";
 import { ClientId, type Held, type Outgoing } from "../../../../domain/collaboration";
 import type { DocumentId } from "../../../../domain/model";
@@ -95,7 +94,7 @@ export function joinRoom(transport: typeof CollaborationTransport.Service, id: D
             }
             return await joined(event.held);
           case "reconnecting": return lost();
-          case "update": if (binding && connected) Y.applyUpdate(binding.copy.doc, event.update, received); return;
+          case "update": if (binding && connected) binding.copy.receive(event.update); return;
           case "presence": if (binding) { applyAwarenessUpdate(binding.awareness, event.update, received); binding.chooseName(false); } return;
           case "left": if (binding) removeAwarenessStates(binding.awareness, [event.clientId], received); return;
         }

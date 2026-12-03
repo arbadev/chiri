@@ -19,6 +19,8 @@ const encode = (bytes: Uint8Array) => {
 
 /** One history. The lineage travels inside its bytes, including in the tab checkpoint. */
 export class Manuscript {
+  private correction: Uint8Array | undefined;
+  private beforeReceive: ((bytes: Uint8Array) => void) | undefined;
   private constructor(readonly doc: Y.Doc, readonly lineage: Lineage) {}
 
   static seed(markdown: string) {
@@ -43,7 +45,11 @@ export class Manuscript {
   static read(record: string) { return Manuscript.fromBytes(Uint8Array.from(atob(record), ch => ch.charCodeAt(0))); }
   destroy() { this.doc.destroy(); }
   get held(): NonNullable<Held> { return { lineage: this.lineage, state: Y.encodeStateAsUpdate(this.doc) }; }
-  snapshot() { return { markdown: canonicalMarkdown(textOf(this.doc), manuscriptMarkdown), sync: encode(this.held.state) }; }
+  private get checkpoint() {
+    const live = this.held.state;
+    return this.correction ? Y.mergeUpdates([live, this.correction]) : live;
+  }
+  snapshot() { return { markdown: canonicalMarkdown(textOf(this.doc), manuscriptMarkdown), sync: encode(this.checkpoint) }; }
   mergeRecord(record: string) {
     try {
       const other = Manuscript.read(record);
@@ -52,20 +58,53 @@ export class Manuscript {
   }
   merge(other: NonNullable<Held>, origin = received) {
     if (other.lineage !== this.lineage) return false;
-    Y.applyUpdate(this.doc, other.state, origin);
+    this.receive(other.state, origin);
     return true;
   }
+  receive(bytes: Uint8Array, origin = received) {
+    this.beforeReceive?.(bytes);
+    Y.applyUpdate(this.doc, bytes, origin);
+  }
 
-  // Steps a server may have stored after the writer let them go: kept in the history, so a later merge cannot bring
-  // them back, and taken out of the text at once.
-  retract(update: Uint8Array) {
-    const origin = Symbol("retracted"), steps = new Y.UndoManager(this.doc.getXmlFragment(field), { trackedOrigins: new Set([origin]) });
-    try { Y.applyUpdate(this.doc, update, origin); steps.undo(); } finally { steps.destroy(); }
+  // A peer's save can bring our submitted Accept back before its HTTP reply. Confirm it as our own undoable edit
+  // before the binding displays the peer's changes. Never infer a confirmation just from matching Markdown.
+  watchFor(update: Uint8Array, confirmed: () => void) {
+    const probe = Manuscript.fromBytes(this.held.state);
+    const stop = () => { this.beforeReceive = undefined; probe.destroy(); };
+    this.beforeReceive = bytes => {
+      Y.applyUpdate(probe.doc, bytes);
+      if (Y.snapshotContainsUpdate(Y.snapshot(probe.doc), update)) confirmed();
+    };
+    return stop;
+  }
+
+  // Capture the pre-Accept history, not the live history at acknowledgement: the latter may already contain these
+  // steps. Undo only them on the fork and deliver the result in one update, never a replay of the Markdown.
+  retraction(update: Uint8Array) {
+    const before = this.held.state;
+    return () => {
+      const fork = Manuscript.fromBytes(before), origin = Symbol("retracted");
+      const steps = new Y.UndoManager(fork.doc.getXmlFragment(field), { trackedOrigins: new Set([origin]) });
+      try {
+        Y.applyUpdate(fork.doc, update, origin);
+        fork.merge(this.held);
+        steps.undo();
+        // A refused request must leave the pending bar alone. Checkpoint the correction, publish it only on confirmation.
+        this.correction = fork.held.state;
+      } finally { steps.destroy(); fork.destroy(); }
+    };
+  }
+
+  publishRetraction(confirmed: Uint8Array) {
+    if (!this.correction) return;
+    const undo = this.correction; this.correction = undefined;
+    // Let the binding map the confirmed replacement and its undo separately; a text-identical update can hide a lost overlay.
+    this.receive(confirmed, fromDisk); this.receive(undo, fromDisk);
   }
 
   // Keep a competing tab's merge private until the write succeeds. Refusal must leave the live draft alone.
   save(store: SyncStore, base: Document, current: () => boolean, exit: boolean) {
-    const fork = Manuscript.fromBytes(this.held.state);
+    const fork = Manuscript.fromBytes(this.checkpoint);
     return store.save(base, fork, current, exit)
       .pipe(Effect.tap(() => Effect.sync(() => this.merge(fork.held, fromDisk))),
         Effect.tapErrorTag("RevisionConflict", () => store.backup(this.snapshot())), Effect.ensuring(Effect.sync(() => fork.doc.destroy())));

@@ -315,8 +315,8 @@ function DocumentView({
     let timer: ReturnType<typeof setTimeout> | undefined;
     let writing: Promise<boolean> | null = null, accepting: (() => boolean) | null = null, exited = false;
     let preparing = false, acceptRefusal: "refused" | "unconfirmed" | undefined;
-    // A shared Accept whose write may have landed unconfirmed: letting its proposal go takes those steps back out.
-    let landed: Uint8Array | null = null;
+    // Kept through a lost HTTP reply: either a peer confirms this Accept, or the writer withdraws it.
+    let submitted: { withdraw(): void; stop(): void } | undefined;
     const current = () => editDocument(saved, canonicalMarkdown(editor.state.doc, manager));
     // A stale recovery uses the draft as its save baseline, but the notice compares against the committed words.
     let recoveredCommitted: string | undefined;
@@ -339,11 +339,14 @@ function DocumentView({
         if (Result.isSuccess(result)) {
           saved = result.success;
           setRevision(saved.revision);
-          acceptRefusal = undefined; landed = null;
+          acceptRefusal = undefined;
           onSaved?.();
         } else if (result.failure._tag !== "StaleSuggestion") {
           conflict = result.failure._tag === "RevisionConflict";
-          if (accepting) acceptRefusal = shared && result.failure._tag === "RepositoryError" ? "unconfirmed" : "refused";
+          if (accepting) {
+            acceptRefusal = shared && result.failure._tag === "RepositoryError" ? "unconfirmed" : "refused";
+            if (acceptRefusal === "refused") submitted?.stop();
+          }
           dirty = needsDraft(acceptRefusal === "unconfirmed");
           if (conflict) updateConflictCopy();
           else setRefused(true);
@@ -367,7 +370,7 @@ function DocumentView({
         if (!dirty) return acceptRefusal ? null : saved;
         const markdown = canonicalMarkdown(editor.state.doc, manager);
         // A no-op after a refused Accept isn't proof storage works again.
-        if (acceptRefusal && markdown === saved.markdown) return null;
+        if (acceptRefusal === "refused" && markdown === saved.markdown) return null;
         dirty = false;
         commit(binding && sync ? binding.copy.save(sync.store, saved, () => !exited && !retiring, false) : recordEdit(saved, markdown));
       }
@@ -375,7 +378,7 @@ function DocumentView({
     const changed = ({ transaction }: EditorEvents["update"]) => {
       updateTitle();
       if (transaction.getMeta(acceptedEdit) || retiring) return;
-      if (!remoteTransaction(transaction)) localEdits++;
+      if (!remoteTransaction(transaction)) { localEdits++; submitted?.withdraw(); }
       protect();
       dirty = true;
       if (conflict) { updateConflictCopy(); return; }
@@ -418,10 +421,7 @@ function DocumentView({
     const onVisibility = () => { if (document.visibilityState === "hidden") leaving(); };
     editor.on("update", changed);
     suggestions.connect(editor, { current, flush, ...(binding && { localEdits: () => localEdits }),
-      dismissed() {
-        if (landed && binding) { binding.copy.retract(landed); landed = null; }
-        if (acceptRefusal === "unconfirmed") { dirty = true; protect(); stashDraft(); }
-      },
+      dismissed(reason) { if (reason === "writer") submitted?.withdraw(); },
       accept(suggestion, stillCurrent, show, tr) {
         if (conflict || exited || retiring || accepting || preparing) return;
         if (binding && sync) {
@@ -433,22 +433,34 @@ function DocumentView({
             if (accepting || !valid()) { staged.copy.doc.destroy(); if (dirty) void flush(); return; }
             accepting = valid;
             if (!memory) setSaveState("saving");
+            let decided = false, withdrawn = false;
+            const confirm = () => {
+              if (decided || exited || retiring) return;
+              decided = true;
+              submitted?.stop();
+              if (withdrawn) binding.copy.publishRetraction(staged.update);
+              else if (!shared || valid()) show(transaction => binding.confirm(editor, staged.update, transaction));
+            };
             const operation = sync.store.save(saved, {
               mergeRecord: record => staged.copy.mergeRecord(record) && staged.copy.merge(binding.copy.held),
-              snapshot: () => staged.copy.snapshot(),
-              confirmed() {
-                // Only a server write can land after the writer moved on; its steps then stay in the history, not the text.
-                if (!shared || valid()) show(transaction => binding.confirm(editor, staged.update, transaction));
-                else binding.copy.retract(staged.update);
-                binding.copy.merge(staged.copy.held, fromDisk);
+              snapshot() {
+                if (shared && !submitted && !decided) {
+                  const undo = binding.copy.retraction(staged.update);
+                  const unwatch = binding.copy.watchFor(staged.update, confirm);
+                  const stop = () => { unwatch(); submitted = undefined; };
+                  submitted = { stop, withdraw() {
+                    if (withdrawn) return;
+                    withdrawn = true; undo();
+                    // The closing tab must already carry the correction, even if the reply never arrives.
+                    dirty = true; protect(); stashDraft();
+                    clearTimeout(timer); timer = setTimeout(flush, saveDelay);
+                  } };
+                }
+                return staged.copy.snapshot();
               },
+              confirmed() { confirm(); binding.copy.merge(staged.copy.held, fromDisk); },
             }, valid, false);
             commit(operation);
-            // An unknown outcome: take the steps back out now if the writer already let the proposal go, else when they do.
-            if (shared) void writing!.then(() => {
-              if (acceptRefusal !== "unconfirmed") return;
-              if (holdsSuggestion(sessionNow.current)) landed = staged.update; else binding.copy.retract(staged.update);
-            });
             void writing!.finally(() => staged.copy.doc.destroy());
             void flush();
           };
@@ -476,6 +488,7 @@ function DocumentView({
     editor.on("destroy", () => {
       if (accepting?.()) exited = true;
       leaving();
+      submitted?.stop();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", leaving);
       if (binding) binding.destroy();

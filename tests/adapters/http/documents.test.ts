@@ -67,9 +67,9 @@ describe("document routes", () => {
     expect(await (await handlers.get(at("?history"), address(document.id))).json()).toEqual({ ...document, sync: null });
     const edited = { ...document, markdown: "new", revision: document.revision + 1 };
     const put = (sync: unknown) => handlers.save(post(JSON.stringify({ document: edited, expectedRevision: document.revision, sync })), address(document.id));
-    for (const sync of ["", "not base64!", "AAA", 4, null, "A".repeat(4 * Math.ceil(2 * 1024 * 1024 / 3) + 4)]) expect((await put(sync)).status).toBe(400);
+    const longest = Buffer.alloc(2 * 1024 * 1024).toString("base64");
+    for (const sync of ["", "not base64!", "AAA", 4, null, longest + "AAAA", longest.replace(/=$/, "A")]) expect((await put(sync)).status).toBe(400);
     expect(await Effect.runPromise(store.getEntry(document.id))).toEqual({ document, sync: null });
-    const longest = "A".repeat(4 * Math.ceil(2 * 1024 * 1024 / 3));
     expect((await put(longest)).status).toBe(200);
     expect(await (await handlers.get(at("?history"), address(document.id))).json()).toEqual({ ...edited, sync: longest });
   });

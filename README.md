@@ -25,7 +25,7 @@ Stop the dev server (Ctrl C), run `npx playwright install chromium` once, then `
 
 ### Run with Docker
 
-**To share documents between browser profiles**, run `docker compose up --build` from the repository root (Compose 2.24+). Open <http://localhost:3000>, create a document, then open its `/d/<id>` address in the other browser. Both read the same PostgreSQL document. Reload to see a later save; if two writers save from the same revision, one wins and the other keeps their text to copy. This is not live co-editing.
+**To share documents between browser profiles**, run `docker compose up --build` from the repository root (Compose 2.24+). Open <http://localhost:3000>, create a document, then open its `/d/<id>` address in the other browser. Both read the same PostgreSQL document. Both can type together; their edits merge live, and the server saves the shared text and its history together.
 
 The app waits for the private database and creates its table on startup. `docker compose down` keeps documents in the named volume; **`docker compose down -v` deletes them**. The fixed database credentials in `compose.yaml` are for this local stack only. The database port is not published; the app binds to loopback. Anyone who can reach the app can list, read and edit all its documents: use a trusted tunnel to reach the same server from another device, not a public deployment without access control. For another app port use `PORT=3100 docker compose up --build`.
 

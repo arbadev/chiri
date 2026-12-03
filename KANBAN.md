@@ -1002,7 +1002,7 @@ Final verification, run by the project lead:
 
 ### ENG-10 · Server storage keeps the sync record
 
-- Status: In progress
+- Status: Done
 - Area: Tech · Depends on: ENG-7, ENG-9b, ENG-9c · Estimate: 60 m
 - Owns (as the 3 December brief widened it): the PostgreSQL adapter and its schema, the HTTP repository and the document routes for the sync record, the repository port (`src/application/ports/document-repository.ts`) with every adapter and the shared contract suite, the shared-mode wiring in `src/composition/browser.ts` and in the editor's collaboration wiring, `tests/postgres`, `tests/shared`, and the shared-storage lines of SPEC §§4, 8 and 9. After DSN-4's copy edit, update the limits for shared storage in `docs/user-journey.md`; pair any changed step with `e2e/user-journey.spec.ts`.
 - Acceptance: co-editing works with shared PostgreSQL storage. Store the sync record with the document under the same revision check and prove both are restored after a server restart. Use the real PostgreSQL contract at `tests/postgres/documents.integration.ts` and shared browser suite at `tests/shared/documents.browser.ts` for this proof, outside the database-free gate.
