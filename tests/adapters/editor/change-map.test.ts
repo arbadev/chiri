@@ -81,6 +81,15 @@ test.each([
   if (carried) expect(tr.doc.slice(carried.from, carried.to).content.childCount).toBe(rebuilt!.split("|").length);
 });
 
+test("typing the same words as an unchanged neighbour keeps the edited passage on its own block", () => {
+  const { a, b, sync } = pair("Draft\n\nDraft.");
+  const range = blockAt(a.doc, "Draft"), neighbour = a.doc.lastChild;
+  b.edit(tr => tr.insertText(".", range.to - 1));
+  const tr = sync();
+  expect(tr.doc.lastChild).toBe(neighbour);
+  expect(mapTarget(range, transactionMapping(tr), tr.doc)).toEqual({ from: 0, to: tr.doc.firstChild!.nodeSize });
+});
+
 test("the map is computed once per transaction and only for the binding's own transactions", () => {
   const { a, b, sync } = pair(source);
   b.edit(tr => tr.insertText("X", inside(tr.doc, "LeftRight", 4)));

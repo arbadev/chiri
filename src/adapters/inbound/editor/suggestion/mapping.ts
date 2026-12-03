@@ -15,29 +15,38 @@ export function changeMap(before: Node, after: Node): StepMap {
     if (at >= 0 && ranges[at]! + ranges[at + 1]! === from) ranges.splice(at + 1, 2, ranges[at + 1]! + oldSize, ranges[at + 2]! + newSize);
     else ranges.push(from, oldSize, newSize);
   };
-  // Pair the blocks whose key is found once on each side, in order; `between` compares what lies between two pairs.
-  function align(a: readonly Node[], b: readonly Node[], key: (node: Node) => unknown, between: (a: readonly Node[], b: readonly Node[]) => void) {
+  // Pair the blocks whose key is found once on each side, in order.
+  function anchors(a: readonly Node[], b: readonly Node[], key: (node: Node) => unknown) {
     const once = (list: readonly Node[]) => {
       const seen = new Map<unknown, number>();
       list.forEach((node, index) => { const k = key(node); seen.set(k, seen.has(k) ? -1 : index); });
       return seen;
     };
     const inA = once(a), inB = once(b);
+    const pairs = new Map<number, number>();
+    let last = -1;
+    for (const [k, i] of inA) {
+      const j = inB.get(k) ?? -1;
+      if (i >= 0 && j > last) { pairs.set(i, j); last = j; }
+    }
+    return pairs;
+  }
+  function align(a: readonly Node[], b: readonly Node[], pairs: ReadonlyMap<number, number>, between: (a: readonly Node[], b: readonly Node[]) => void) {
     let i = 0, j = 0;
-    a.forEach((node, index) => {
-      const k = key(node), at = inB.get(k) ?? -1;
-      if (inA.get(k) !== index || at < j) return;
-      between(a.slice(i, index), b.slice(j, at));
-      pos += node.nodeSize; i = index + 1; j = at + 1;
-    });
+    for (const [left, right] of pairs) {
+      between(a.slice(i, left), b.slice(j, right));
+      pos += a[left]!.nodeSize; i = left + 1; j = right + 1;
+    }
     between(a.slice(i), b.slice(j));
   }
-  let priorText: Set<string> | undefined;
+  const a = before.content.content, b = after.content.content, unchanged = anchors(a, b, node => node);
+  // Only blocks the binding didn't keep can be the source of a rebuilt twin, including one from another gap.
+  const priorText = new Set(a.filter((_, i) => !unchanged.has(i)).map(node => node.textContent));
   function paired(a: Node, b: Node, adjacent = false) {
     if (a.eq(b)) return false; // Unpaired equal blocks are ambiguous twins.
     const x = a.textContent, y = b.textContent;
     // A rebuilt twin from elsewhere is not evidence that this paragraph was edited into it.
-    if (x !== y && (priorText ??= new Set(before.content.content.map(node => node.textContent))).has(y)) return false;
+    if (x !== y && priorText.has(y)) return false;
     const n = Math.min(x.length, y.length);
     let head = 0, tail = 0;
     while (head < n && x[head] === y[head]) head++;
@@ -73,7 +82,9 @@ export function changeMap(before: Node, after: Node): StepMap {
   }
   // Blocks the change did not touch are the same objects on both sides. Only an object found once on each side anchors:
   // code or a copying drag can put one object in twice. Between those, a rebuilt block anchors by content found once there.
-  align(before.content.content, after.content.content, node => node, (a, b) => align(a, b, node => JSON.stringify(node.toJSON()), diff));
+  align(a, b, unchanged, (left, right) => {
+    if (left.length || right.length) align(left, right, anchors(left, right, node => JSON.stringify(node.toJSON())), diff);
+  });
   return new StepMap(ranges);
 }
 
