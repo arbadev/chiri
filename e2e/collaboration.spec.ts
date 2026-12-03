@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import type { TiptapEditorHTMLElement } from "@tiptap/react";
 import { copy } from "../src/adapters/inbound/editor/copy";
+import { seedRecord } from "../src/adapters/inbound/editor/collaboration/seed";
 
 test.use({ channel: "chromium", launchOptions: { args: ["--remote-debugging-port=0", "--enable-automation"] } });
 const editor = (page: Page) => page.getByTestId("editor");
@@ -88,6 +89,57 @@ test("an unreadable tab checkpoint is not a guest invitation even when a writer 
     expect(await b.evaluate(id => localStorage.getItem(`chiri:document:${id}`), id)).toBeNull();
   } finally { await guest.close(); }
 });
+
+for (const recovery of ["refused fold", "foreign tab", "corrupt tab", "legacy tab", "unreadable exit"] as const) {
+  test(`an unavailable store never publishes a replacement history: ${recovery}`, async ({ page, browser, baseURL }) => {
+    const id = randomUUID(), url = `${baseURL}/d/${id}`, room = await browser.newContext();
+    const newest = seedRecord("Newest"), primary = recovery === "unreadable exit" ? null : JSON.stringify({ id, revision: 0,
+      markdown: recovery === "refused fold" ? "Old" : "Newest", ...(recovery !== "refused fold" && { sync: newest }) });
+    const exit = recovery === "unreadable exit" || recovery === "refused fold" ? JSON.stringify({ id, revision: 1, markdown: "Old", sync: newest }) : null;
+    const tab = exit ? null : JSON.stringify({ id, revision: 0, markdown: recovery === "legacy tab" ? "Only in this tab" : "Newest",
+      ...(recovery !== "legacy tab" && { sync: recovery === "corrupt tab" ? "broken" : seedRecord("Newest") }) });
+    try {
+      const guest = await room.newPage(); await guest.goto(url);
+      await expect(guest.getByRole("heading", { name: copy["collab.waiting"] })).toBeVisible();
+      await guest.keyboard.type("no copy");
+      const errors: string[] = [], requests: string[] = [];
+      page.on("pageerror", err => errors.push(err.message)); page.on("request", r => { if (r.url().includes(`/api/collaboration/${id}`)) requests.push(r.method()); });
+      await page.addInitScript(({ id, primary, tab, exit, recovery }) => {
+        const key = `chiri:document:${id}`;
+        if (primary !== null) localStorage.setItem(key, primary);
+        if (exit !== null) localStorage.setItem(`${key}:exit:last`, exit);
+        if (tab !== null) sessionStorage.setItem(`chiri:pending:${id}`, tab);
+        const set = Storage.prototype.setItem, get = Storage.prototype.getItem;
+        if (recovery === "unreadable exit") Storage.prototype.getItem = function(name) {
+          if (name === `${key}:exit:last`) throw new DOMException("Denied", "SecurityError"); return get.call(this, name);
+        };
+        else if (recovery === "refused fold") Storage.prototype.setItem = function(name, value) {
+          if (name === key) throw new DOMException("Full", "QuotaExceededError"); set.call(this, name, value);
+        };
+        else Object.defineProperty(navigator, "locks", { value: undefined });
+      }, { id, primary, tab, exit, recovery });
+      await page.goto(url);
+      if (recovery === "refused fold") {
+        await Promise.all([connected(page), connected(guest)]);
+        await expect(editor(guest)).toBeFocused(); await guest.keyboard.press("ArrowRight");
+        expect(await text(guest)).toBe("Newest"); expect(await text(page)).toBe("Newest");
+        expect(await guest.evaluate(id => JSON.parse(localStorage.getItem(`chiri:document:${id}`)!).sync, id)).toBe(newest);
+      } else {
+        const unreadable = recovery === "unreadable exit";
+        await expect(page.getByRole("heading", { name: copy[unreadable ? "documents.unreadable" : "save.unavailable"] })).toBeVisible();
+        await page.keyboard.press("Tab");
+        if (!unreadable) {
+          const field = page.getByRole("textbox"); await expect(field).toBeFocused(); await expect(field).toHaveAttribute("readonly", "");
+          await expect(field).toHaveValue(recovery === "legacy tab" ? "Only in this tab" : "Newest");
+        }
+        expect(requests).toEqual([]); await expect(guest.getByRole("heading", { name: copy["collab.waiting"] })).toBeVisible();
+      }
+      expect(errors).toEqual([]);
+      expect(await page.evaluate(id => [localStorage.getItem(`chiri:document:${id}`), sessionStorage.getItem(`chiri:pending:${id}`),
+        localStorage[`chiri:document:${id}:exit:last`] ?? null], id)).toEqual([primary, tab, exit]);
+    } finally { await room.close(); }
+  });
+}
 
 test("Accept under a held save lock keeps unsaved peer typing; neither writer sees the proposal before confirmation and one undo removes only it", async ({ page: a, context, browser, baseURL }) => {
   const id = randomUUID(), url = `${baseURL}/d/${id}`, guest = await browser.newContext();

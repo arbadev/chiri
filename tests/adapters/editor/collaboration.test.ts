@@ -5,10 +5,11 @@ import { bindManuscript } from "../../../src/adapters/inbound/editor/collaborati
 import { Manuscript } from "../../../src/adapters/inbound/editor/collaboration/manuscript";
 import { joinRoom, type Connection } from "../../../src/adapters/inbound/editor/collaboration/room";
 import { seedRecord } from "../../../src/adapters/inbound/editor/collaboration/seed";
+import { makeInMemoryRepository } from "../../../src/adapters/outbound/document/in-memory";
 import { makeInMemoryHub } from "../../../src/adapters/outbound/collaboration/in-memory";
 import { syncStorage, tabCheckpoint } from "../../../src/adapters/outbound/document/local-storage";
 import { saveMerged } from "../../../src/application/documents";
-import { openCurrentDocument } from "../../../src/composition/browser";
+import { openCurrentDocument, openSessionDocument } from "../../../src/composition/browser";
 import { TransportUnavailable } from "../../../src/domain/collaboration";
 import { RevisionConflict } from "../../../src/domain/errors";
 import { document as base } from "../../fixtures/eng-2";
@@ -312,6 +313,29 @@ test.each(["malformed+tab", "legacy+exit", "legacy+tab", "malformed+exit"])("pub
   expect(await Effect.runPromise(openCurrentDocument("unrelated", () => disk, memory, id, seed))).toMatchObject({
     document: { markdown: "Base-newest" }, sync: { record: draft.snapshot().sync },
   });
+});
+
+test.each([true, false])("a no-write open merges the tab and every readable exit without changing a stored byte: at address=%s", async at => {
+  const disk = memory(), tab = memory(), original = Manuscript.seed("Base"); cleanups.push(() => original.destroy());
+  const raw = JSON.stringify({ ...base, ...original.snapshot() }); disk.setItem(key, raw); disk.setItem("chiri:current-document", id);
+  const checkpoints = new Map<string, string>();
+  for (const token of ["-tab", "-first", "-last"]) {
+    const next = Manuscript.read(original.snapshot().sync); append(next, token);
+    const name = token === "-tab" ? `chiri:pending:${id}` : `${key}:exit:${token}`;
+    const value = JSON.stringify({ ...base, markdown: "Old", sync: next.snapshot().sync }); next.destroy();
+    checkpoints.set(name, value); (token === "-tab" ? tab : disk).setItem(name, value);
+  }
+  const seed = vi.fn(seedRecord);
+  const opened = await Effect.runPromise(openSessionDocument("unrelated", () => disk, () => tab,
+    { unavailable: true, memory: makeInMemoryRepository() }, at ? id : undefined, seed));
+  if (!("sync" in opened) || !opened.sync?.record) throw Error("no recovered history");
+  const mine = Manuscript.read(opened.sync.record), relay = hub(), guest = visitor(relay, memory(), null);
+  visitor(relay, disk, mine);
+  await until(() => expect(guest.copy?.snapshot()).toEqual(mine.snapshot()));
+  expect(mine.lineage).toBe(original.lineage);
+  for (const token of ["Base", "-tab", "-first", "-last"]) expect(mine.snapshot().markdown.split(token)).toHaveLength(2);
+  expect(disk.getItem(key)).toBe(raw); expect(seed).not.toHaveBeenCalled();
+  for (const [name, value] of checkpoints) expect((name.includes(":pending:") ? tab : disk).getItem(name)).toBe(value);
 });
 
 test("a full exit journal refuses the next writer without removing any previous checkpoint", () => {

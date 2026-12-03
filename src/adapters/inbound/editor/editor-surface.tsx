@@ -165,9 +165,10 @@ function DocumentView({
     const stillHere = () => !editor.isDestroyed && (!shared || here() === at);
     const loaded = opened.current ? Result.succeed(opened.current) : await Effect.runPromise(Effect.result(openDocument(starter, at, stillHere)));
     if (!stillHere()) return;
-    if (Result.isFailure(loaded) && (shared || (at !== null && (loaded.failure._tag === "DocumentNotFound" || loaded.failure._tag === "RepositoryError")))) {
+    if (Result.isFailure(loaded) && (shared || loaded.failure.draft !== undefined || (at !== null && (loaded.failure._tag === "DocumentNotFound" || loaded.failure._tag === "RepositoryError")))) {
       const unreadable = loaded.failure._tag !== "DocumentNotFound";
-      const sheet = unreadable ? copy[shared ? "documents.sharedUnreadable" : "documents.unreadable"] : copy["missing.title"];
+      const sheet = !shared && loaded.failure.draft != null ? copy["save.unavailable"]
+        : unreadable ? copy[shared ? "documents.sharedUnreadable" : "documents.unreadable"] : copy["missing.title"];
       const name = unreadable ? sheet : copy["missing.short"];
       setMissing(sheet);
       setCopyable(loaded.failure.draft ?? null);
@@ -208,13 +209,14 @@ function DocumentView({
       let copyDoc: Manuscript | null = null;
       if (sync.record) { try { copyDoc = Manuscript.read(sync.record); } catch { /* Back up before joining. */ } }
       if (copyDoc) {
-        const legacyDraft = !value.unavailable && !sync.draftRecord && value.draft && value.draft.markdown !== value.document.markdown;
-        if (legacyDraft || (sync.draftRecord && !copyDoc.mergeRecord(sync.draftRecord))) {
-          const backup = await Effect.runPromise(Effect.result(sync.store.backup({ markdown: value.draft!.markdown, ...(sync.draftRecord && { sync: sync.draftRecord }) })));
+        const draftText = value.draft?.markdown ?? value.document.markdown;
+        const legacyDraft = !sync.draftRecord && draftText !== value.document.markdown;
+        if (legacyDraft || (sync.draftRecord !== null && !copyDoc.mergeRecord(sync.draftRecord))) {
+          const backup = await Effect.runPromise(Effect.result(sync.store.backup({ markdown: draftText, ...(sync.draftRecord !== null && { sync: sync.draftRecord }) })));
           if (Result.isFailure(backup)) {
-            copyDoc.doc.destroy(); setMissing(copy["save.unavailable"]); setCopyable(value.draft?.markdown ?? ""); return;
+            copyDoc.doc.destroy(); setMissing(copy["save.unavailable"]); setCopyable(draftText); return;
           }
-          setCopyable(value.draft!.markdown);
+          setCopyable(draftText);
         }
         if (!stillHere()) { copyDoc.doc.destroy(); return; }
         opened.current = value;

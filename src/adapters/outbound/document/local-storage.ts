@@ -95,14 +95,55 @@ export function strandedDraft(getStorage: () => Storage, getTab: () => Storage) 
   }).pipe(Effect.orElseSucceed(() => null));
 }
 
-// Read-only fallback when the page cannot take locks. Never migrate or repair persistent data here.
-export function readableSync(id: DocumentId, get: () => Storage, tab = false) {
-  try {
-    const raw = get().getItem(tab ? pendingKey(id) : documentKey(id));
-    if (!raw) return null;
-    const value = JSON.parse(raw);
-    return value.id === id && "sync" in value ? (typeof value.sync === "string" ? value.sync : "") : null;
-  } catch { return null; }
+type OpenHistory = (record: string) => SyncHistory & { destroy(): void };
+function exitNames(storage: Storage, key: string) {
+  // Some stores expose named entries but deny their indexed key reader.
+  let names: string[];
+  try { names = Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? ""); }
+  catch (error) {
+    names = Object.keys(storage).filter(name => storage.getItem(name) !== null);
+    if (names.length !== storage.length) throw error;
+  }
+  return names.filter(name => name.startsWith(`${key}:exit:`));
+}
+
+// No lock or refused fold: read each text together with its own history. Never seed, clear or back up in this path.
+export function readOnlyHistory(id: DocumentId, getStorage: () => Storage, getTab: () => Storage, open: OpenHistory) {
+  const key = documentKey(id), refusal = (draft: string | null) => Object.assign(new RepositoryError(), { draft });
+  return Effect.try({ try: () => {
+    let uncertain = false;
+    const entry = (get: () => Storage, name: string) => {
+      try {
+        const raw = get().getItem(name); if (raw === null) return null;
+        const document = Option.getOrThrow(decodeRecord(raw)); if (document.id !== id) throw new RepositoryError();
+        const sync: unknown = JSON.parse(raw).sync;
+        return { document, sync: sync === undefined ? null : typeof sync === "string" ? sync : "" };
+      } catch { uncertain = true; return null; }
+    };
+    const primary = entry(getStorage, key), tab = entry(getTab, pendingKey(id));
+    let names: string[] = [];
+    try { names = exitNames(getStorage(), key); } catch { uncertain = true; }
+    const exits = names.map(name => entry(getStorage, name));
+    const source = primary ?? tab ?? exits.find(e => e !== null);
+    if (!source) { if (uncertain) throw refusal(null); return null; }
+    let history: ReturnType<OpenHistory> | null = null;
+    try {
+      for (const e of [primary, tab, ...exits]) {
+        if (!e || e.sync === null) continue;
+        if (history && history.mergeRecord(e.sync)) continue;
+        let other: ReturnType<OpenHistory>;
+        try { other = open(e.sync); } catch { throw refusal(e.document.markdown); }
+        if (!history) { history = other; continue; }
+        try { throw refusal(other.snapshot().markdown); } finally { other.destroy(); }
+      }
+      if (!history) throw refusal((tab ?? source).document.markdown);
+      const { markdown, sync } = history.snapshot();
+      for (const draft of [tab, ...exits]) {
+        if (draft?.sync === null && draft.document.markdown !== markdown && draft.document.markdown !== primary?.document.markdown) throw refusal(draft.document.markdown);
+      }
+      return { document: { ...source.document, markdown }, draft: tab && sync !== primary?.sync ? tab.document : null, record: sync };
+    } finally { history?.destroy(); }
+  }, catch: error => error instanceof RepositoryError ? error : new RepositoryError() });
 }
 
 // The id of the document this browser had open last, as stored; null when there is none or storage is blocked.
@@ -175,16 +216,7 @@ export function syncStorage(storage: Storage, id: DocumentId) {
   };
   const required = storageIO(() => { const entry = read(); if (!entry) throw new RepositoryError(); return entry; });
   const exitPrefix = `${key}:exit:`;
-  const exits = () => {
-    // Storage also exposes its entries as named properties when its indexed key reader is unavailable.
-    let names: string[];
-    try { names = Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? ""); }
-    catch (error) {
-      names = Object.keys(storage).filter(name => storage.getItem(name) !== null);
-      if (names.length !== storage.length) throw error;
-    }
-    return names.filter(name => name.startsWith(exitPrefix));
-  };
+  const exits = () => exitNames(storage, key);
   // A closing writer owns its immutable key. Only a locked, successful fold may remove it.
   const collect = (history: SyncHistory, names: string[]) => {
     for (const name of names) {
@@ -202,7 +234,6 @@ export function syncStorage(storage: Storage, id: DocumentId) {
     if (entry) backup(storage, key, entry.raw);
     if (draft) backup(storage, key, JSON.stringify({ ...entry?.document, id, ...draft }));
   });
-  type OpenHistory = (record: string) => SyncHistory & { destroy(): void };
   function readHistory(record: unknown, open: OpenHistory) {
     try { return typeof record === "string" ? open(record) : null; } catch { return null; }
   }
