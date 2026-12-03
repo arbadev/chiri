@@ -65,7 +65,7 @@ test("the header names the other writer, their caret and name stay out of copy a
   const id = randomUUID(), url = `${baseURL}/d/${id}`;
   const first = await browser.newContext({ permissions: ["clipboard-read"] }), second = await browser.newContext();
   try {
-    await seed(first, id); await listen(first);
+    await seed(first, id, [markdown, ...Array(32).fill("An earlier entry.")].join("\n\n")); await listen(first);
     const a = await first.newPage(); await a.goto(url); await connected(a);
     // Alone at the document's own address: the invitation shows, in the same line, after the status.
     await expect(line(a)).toHaveText(invited(copy["collab.connected.alone"]));
@@ -95,6 +95,15 @@ test("the header names the other writer, their caret and name stay out of copy a
     const pen = (await caret.boundingBox())!;
     await a.mouse.move(pen.x + pen.width / 2, pen.y + pen.height / 2);
     await expect(flag(a)).toBeVisible();
+    await b.keyboard.press("Shift+ArrowRight"); await b.keyboard.press("Shift+ArrowRight");
+    await expect(editor(a).locator("span.writer-selection")).toHaveText("We are a");
+    await expect(caret).not.toHaveAttribute("data-pointed", "");
+    await b.keyboard.press("Shift+ArrowLeft"); await b.keyboard.press("Shift+ArrowLeft");
+    await expect(editor(a).locator("span.writer-selection")).toHaveText("We are");
+    await expect(caret).not.toHaveAttribute("data-active", "");
+    await expect(flag(a)).toBeVisible(); // The peer returned to the parked pointer; the 1.6s activity window is over.
+    await a.mouse.wheel(0, 160); await expect.poll(() => a.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await expect(flag(a)).toBeHidden();
     await a.mouse.move(8, 8);
     await expect(flag(a)).toBeHidden();
 
@@ -324,15 +333,21 @@ for (const width of [1280, 360]) {
       await selectWords(a, 5);
       await expect(ask).toBeVisible();
       await expect(line(a)).toHaveText(joined(await name(b)));
+      await b.keyboard.press("Shift+ArrowRight"); await b.keyboard.press("Shift+ArrowLeft");
+      await expect(editor(a).locator("span.writer-selection")).toHaveText("We are abl");
+      await expect(flag(a)).toBeVisible();
       const sameLine = await editor(a).evaluate(root => {
         const caret = root.querySelector("p .writer-caret")!, label = caret.firstElementChild!.getBoundingClientRect();
         const ask = document.querySelector('[data-testid="ask"]')!, button = ask.getBoundingClientRect();
         return { attached: label.bottom === caret.getBoundingClientRect().top,
+          overlaps: label.left < button.right && label.right > button.left && label.top < button.bottom && label.bottom > button.top,
           reachable: ask.contains(document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2)) };
       });
-      expect(sameLine).toEqual({ attached: true, reachable: true });
+      expect(sameLine.attached && sameLine.reachable).toBe(true);
       expect(await ask.boundingBox()).toEqual(box);
       if (before) expect((await ask.screenshot()).equals(before)).toBe(true);
+      else expect(sameLine.overlaps).toBe(false); // The entire active flag is outside the phone button, not merely pointer-transparent.
+      await expect(flag(a)).toBeVisible();
       await ask.click();
       await expect(editor(a)).toHaveAttribute("data-session-state", "prompting");
       await a.keyboard.press("Escape");
@@ -422,6 +437,21 @@ test("a writer sets a browser-only name, hears each rename once and clears it ba
     const b = await second.newPage(); await b.goto(url); await connected(b);
     const original = await name(b), old = joined(original);
     await expect(presence(a)).toHaveText(old);
+    // Naming myself after the other writer renumbers their label; report the new roster, not a fictitious rename.
+    await b.getByRole("button", { name: "Theme" }).click(); await b.keyboard.press("Escape");
+    await expect(editor(a).locator(".writer-caret")).toHaveCount(0);
+    for (const value of [original, ""]) {
+      await line(a).getByRole("button").click(); await expect(slip(a).getByLabel(copy["collab.name"])).toBeFocused();
+      await a.keyboard.press("ControlOrMeta+a"); await a.keyboard.press("Backspace");
+      if (value) await a.keyboard.type(value);
+      await a.keyboard.press("Enter");
+      await expect(line(a).locator(".writer-name")).toHaveText(value ? new RegExp(`^${original} \\([12]\\)$`) : original);
+      await expect(presence(a)).toHaveText(await line(a).textContent() ?? "");
+    }
+    const labels = await heard(a);
+    expect(labels).toHaveLength(4); expect(labels[0]).toBe(copy["collab.connected.alone"]); expect(labels[1]).toBe(old); expect(labels[3]).toBe(old);
+    await a.getByRole("button", { name: "Theme" }).click(); await a.keyboard.press("Escape");
+    await expect(editor(b).locator(".writer-caret")).toHaveCount(0);
     await editor(b).getByRole("paragraph").first().click(); await b.keyboard.press("End");
     const setName = async (value: string) => {
       await line(b).getByRole("button").click();
@@ -440,7 +470,7 @@ test("a writer sets a browser-only name, hears each rename once and clears it ba
     await expect(line(a).locator("b")).toHaveCount(0);
     const renamed = `${original} is now ${kept}. ${joined(kept)}`;
     await expect(presence(a)).toHaveText(renamed);
-    expect(await heard(a)).toEqual([copy["collab.connected.alone"], old, renamed]);
+    expect(await heard(a)).toEqual([...labels, renamed]);
     expect(await a.evaluate(() => localStorage.getItem("chiri:writer-name"))).toBeNull();
     await b.reload(); await connected(b);
     await editor(b).getByRole("paragraph").last().click(); await b.keyboard.press("End");
@@ -508,7 +538,8 @@ test("go to a writer by pointer and keyboard without moving the local insertion 
     await expect(editor(a).locator(".writer-caret")).toHaveCount(0);
     await trigger.click();
     const absent = slip(a).getByRole("button", { name: `${other} — no caret in the text` });
-    await expect(absent).toBeDisabled();
+    await expect(absent).toBeDisabled(); await absent.hover();
+    await expect(absent).toHaveCSS("cursor", "not-allowed"); await expect(absent).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     const pos = await local(), y = await a.evaluate(() => scrollY), box = (await absent.boundingBox())!;
     await a.mouse.click(box.x + 10, box.y + box.height / 2); await a.keyboard.press("Escape");
     expect(await local()).toEqual(pos); expect(await a.evaluate(() => scrollY)).toBe(y);

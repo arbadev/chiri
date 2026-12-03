@@ -44,6 +44,7 @@
 .writersTitle { margin: 0 0 var(--space-1); color: var(--text-muted); font: 600 var(--text-size-small)/var(--line-height-ui) var(--font-ui); }
 .writers > button { width: 100%; justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .writers > button:not(:disabled) { color: var(--writer); }
+.writers > button:disabled { cursor: not-allowed; background: transparent; }
 .writers form { padding-block-start: var(--space-2); }
 .writers > button + form { margin-block-start: var(--space-2); border-block-start: 1px solid var(--border); }
 .writers form > label { display: block; min-height: 0; padding: 0; margin-block-end: var(--space-1); font-size: var(--text-size-small); }

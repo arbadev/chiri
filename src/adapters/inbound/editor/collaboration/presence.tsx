@@ -27,7 +27,20 @@ export function usePresence(binding: Binding | null, editor: Editor | null, conn
   const [state, setState] = useState<{ of: Binding | null; peers: Peer[]; notice: string }>({ of: null, peers: [], notice: "" });
   useEffect(() => {
     if (!binding || !editor || editor.isDestroyed || connection !== "connected") return;
-    const { awareness } = binding;
+    const { awareness } = binding, dom = editor.view.dom;
+    let pointer: { x: number; y: number } | undefined, pointed: HTMLElement | undefined;
+    const updatePoint = () => {
+      const pos = pointer;
+      const next = pos && dom.contains(document.elementFromPoint(pos.x, pos.y)) ? [...dom.querySelectorAll<HTMLElement>(".writer-caret")].find(el => {
+        const r = el.getBoundingClientRect();
+        return pos.x >= r.left - 3 && pos.x <= r.right + 3 && pos.y >= r.top && pos.y <= r.bottom;
+      }) : undefined;
+      if (next !== pointed) { if (pointed) delete pointed.dataset.pointed; if (next) next.dataset.pointed = ""; pointed = next; }
+    };
+    const point = (event: PointerEvent) => {
+      pointer = event.type === "pointerleave" || event.pointerType === "touch" ? undefined : { x: event.clientX, y: event.clientY };
+      updatePoint();
+    };
     let last: Peer[] = [], first = true, notice = "";
     let painted: ReturnType<typeof yCursorPluginKey.getState>;
     const read = () => {
@@ -47,6 +60,7 @@ export function usePresence(binding: Binding | null, editor: Editor | null, conn
         const left = pen.left + width <= document.documentElement.clientWidth ? -1 : Math.max(-pen.left, pen.width - width) - 1;
         if (flag.style.left !== `${left}px`) flag.style.left = `${left}px`;
       }
+      updatePoint(); // The pen can move beneath a stationary pointer.
       if (!first && JSON.stringify(last) === JSON.stringify(peers)) return;
       const changes: string[] = [];
       for (const old of last) {
@@ -54,28 +68,20 @@ export function usePresence(binding: Binding | null, editor: Editor | null, conn
         if (!now) changes.push(named(copy["collab.left"], old.label));
         else if (now.name !== old.name) changes.push(copy["collab.renamed"].replace(/\{before\}|\{after\}/g, slot => slot === "{before}" ? old.label : now.label));
       }
-      if (changes.length || first || peers.some(p => !last.some(old => old.id === p.id))) notice = [...changes, joined(peers)].join(" ");
+      if (changes.length || first || peers.some(p => !last.some(old => old.id === p.id && old.label === p.label))) notice = [...changes, joined(peers)].join(" ");
       first = false; last = peers; setState({ of: binding, peers, notice });
     };
     const moved = () => {
       const next = yCursorPluginKey.getState(editor.state);
       if (next !== painted) { painted = next; read(); }
     };
-    let pointed: HTMLElement | undefined;
-    const point = (event: PointerEvent) => {
-      const next = event.type === "pointerleave" || event.pointerType === "touch" ? undefined : [...editor.view.dom.querySelectorAll<HTMLElement>(".writer-caret")].find(el => {
-        const r = el.getBoundingClientRect();
-        return event.clientX >= r.left - 3 && event.clientX <= r.right + 3 && event.clientY >= r.top && event.clientY <= r.bottom;
-      });
-      if (next !== pointed) { if (pointed) delete pointed.dataset.pointed; if (next) next.dataset.pointed = ""; pointed = next; }
-    };
-    const dom = editor.view.dom;
-    dom.addEventListener("pointermove", point); dom.addEventListener("pointerleave", point);
-    window.addEventListener("resize", read);
+    dom.addEventListener("pointermove", point); dom.addEventListener("pointerenter", point); dom.addEventListener("pointerleave", point);
+    window.addEventListener("scroll", updatePoint, true); window.addEventListener("resize", read);
     awareness.on("change", read); editor.on("transaction", moved); read();
     return () => {
-      dom.removeEventListener("pointermove", point); dom.removeEventListener("pointerleave", point);
-      window.removeEventListener("resize", read);
+      dom.removeEventListener("pointermove", point); dom.removeEventListener("pointerenter", point); dom.removeEventListener("pointerleave", point);
+      window.removeEventListener("scroll", updatePoint, true); window.removeEventListener("resize", read);
+      if (pointed) delete pointed.dataset.pointed;
       awareness.off("change", read); editor.off("transaction", moved);
     };
   }, [binding, editor, connection]);
