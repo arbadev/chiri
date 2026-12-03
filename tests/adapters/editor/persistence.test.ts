@@ -95,7 +95,13 @@ test.each([
 ] as const)("a damaged shared checkpoint stays backed up, but only a matching id may offer its words: %s", (raw, previousDraft) => {
   const storage = freshStorage(), prefix = "chiri:shared-pending:", key = prefix + document.id;
   storage.setItem(key, raw);
-  expect(Effect.runSync(tabCheckpoint(storage, document.id, prefix).read)).toMatchObject({ recovered: true, previousDraft });
+  const read = Effect.runSync(tabCheckpoint(storage, document.id, prefix).read);
+  expect(read).toMatchObject({ recovered: true, previousDraft });
+  expect(storage.getItem(key)).toBe(raw); // Opening another address cannot consume this notice.
+  if (!read.clearRecovered) throw Error("no damaged checkpoint to acknowledge");
+  storage.setItem(key, "newer checkpoint"); Effect.runSync(read.clearRecovered);
+  expect(storage.getItem(key)).toBe("newer checkpoint");
+  storage.setItem(key, raw); Effect.runSync(read.clearRecovered);
   expect(storage.getItem(key)).toBeNull(); expect(storage.getItem(storage.key(0)!)).toBe(raw);
 });
 

@@ -123,11 +123,15 @@ function exitNames(storage: Storage, key: string) {
 export function readOnlyHistory(id: DocumentId, getStorage: () => Storage, getTab: () => Storage, open: OpenHistory) {
   const key = documentKey(id), refusal = (draft: string | null) => Object.assign(new RepositoryError(), { draft });
   return Effect.try({ try: () => {
-    let uncertain = false;
+    let uncertain = false, previousDraft: string | null = null;
     const entry = (get: () => Storage, name: string) => {
       try {
         const raw = get().getItem(name); if (raw === null) return null;
-        const document = Option.getOrThrow(decodeRecord(raw)); if (document.id !== id) throw new RepositoryError();
+        const document = Option.getOrNull(decodeRecord(raw));
+        if (document?.id !== id) {
+          if (name === key || name === pendingKey(id)) previousDraft = backedUpText(raw, id, true) ?? previousDraft;
+          throw new RepositoryError();
+        }
         const sync: unknown = JSON.parse(raw).sync;
         return { document, sync: sync === undefined ? null : typeof sync === "string" ? sync : "" };
       } catch { uncertain = true; return null; }
@@ -137,7 +141,7 @@ export function readOnlyHistory(id: DocumentId, getStorage: () => Storage, getTa
     try { names = exitNames(getStorage(), key); } catch { uncertain = true; }
     const exits = names.map(name => entry(getStorage, name));
     const source = primary ?? tab ?? exits.find(e => e !== null);
-    if (!source) { if (uncertain) throw refusal(null); return null; }
+    if (!source) { if (uncertain) throw Object.assign(refusal(null), { previousDraft }); return null; }
     let history: ReturnType<OpenHistory> | null = null;
     try {
       for (const e of [primary, tab, ...exits]) {
@@ -177,9 +181,9 @@ export function tabCheckpoint(storage: Storage, id: DocumentId, prefix = pending
         return { draft: decoded.value, recovered: false, ...(typeof sync === "string" && { sync }) };
       }
       backup(storage, key, raw);
-      // A local open must not mistake a damaged checkpoint for an absent one before another history opens.
-      if (prefix !== pendingPrefix) storage.removeItem(key);
-      return { draft: null, recovered: true, previousDraft: backedUpText(raw, id, prefix !== pendingPrefix) };
+      // A missing server row or failed open must not consume the only chance to offer the owner's words.
+      return { draft: null, recovered: true, previousDraft: backedUpText(raw, id, prefix !== pendingPrefix),
+        clearRecovered: storageIO(() => { if (storage.getItem(key) === raw) storage.removeItem(key); }) };
     }),
     write: (draft: Document | null, sync?: string) => storageIO(() => {
       if (draft === null) storage.removeItem(key);

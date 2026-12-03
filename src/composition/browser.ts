@@ -307,7 +307,10 @@ function openShared(starter: string, at: string | null, current: () => boolean) 
     const opened = id && (at !== null || draft) ? yield* openDocument(id).pipe(Effect.mapError(unreadable)) : yield* loadOrCreateDocument(id, starter);
     const { document, sync: record } = yield* sharedEntry(opened.id).pipe(Effect.mapError(unreadable));
     // The next address may already have opened while this response was on the wire.
-    if (current()) yield* storageIO(() => window.localStorage).pipe(Effect.flatMap(storage => rememberCurrentId(storage, document.id, sharedKey)), Effect.ignore);
+    if (current()) {
+      if (document.id === id && "clearRecovered" in pending && pending.clearRecovered) yield* pending.clearRecovered.pipe(Effect.ignore);
+      yield* storageIO(() => window.localStorage).pipe(Effect.flatMap(storage => rememberCurrentId(storage, document.id, sharedKey)), Effect.ignore);
+    }
     return { document, draft, recovered, previousDraft: document.id === id ? pending.previousDraft ?? null : null, repository: sharedLayer, unavailable: false, address: document.id,
       checkpoint: (draft: Document | null, sync?: string) => Effect.flatMap(sharedTab(document.id), tab => tab.write(draft, sync)),
       sync: { store: sharedHistory(document.id), record, draftRecord, missing: false } };

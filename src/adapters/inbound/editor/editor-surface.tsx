@@ -43,7 +43,7 @@ type LoadedDocument = {
   // Where the document opens from now on: its own address, or null to keep the root's.
   address: string | null;
 };
-type OpenDocument = (starter: string, at: string | null, current: () => boolean) => Effect.Effect<LoadedDocument, { readonly _tag: string; readonly draft?: string | null }>;
+type OpenDocument = (starter: string, at: string | null, current: () => boolean) => Effect.Effect<LoadedDocument, { readonly _tag: string; readonly draft?: string | null; readonly previousDraft?: string | null }>;
 type SaveState = "opening" | "saved" | "saving" | "memory" | "unavailable" | "conflict";
 // A document that was left: its title, whether the writer left it without saving (drop then lets its edits go), and
 // whether a suggestion closed with it.
@@ -200,7 +200,7 @@ function DocumentView({
         : unreadable ? copy[shared ? "documents.sharedUnreadable" : "documents.unreadable"] : copy["missing.title"];
       const name = unreadable ? sheet : copy["missing.short"];
       setMissing(sheet);
-      setCopyable(loaded.failure.draft ?? null);
+      setCopyable(loaded.failure.draft ?? loaded.failure.previousDraft ?? null);
       setTitle(name);
       onTitle(serial, name);
       return onOpened({ serial, id: null, address: at, title: sheet });

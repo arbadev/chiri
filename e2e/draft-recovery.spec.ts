@@ -53,15 +53,17 @@ test("a refused browser save reaches storage without another edit, or immediatel
 test("the leave question owns a refused save until the writer chooses Stay or Leave without saving", async ({ page }) => {
   // Only this tab holds the refused words: leaving cannot retract edits that were already sent to a room.
   await page.route("**/api/collaboration/**", route => route.abort());
-  await page.clock.install(); await page.goto("/"); await saved(page);
-  const first = page.url();
-  await page.keyboard.press("ControlOrMeta+o"); await page.keyboard.type("Leave decision");
-  await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter"); await expect(page).not.toHaveURL(first);
-  await expect(editor(page).getByRole("heading", { name: "Leave decision" })).toBeVisible(); await saved(page); await expect(editor(page)).toBeFocused();
-  const note = page.url(), read = await quotaSwitch(page), stored = async () => (await read()).markdown;
+  await page.clock.install();
   for (const stay of [true, false]) {
+    // Each choice starts on a fresh document with its own refused store, regardless of native history restoration.
+    await page.goto("/"); await saved(page); const first = page.url(), name = stay ? "Stay decision" : "Discard decision";
+    await page.keyboard.press("ControlOrMeta+o"); await page.keyboard.type(name);
+    await expect(page.getByRole("option", { name: new RegExp(`New document.*${name}`) })).toBeVisible();
+    await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter"); await expect(page).not.toHaveURL(first);
+    await expect(editor(page).getByRole("heading", { name })).toBeVisible(); await saved(page); await expect(editor(page)).toBeFocused();
+    const note = page.url(), read = await quotaSwitch(page), stored = async () => (await read()).markdown;
     const before = await stored(), words = stay ? "Keep this sentence." : "Discard these words.";
-    await page.evaluate(() => sessionStorage.setItem("full", "1")); await page.keyboard.type(words);
+    await page.evaluate(() => sessionStorage.setItem("full", "1")); await page.keyboard.type(words); await expect(editor(page)).toContainText(words);
     await expect(editor(page)).toHaveAttribute("data-save-state", "unavailable");
     await page.goBack(); const question = page.getByRole("group", { name: "This draft has edits that are not saved." });
     await expect(question.getByRole("button", { name: "Stay" })).toBeFocused();
@@ -73,7 +75,7 @@ test("the leave question owns a refused save until the writer chooses Stay or Le
     if (stay) expect(await stored()).toContain(words);
     else {
       expect(await stored()).toBe(before); await page.goForward();
-      await expect(editor(page).getByRole("heading", { name: "Leave decision" })).toBeVisible(); await saved(page);
+      await expect(editor(page).getByRole("heading", { name })).toBeVisible(); await saved(page);
       await expect(editor(page)).not.toContainText(words); expect(await stored()).toBe(before);
     }
   }
@@ -107,6 +109,22 @@ test("a writer can copy their previous draft after two independently typed histo
     await expect.poll(() => b.evaluate(() => navigator.clipboard.readText())).toBe(previous);
     await expect(editor(a)).toHaveText("Room draft stays here.");
   } finally { resume.resolve(); await guest.close(); }
+});
+
+test("an unreadable tab-only checkpoint still offers its own words read-only", async ({ page, context }) => {
+  const id = randomUUID(), key = `chiri:pending:${id}`, words = "My **only** words.";
+  const raw = JSON.stringify({ id, revision: -1, markdown: words });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/d/bad-address"); await page.evaluate(({ key, raw }) => sessionStorage.setItem(key, raw), { key, raw });
+  await page.goto(`/d/${id}`); await expect(page.getByRole("heading", { name: "Can't read documents in this browser." })).toBeVisible();
+  const field = page.locator("textarea[readonly]"); await expect(field).toHaveValue(words);
+  await page.keyboard.press("Tab"); await expect(field).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.press("ControlOrMeta+c");
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(words);
+  await expect(editor(page)).toHaveCount(0); expect(await page.evaluate(key => sessionStorage.getItem(key), key)).toBe(raw);
+  await page.evaluate(({ key, other }) => sessionStorage.setItem(key, JSON.stringify({ id: other, revision: -1, markdown: "Not my words." })), { key, other: randomUUID() });
+  await page.reload(); await expect(page.getByRole("heading", { name: "Can't read documents in this browser." })).toBeVisible();
+  await page.keyboard.type("no edit"); await expect(field).toHaveCount(0); await expect(editor(page)).toHaveCount(0);
 });
 
 async function memoryNote(page: Page) {

@@ -545,7 +545,8 @@ test("a damaged shared checkpoint can be copied only from its document, not a re
   const old = randomUUID(), words = "Only the missing document owned these words.";
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const key = `chiri:shared-pending:${old}`, raw = JSON.stringify({ id: old, revision: -1, markdown: words });
-  await page.addInitScript(({ old, key, raw }) => {
+  await page.goto("/d/bad-address");
+  await page.evaluate(({ old, key, raw }) => {
     localStorage.setItem("chiri:shared-current", old); sessionStorage.setItem(key, raw);
   }, { old, key, raw });
   await page.goto("/"); await saved(page); await expect(page).toHaveURL(/\/d\//); expect(page.url()).not.toContain(old);
