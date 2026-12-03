@@ -23,7 +23,6 @@ test("a writer can hear a suggestion, review it and accept without leaving the k
   await expect(announcement).toHaveText("Suggestion ready: Demo mode: tightened the wording.");
   await expect(editor.getByRole("deletion").first()).toBeVisible();
   await expect(editor.getByRole("insertion").first()).toBeVisible();
-  await page.keyboard.press("Tab");
   await expect(page.getByRole("textbox", { name: copy["pending.refine.placeholder"] })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: copy["pending.accept"] })).toBeFocused();

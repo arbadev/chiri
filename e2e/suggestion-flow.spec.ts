@@ -48,6 +48,9 @@ test("a scoped diff overlays byte-identical Markdown; Accept commits exactly the
   expect(await markdown(editor)).toBe(source);
   await expect(editor).toHaveAttribute("data-revision", String(input.baseRevision));
   const applied = Effect.runSync(applySuggestion({ id: input.documentId, revision: input.baseRevision, markdown: source }, suggestion));
+  await expect(page.getByTestId("refine")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(editor).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByTestId("refine")).toBeFocused();
   await page.keyboard.press("ControlOrMeta+Enter");
@@ -219,6 +222,23 @@ test("a generating rule stays marked when the caret leaves it", async ({ page })
     await state(editor, "idle");
     await expect(editor.locator("mark")).toHaveCount(0);
   } finally { release(); }
+});
+
+test("Shift+Tab returns to a caret even when the document only holds a rule", async ({ page }) => {
+  await page.goto("/");
+  const editor = page.getByTestId("editor");
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  await editor.evaluate(el => (el as TiptapEditorHTMLElement).editor!.commands.setContent("---", { contentType: "markdown" }));
+  await editor.locator("hr").click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByTestId("prompt")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(editor).toBeFocused();
+  await expect(editor.locator(".ProseMirror-gapcursor")).toHaveCSS("display", "block");
+  await page.keyboard.press("Backspace");
+  expect(await markdown(editor)).toBe("---");
+  await state(editor, "prompting");
 });
 
 test("edits while prompting, in flight and pending use mapped blocks, never the old offsets or revision", async ({ page }) => {

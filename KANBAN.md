@@ -743,6 +743,14 @@ Final verification, run by the project lead:
 - Acceptance: (1) report pass/fail and a note per fixture before and after; compare the lead’s new live sample with the archived Opus low nine, including tokens, cost and mean latency. (2) Keep all nine passing and cover missing promises: facts and Markdown, scope, latest draft, one-line reason, honest no-change/refusal and document instructions as data. (3) Free `npm run eval` and unit tests pass. (4) Retain the live results in `docs/eval/`; README, live checks and SPEC §5 match. (5) Gate and secret scan pass, with before/after counts and no removed, skipped or loosened test.
 - Guardrails: suggestion adapters, AI-only HTTP handler fixes, eval script, AI fixtures and suggestion tests, evaluation docs, SPEC §5 and README’s AI lines. Owner update: use Haiku 5.5 with the writer’s Anthropic key, align `.env.example` and the configuration rows, preserve Opus as an override, and remeasure the shorter refinement on Haiku. Keep low effort. No changes to ports, UI or the starter passage. Only the lead runs the paid sample; no keys or raw diagnostics in proof. Shared done and evaluation sequence above.
 
+### ENG-S3 · Plain keys do not erase a passage with a suggestion open
+
+- Status: Done
+- Area: Tech · Council: engineer, experience (two passes) · From the owner's 2026-12-02 report
+- Definition: keep the keyboard with the suggestion bar after Send, through Working and into Refine, unless the writer deliberately goes back to the manuscript or another control.
+- Acceptance: (1) with a selection and Ask AI or Ctrl/⌘ K, or a caret and Ctrl/⌘ K, send a typed instruction with Enter or click a quick action. Plain Enter while working or after arrival, including held across the reply, leaves the draft unchanged, pending and ready to accept. (2) Type “shorter” and Enter after arrival without clicking; nothing goes into the text. (3) No plain key can replace the inherited Ask selection; a selection made by the writer still works. (4) Typing elsewhere keeps the quiet reply and typing in the passage makes it stale. (5) Fresh Ctrl/⌘ Enter, Esc, Tab and Shift+Tab, held-key protections, polite arrival and visible focus still work. (6) Browser tests use real keys with no refocusing after a state change, including Backspace on arrival. (7) SPEC §§3.3, 3.6 and the journey match the walk and pass its drift check. (8) Gate and secret scan pass with before/after counts.
+- Guardrails: suggestion focus and selection in `flow.ts`, `controls.tsx` and `keys.ts` if needed, their browser tests, the named SPEC and journey lines and this entry only. Leave providers and prompts, storage and the documents slip, Docker, accept/save order (ENG-S2) and the empty-line path (ENG-K1) alone. No dependency or paid request; remove or skip no tests.
+
 ---
 
 ## Card 3 — Later: multiple documents (in progress)

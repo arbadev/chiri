@@ -26,14 +26,14 @@ Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is
 - **J3.1** Select “A number of” in the seed-shelf paragraph. A small **Ask AI** button appears on the paper in the right margin, level with the selected line and clear of your text. In a window too narrow for that, it sits above the selection, or below it if the masthead is in the way. The shortcut “Ctrl/⌘ K” is printed beside the label when it fits there, except on a touch phone. The tooltip says “Ask the AI co-author to edit the selected text” and includes the shortcut. With only a cursor there is no button.
 - **J3.2** Choose **Ask AI**. A bar opens under the paragraph, with the cursor in a field that reads “What should change?”, an **Ask** button, greyed out until you type, the quick actions **Improve**, **Shorten** and **Fix tone**, and **Cancel**. The paragraph is tinted; your words carry a solid underline.
 - **J3.3** Choose **Cancel** or press Esc. The bar closes, nothing has changed and your selection is still there.
-- **J3.4** *(hard by hand)* Choose **Ask AI** again, type “Improve” and press Enter. While the co-author works, the bar says “Working on it…” and offers **Cancel**. Keeping Enter down does not add lines to the draft.
+- **J3.4** *(hard by hand)* Choose **Ask AI** again, type “Improve” and press Enter. While the co-author works, focus stays on the bar, which says “Working on it…” and offers **Cancel**. Pressing or holding Enter on the bar itself does not add lines to the draft.
 - **J3.5** *(hard by hand)* Press Esc while it works. The request stops, the bar closes and nothing has changed.
 - **J3.6** Click in the seed-shelf paragraph without selecting, then press Ctrl/⌘ K. The same bar opens and the whole paragraph is the passage. Press Esc and do the same in the list, then in a quote you type below it (Enter twice at the end of the list, then `> `): the whole list, and the whole quote, is the passage. Press Esc.
 - **J3.7** Press Enter at the end of the seed-shelf paragraph and, on that empty line, Ctrl/⌘ K. No bar opens; the header says “Nothing to edit here. Put the cursor in some text, or select a few words.” until you type or move the cursor.
 
 ## 4. Read the change
 
-- **J4.1** Select “A number of”, choose **Ask AI**, then **Improve**. The suggestion arrives in place: “A number of” struck through on clay, then “Several” underlined on green. The bar gives the reason, “Demo mode: tightened the wording.”, a field that reads “Refine: shorter, more formal…”, **Accept** with the hint “Ctrl/⌘ Enter” and **Reject** with the hint “Esc”.
+- **J4.1** Select “A number of”, choose **Ask AI**, then **Improve**. The suggestion arrives in place: “A number of” struck through on clay, then “Several” underlined on green. The bar gives the reason, “Demo mode: tightened the wording.”, a field that reads “Refine: shorter, more formal…”, **Accept** with the hint “Ctrl/⌘ Enter” and **Reject** with the hint “Esc”. The keyboard is already in the Refine field.
 - **J4.2** Read the rest of the paragraph. It is untouched: your selection kept the edit to its own sentence.
 - **J4.3** Choose **Reject**, click in the paragraph without selecting, press Ctrl/⌘ K and choose **Improve**. Now the whole paragraph is edited: “are able to make use of” becomes “can use”, and “in order” goes.
 - **J4.4** Look at the header while the suggestion waits. It still says “Saved”: the saved draft is your text without the suggestion.
@@ -41,12 +41,12 @@ Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is
 
 ## 5. Decide
 
-- **J5.1** Select “A number of” and ask for **Improve**, as in J4.1. Then type “shorter” in the Refine field and press Enter. A new suggestion replaces the first on the same passage: “in small paper bags” is struck through as well, and the reason is “Demo mode: trimmed a closing phrase.”
+- **J5.1** Select “A number of” and ask for **Improve**, as in J4.1. Without clicking, type “shorter” and press Enter. A new suggestion replaces the first on the same passage: “in small paper bags” is struck through as well, and the reason is “Demo mode: trimmed a closing phrase.”
 - **J5.2** Refine again with “more formal”. Now “left” becomes “contributed”, and the reason is “Demo mode: used more formal wording.” Refine as often as you like; nothing is saved meanwhile.
 - **J5.3** Choose **Accept**. The new words are in your text as one edit, the marks and the bar are gone, and the header says “Saved”.
 - **J5.4** Press Ctrl/⌘ Z once. All the old words are back, and “A number of” is selected again. Ctrl/⌘ Shift Z redoes that one edit. Undo once more before the next step.
 - **J5.5** Select “A number of” and ask for **Improve** once more, then choose **Reject**. The marks and the bar go, nothing was saved, and your selection is still there to ask again.
-- **J5.6** *(hard by hand)* Ask for **Improve** again, refine with “shorter” and press Esc while the co-author works. The request stops and the suggestion you had comes back, ready to accept.
+- **J5.6** *(hard by hand)* Ask for **Improve** again, refine with “shorter” and press Esc while the co-author works. The request stops and the suggestion you had comes back, ready to accept. The keyboard is back in the text, with a caret instead of the old Ask selection.
 
 ## 6. Keep writing
 
@@ -68,7 +68,7 @@ Each answer below leaves your text alone and keeps your instruction in the field
 - **J7.6** Send `fail:GeneratorRefused`. “The model declined this request. Try a different instruction.” Edit the field before choosing **Try again**.
 - **J7.7** Send `fail:InvalidGeneratorOutput`. “The suggestion came back unreadable. Try again.”, with **Try again**.
 - **J7.8** Send `fail:GeneratorMisconfigured`. “Suggestions aren't working with this setup. Check the provider name, the key, the model and the provider credit in .env.local, then restart.” There is no **Try again**: the setup has to change first.
-- **J7.9** Click in the seed-shelf paragraph, press Ctrl/⌘ K and choose **Improve**; then type `fail:GeneratorUnavailable` in the Refine field and press Enter. The bar says “Couldn't reach the model. Try again.” and the first suggestion stays on the text. **Dismiss** puts that suggestion back, ready to accept; **Reject** then closes the bar.
+- **J7.9** Click in the seed-shelf paragraph, press Ctrl/⌘ K and choose **Improve**; then type `fail:GeneratorUnavailable` in the Refine field and press Enter. The bar says “Couldn't reach the model. Try again.” and the first suggestion stays on the text. **Dismiss** puts that suggestion back, ready to accept, and returns the keyboard to the text; **Reject** then closes the bar.
 - **J7.10** Click at the end of the list, press Enter twice and paste the text of `SPEC.md` there. Select everything, more than 20,000 characters, and ask. “That selection can't be sent. Try a smaller one.”, with no **Try again**. Ask on the seed-shelf paragraph alone and it goes through.
 - **J7.11** Select everything and paste the text of `SPEC.md` three times over, more than 100,000 characters in all. Ask anywhere. “This document is too long for suggestions. The limit is 100,000 characters.”, with no **Try again**.
 
@@ -114,8 +114,8 @@ const n = 2
 
 ## 10. Keys, long passages and small screens
 
-- **J10.1** Use only the keyboard: Tab enters the text, Ctrl/⌘ A selects it all, Ctrl/⌘ K opens the bar, “Improve” and Enter send, Tab moves to the Refine field. Esc backs out of whatever is open: it cancels, rejects or dismisses.
-- **J10.2** Send “Improve” again with a screen reader on. The writing area is named “Document text”, and the arriving suggestion is announced: “Suggestion ready: Demo mode: tightened the wording.”
+- **J10.1** Use only the keyboard: Tab enters the text, Ctrl/⌘ A selects it all, Ctrl/⌘ K opens the bar, “Improve” and Enter send, and focus stays with the bar, moving to Refine when the reply arrives. Shift+Tab returns to a caret in the text; Tab returns to Refine. Esc backs out of whatever is open: it cancels, rejects or dismisses.
+- **J10.2** With a screen reader on, select the text again with Ctrl/⌘ A and send “Improve”. The writing area is named “Document text”, and the arriving suggestion is announced: “Suggestion ready: Demo mode: tightened the wording.”
 - **J10.3** Click the header, so the cursor leaves the text, and press Ctrl/⌘ K, then Ctrl/⌘ Enter. The keys work from the page: the first moves to the open bar, the second accepts. It takes a fresh press after the suggestion arrives; holding the key while waiting does not accept it.
 - **J10.4** Narrow the window to a phone's width, click in the seed-shelf paragraph, press Ctrl/⌘ K and choose **Fix tone**. The title drops to a second header line, the bar docks to the bottom edge, and the passage with its changes stays in view above it.
 - **J10.5** Press Esc and widen the window again. Copy the seed-shelf paragraph and paste it at its end until the paragraph is taller than the window, a dozen times or so; then press Ctrl/⌘ K and choose **Shorten**. The bar stays at the foot of the window with the first change in view, and settles under the passage when you scroll to its end.

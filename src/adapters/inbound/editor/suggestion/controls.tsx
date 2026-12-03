@@ -18,8 +18,10 @@ const messages = {
 } satisfies Record<SuggestionRequestError["_tag"], string>;
 
 // While saving is blocked the bar's first stop is the line that says why: typed there, nothing closes or lands in the text.
-const focusBar = (flow: SuggestionFlow, selector: string) =>
-  (flow.bar.querySelector<HTMLElement>('[data-testid="save-blocked"]') ?? flow.bar.querySelector<HTMLElement>(selector))?.focus();
+const focusBar = (flow: SuggestionFlow, selector: string, options?: FocusOptions) =>
+  (flow.bar.querySelector<HTMLElement>('[data-testid="save-blocked"]') ?? flow.bar.querySelector<HTMLElement>(selector))?.focus(options);
+const resumeBar = (flow: SuggestionFlow, tag: Session["_tag"]) =>
+  focusBar(flow, tag === "stale" ? ".action-bar" : "input", { focusVisible: true });
 
 export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
   const tag = flow.current()._tag, mod = commandKey(event);
@@ -32,9 +34,13 @@ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
   // While a bar is open Ctrl/⌘ Enter is Accept or nothing, never Tiptap's line break over the selection.
   else if (mod && event.key === "Enter" && tag !== "idle") { if (tag === "pending" && !event.repeat) flow.accept(); }
   else if (plainKey(event) && event.key === "Escape" && tag !== "idle") { if (!event.repeat) flow.close(); }
-  else if (plainKey(event) && event.key === "Tab" && tag !== "idle" && event.target instanceof Element &&
-      event.target.closest("[contenteditable=true]") && !flow.bar.contains(event.target)) {
-    focusBar(flow, tag === "pending" || tag === "prompting" ? "input" : "button:not(:disabled)");
+  else if (event.key === "Tab" && !event.altKey && !event.ctrlKey && !event.metaKey && tag !== "idle" && event.target instanceof HTMLElement) {
+    const fromBar = flow.bar.contains(event.target);
+    if (!event.shiftKey && !fromBar && event.target.closest("[contenteditable=true]")) {
+      focusBar(flow, tag === "pending" || tag === "prompting" ? "input" : "button:not(:disabled)");
+    } else if (event.shiftKey && fromBar && (event.target.tabIndex === -1 ||
+        event.target === flow.bar.querySelector("input:not(:disabled), button:not(:disabled)"))) flow.focusText();
+    else return;
   } else return;
   event.preventDefault();
   event.stopPropagation();
@@ -107,7 +113,14 @@ export function SuggestionControls({ editor, flow, session, blocked }: { editor:
         title={`${copy["ask.open.tooltip"]} (${copy["key.ask"]})`} aria-keyshortcuts="Control+K Meta+K"
         onMouseDown={e => e.preventDefault()} onClick={flow.ask}>{copy["ask.open"]}<kbd aria-hidden="true">{copy["key.ask"]}</kbd></button>
     </BubbleMenu>
-    {!idle && createPortal(<Actions key={tag} session={session} flow={flow} blocked={blocked} lastSeen={lastSeen} />, flow.bar)}
+    {/* The visible Working group's focus target survives a reply, even when a menu needs to return to it later. */}
+    {!idle && createPortal(<div role="group" aria-label={copy.wordmark} tabIndex={-1} className={tag === "generating" ? "action-bar" : undefined}
+      onFocus={e => {
+        if (tag !== "generating" && e.target === e.currentTarget && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) resumeBar(flow, tag);
+      }}
+      onKeyDown={e => { if (e.key === " " && e.target instanceof HTMLElement && e.target.tabIndex === -1) e.preventDefault(); }}>
+      <Actions key={tag} session={session} flow={flow} blocked={blocked} lastSeen={lastSeen} />
+    </div>, flow.bar)}
   </>;
 }
 
@@ -119,8 +132,10 @@ function Actions({ session, flow, blocked, lastSeen }: { session: Exclude<Sessio
   const line = useRef<HTMLParagraphElement>(null);
   // Chrome leaves focus on a control that becomes disabled: hand it to the line that says why.
   useLayoutEffect(() => {
-    if (waits && document.activeElement?.matches(":disabled") && flow.bar.contains(document.activeElement)) line.current?.focus();
-  }, [waits, flow]);
+    const active = document.activeElement;
+    if (waits && active?.matches(":disabled") && flow.bar.contains(active)) line.current?.focus();
+    if (tag !== "generating" && active === flow.bar.firstElementChild) resumeBar(flow, tag);
+  }, [waits, flow, session, tag]);
   // A reply that found the writer elsewhere offers Show change while its change is out of view, until the change has been in
   // view: judged as the bar takes its shape (the editor's state attribute, which the bar's layout follows; the 2px arrival
   // animation is not waited for), after each scroll, and after Show change itself. It appears only once judged, so a change
@@ -172,9 +187,7 @@ function Actions({ session, flow, blocked, lastSeen }: { session: Exclude<Sessio
   const field = (id: string, label: string) => <input name="instruction" enterKeyHint="send" maxLength={MAX_INSTRUCTION_LENGTH} data-testid={id} aria-label={label}
     aria-describedby={described(tag === "pending" && "suggestion-reason", tag === "failed" && "suggestion-message", waits && "suggestion-blocked")}
     placeholder={label} value={value} onChange={e => setValue(e.target.value)} autoFocus={tag === "prompting"} disabled={waits} />;
-  // Space on the focused line would scroll the page away from the bar.
-  const why = waits && <p ref={line} id="suggestion-blocked" className={styles.rationale} data-testid="save-blocked" tabIndex={-1}
-    onKeyDown={e => { if (e.key === " ") e.preventDefault(); }}>{copy["save.blocked"]}</p>;
+  const why = waits && <p ref={line} id="suggestion-blocked" className={styles.rationale} data-testid="save-blocked" tabIndex={-1}>{copy["save.blocked"]}</p>;
   // A change that came into view without a scroll is not scrolled to either: judge again once Show change has done its work.
   const show = away && <button type="button" data-testid="show"
     onClick={() => { flow.show(); requestAnimationFrame(() => judge.current()); }}>{copy["pending.show"]}</button>;
@@ -189,9 +202,9 @@ function Actions({ session, flow, blocked, lastSeen }: { session: Exclude<Sessio
         button(`quick-${id}`, label, () => void flow.request("submit", label)))}
       {button("cancel", copy["generating.cancel"], flow.close)}
     </form>; break;
-    case "generating": controls = <div className="action-bar">
+    case "generating": controls = <>
       <span role="status" aria-label={copy.generating}>{copy.generating}</span>{button("cancel", copy["generating.cancel"], flow.close)}
-    </div>; break;
+    </>; break;
     case "pending": controls = <form className="action-bar" onSubmit={submit}>
       <span id="suggestion-reason" className={styles.rationale}>{session.suggestion.rationale}</span>
       {why}
@@ -200,7 +213,7 @@ function Actions({ session, flow, blocked, lastSeen }: { session: Exclude<Sessio
         {show}{button("accept", copy["pending.accept"], flow.accept, true, waits)}{button("reject", copy["pending.reject"], flow.close)}
       </div>
     </form>; break;
-    case "stale": controls = <div className="action-bar">
+    case "stale": controls = <div className="action-bar" tabIndex={-1}>
       <p data-testid="stale-notice" className={styles.rationale}>{copy["stale.notice"]}</p>
       {why}
       <div className={styles.decisions}>
@@ -226,8 +239,5 @@ function Actions({ session, flow, blocked, lastSeen }: { session: Exclude<Sessio
       {button("dismiss", copy["stale.dismiss"], flow.close)}
     </form>; break;
   }
-  // Chromium otherwise flattens a noneditable group inside the document textbox. Space on the group itself, where a pointer's
-  // focus lands when Show change goes, would scroll the page away from the change just shown.
-  return <div role="group" aria-label={copy.wordmark} tabIndex={-1}
-    onKeyDown={e => { if (e.key === " " && e.target === e.currentTarget) e.preventDefault(); }}>{controls}</div>;
+  return controls;
 }

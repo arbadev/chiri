@@ -271,11 +271,15 @@ test("Stage 3: ask", async ({ page }) => {
       await page.keyboard.type("Improve");
       await page.keyboard.down("Enter");
       await state(editor, "generating");
-      await expect(editor).toBeFocused();
+      await expect(bar).toBeFocused();
+      await expect(bar).toHaveCSS("outline-style", "solid");
       await page.keyboard.down("Enter");
       await page.keyboard.up("Enter");
       await expect(seed(editor)).toHaveText(seedShelf);
-      expect(await selected(page)).toBe("A number of");
+      expect(await editor.evaluate(el => {
+        const { doc, selection } = (el as TiptapEditorHTMLElement).editor!.state;
+        return doc.textBetween(selection.from, selection.to);
+      })).toBe("A number of");
       await expect(bar.getByRole("status")).toHaveText("Working on it…");
       await expect(page.getByTestId("cancel")).toBeVisible();
     });
@@ -360,6 +364,7 @@ test("Stage 4: read the change", async ({ page }) => {
     });
     expect(marks).toEqual({ removed: { line: "line-through", warm: true, green: false }, added: { line: "underline", warm: false, green: true }, addedFollows: "INS" });
     await expect(reason).toHaveText("Demo mode: tightened the wording.");
+    await expect(page.getByTestId("refine")).toBeFocused();
     await expect(page.getByTestId("refine")).toHaveAttribute("placeholder", "Refine: shorter, more formal…");
     await expect(page.getByTestId("refine")).toHaveAttribute("enterkeyhint", "send");
     for (const [name, hint] of [["Accept", "Ctrl/⌘ Enter"], ["Reject", "Esc"]] as const) {
@@ -424,7 +429,7 @@ test("Stage 5: decide", async ({ page }) => {
     await state(editor, "pending");
   };
   const refine = async (word: string) => {
-    await page.getByTestId("refine").click();
+    await expect(page.getByTestId("refine")).toBeFocused();
     await page.keyboard.type(word);
     await page.keyboard.press("Enter");
   };
@@ -493,6 +498,8 @@ test("Stage 5: decide", async ({ page }) => {
     await expect(removed).toHaveText("A number of");
     await expect(added).toHaveText("Several");
     await expect(page.getByTestId("accept")).toBeEnabled();
+    await expect(editor).toBeFocused();
+    await expect.poll(() => selected(page)).toBe("");
     expect(await draft(page)).toEqual({ ...start, revision: start.revision + 4 });
   });
 });
@@ -701,6 +708,7 @@ test("Stage 7: when it cannot help", async ({ page }) => {
     await expect(page.getByTestId("accept")).toBeEnabled();
     await expect(why).toHaveText("Demo mode: tightened the wording.");
     await expect(removed).toHaveText(firstDraft);
+    await expect(editor).toBeFocused();
     await page.getByTestId("reject").click();
     await state(editor, "idle");
     await expect(bar).toHaveCount(0);
@@ -990,6 +998,9 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
     await send(page, "Improve");
     await state(editor, "pending");
     await expect(added).toHaveText(["can use", "Several"]);
+    await expect(refine).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(editor).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(refine).toBeFocused();
     await page.keyboard.press("Escape");
@@ -1002,6 +1013,7 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
     expect(await draft(page)).toEqual(start);
   });
   await step("J10.2", async () => {
+    await page.keyboard.press("ControlOrMeta+a");
     await send(page, "Improve");
     await state(editor, "pending");
     await expect(page.getByRole("textbox", { name: "Document text" })).toBeVisible();

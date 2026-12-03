@@ -141,7 +141,7 @@ Transitions:
 - `failed` → `generating` on retry with the same or an edited instruction; dismiss restores the previous diff (stale if its passage changed), or returns to `idle`.
 - Every state but `idle` → `idle` when the passage is deleted, with the notice `stale.gone`.
 
-A reply that finds the writer typing outside the passage arrives quietly: the page does not scroll, the arrival is announced, and while its change is out of view the bar offers **Show change**, which goes once the change has been in view. While saving is blocked (a conflict, or a save this browser refused; not memory mode), Accept, Refine, Regenerate, Try again and Rephrase wait, disabled, under `save.blocked`, and come back once saving works. A save that fails under them closes nothing; an open prompt still closes when its save fails.
+After you ask, the bar keeps keyboard focus while the co-author works and moves it to **Refine** when the suggestion arrives. Type a follow-up without clicking first. If you return to the manuscript or another control, the reply leaves focus where you put it. Typing outside the passage after Send, even before a save finishes, makes the reply arrive quietly: the page does not scroll, the arrival is announced, and while its change is out of view the bar offers **Show change**, which goes once the change has been in view. While saving is blocked (a conflict, or a save this browser refused; not memory mode), Accept, Refine, Regenerate, Try again and Rephrase wait, disabled, under `save.blocked`, and come back once saving works. A save that fails under them closes nothing; an open prompt still closes when its save fails.
 
 ### 3.4 Diff legibility
 
@@ -175,12 +175,13 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 | Key | Where | Does |
 |---|---|---|
 | `Ctrl/⌘ K` | Page | Open Ask on the selection or current block, or focus the open bar; explain when there is no target. Prevent the shortcut while saving is blocked and no bar is open. On a sheet with no document leave it to the browser |
-| `Enter` | Instruction field | Submit the instruction for this target; holding Enter does not type into the document |
-| `Esc` | Anywhere while prompting or generating | Cancel |
+| `Enter` | Instruction or Refine field | Send a nonempty instruction for this passage. With an empty field, or on the bar itself while the co-author works, Enter does nothing. Holding Enter does not type into the text or send again across a reply |
+| `Esc` | Anywhere while prompting or generating | Cancel and return to the text. If a previous change stays open, return to a caret instead of an inherited Ask selection |
 | `Ctrl/⌘ Enter` | Anywhere while a bar is open, except in the documents slip | Accept on a fresh press while pending; holding the key across a reply never accepts it. A press in the documents slip accepts nothing and does not type into the text when the slip closes |
-| `Esc` | Anywhere while pending, stale or failed | Reject or dismiss |
+| `Esc` | Anywhere while pending, stale or failed | Reject or dismiss and return to the text, as with Cancel |
 | `Esc` | Anywhere while the header asks about leaving | Stay. Esc reaches this question first, then the documents slip, then the suggestion bar |
 | `Tab` | Text, while a bar is open | Move into the bar: its field when prompting or pending, otherwise its first enabled button; while saving is blocked, the line that says why (in a pending, stale or failed bar) |
+| `Shift+Tab` | The bar itself or its first control | Return to the text. If the original Ask selection is still there, return to a caret rather than replacing those words with the next key |
 | `Ctrl/⌘ Z` | Editor, after accept | Undo the whole accepted change |
 | `Ctrl/⌘ Shift Z` | Editor, after undo | Redo the same change |
 | `Enter` or `Space` | Theme button | Open or close the list; focus goes to the chosen theme |
@@ -191,7 +192,7 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 | `↑` `↓` | Documents slip | Move the mark through the documents and New document, wrapping |
 | `Enter` | Documents slip | Open the marked document or start the marked new one; holding Enter does not write into the document when the slip closes. Nothing when nothing is marked or an input method is composing |
 | `Enter` | Chiri link on a sheet with no document | Return to the last document; holding the key does not type into it |
-| `Esc` | Documents slip | Close it; focus goes back where it was, the writing with its caret, selection and scroll. A pending suggestion is untouched |
+| `Esc` | Documents slip | Close it and restore focus: Refine if focus was on the Working bar itself and a reply arrived, the document title if the original control went away. The writing keeps its caret, selection and scroll. A pending suggestion is untouched |
 | `Tab` | Documents slip | Close it and move on; on a phone, where the slip is a dock over the page, focus stays in it until it closes |
 
 ### 3.7 Microcopy

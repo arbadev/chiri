@@ -1,3 +1,4 @@
+import { GapCursor } from "@tiptap/pm/gapcursor";
 import { closeHistory } from "@tiptap/pm/history";
 import type { Fragment, Node } from "@tiptap/pm/model";
 import { Selection, type Transaction } from "@tiptap/pm/state";
@@ -10,6 +11,7 @@ import { carrySuggestion } from "../../../../domain/document";
 import { InvalidGeneratorOutput, NoChangeSuggested } from "../../../../domain/errors";
 import type { Document, Suggestion, TextRange } from "../../../../domain/model";
 import type { Session } from "../../../../domain/session";
+import { plainKey } from "../keys";
 import { blockRange, canonicalMarkdown, markdownBlocks } from "../markdown/blocks";
 import { postSuggestion } from "./client";
 import { diffDecorations, emptyOverlay, listJoins, overlayKey, overlayPlugin } from "./decorations";
@@ -58,21 +60,23 @@ type Notice = "stale.gone" | "ask.nothingToEdit" | null;
 // carried onto the current revision while its passage reads the same, else it goes stale (or closes when the passage is
 // gone); accept() saves the writer's edits, carries it once more, then replaces the passage with its preview and saves.
 // Other state: `mapping` collects the edits made since the request, to draw a reply that could not be carried on the
-// current text; `previews` keeps each suggestion's parsed replacement, which Accept inserts as drawn; `typedElsewhere`
-// says the writer edited outside the passage since the request, and `quiet` holds the suggestions that arrived or came
-// back while it was set; `carriedBlocks` and `drawnSeams` say when the shown diff must be carried or drawn again;
-// `requestNumber` lets the session ignore a reply it has moved past.
+// current text; `previews` keeps each suggestion's parsed replacement, which Accept inserts as drawn; `outsideEdits`
+// counts edits outside the passage so a reply knows whether the writer kept writing since Send, even during a save;
+// `carriedBlocks` and `drawnSeams` say when the shown diff must be carried or drawn again; `requestNumber` lets the
+// session ignore a reply it has moved past.
 export function connectSuggestion(editor: Editor, documents: Documents, render: (session: Session) => void, notice: (message: Notice) => void) {
   editor.registerPlugin(overlayPlugin);
   editor.registerPlugin(focusPlugin);
   const overlay = () => overlayKey.getState(editor.state)!;
   const bar = document.createElement("div");
   bar.contentEditable = "false";
+  const holdBar = () => bar.querySelector<HTMLElement>('[role="group"]')?.focus({ preventScroll: true, focusVisible: true });
+  let inheritedSelection = false;
   const previews = new WeakMap<Suggestion, Fragment>();
   // Suggestions that arrived or came back while the writer typed outside the passage: the page does not scroll to
   // them, and their bar offers to show them.
   const quiet = new WeakSet<Suggestion>();
-  let typedElsewhere = false;
+  let outsideEdits = 0, sentAfter = 0;
   let requestNumber = 0;
   let submitted: { base: Document; target: TextRange; range: TextRange };
   let mapping: Mapping | undefined;
@@ -104,6 +108,8 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const dim = state._tag === "stale" || (attempting && !!state.attempt.previous &&
       (state._tag === "generating" || state.attempt.previous._tag === "stale"));
     bar.classList.toggle("stale", dim);
+    // Park focus on the group that outlives its controls, but only if the writer is still in the bar.
+    if (state._tag !== "idle" && bar.contains(document.activeElement)) holdBar();
     const tr = editor.state.tr;
     if (event._tag === "ask" || state._tag === "idle") {
       tr.setMeta(focusKey, event._tag === "ask" && range && event.focus ? { block: range, focus: event.focus } : false);
@@ -116,7 +122,6 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     editor.view.dispatch(event._tag === "accept" ? closeHistory(tr) : tr);
     render(state);
   }, async ({ requestId, instruction, history, focus }, signal) => {
-    typedElsewhere = false;
     const { base, range, target } = submitted;
     if (focus && !focusKey.getState(editor.state)?.find().length) return targetGone();
     const input = { documentId: base.id, baseRevision: base.revision, markdown: base.markdown, target, instruction, history, ...(focus && { focus }) };
@@ -142,7 +147,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       if (carried) drawnSeams = seams(liveRange, parsed.content);
       const suggestion = carried ?? made;
       previews.set(suggestion, parsed.content);
-      if (typedElsewhere) quiet.add(suggestion);
+      if (outsideEdits > sentAfter) quiet.add(suggestion);
       session.dispatch({ _tag: "received", requestId, suggestion, document: current }, { diff });
     } catch {
       session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
@@ -154,13 +159,14 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     if (!selection) return notice("ask.nothingToEdit");
     const focus = selectionFocus(editor.state.doc, editor.state.selection, selection.range);
     if (focus === "") return notice("ask.nothingToEdit");
+    inheritedSelection = !editor.state.selection.empty;
     notice(null);
     session.dispatch({ _tag: "ask", target: selection.target, focus }, { range: selection.range });
   }
   function close() {
     const state = session.current(), tag = state._tag;
     // A suggestion this brings back after the writer typed elsewhere must not pull them to it either.
-    if (typedElsewhere && "attempt" in state && state.attempt.previous) quiet.add(state.attempt.previous.suggestion);
+    if (outsideEdits > sentAfter && "attempt" in state && state.attempt.previous) quiet.add(state.attempt.previous.suggestion);
     session.dispatch({ _tag: tag === "pending" ? "reject" : tag === "stale" || tag === "failed" ? "dismiss" : "cancel" });
     editor.view.focus();
   }
@@ -189,15 +195,17 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     return { base, ...live };
   }
   async function request(action: "submit" | "refine" | "retry" | "regenerate", instruction = ""): Promise<void> {
-    const before = session.current(), ready = await flushed(before);
+    // A clicked button does not receive focus in every browser. Take ownership before waiting for saves.
+    if (!bar.contains(document.activeElement)) holdBar();
+    const before = session.current(), atSend = outsideEdits, ready = await flushed(before);
     if (!ready || session.current() !== before) return;
     const requestId = String(++requestNumber);
     const original = before._tag === "stale" ? before.suggestion.original : before._tag === "failed"
       ? submitted.base.markdown.slice(submitted.target.from, submitted.target.to) : undefined;
     const resetHistory = original !== undefined && original !== ready.base.markdown.slice(ready.target.from, ready.target.to);
     submitted = ready;
+    sentAfter = atSend;
     session.dispatch({ _tag: action, requestId, target: ready.target, instruction, resetHistory });
-    editor.view.focus();
   }
   async function accept() {
     const before = session.current();
@@ -233,7 +241,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const first = range && editor.state.doc.nodeAt(range.from);
     // Multiple blocks always have a Markdown separator. Only a lone target can serialize to nothing.
     if (!range || !first || (range.to - range.from === first.nodeSize && !editor.markdown!.serialize(first.toJSON()))) return targetGone();
-    if (editor.state.selection.from < range.from || editor.state.selection.to > range.to) typedElsewhere = true;
+    if (editor.state.selection.from < range.from || editor.state.selection.to > range.to) outsideEdits++;
     const shown = state._tag === "pending" ? state : "attempt" in state && state.attempt.previous?._tag === "pending" ? state.attempt.previous : null;
     if (!shown) return;
     // Untouched blocks keep their identity, so typing elsewhere, even just above, renders no other block.
@@ -245,7 +253,21 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     drawnSeams = seam;
     editor.view.dispatch(editor.state.tr.setMeta(overlayKey, { ...overlay(), diff: diffDecorations(editor.state.doc, range, preview) }));
   });
-  editor.on("destroy", () => session.destroy());
+  editor.on("selectionUpdate", () => { inheritedSelection = false; });
+  // Let ProseMirror record a Shift-click's anchor before dropping an inherited selection.
+  editor.on("focus", () => queueMicrotask(() => {
+    if (!inheritedSelection || session.current()._tag === "idle" || editor.isDestroyed || !editor.view.hasFocus()) return;
+    const { view, state } = editor, { $head } = state.selection;
+    const caret = Selection.findFrom($head, -1, true) ?? Selection.findFrom($head, 1, true) ?? new GapCursor($head);
+    view.dispatch(state.tr.setSelection(caret));
+  }));
+  // Claim Enter on the bar's non-controls before the document listener records ownership of held keys.
+  const claimEnter = (event: KeyboardEvent) => {
+    if (event.key === "Enter" && plainKey(event) && !event.isComposing && event.keyCode !== 229 &&
+        event.target instanceof HTMLElement && event.target.tabIndex === -1 && bar.contains(event.target)) event.preventDefault();
+  };
+  window.addEventListener("keydown", claimEnter, true);
+  editor.on("destroy", () => { window.removeEventListener("keydown", claimEnter, true); session.destroy(); });
   function reveal(prompting: boolean, asked = false) {
     const controls = bar.querySelector(".action-bar"), shown = session.current();
     if (!controls || (prompting && getComputedStyle(controls).position !== "fixed")) return;
@@ -293,6 +315,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   }
   return {
     bar, ask, close, request, accept: () => void accept(), reveal, current: session.current,
+    focusText: () => editor.view.focus(),
     show: () => reveal(false, true), arrivedQuietly: (suggestion: Suggestion) => quiet.has(suggestion),
   };
 }

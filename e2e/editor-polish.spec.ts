@@ -413,6 +413,27 @@ test("a short reason sits beside both decisions; longer reasons go above the pai
   }
 });
 
+test("a long reason does not hide the focused Refine field in the phone dock", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 360 });
+  const editor = await openDocument(page, "We are able to make use of the shelf. Keep the packets dry.");
+  await page.route("**/api/suggestions", async route => {
+    const { suggestion } = await (await route.fetch()).json();
+    await route.fulfill({ json: { suggestion: { ...suggestion, rationale: "The rewrite keeps the meaning while making the original sentence clearer. ".repeat(8) } } });
+  }, { times: 1 });
+  await editor.locator("p").click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.keyboard.type("Improve");
+  await page.keyboard.press("Enter");
+  await expect(editor).toHaveAttribute("data-session-state", "pending");
+  const refine = page.getByTestId("refine");
+  await expect(refine).toBeFocused();
+  await expect(refine).toHaveCSS("outline-style", "solid");
+  await expect(refine).toBeInViewport({ ratio: 1 });
+  await page.keyboard.type("shorter");
+  await page.keyboard.press("Enter");
+  await expect(editor.getByRole("deletion").filter({ hasText: "Keep the packets dry." })).toBeVisible();
+});
+
 test("a whole-document edit keeps the first change and its decisions together, then docks below the last block", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const editor = await openDocument(page, `# Field report\n\n${Array(30).fill("We utilize very clear words. ".repeat(8).trim()).join("\n\n")}`);
@@ -440,10 +461,15 @@ test("a whole-document edit keeps the first change and its decisions together, t
     document.querySelector(".action-bar")!.getBoundingClientRect().top - last.getBoundingClientRect().bottom);
   expect(gap).toBeCloseTo(24, 0);
   const refine = page.getByTestId("refine");
-  await expect(refine).toHaveCSS("user-select", "none");
-  await refine.focus();
+  await expect(refine).toBeFocused();
   await expect(refine).toHaveCSS("user-select", "text");
-  await refine.fill("Please keep the first sentence and shorten the last one.");
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("accept")).toBeFocused();
+  await expect(refine).toHaveCSS("user-select", "none");
+  await page.keyboard.press("Shift+Tab");
+  await expect(refine).toBeFocused();
+  await expect(refine).toHaveCSS("user-select", "text");
+  await page.keyboard.type("Please keep the first sentence and shorten the last one.");
   expect(await refine.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
@@ -552,6 +578,41 @@ test("a reply that finds the writer typing elsewhere leaves the page still, is a
   // Its work done, it is no longer offered.
   await expect(show).toHaveCount(0);
   await expect(page.getByRole("group", { name: copy.wordmark })).toBeFocused();
+});
+
+test("writing elsewhere while Send is waiting for a save makes the reply quiet", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const editor = await openDocument(page, belowTheFold), first = editor.locator(":scope > p").first();
+  const release = () => page.evaluate(() => window.dispatchEvent(new Event("release-test-lock")));
+  await page.evaluate(() => {
+    const key = `chiri:document:${localStorage.getItem("chiri:current-document")}`;
+    return new Promise<void>(locked => {
+      void navigator.locks.request(key, () => new Promise<void>(unlock => {
+        window.addEventListener("release-test-lock", () => unlock(), { once: true });
+        locked();
+      }));
+    });
+  });
+  try {
+    await first.click();
+    await page.keyboard.insertText("Saving. ");
+    await editor.getByText("We utilize very clear words.").click();
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.keyboard.type("Improve");
+    await page.keyboard.press("Enter");
+    await expect(editor).toHaveAttribute("data-session-state", "prompting");
+    await expect(editor).toHaveAttribute("data-save-state", "saving");
+    await first.click();
+    await page.keyboard.insertText("Still writing. ");
+    const top = () => first.evaluate(el => el.getBoundingClientRect().top), before = await top();
+    await release();
+    await expect(editor).toHaveAttribute("data-session-state", "pending");
+    await settledBar(page);
+    await expect(editor).toBeFocused();
+    expect(await top()).toBeCloseTo(before, 0);
+    await expect(page.getByTestId("show")).toBeInViewport({ ratio: 1 });
+    await expect(editor.locator("del").first()).not.toBeInViewport();
+  } finally { await release(); }
 });
 
 test("after a pointer press, Show change leaves focus on the bar, where Space does not scroll the change away", async ({ page }) => {
