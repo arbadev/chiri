@@ -103,7 +103,7 @@ test("a late join receives only the newest valid presence of each writer", async
   } finally { doc.destroy(); relay.stop(); }
 });
 
-test("capacity is bounded without evicting held state; an empty disconnected room frees its slot", async () => {
+test("capacity refuses a new room when all rooms have clients; an empty disconnected room frees its slot", async () => {
   const relay = makeCollaborationRelay(), message = seed("retained"), held = at(), empty = at(randomUUID());
   try {
     const active = (await relay.get(new Request(url(0)), held)).body!.getReader();
@@ -111,7 +111,11 @@ test("capacity is bounded without evicting held state; an empty disconnected roo
     for (let i = 1; i < 32; i++) expect((await relay.get(new Request(url(i)), held)).status).toBe(200);
     expect((await relay.get(new Request(url(32)), held)).status).toBe(503);
     const spare = await relay.get(new Request(url()), empty);
-    for (let i = 0; i < 126; i++) expect((await relay.post(post(message), at(randomUUID()))).status).toBe(201);
+    for (let i = 0; i < 126; i++) {
+      const live = at(randomUUID());
+      expect((await relay.post(post(message), live)).status).toBe(201);
+      expect((await relay.get(new Request(url()), live)).status).toBe(200);
+    }
     const waiting = at(randomUUID());
     expect((await relay.post(post(message), waiting)).status).toBe(503);
     await spare.body!.cancel();
@@ -119,6 +123,31 @@ test("capacity is bounded without evicting held state; an empty disconnected roo
     expect((await relay.post(post(message), held)).status).toBe(201);
     expect(new TextDecoder().decode((await active.read()).value)).toContain(message.update);
   } finally { relay.stop(); }
+});
+
+test("only pressure evicts the least recently used disconnected seed; a guest waits and the holder reseeds every token once", async () => {
+  const relay = makeCollaborationRelay(), first = at(randomUUID()), second = at(randomUUID()), msg = seed("seed"), browser = new Y.Doc();
+  try {
+    Y.applyUpdate(browser, Buffer.from(msg.update, "base64"));
+    for (const place of [first, second]) expect((await relay.post(post(msg), place)).status).toBe(201);
+    for (let i = 0; i < 126; i++) expect((await relay.get(new Request(url()), at(randomUUID()))).status).toBe(200);
+    // Read the earlier seed most recently. While not under pressure neither is forgotten.
+    expect((await (await relay.get(snapshot(), second)).json()).update).toBe(msg.update);
+    expect((await (await relay.get(snapshot(), first)).json()).update).toBe(msg.update);
+    expect((await relay.get(new Request(url()), at(randomUUID()))).status).toBe(200);
+    expect((await (await relay.get(snapshot(), first)).json()).update).toBe(msg.update);
+    const guest = (await relay.get(new Request(url(2)), second)).body!.getReader();
+    const hello = async () => JSON.parse(new TextDecoder().decode((await guest.read()).value).split("data: ")[1]!);
+    expect(await hello()).toEqual(blank);
+    browser.getText().insert(4, " offline");
+    const restored = { ...msg, update: Buffer.from(Y.encodeStateAsUpdate(browser)).toString("base64") };
+    expect((await relay.post(post(restored), second)).status).toBe(201);
+    const copy = new Y.Doc();
+    try {
+      Y.applyUpdate(copy, Buffer.from((await hello()).update, "base64"));
+      expect(copy.getText().toString()).toBe("seed offline");
+    } finally { copy.destroy(); }
+  } finally { browser.destroy(); relay.stop(); }
 });
 
 test("stopping closes live streams and subsequent GETs are empty streams with Connection: close", async () => {

@@ -1,8 +1,10 @@
 import { Clock, Effect, Option, Schema } from "effect";
+import { saveMerged, type SyncEntry, type SyncHistory, type SyncSnapshot } from "../../../application/documents";
 import { newestFirst, type DocumentRepository } from "../../../application/ports/document-repository";
+import { editDocument } from "../../../domain/document";
 import { documentOpening, documentTitle } from "../../../domain/title";
 import { DocumentAlreadyExists, DocumentNotFound, RepositoryError, RevisionConflict } from "../../../domain/errors";
-import { Document, DocumentId } from "../../../domain/model";
+import { Document, DocumentId, Revision } from "../../../domain/model";
 
 const currentKey = "chiri:current-document";
 const documentPrefix = "chiri:document:";
@@ -93,6 +95,16 @@ export function strandedDraft(getStorage: () => Storage, getTab: () => Storage) 
   }).pipe(Effect.orElseSucceed(() => null));
 }
 
+// Read-only fallback when the page cannot take locks. Never migrate or repair persistent data here.
+export function readableSync(id: DocumentId, get: () => Storage, tab = false) {
+  try {
+    const raw = get().getItem(tab ? pendingKey(id) : documentKey(id));
+    if (!raw) return null;
+    const value = JSON.parse(raw);
+    return value.id === id && "sync" in value ? (typeof value.sync === "string" ? value.sync : "") : null;
+  } catch { return null; }
+}
+
 // The id of the document this browser had open last, as stored; null when there is none or storage is blocked.
 export function lastOpened(getStorage = () => window.localStorage, key = currentKey) {
   try { return getStorage().getItem(key); } catch { return null; }
@@ -106,20 +118,24 @@ export function tabCheckpoint(storage: Storage, id: DocumentId, prefix = pending
       const raw = storage.getItem(key);
       if (raw === null) return { draft: null, recovered: false };
       const decoded = decodeRecord(raw);
-      if (Option.isSome(decoded) && decoded.value.id === id) return { draft: decoded.value, recovered: false };
+      if (Option.isSome(decoded) && decoded.value.id === id) {
+        const sync: unknown = JSON.parse(raw).sync;
+        if (sync !== undefined && typeof sync !== "string") backup(storage, key, raw);
+        return { draft: decoded.value, recovered: false, ...(typeof sync === "string" && { sync }) };
+      }
       backup(storage, key, raw);
       storage.removeItem(key);
       return { draft: null, recovered: true };
     }),
-    write: (draft: Document | null) => storageIO(() => {
+    write: (draft: Document | null, sync?: string) => storageIO(() => {
       if (draft === null) storage.removeItem(key);
-      else storage.setItem(key, JSON.stringify(draft));
+      else storage.setItem(key, JSON.stringify({ ...draft, ...(sync !== undefined && { sync }) }));
     }),
   };
 }
 
-const write = (storage: Storage, document: Document, savedAt: number) => storageIO(() => {
-  storage.setItem(documentKey(document.id), JSON.stringify({ ...document, savedAt }));
+const write = (storage: Storage, document: Document, savedAt: number, sync?: string) => storageIO(() => {
+  storage.setItem(documentKey(document.id), JSON.stringify({ ...document, savedAt, ...(sync !== undefined && { sync }) }));
   return document;
 });
 const get = (storage: Storage, id: DocumentId) => Effect.gen(function*() {
@@ -147,13 +163,148 @@ const list = (storage: Storage) => storageIO(() => Array.from({ length: storage.
   return [{ id, title: documentTitle(markdown), opening: documentOpening(markdown), savedAt: Option.getOrNull(decodeSavedAt(raw))?.savedAt ?? null }];
 }).sort(newestFirst));
 
-export function makeLocalStorageRepository(storage: Storage): typeof DocumentRepository.Service {
+// Opening a legacy entry adds only its history; Markdown, revision and even an absent save time stay untouched.
+export function syncStorage(storage: Storage, id: DocumentId) {
+  const key = documentKey(id), read = () => {
+    const raw = storage.getItem(key);
+    if (raw === null) return null;
+    const document = Option.getOrThrow(decodeRecord(raw));
+    if (document.id !== id) throw new RepositoryError();
+    const fields = JSON.parse(raw), sync: unknown = fields.sync;
+    return { document, raw, fields, sync: typeof sync === "string" ? sync : null };
+  };
+  const required = storageIO(() => { const entry = read(); if (!entry) throw new RepositoryError(); return entry; });
+  const exitPrefix = `${key}:exit:`;
+  const exits = () => {
+    // Storage also exposes its entries as named properties when its indexed key reader is unavailable.
+    let names: string[];
+    try { names = Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? ""); }
+    catch (error) {
+      names = Object.keys(storage).filter(name => storage.getItem(name) !== null);
+      if (names.length !== storage.length) throw error;
+    }
+    return names.filter(name => name.startsWith(exitPrefix));
+  };
+  // A closing writer owns its immutable key. Only a locked, successful fold may remove it.
+  const collect = (history: SyncHistory, names: string[]) => {
+    for (const name of names) {
+      const raw = storage.getItem(name);
+      if (raw === null) continue;
+      const draft = Option.getOrNull(decodeRecord(raw)), record: unknown = draft && JSON.parse(raw).sync;
+      if (draft?.id !== id || typeof record !== "string" || !history.mergeRecord(record)) backup(storage, key, raw);
+    }
+  };
+  const clear = (names: string[]) => {
+    try { for (const name of names) storage.removeItem(name); } catch { /* Already folded; replay is idempotent if cleanup must wait. */ }
+  };
+  const keep = (draft?: { markdown: string; sync?: string }) => storageIO(() => {
+    const entry = read();
+    if (entry) backup(storage, key, entry.raw);
+    if (draft) backup(storage, key, JSON.stringify({ ...entry?.document, id, ...draft }));
+  });
+  type OpenHistory = (record: string) => SyncHistory & { destroy(): void };
+  function readHistory(record: unknown, open: OpenHistory) {
+    try { return typeof record === "string" ? open(record) : null; } catch { return null; }
+  }
+  function firstReadableExit(names: string[], open: OpenHistory) {
+    for (const name of names) {
+      const raw = storage.getItem(name); if (raw === null) continue;
+      const document = Option.getOrNull(decodeRecord(raw));
+      const history = document?.id === id && readHistory(JSON.parse(raw).sync, open);
+      if (document && history) return { document, history };
+      backup(storage, key, raw);
+    }
+    return null;
+  }
+  return {
+    restoreCheckpoint: (draft: Document | null, record: string | null, seed: (text: string) => string, open: OpenHistory) =>
+      withStorageLock(key, storageIO(() => {
+        const raw = storage.getItem(key);
+        if (raw !== null && Option.getOrNull(decodeRecord(raw))?.id === id) return true; // Repaired while the lock was queued.
+        const exit = firstReadableExit(exits(), open), history = exit?.history ?? readHistory(record, open);
+        const source = exit?.document ?? draft;
+        if (history && source) {
+          try {
+            if (raw !== null) backup(storage, key, raw);
+            storage.setItem(key, JSON.stringify({ ...source, ...history.snapshot() }));
+          } finally { history.destroy(); }
+          return true;
+        }
+        if (raw === null && draft) { storage.setItem(key, JSON.stringify({ ...draft, sync: record ?? seed(draft.markdown) })); return true; }
+        if (draft && record !== null) backup(storage, key, JSON.stringify({ ...draft, sync: record }));
+        return false;
+      })),
+    prepare: (seed: (text: string) => string, open: OpenHistory, tabRecord: string | null = null) => Effect.gen(function*() {
+      const entry = yield* required;
+      if ("sync" in entry.fields && !(yield* storageIO(exits)).length) return { ...entry, recovered: false };
+      return yield* withStorageLock(key, Effect.flatMap(required, latest => storageIO(() => {
+        const names = exits(), legacy = !("sync" in latest.fields), record = latest.sync;
+        const primary = readHistory(record, open);
+        // A legacy entry may already have a newer checkpoint. Never seed a competing lineage over it.
+        const history = primary ?? (legacy ? readHistory(tabRecord, open) : null) ?? firstReadableExit(names, open)?.history;
+        const recovered = !primary && !!history;
+        if (history) {
+          try {
+            if (recovered) backup(storage, key, latest.raw);
+            collect(history, names);
+            const { markdown, sync } = history.snapshot();
+            if (sync !== record || legacy) {
+              const next = editDocument(latest.document, markdown);
+              storage.setItem(key, JSON.stringify({ ...latest.fields, ...next, sync, ...(next !== latest.document && { savedAt: Date.now() }) }));
+            }
+            clear(names);
+          } finally { history.destroy(); }
+        } else if (legacy) {
+          storage.setItem(key, JSON.stringify({ ...latest.fields, sync: seed(latest.document.markdown) }));
+          clear(names); // Each unreadable exit was backed up by firstReadableExit.
+        }
+        return { ...read()!, recovered };
+      })));
+    }),
+    backup: keep,
+    // Protect the live draft before the first await: pagehide can arrive while the lock is queued.
+    adopt: (history: SyncHistory, local: (() => SyncSnapshot) | null, current: () => boolean) => Effect.andThen(local ? keep(local()) : Effect.void, withStorageLock(key, storageIO(() => {
+      if (!current()) throw new RepositoryError();
+      const entry = read();
+      if (entry && !(entry.sync && history.mergeRecord(entry.sync))) backup(storage, key, entry.raw);
+      const names = exits(); collect(history, names);
+      const { markdown, sync } = history.snapshot(), revision = Revision.make(entry ? entry.document.revision + 1 : 0);
+      const document = { id, markdown, revision };
+      storage.setItem(key, JSON.stringify({ ...document, sync, savedAt: Date.now() }));
+      if (!entry) { try { storage.setItem(currentKey, id); } catch { /* The address still opens the committed document. */ } }
+      clear(names);
+      return document;
+    }))),
+    save: (base: Document, history: SyncHistory, current: () => boolean, exit: boolean) => {
+      if (exit) return saveMerged(base, history, required, (next, sync) => storageIO(() => {
+        if (exits().length >= 32) throw new RepositoryError(); // Refuse rather than evict another closing writer's unmerged text.
+        storage.setItem(`${exitPrefix}${crypto.randomUUID()}`, JSON.stringify({ ...next, sync, savedAt: Date.now() }));
+      }), current);
+      const operation = saveMerged(base, history, required, (next, sync, prior: SyncEntry) => Effect.flatMap(required, (now): Effect.Effect<void, RevisionConflict | RepositoryError> => {
+        if (now.document.revision !== prior.document.revision || now.sync !== prior.sync) return Effect.fail(new RevisionConflict());
+        return storageIO(() => storage.setItem(key, JSON.stringify({ ...now.fields, ...next, sync,
+          ...(next.revision !== prior.document.revision && { savedAt: Date.now() }) })));
+      }), current).pipe(Effect.tapErrorTag("RevisionConflict", () => storageIO(() => {
+        const entry = read(); if (entry) backup(storage, key, entry.raw);
+      })));
+      return withStorageLock(key, Effect.gen(function*() {
+        const names = yield* storageIO(exits);
+        yield* storageIO(() => collect(history, names));
+        const saved = yield* operation;
+        yield* storageIO(() => clear(names));
+        return saved;
+      }));
+    },
+  };
+}
+
+export function makeLocalStorageRepository(storage: Storage, seed?: (text: string) => string): typeof DocumentRepository.Service {
   return {
     get: id => get(storage, id),
     create: document => withStorageLock(documentKey(document.id), Effect.gen(function*() {
       const raw = yield* storageIO(() => storage.getItem(documentKey(document.id)));
       if (raw !== null) return yield* Effect.fail(new DocumentAlreadyExists());
-      return yield* write(storage, document, yield* Clock.currentTimeMillis);
+      return yield* write(storage, document, yield* Clock.currentTimeMillis, seed?.(document.markdown));
     })),
     save: (document, expectedRevision, beforeWrite = Effect.void) => withStorageLock(documentKey(document.id),
       Effect.andThen(beforeWrite, saveRecord(storage, document, expectedRevision))),

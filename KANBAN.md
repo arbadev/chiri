@@ -875,7 +875,7 @@ Final verification, run by the project lead:
 
 ### ENG-9c · Editor sync and browser storage
 
-- Status: To do
+- Status: Done
 - Area: Tech · Depends on: PRD-4, ENG-9a and card 3's document route and menu · Estimate: 180 m
 - Owns: `src/adapters/inbound/editor/collaboration/**`, `src/adapters/inbound/editor/editor-surface.tsx`, `src/adapters/inbound/editor/markdown/extensions.ts`, `src/adapters/outbound/document/local-storage.ts`, `src/application/documents.ts` and `src/composition/browser.ts`. Owns the affected tab and address tests in `e2e/save-states.spec.ts`, `e2e/documents.spec.ts` and `e2e/document-menu.spec.ts`, the eight-tab browser proof, and the affected steps in `docs/user-journey.md` and `e2e/user-journey.spec.ts` together.
 - Acceptance: on the fake transport, prove the join rule (ENG-8 §5.3). A valid guest link with no copy waits read-only and creates nothing. A malformed address, a read failure and a missing document in shared-storage mode keep their own notices. Opening older Markdown with a newer sync record loses nothing. Back up an unreadable record; reopen a separately started editor on the shared copy only if the backup succeeds. Test the backup failure with local text still copyable. Prove that same-history tab saves merge, including the exit save, and that Accept can save on top of unsaved text. Rewrite the two tab-conflict cases from ENG-8 §7.3 for the new rule; keep the rest of the suite green and retain conflict coverage when merging is impossible. Assign distinct names as in SPEC §3.9 and expose connection state with `data-collab`.

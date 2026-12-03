@@ -1,0 +1,81 @@
+import { Extension, type Editor } from "@tiptap/core";
+import { Collaboration, isChangeOrigin } from "@tiptap/extension-collaboration";
+import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
+import type { Transaction } from "@tiptap/pm/state";
+import { getRelativeSelection, ySyncPluginKey, yUndoPluginKey } from "@tiptap/y-tiptap";
+import { Awareness } from "y-protocols/awareness";
+import * as Y from "yjs";
+import { copy as words } from "../copy";
+import { Manuscript } from "./manuscript";
+
+export const writers = [
+  [words["collab.writer.blue"], "#28669d"], [words["collab.writer.green"], "#386b49"],
+] as const;
+const identity = (index: number) => ({ name: writers[index]![0], color: writers[index]![1] });
+const accepted = Symbol("confirmed local accept");
+export const remoteTransaction = (tr: Transaction) => isChangeOrigin(tr) && !tr.getMeta(ySyncPluginKey)?.isUndoRedoOperation;
+
+export function bindManuscript(copy: Manuscript, remember = true) {
+  const awareness = new Awareness(copy.doc);
+  let index = copy.doc.clientID % writers.length;
+  try { const saved = localStorage.getItem("chiri:writer"); const i = writers.findIndex(([name]) => name === saved); if (i >= 0) index = i; } catch { /* Storage may be denied. */ }
+  let confirming = false;
+  const user = identity(index);
+  const rememberName = () => {
+    try { if (remember && localStorage.getItem("chiri:writer") !== user.name) localStorage.setItem("chiri:writer", user.name); } catch { /* Memory-only browser. */ }
+  };
+  rememberName();
+  return {
+    copy, awareness,
+    chooseName(joining: boolean) {
+      const used = new Set<string>();
+      for (const [id, state] of awareness.getStates()) {
+        if (id !== awareness.clientID && (joining || id < awareness.clientID)) used.add(state.user?.name);
+      }
+      if (used.has(writers[index]![0])) {
+        const next = writers.findIndex(([name]) => !used.has(name));
+        if (next >= 0) index = next;
+      }
+      const current = identity(index);
+      if (awareness.getLocalState()?.user?.name !== current.name) awareness.setLocalStateField("user", current);
+      Object.assign(user, current);
+      rememberName();
+    },
+    extensions: [
+      Collaboration.configure({ document: copy.doc, yUndoOptions: { trackedOrigins: [accepted] } }),
+      CollaborationCaret.configure({ provider: { awareness }, user,
+        render(writer) {
+          const caret = document.createElement("span"), label = writers.find(([name]) => name === writer.name)?.[0] ?? "";
+          caret.className = "writer-caret";
+          caret.setAttribute("aria-hidden", "true");
+          caret.contentEditable = "false";
+          // The label is not a text node in the manuscript: selection and clipboard contain only the writer's words.
+          caret.dataset.writer = label;
+          caret.style.userSelect = "none";
+          return caret;
+        },
+        selectionRender: writer => ({ class: "writer-selection", "data-writer": writers.find(([name]) => name === writer.name)?.[0] ?? "" }),
+      }),
+      Extension.create({ name: "confirmedEdit", dispatchTransaction({ transaction, next }) {
+        if (confirming) transaction.setMeta("chiri-accept", true).setMeta("preventAutolink", true);
+        next(transaction);
+      } }),
+    ],
+    confirm(editor: Editor, update: Uint8Array, transaction: Transaction) {
+      const history = yUndoPluginKey.getState(editor.state)!.undoManager, binding = ySyncPluginKey.getState(editor.state)!.binding;
+      const selection = getRelativeSelection(binding, editor.state), depth = history.undoStack.length;
+      history.stopCapturing();
+      confirming = true;
+      try {
+        Y.applyUpdate(copy.doc, update, accepted);
+        // Applying an acknowledged delta bypasses the usual local transaction: capture the selection before its mapping changes.
+        if (history.undoStack.length > depth) history.undoStack.at(-1)!.meta.set(binding, selection);
+        if (editor.state.doc.eq(transaction.doc)) {
+          editor.view.dispatch(editor.state.tr.setSelection(transaction.selection.map(editor.state.doc, editor.state.tr.mapping)));
+        }
+      } finally { confirming = false; history.stopCapturing(); }
+    },
+    destroy() { awareness.destroy(); copy.doc.destroy(); },
+  };
+}
+export type Binding = ReturnType<typeof bindManuscript>;

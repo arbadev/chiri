@@ -538,8 +538,11 @@ test("Stage 5: decide", async ({ page }) => {
     await expect.poll(() => draft(page)).toEqual({ ...start, revision: start.revision + 3, markdown: start.markdown.replace(seedShelf, formal) });
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(() => draft(page)).toEqual({ ...start, revision: start.revision + 4 });
+    await expect.poll(() => selected(page)).toBe("A number of");
   });
   await step("J5.5", async () => {
+    // Undo restored the selection; starting a drag inside selected text is drag-and-drop in Chromium.
+    await page.keyboard.press("ArrowRight");
     await drag(page, seed(editor), "A number of");
     await askToImprove();
     await page.getByTestId("reject").click();
@@ -900,6 +903,8 @@ test("Stage 8: Markdown in and out", async ({ page, context }) => {
 test("Stage 9: saving and tabs", async ({ page, context }) => {
   // J9.2 stops time to leave before the delayed save. The clock belongs to the whole context: every tab of this stage runs on it,
   // at the usual pace except in J9.2. While it is stopped nothing that waits on a timer or a frame may be awaited (frames() would hang).
+  // The two writers here meet through browser storage. The live-transport walk is separate.
+  await context.route("**/api/collaboration/**", route => route.abort());
   await page.clock.install();
   const editor = await open(page), lastItem = editor.getByRole("listitem").last();
   const start = await draft(page);
@@ -950,23 +955,25 @@ test("Stage 9: saving and tabs", async ({ page, context }) => {
     await typeAtEnd(page, " One.");
     await expect.poll(async () => (await draft(page)).markdown).toMatch(/Kept\. One\.$/);
     await typeAtEnd(second, " Two.");
-    const stays = async (key: string) => {
-      await expect(other).toHaveAttribute("data-save-state", "conflict");
-      await expect(second.getByRole("banner").getByRole("alert")).toHaveText("Another tab saved a newer version. Copy your edits before closing this tab.");
-      await expect(other.getByRole("listitem").last()).toHaveText(`${items[1]} Kept. Two.`);
-      expect((await draft(second)).markdown).toMatch(/Kept\. One\.$/);
-      await cannotAsk(second, key);
-    };
-    await stays("1");
+    await expect(other).toHaveAttribute("data-save-state", "saved");
+    await second.keyboard.press("ControlOrMeta+k");
+    await expect(second.getByTestId("prompt")).toBeFocused();
+    await second.keyboard.press("Escape");
+    const merged = (await draft(second)).markdown;
+    for (const token of [" One.", " Two."]) expect(merged.split(token)).toHaveLength(2);
     const asked: string[] = [];
     second.once("dialog", dialog => { asked.push(dialog.type()); void dialog.accept(); });
     await second.reload();
-    await stays("2");
-    expect(asked).toEqual(["beforeunload"]);
+    await expect(other).toHaveAttribute("data-save-state", "saved");
+    expect((await draft(second)).markdown).toBe(merged);
+    expect(asked).toEqual([]);
+    const mergedItem = await other.getByRole("listitem").last().innerText();
     await second.close();
     const third = await context.newPage();
-    await expect((await open(third)).getByRole("listitem").last()).toHaveText(`${items[1]} Kept. One.`);
+    await expect((await open(third)).getByRole("listitem").last()).toHaveText(mergedItem);
     await third.close();
+    await page.reload();
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
   });
   await step("J9.4", async () => {
     for (const without of ["storage", "a secure address"]) {
@@ -1002,7 +1009,7 @@ test("Stage 9: saving and tabs", async ({ page, context }) => {
     await typeAtEnd(page, " More.", 1);
     await expect(editor).toHaveAttribute("data-save-state", "unavailable");
     await expect(page.getByRole("banner").getByRole("alert")).toHaveText(cannotSave);
-    await expect(lastItem).toHaveText(`${items[1]} Kept. One. More.`);
+    await expect(lastItem).toHaveText(/Kept\.(?: One\. Two\.| Two\. One\.) More\.$/);
     await cannotAsk(page, "3");
   });
   await step("J9.6", async () => {
@@ -1057,14 +1064,17 @@ test("Stage 9: saving and tabs", async ({ page, context }) => {
     const other = await context.newPage(), theirs = await open(other);
     await typeAtEnd(other, " Another sentence.");
     await expect(theirs).toHaveAttribute("data-save-state", "saved");
-    const winner = await draft(other);
-    await tab.getByTestId("accept").click();
-    await expect(sheet).toHaveAttribute("data-save-state", "conflict");
-    await state(sheet, "pending");
-    await expect(tab.getByTestId("reject")).toBeEnabled();
-    await tab.getByTestId("reject").click();
+    const before = await draft(other);
+    await tab.keyboard.press("ControlOrMeta+Enter");
+    await state(sheet, "idle");
+    await expect(seed(sheet)).toHaveText(/^We can use the seed shelf/);
+    const after = await draft(tab);
+    expect(after.revision).toBe(before.revision + 1);
+    expect(after.markdown.split(" Another sentence.")).toHaveLength(2);
+    await tab.keyboard.press("ControlOrMeta+z");
     await expect(seed(sheet)).toHaveText(seedShelf);
-    expect(await draft(other)).toEqual(winner);
+    await expect(sheet).toHaveAttribute("data-save-state", "saved");
+    expect((await draft(other)).markdown).toBe(before.markdown);
     await expect(theirs.getByRole("listitem").last()).toHaveText(/ Another sentence\.$/);
   });
 });
@@ -1299,9 +1309,11 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
 });
 
 test("Stage 12: documents by address", async ({ page, context }) => {
+  await context.route("**/api/collaboration/**", route => route.abort()); // The refusal and discard in J12.5 are this tab's alone.
   const editor = await open(page), header = page.getByRole("banner"), main = page.getByRole("main");
   const heard = page.getByTestId("announcement");
-  const missingSheet = main.getByRole("heading", { name: "There is no document at this address." });
+  const waiting = "Waiting for the document. You can edit when a writer with a copy opens it.";
+  const missingSheet = main.getByRole("heading", { name: waiting });
   const address = new URL(page.url()).pathname, missing = address.slice(0, -1) + (address.endsWith("0") ? "1" : "0");
   const line = editor.getByRole("paragraph").filter({ hasText: "We utilize very clear words." });
   let seedSwap = "", second: Page | undefined;
@@ -1322,9 +1334,9 @@ test("Stage 12: documents by address", async ({ page, context }) => {
     const before = await page.evaluate(() => Object.keys(localStorage).sort());
     await page.goto(missing);
     await expect(missingSheet).toBeVisible();
-    await expect(main).toContainText("Documents are kept in the browser that wrote them.");
-    await expect(header.getByText("Not found", { exact: true })).toBeVisible();
-    await expect(page).toHaveTitle("Not found - Chiri");
+    await expect(main.locator('[data-collab="waiting"]')).toBeVisible();
+    await expect(header.getByText(waiting, { exact: true })).toBeVisible();
+    await expect(page).toHaveTitle(`${waiting} - Chiri`);
     expect(await missingSheet.evaluate(el => ["ctrlKey", "metaKey"].map(mod => el.dispatchEvent(
       new KeyboardEvent("keydown", { key: "k", [mod]: true, bubbles: true, cancelable: true }),
     )))).toEqual([true, true]);
@@ -1355,7 +1367,7 @@ test("Stage 12: documents by address", async ({ page, context }) => {
     const caretAt = await editor.evaluate(el => (el as TiptapEditorHTMLElement).editor!.state.selection.from);
     await page.goBack();
     await expect(missingSheet).toBeVisible();
-    await expect(heard).toHaveText("Saved “Seed swap”. Closed the suggestion in “Seed swap”. There is no document at this address.");
+    await expect(heard).toHaveText(`Saved “Seed swap”. Closed the suggestion in “Seed swap”. ${waiting}`);
     await page.goForward();
     await expect(editor).toHaveAttribute("data-save-state", "saved");
     expect(new URL(page.url()).pathname).toBe(seedSwap);
@@ -1374,10 +1386,17 @@ test("Stage 12: documents by address", async ({ page, context }) => {
     await caretAtEnd(there.getByRole("paragraph").filter({ hasText: "We utilize very clear words." }));
     await second.keyboard.type(" Bring envelopes.");
     await expect(there).toHaveAttribute("data-save-state", "saved");
+    await page.evaluate(() => {
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key.startsWith("chiri:document:")) throw new DOMException("Full", "QuotaExceededError");
+        set.call(this, key, value);
+      };
+    });
     await caretAtEnd(line);
     await page.keyboard.type(" Mine.");
-    await expect(editor).toHaveAttribute("data-save-state", "conflict");
-    await expect(header.getByRole("alert")).toHaveText("Another tab saved a newer version. Copy your edits before closing this tab.");
+    await expect(editor).toHaveAttribute("data-save-state", "unavailable");
+    await expect(header.getByRole("alert")).toHaveText(cannotSave);
     await page.goBack();
     const guard = header.getByRole("group", { name: "This draft has edits that are not saved." });
     await expect(guard).toBeVisible();
@@ -1393,7 +1412,7 @@ test("Stage 12: documents by address", async ({ page, context }) => {
     await page.goBack();
     await header.getByRole("button", { name: "Leave without saving" }).click();
     await expect(missingSheet).toBeVisible();
-    await expect(heard).toHaveText("Left “Seed swap” without saving. There is no document at this address.");
+    await expect(heard).toHaveText(`Left “Seed swap” without saving. ${waiting}`);
   });
   await step("J12.7", async () => {
     await header.getByRole("link", { name: "Chiri", exact: true }).click();
@@ -1639,7 +1658,7 @@ test("Stage 13: finding and making documents", async ({ page, context, browser }
     await page.keyboard.press("Escape");
     const empty = await browser.newPage();
     await empty.goto(`/d/${starter.slice(3, -1)}${starter.endsWith("0") ? "1" : "0"}`);
-    await expect(empty.getByRole("main").getByRole("heading", { name: "There is no document at this address." })).toBeVisible();
+    await expect(empty.getByRole("main").getByRole("heading", { name: "Waiting for the document. You can edit when a writer with a copy opens it." })).toBeVisible();
     await empty.keyboard.press("ControlOrMeta+o");
     await expect(empty.getByRole("dialog", { name: "Documents", exact: true }).getByText("No documents yet.")).toBeVisible();
     await empty.close();

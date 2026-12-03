@@ -10,7 +10,7 @@ const doc = new Y.Doc(), lineage = Lineage.make("eight-tab-test"), scope = Effec
 let channel: CollaborationChannel, joins = 0, reconnects = 0;
 export const state = () => ({ joins, reconnects, text: doc.getText().toString() });
 export async function connect(id: string) {
-  channel = await Effect.runPromise(makeSseTransport().connect(DocumentId.make(id), ClientId.make(doc.clientID)).pipe(Scope.provide(scope)));
+  channel = await Effect.runPromise(makeSseTransport(Y.mergeUpdates).connect(DocumentId.make(id), ClientId.make(doc.clientID)).pipe(Scope.provide(scope)));
   await Effect.runPromise(Stream.runForEach(channel.events, event => Effect.sync(() => {
     if (event._tag === "joined") { joins++; if (event.held) Y.applyUpdate(doc, event.held.state); }
     if (event._tag === "update") Y.applyUpdate(doc, event.update);

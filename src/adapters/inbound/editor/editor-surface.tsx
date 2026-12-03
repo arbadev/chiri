@@ -5,12 +5,16 @@ import { type Editor, type EditorEvents, EditorContent, useEditor } from "@tipta
 import { Effect, type Layer, Result } from "effect";
 import Link from "next/link";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { acceptSuggestion, recordEdit } from "../../../application/documents";
+import { acceptSuggestion, recordEdit, type SyncStore } from "../../../application/documents";
 import { editDocument } from "../../../domain/document";
+import type { CollaborationTransport } from "../../../application/ports/collaboration-transport";
 import type { DocumentRepository, DocumentSummary } from "../../../application/ports/document-repository";
 import type { Document } from "../../../domain/model";
 import type { Session } from "../../../domain/session";
 import { documentOpening, documentTitle } from "../../../domain/title";
+import { bindManuscript, remoteTransaction, type Binding } from "./collaboration/binding";
+import { fromDisk, Manuscript } from "./collaboration/manuscript";
+import { joinRoom, type Connection } from "./collaboration/room";
 import { copy } from "./copy";
 import { isBlank, titledMarkdown } from "./documents/listing";
 import { type Documents, DocumentsMenu } from "./documents/menu";
@@ -18,7 +22,7 @@ import styles from "./editor-surface.module.css";
 import { commandKey, plainKey } from "./keys";
 import { canonicalMarkdown } from "./markdown/blocks";
 import { clipboardProps } from "./markdown/clipboard";
-import { extensions } from "./markdown/extensions";
+import { collaborationExtensions, extensions, manuscriptMarkdown, manuscriptSchema } from "./markdown/extensions";
 import { SuggestionControls, shortcut } from "./suggestion/controls";
 import { acceptedEdit, useSuggestionSession } from "./suggestion/flow";
 import { ThemeMenu } from "./theme-menu";
@@ -26,13 +30,15 @@ import { ThemeMenu } from "./theme-menu";
 const saveDelay = 300;
 
 // `at` is the document's address, or null at the root, which opens the document this browser had open last.
-type OpenDocument = (starter: string, at: string | null, current: () => boolean) => Effect.Effect<{
+type LoadedDocument = {
   document: Document; recovered: boolean; unavailable: boolean; repository: Layer.Layer<DocumentRepository>;
   saveOnLeave?: (next: Document, expected: Document["revision"]) => Effect.Effect<Document, { readonly _tag: string }>;
-  draft: Document | null; checkpoint: (draft: Document | null) => Effect.Effect<void, { readonly _tag: string }>;
+  draft: Document | null; checkpoint: (draft: Document | null, sync?: string) => Effect.Effect<void, { readonly _tag: string }>;
+  sync?: { record: string | null; draftRecord: string | null; missing: boolean; store: SyncStore };
   // Where the document opens from now on: its own address, or null to keep the root's.
   address: string | null;
-}, { readonly _tag: string; readonly draft?: string | null }>;
+};
+type OpenDocument = (starter: string, at: string | null, current: () => boolean) => Effect.Effect<LoadedDocument, { readonly _tag: string; readonly draft?: string | null }>;
 type SaveState = "opening" | "saved" | "saving" | "memory" | "unavailable" | "conflict";
 // A document that was left: its title, whether the writer left it without saving (drop then lets its edits go), and
 // whether a suggestion closed with it.
@@ -57,8 +63,9 @@ const leadsNowhere = (address: string | null, id: string | null, last: string | 
   address === null || (id !== null && last === id);
 
 function DocumentView({
-  starterMarkdown, openDocument, provider, at, serial, home, nowhere, documents, onOpened, onTitle, claimedEnter, createFailed, here, shared = false,
+  starterMarkdown, openDocument, provider, at, serial, home, nowhere, documents, onOpened, onTitle, claimedEnter, createFailed, here, shared = false, transport,
 }: {
+  transport?: typeof CollaborationTransport.Service;
   starterMarkdown: string; openDocument: OpenDocument; provider: string | null; at: string | null; serial: number; claimedEnter: RefObject<boolean>;
   home: () => void; nowhere: boolean; documents: Documents; createFailed: boolean; here: () => string | null; shared?: boolean;
   onOpened: (opened: Opened) => void; onTitle: (serial: number, title: string) => void;
@@ -87,15 +94,25 @@ function DocumentView({
   useLayoutEffect(() => { sessionNow.current = session; }, [session]);
   // Only the root's first view shows the starter while it opens; any other starts blank, so no document flashes the starter.
   const [blank] = useState(serial > 0 || at !== null);
+  const [binding, setBinding] = useState<Binding | null>(null), opened = useRef<LoadedDocument | null>(null);
+  const [connection, setConnection] = useState<Connection>("connecting"), [separate, setSeparate] = useState(false);
+  const focusAfterJoin = useRef<boolean | null>(null);
   const editor = useEditor({
-    immediatelyRender: false, editable: false, extensions, content: blank ? "" : starterMarkdown, contentType: "markdown",
+    immediatelyRender: false, editable: false, extensions: binding ? collaborationExtensions(binding.extensions) : extensions,
+    content: binding || blank ? "" : starterMarkdown, contentType: "markdown",
     onCreate: ({ editor }) => connect(editor),
     editorProps: { attributes: {
       class: styles.writing!, role: "textbox", "aria-multiline": "true", "aria-label": copy["document.label"],
       "data-testid": "editor", "data-revision": revision?.toString() ?? "", "data-save-state": displaySaveState,
       "data-session-state": session._tag,
     } },
-  });
+  }, [binding]);
+  useLayoutEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const { dataset } = editor.view.dom;
+    dataset.revision = revision?.toString() ?? ""; dataset.saveState = displaySaveState; dataset.sessionState = session._tag;
+    if (!shared) dataset.collab = separate && connection === "connected" ? "separate" : connection;
+  }, [editor, revision, displaySaveState, session._tag, shared, connection, separate]);
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
@@ -143,10 +160,10 @@ function DocumentView({
       setTitle(name);
       onTitle(serial, name);
     };
-    const starter = canonicalMarkdown(editor.schema.nodeFromJSON(manager.parse(starterMarkdown)), manager);
+    const starter = canonicalMarkdown(manuscriptSchema.nodeFromJSON(manuscriptMarkdown.parse(starterMarkdown)), manuscriptMarkdown);
     // The location changes before Tiptap destroys the abandoned view.
     const stillHere = () => !editor.isDestroyed && (!shared || here() === at);
-    const loaded = await Effect.runPromise(Effect.result(openDocument(starter, at, stillHere)));
+    const loaded = opened.current ? Result.succeed(opened.current) : await Effect.runPromise(Effect.result(openDocument(starter, at, stillHere)));
     if (!stillHere()) return;
     if (Result.isFailure(loaded) && (shared || (at !== null && (loaded.failure._tag === "DocumentNotFound" || loaded.failure._tag === "RepositoryError")))) {
       const unreadable = loaded.failure._tag !== "DocumentNotFound";
@@ -157,6 +174,65 @@ function DocumentView({
       setTitle(name);
       onTitle(serial, name);
       return onOpened({ serial, id: null, address: at, title: sheet });
+    }
+    const sync = Result.isSuccess(loaded) ? loaded.success.sync : undefined;
+    let retiring = false;
+    const active = () => stillHere() && !retiring;
+    function listen(value: LoadedDocument) {
+      if (!transport || !sync) return;
+      const damaged = sync.missing || binding ? null : { markdown: value.draft?.markdown ?? value.document.markdown, checkpoint: sync.draftRecord };
+      const leave = joinRoom(transport, value.document.id, binding, damaged, async (next, different) => {
+        if (!active()) { next.doc.destroy(); return; }
+        retiring = true;
+        editor.setEditable(false, false);
+        const current = () => stillHere() && (here() === value.address || (at === null && here() === null));
+        const adopted = await Effect.runPromise(Effect.result(sync.store.adopt(next, binding ? () => binding.copy.snapshot() : null, current)));
+        if (Result.isFailure(adopted) || !current()) {
+          next.doc.destroy(); retiring = false;
+          if (stillHere()) {
+            setSaveState("unavailable"); setMissing(copy["save.unavailable"]);
+            setCopyable(binding?.copy.snapshot().markdown ?? value.draft?.markdown ?? value.document.markdown);
+          }
+          throw Error("Could not keep a copy before joining");
+        }
+        focusAfterJoin.current = editor.view.hasFocus() || document.activeElement === sheetHeading.current ||
+          (!binding && document.activeElement === document.body) || !!document.activeElement?.closest(".action-bar");
+        opened.current = { ...value, document: adopted.success, draft: null, recovered: !sync.missing && !binding,
+          sync: { ...sync, missing: false, record: next.snapshot().sync, draftRecord: null } };
+        setSeparate(different); setMissing(null); setCopyable(null); setBinding(bindManuscript(next, !value.unavailable));
+      }, setConnection);
+      editor.on("destroy", leave);
+    }
+    if (Result.isSuccess(loaded) && sync && !binding) {
+      const value = loaded.success;
+      let copyDoc: Manuscript | null = null;
+      if (sync.record) { try { copyDoc = Manuscript.read(sync.record); } catch { /* Back up before joining. */ } }
+      if (copyDoc) {
+        const legacyDraft = !value.unavailable && !sync.draftRecord && value.draft && value.draft.markdown !== value.document.markdown;
+        if (legacyDraft || (sync.draftRecord && !copyDoc.mergeRecord(sync.draftRecord))) {
+          const backup = await Effect.runPromise(Effect.result(sync.store.backup({ markdown: value.draft!.markdown, ...(sync.draftRecord && { sync: sync.draftRecord }) })));
+          if (Result.isFailure(backup)) {
+            copyDoc.doc.destroy(); setMissing(copy["save.unavailable"]); setCopyable(value.draft?.markdown ?? ""); return;
+          }
+          setCopyable(value.draft!.markdown);
+        }
+        if (!stillHere()) { copyDoc.doc.destroy(); return; }
+        opened.current = value;
+        setBinding(bindManuscript(copyDoc, !value.unavailable));
+        return;
+      }
+      if (!sync.missing && !Result.isSuccess(await Effect.runPromise(Effect.result(sync.store.backup(value.draft ? {
+        markdown: value.draft.markdown, ...(sync.draftRecord && { sync: sync.draftRecord }),
+      } : undefined))))) {
+        setMissing(copy["save.unavailable"]); setCopyable(value.draft?.markdown ?? value.document.markdown); return;
+      }
+      if (!stillHere()) return;
+      setMissing(copy["collab.waiting"]); setTitle(copy["collab.waiting"]); setConnection("waiting");
+      if (!sync.missing) setCopyable(value.draft?.markdown ?? value.document.markdown);
+      onTitle(serial, copy["collab.waiting"]);
+      onOpened({ serial, id: null, address: value.address, title: copy["collab.waiting"] });
+      listen(value);
+      return;
     }
     editor.setEditable(true, false);
     let finishBeforeClose = () => false;
@@ -173,15 +249,16 @@ function DocumentView({
     const { repository, document: initial, draft, checkpoint, saveOnLeave, unavailable: memory, address } = loaded.success;
     // Text only this page holds keeps its warning for the tab's close, even after the writer moves to another document.
     if (!memory) editor.on("destroy", release);
-    const unsaved = draft && draft.markdown !== initial.markdown ? draft : null;
-    let conflict = unsaved !== null && unsaved.revision !== initial.revision;
+    const unsaved = draft && (binding ? sync?.draftRecord !== sync?.record : draft.markdown !== initial.markdown) ? draft : null;
+    let conflict = !binding && unsaved !== null && unsaved.revision !== initial.revision;
     let saved = conflict && unsaved ? unsaved : initial;
     // After a switch, the writing takes the caret: where the writer was in this document in this tab, or its start.
-    const focus = serial > 0, place = focus ? places.get(initial.id) : undefined, text = unsaved?.markdown ?? saved.markdown;
-    editor.chain().setMeta("addToHistory", false).setContent(text, { contentType: "markdown", emitUpdate: false })
-      .command(({ tr }) => {
+    const focus = focusAfterJoin.current ?? (serial > 0), place = focus ? places.get(initial.id) : undefined, text = unsaved?.markdown ?? saved.markdown;
+    const opening = editor.chain().setMeta("addToHistory", false);
+    if (!binding) opening.setContent(text, { contentType: "markdown", emitUpdate: false });
+    opening.command(({ tr }) => {
         // An empty document opens on its title line. An empty heading is written as nothing, so this stays view state.
-        if (!text.trim() && tr.doc.firstChild?.type.name === "paragraph") tr.setNodeMarkup(0, editor.schema.nodes.heading, { level: 1 });
+        if (!binding && !text.trim() && tr.doc.firstChild?.type.name === "paragraph") tr.setNodeMarkup(0, editor.schema.nodes.heading, { level: 1 });
         const near = (position: number) => tr.doc.resolve(Math.min(position, tr.doc.content.size));
         // A document created with a name opens on the empty line under its title.
         const { firstChild: title, lastChild: body } = tr.doc;
@@ -193,7 +270,7 @@ function DocumentView({
       }).run();
     updateTitle();
     setId(initial.id);
-    if (focus) {
+    if (focus && !document.activeElement?.closest('[role="dialog"]')) {
       editor.view.focus();
       window.scrollTo(0, place?.scroll ?? 0);
     }
@@ -202,32 +279,33 @@ function DocumentView({
     if (!dirty) saved = { ...saved, markdown: canonicalMarkdown(editor.state.doc, manager) };
     setRevision(saved.revision);
     setSaveState(memory ? "memory" : conflict ? "conflict" : dirty ? "saving" : "saved");
-    setRecovered(loaded.success.recovered);
+    if (loaded.success.recovered) setRecovered(true);
     if (dirty || (memory && draft)) protect();
     let checkpointed = !!draft;
     const stash = (draft: Document | null) => {
       checkpointed = draft !== null;
-      if (Result.isFailure(Effect.runSync(Effect.result(checkpoint(draft)))) && !conflict) {
+      if (Result.isFailure(Effect.runSync(Effect.result(checkpoint(draft, draft ? binding?.copy.snapshot().sync : undefined)))) && !conflict) {
         setRefused(true);
         setSaveState("unavailable");
       }
     };
     const stashDraft = () => stash({ ...saved, markdown: canonicalMarkdown(editor.state.doc, manager) });
-    if (draft && !unsaved) stash(null);
+    if (draft && !unsaved && !memory) stash(null);
 
+    let localEdits = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let writing: Promise<boolean> | null = null, accepting: (() => boolean) | null = null, exited = false;
-    let acceptRefusal: "refused" | "unconfirmed" | undefined;
+    let preparing = false, acceptRefusal: "refused" | "unconfirmed" | undefined;
     const current = () => editDocument(saved, canonicalMarkdown(editor.state.doc, manager));
     // Only real edits need recovery for a queued local Accept; a dismissed, unconfirmed PUT may have committed.
     function needsDraft(unconfirmed: boolean) {
       if (accepting) return current() !== saved || (unconfirmed && !accepting());
       return writing !== null || acceptRefusal !== "refused" || current() !== saved;
     }
-    function commit(operation: ReturnType<typeof recordEdit> | ReturnType<typeof acceptSuggestion>, onSaved?: () => void) {
+    function commit(operation: ReturnType<typeof recordEdit> | ReturnType<typeof acceptSuggestion> | ReturnType<SyncStore["save"]>, onSaved?: () => void) {
       protect();
       writing = Effect.runPromise(operation.pipe(Effect.provide(repository), Effect.result)).then(result => {
-        if (exited) return true;
+        if (exited || retiring) return true;
         if (Result.isSuccess(result)) {
           saved = result.success;
           setRevision(saved.revision);
@@ -260,12 +338,13 @@ function DocumentView({
         // A no-op after a refused Accept isn't proof storage works again.
         if (acceptRefusal && markdown === saved.markdown) return null;
         dirty = false;
-        commit(recordEdit(saved, markdown));
+        commit(binding && sync ? binding.copy.save(sync.store, saved, () => !exited && !retiring, false) : recordEdit(saved, markdown));
       }
     }
     const changed = ({ transaction }: EditorEvents["update"]) => {
       updateTitle();
-      if (transaction.getMeta(acceptedEdit)) return;
+      if (transaction.getMeta(acceptedEdit) || retiring) return;
+      if (!remoteTransaction(transaction)) localEdits++;
       protect();
       dirty = true;
       if (conflict) return;
@@ -275,18 +354,19 @@ function DocumentView({
       timer = setTimeout(flush, saveDelay);
     };
     function finish() {
-      if (conflict || !saveOnLeave) return false;
-      const next = current();
+      if (memory || retiring || conflict || (!saveOnLeave && !sync)) return false;
+      let next = current();
       if (next === saved && (acceptRefusal || writing)) return false;
       stash({ ...saved, markdown: next.markdown });
-      if (next !== saved) {
-        // A closing page cannot wait for a Web Lock. Never replace a different committed revision.
-        const result = Effect.runSync(Effect.result(saveOnLeave(next, saved.revision)));
+      if (next !== saved || (binding && dirty)) {
+        // A closing page cannot wait for a lock. Its merged checkpoint has its own durable key.
+        const result = Effect.runSync(Effect.result(binding && sync ? binding.copy.save(sync.store, saved, active, true) : saveOnLeave!(next, saved.revision)));
         if (Result.isFailure(result)) {
           conflict = result.failure._tag === "RevisionConflict";
           setSaveState(conflict ? "conflict" : "unavailable");
           return false;
         }
+        next = result.success;
       }
       saved = next; dirty = false; release();
       setRevision(saved.revision); setSaveState("saved");
@@ -295,7 +375,7 @@ function DocumentView({
     }
     finishBeforeClose = () => !writing && finish();
     const leaving = (event?: PageTransitionEvent) => {
-      if (exited || (!dirty && !writing)) return;
+      if (exited || retiring || (!dirty && !writing)) return;
       if (event?.persisted === false && finish()) { exited = true; return; }
       if (needsDraft(shared)) stashDraft();
       else if (checkpointed) stash(null);
@@ -304,12 +384,42 @@ function DocumentView({
     if (dirty && !conflict) void flush();
     const onVisibility = () => { if (document.visibilityState === "hidden") leaving(); };
     editor.on("update", changed);
-    suggestions.connect(editor, { current, flush,
+    suggestions.connect(editor, { current, flush, ...(binding && { localEdits: () => localEdits }),
       dismissed() {
         if (acceptRefusal === "unconfirmed") { dirty = true; protect(); stashDraft(); }
       },
-      accept(suggestion, stillCurrent, show) {
-        if (dirty || writing || conflict || exited) return;
+      accept(suggestion, stillCurrent, show, tr) {
+        if (conflict || exited || retiring || accepting || preparing) return;
+        if (binding && sync) {
+          const staged = binding.copy.stage(tr), valid = () => !exited && !retiring && stillCurrent();
+          clearTimeout(timer);
+          preparing = true;
+          const persist = () => {
+            preparing = false;
+            if (accepting || !valid()) { staged.copy.doc.destroy(); if (dirty) void flush(); return; }
+            accepting = valid;
+            if (!memory) setSaveState("saving");
+            const operation = sync.store.save(saved, {
+              mergeRecord: record => staged.copy.mergeRecord(record) && staged.copy.merge(binding.copy.held),
+              snapshot: () => staged.copy.snapshot(),
+              confirmed() {
+                show(transaction => binding.confirm(editor, staged.update, transaction));
+                binding.copy.merge(staged.copy.held, fromDisk);
+              },
+            }, valid, false);
+            commit(operation);
+            void writing!.finally(() => staged.copy.doc.destroy());
+            void flush();
+          };
+          // Save prior typing once, as its own revision. Do not loop waiting for remote edits to stop.
+          if (dirty && !writing) {
+            dirty = false;
+            commit(binding.copy.save(sync.store, saved, active, false));
+          }
+          if (writing) void writing.then(ok => { if (ok) persist(); else { preparing = false; staged.copy.doc.destroy(); } }); else persist();
+          return;
+        }
+        if (dirty || writing) return;
         if (!memory) setSaveState("saving");
         const valid = accepting = () => !exited && stillCurrent();
         commit(acceptSuggestion(saved, suggestion, valid), () => {
@@ -327,7 +437,9 @@ function DocumentView({
       leaving();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", leaving);
+      if (binding) binding.destroy();
     });
+    listen(loaded.success);
     const suggestionOpen = () => holdsSuggestion(sessionNow.current);
     let departing: Promise<Left | null> | null = null, asking: (() => void) | null = null, cancelled = false;
     // The way out of this document: it waits for a save in flight and, when saving has failed, asks the writer first.
@@ -383,18 +495,20 @@ function DocumentView({
   return <>
     <main className={styles.sheet}>
       {createFailed && <p className={`caption ${styles.notice}`} role="alert">{copy["documents.createFailed"]}</p>}
+      {separate && <p className={`caption ${styles.notice}`} role="status">{copy["collab.startedSeparately"]}</p>}
       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
       {suggestions.notice === "stale.gone" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.gone"]}</p>}
       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
         {session._tag === "stale" ? copy["stale.notice"] : session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => session.suggestion.rationale)}
       </span>
-      {missing ? <div className={styles.missing}>
+      {missing ? <div className={styles.missing} data-collab={shared ? undefined : connection}>
         <h1 ref={sheetHeading} tabIndex={-1}>{missing}</h1>
         {missing === copy["missing.title"] && <p>{copy[shared ? "missing.shared" : "missing.why"]}</p>}
         {copyable !== null && <label>{copy["save.copyDraft"]}<textarea readOnly value={copyable} /></label>}
         <button type="button" className="primary" onClick={() => documents.create()}>{copy["documents.new"]}</button>
-      </div> : <EditorContent editor={editor} />}
-      {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} blocked={blocked} />}
+      </div> : <>{copyable !== null && <label>{copy["save.copyDraft"]}<textarea readOnly value={copyable} /></label>}
+        <EditorContent editor={editor} /></>}
+      {!missing && editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} blocked={blocked} />}
     </main>
     <header className={styles.header}>
       {/* The root opens the document this browser had open last; leaving this one comes first. Where the mark leads
@@ -448,7 +562,7 @@ function DocumentView({
  * address once the document on screen is left.
  */
 export function EditorSurface({ address, here, go, lastOpened, createDocument, listDocuments, ...view }: {
-  shared?: boolean; starterMarkdown: string; openDocument: OpenDocument; provider: string | null;
+  shared?: boolean; transport?: typeof CollaborationTransport.Service; starterMarkdown: string; openDocument: OpenDocument; provider: string | null;
   // The address the router renders, and the one in the location bar now: a document's, or null for the root.
   address: string | null; here: () => string | null;
   go: (to: string | null, replace: boolean) => void; lastOpened: () => string | null;

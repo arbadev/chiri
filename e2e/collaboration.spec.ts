@@ -1,0 +1,284 @@
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import type { TiptapEditorHTMLElement } from "@tiptap/react";
+import { copy } from "../src/adapters/inbound/editor/copy";
+
+test.use({ channel: "chromium", launchOptions: { args: ["--remote-debugging-port=0", "--enable-automation"] } });
+const editor = (page: Page) => page.getByTestId("editor");
+const connected = (page: Page) => expect(editor(page)).toHaveAttribute("data-collab", "connected");
+const text = (page: Page) => editor(page).evaluate(el => (el as TiptapEditorHTMLElement).editor!.state.doc.textContent);
+const original = "we utilize maps.\n\nother words.";
+async function seed(context: Pick<BrowserContext, "addInitScript">, id: string, markdown = original) {
+  await context.addInitScript(({ id, markdown }) => {
+    const key = `chiri:document:${id}`;
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ id, markdown, revision: 0 }));
+  }, { id, markdown });
+}
+async function enter(page: Page) {
+  if (!await editor(page).evaluate(el => el === document.activeElement)) await page.keyboard.press("Tab");
+  await expect(editor(page)).toBeFocused();
+}
+async function ask(page: Page) {
+  await page.keyboard.press("Control+k");
+  await expect(page.getByTestId("prompt")).toBeFocused();
+  await page.keyboard.type("Improve");
+  await page.keyboard.press("Enter");
+  await expect(editor(page)).toHaveAttribute("data-session-state", "pending");
+}
+
+test("a waiting guest joins from the link; concurrent keys at opposite ends and the same position converge exactly once", async ({ page: a, context, browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, guest = await browser.newContext();
+  try {
+    const b = await guest.newPage();
+    await b.goto(url);
+    await expect(b.getByRole("heading", { name: copy["collab.waiting"] })).toBeVisible();
+    await b.keyboard.type("NOT A DOCUMENT");
+    expect(await b.evaluate(id => localStorage.getItem(`chiri:document:${id}`), id)).toBeNull();
+    await seed(context, id);
+    await a.goto(url);
+    await Promise.all([connected(a), connected(b)]);
+    await expect(editor(b)).toBeFocused();
+    await b.keyboard.press("Meta+ArrowRight");
+    await enter(a);
+    await a.keyboard.press("Meta+ArrowLeft");
+    const head = (p: Page) => editor(p).evaluate(el => (el as TiptapEditorHTMLElement).editor!.state.selection.head);
+    expect(await Promise.all([head(a), head(b)])).toEqual([1, "we utilize maps.".length + 1]);
+    await Promise.all([a.keyboard.type("ABCDEF", { delay: 15 }), b.keyboard.type("GHIJKL", { delay: 15 })]);
+    await expect.poll(() => text(a)).toBe("ABCDEFwe utilize maps.GHIJKLother words.");
+    await expect.poll(() => text(b)).toBe(await text(a));
+    await Promise.all([a.keyboard.press("Meta+ArrowUp"), b.keyboard.press("Meta+ArrowUp")]);
+    await expect.poll(() => Promise.all([head(a), head(b)])).toEqual([1, 1]);
+    await Promise.all([a.keyboard.type("MNOPQR", { delay: 15 }), b.keyboard.type("STUVWX", { delay: 15 })]);
+    const tokens = "ABCDEFGHIJKLMNOPQRSTUVWX";
+    await expect.poll(async () => { const x = await text(a); return x === await text(b) && [...tokens].every(token => x.split(token).length === 2); }).toBe(true);
+    await expect(editor(a)).toHaveAttribute("data-save-state", "saved");
+    await expect(editor(b)).toHaveAttribute("data-save-state", "saved");
+    const final = await text(a);
+    await new Promise(resolve => setTimeout(resolve, 400)); // Stable past the relay batch and save debounce, not just equal on one frame.
+    expect(await Promise.all([text(a), text(b)])).toEqual([final, final]);
+    await expect(b.locator(".writer-caret").first()).toHaveAttribute("aria-hidden", "true");
+    const labels = await Promise.all([a, b].map(p => p.locator(".writer-caret").first().getAttribute("data-writer")));
+    expect(labels.sort()).toEqual(["Blue", "Green"]);
+    await b.keyboard.press("ControlOrMeta+a");
+    expect(await b.evaluate(() => window.getSelection()?.toString())).not.toMatch(/Blue|Green/);
+    await b.reload();
+    await connected(b);
+    expect(await text(b)).toBe(final);
+    expect(await b.evaluate(() => localStorage.getItem("chiri:current-document"))).toBe(id);
+    expect(await a.evaluate(() => localStorage.getItem("chiri:writer"))).not.toBe(await b.evaluate(() => localStorage.getItem("chiri:writer")));
+  } finally { await guest.close(); }
+});
+
+test("an unreadable tab checkpoint is not a guest invitation even when a writer is online", async ({ page, context, browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, guest = await browser.newContext();
+  try {
+    await seed(context, id); await page.goto(url); await connected(page);
+    const b = await guest.newPage();
+    await b.addInitScript(id => {
+      const get = Storage.prototype.getItem;
+      Storage.prototype.getItem = function(key) {
+        if (this === sessionStorage && key === `chiri:pending:${id}`) throw new DOMException("Denied", "SecurityError");
+        return get.call(this, key);
+      };
+    }, id);
+    await b.goto(url); await expect(b.getByRole("heading", { name: copy["documents.unreadable"] })).toBeVisible();
+    await b.keyboard.type("no editing"); await expect(editor(b)).toHaveCount(0);
+    expect(await b.evaluate(id => localStorage.getItem(`chiri:document:${id}`), id)).toBeNull();
+  } finally { await guest.close(); }
+});
+
+test("Accept under a held save lock keeps unsaved peer typing; neither writer sees the proposal before confirmation and one undo removes only it", async ({ page: a, context, browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, guest = await browser.newContext();
+  try {
+    await seed(context, id);
+    await a.goto(url); await connected(a); await enter(a);
+    const b = await guest.newPage(); await b.goto(url); await connected(b);
+    await expect(editor(b)).toBeFocused();
+    await b.keyboard.press("Meta+ArrowDown"); await b.keyboard.press("Meta+ArrowRight");
+    expect(await editor(b).evaluate(el => (el as TiptapEditorHTMLElement).editor!.state.selection.$head.parentOffset)).toBe("other words.".length);
+    await ask(a);
+    await a.evaluate(id => new Promise<void>(held => { void navigator.locks.request(`chiri:document:${id}`, () => new Promise<void>(release => {
+      window.addEventListener("unlock", () => release(), { once: true }); held();
+    })); }), id);
+    await b.keyboard.type("P");
+    await expect.poll(() => text(a)).toContain("other words.P");
+    await a.keyboard.press("Control+Enter");
+    await b.keyboard.type("EER");
+    await expect.poll(() => text(a)).toContain("other words.PEER");
+    expect(await text(a)).toContain("utilize"); expect(await text(b)).toContain("utilize");
+    expect(await a.evaluate(id => JSON.parse(localStorage.getItem(`chiri:document:${id}`)!).markdown, id)).toBe(original);
+    await a.evaluate(() => window.dispatchEvent(new Event("unlock")));
+    await expect(editor(a)).toHaveAttribute("data-session-state", "idle");
+    await expect(editor(a)).toBeFocused();
+    await expect.poll(() => text(b)).toBe("we use maps.other words.PEER");
+    await a.keyboard.press("Control+z");
+    await expect.poll(() => text(a)).toBe("we utilize maps.other words.PEER");
+    await expect.poll(() => text(b)).toBe(await text(a));
+  } finally { await guest.close(); }
+});
+
+test("Accept publishes the confirmed disk merge to an online guest; undo leaves the offline tab's words", async ({ page: a, context, browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, guest = await browser.newContext();
+  try {
+    await seed(a, id); await a.goto(url); await connected(a); await enter(a); await ask(a);
+    const b = await guest.newPage(); await b.goto(url); await connected(b);
+    const offline = await context.newPage(); await offline.route("**/api/collaboration/**", r => r.abort());
+    await offline.goto(url); await expect(editor(offline)).toHaveAttribute("data-save-state", "saved");
+    await enter(offline); await offline.keyboard.press("Meta+ArrowDown"); await offline.keyboard.type("OFFLINE");
+    await expect(editor(offline)).toHaveAttribute("data-save-state", "saved");
+    expect(await text(b)).not.toContain("OFFLINE");
+    await a.keyboard.press("Control+Enter");
+    await expect.poll(() => text(b)).toBe("we use maps.other words.OFFLINE");
+    await a.keyboard.press("Meta+z");
+    await expect.poll(() => text(b)).toBe("we utilize maps.other words.OFFLINE");
+    expect(await text(a)).toBe(await text(b));
+  } finally { await guest.close(); }
+});
+
+test("separately started copies only switch after backup; a full store leaves local words copyable", async ({ page: holder, context, browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`;
+  await seed(context, id); await holder.goto(url); await connected(holder);
+  for (const denied of [true, false]) {
+    const room = await browser.newContext();
+    try {
+      await seed(room, id, "Private words.");
+      if (denied) await room.addInitScript(() => {
+        const put = Storage.prototype.setItem;
+        Storage.prototype.setItem = function(key, value) { if (key.includes(":backup:")) throw new DOMException("Full", "QuotaExceededError"); put.call(this, key, value); };
+      });
+      const p = await room.newPage(); await p.goto(url);
+      if (denied) {
+        await expect(p.getByRole("heading", { name: copy["save.unavailable"] })).toBeVisible();
+        await p.keyboard.press("Tab");
+        await expect(p.getByRole("textbox")).toHaveValue("Private words.");
+        await expect(p.getByRole("textbox")).toHaveAttribute("readonly", "");
+      } else {
+        await expect(editor(p)).toHaveAttribute("data-collab", "separate");
+        expect(await text(p)).toBe(await text(holder));
+        expect(await p.evaluate(id => Object.keys(localStorage).filter(k => k.startsWith(`chiri:document:${id}:backup:`))
+          .map(k => JSON.parse(localStorage.getItem(k)!).markdown), id)).toContain("Private words.");
+      }
+      expect(await text(holder)).toBe("we utilize maps.other words.");
+    } finally { await room.close(); }
+  }
+});
+
+test("a guest who is using the documents slip keeps its keyboard when the shared manuscript arrives", async ({ page: a, context, browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, guest = await browser.newContext();
+  try {
+    const b = await guest.newPage(); await b.goto(url); await expect(b.getByRole("heading", { name: copy["collab.waiting"] })).toBeVisible();
+    await b.keyboard.press("ControlOrMeta+o"); const search = b.getByRole("combobox"); await expect(search).toBeFocused();
+    await seed(context, id); await a.goto(url); await Promise.all([connected(a), connected(b)]);
+    await b.keyboard.type("find"); await expect(search).toHaveValue("find");
+    expect(await text(b)).toBe("we utilize maps.other words.");
+  } finally { await guest.close(); }
+});
+
+test("dismissing a repeated Accept during its pre-save still saves typing that follows", async ({ page: a, context, browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, guest = await browser.newContext();
+  try {
+    await seed(context, id); await a.goto(url); await connected(a); await enter(a);
+    const b = await guest.newPage(); await b.goto(url); await connected(b); await expect(editor(b)).toBeFocused();
+    await b.keyboard.press("Meta+ArrowDown"); await ask(a);
+    const key = `chiri:document:${id}`;
+    await a.evaluate(key => new Promise<void>(held => { void navigator.locks.request(key, () => new Promise<void>(release => {
+      addEventListener("unlock", () => release(), { once: true }); held();
+    })); }), key);
+    await b.keyboard.type("P"); await expect.poll(() => text(a)).toContain("P");
+    await a.keyboard.press("Control+Enter"); await a.keyboard.press("Control+Enter"); await a.keyboard.press("Escape");
+    await expect(editor(a)).toBeFocused(); await a.keyboard.type("M");
+    await expect(editor(a)).toHaveAttribute("data-session-state", "idle");
+    await a.evaluate(() => dispatchEvent(new Event("unlock")));
+    await expect(editor(a)).toHaveAttribute("data-save-state", "saved");
+    const committed = await a.evaluate(key => JSON.parse(localStorage.getItem(key)!).markdown as string, key);
+    for (const part of ["P", "M", "utilize"]) expect(committed.split(part)).toHaveLength(2);
+    await a.reload(); await connected(a);
+    await expect.poll(() => text(a)).toBe(await text(b));
+    for (const part of ["P", "M", "utilize"]) expect((await text(a)).split(part)).toHaveLength(2);
+  } finally { await guest.close(); }
+});
+
+test("a pending adoption protects the latest local draft before pagehide can close its tab", async ({ page: a, context, browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, guest = await browser.newContext();
+  try {
+    await seed(context, id); await a.goto(url); await connected(a);
+    const b = await guest.newPage(), released = Promise.withResolvers<void>();
+    await seed(b, id, "Independent.");
+    await b.route(`**/api/collaboration/${id}?*`, async route => { await released.promise; await route.continue(); }, { times: 1 });
+    await b.goto(url); await expect(editor(b)).toHaveAttribute("data-save-state", "saved");
+    await enter(b); await b.keyboard.press("Meta+ArrowRight");
+    await b.evaluate(key => new Promise<void>(held => { void navigator.locks.request(key, () => new Promise<void>(() => held())); }), `chiri:document:${id}`);
+    await b.keyboard.type("NOW"); released.resolve();
+    await expect.poll(() => b.evaluate(id => Object.keys(localStorage).filter(k => k.startsWith(`chiri:document:${id}:backup:`))
+      .map(k => JSON.parse(localStorage.getItem(k)!).markdown), id)).toContain("Independent.NOW");
+    b.once("dialog", dialog => dialog.accept()); const closed = b.waitForEvent("close"); await b.close({ runBeforeUnload: true }); await closed;
+    const reopened = await guest.newPage(); await reopened.goto(url);
+    await expect(editor(reopened)).toHaveAttribute("data-collab", "separate");
+    expect(await text(reopened)).toBe("we utilize maps.other words.");
+    expect(await reopened.evaluate(id => Object.keys(localStorage).filter(k => k.startsWith(`chiri:document:${id}:backup:`))
+      .map(k => JSON.parse(localStorage.getItem(k)!).markdown), id)).toContain("Independent.NOW");
+  } finally { await guest.close(); }
+});
+
+test("two offline tabs close together before their queued writes; reopening folds both once", async ({ context, page: a, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, lock = `chiri:document:${id}`;
+  await context.route("**/api/collaboration/**", r => r.abort());
+  await seed(a, id); await a.goto(url); await expect(editor(a)).toHaveAttribute("data-save-state", "saved");
+  const b = await context.newPage(); await b.goto(url); await expect(editor(b)).toHaveAttribute("data-save-state", "saved");
+  const guard = await context.newPage();
+  await guard.route("**/test-lock", r => r.fulfill({ contentType: "text/html", body: "Lock holder" })); await guard.goto(`${baseURL}/test-lock`);
+  await guard.evaluate(key => new Promise<void>(held => { void navigator.locks.request(key, () => new Promise<void>(release => {
+    addEventListener("unlock", () => release(), { once: true }); held();
+  })); }), lock);
+  await enter(a); await enter(b);
+  await Promise.all([a.keyboard.type("AZ"), b.keyboard.type("BY")]);
+  await expect.poll(() => guard.evaluate(async key => (await navigator.locks.query()).pending?.filter(l => l.name === key).length, lock)).toBe(2);
+  await Promise.all([a, b].map(async p => {
+    p.once("dialog", dialog => dialog.accept());
+    const closed = p.waitForEvent("close"); await p.close({ runBeforeUnload: true }); await closed;
+  }));
+  expect(await guard.evaluate(key => Object.keys(localStorage).filter(k => k.startsWith(`${key}:exit:`)).length, lock)).toBe(2);
+  await guard.evaluate(() => dispatchEvent(new Event("unlock")));
+  const recovered = await context.newPage(); await recovered.goto(url); await expect(editor(recovered)).toHaveAttribute("data-save-state", "saved");
+  for (const token of "AZBY") expect((await text(recovered)).split(token)).toHaveLength(2);
+  expect(await recovered.evaluate(key => Object.keys(localStorage).filter(k => k.startsWith(`${key}:exit:`)), lock)).toEqual([]);
+  await enter(recovered); await recovered.keyboard.type("C");
+  await expect(editor(recovered)).toHaveAttribute("data-save-state", "saved");
+  for (const token of "AZBYC") expect((await text(recovered)).split(token)).toHaveLength(2);
+});
+
+test.describe("native foreground tabs", () => {
+  test("eight tabs leave the front tab able to sync in both directions and ask the fake provider", async ({ browser, playwright, baseURL }) => {
+    test.setTimeout(60_000);
+    // As in the relay contract test, opt out of Playwright making all tabs appear visible.
+    const session = await browser.newBrowserCDPSession(), { arguments: args } = await session.send("Browser.getBrowserCommandLine");
+    const profile = args.find(arg => arg.startsWith("--user-data-dir="))!.slice("--user-data-dir=".length);
+    const [port] = (await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n");
+    const native = await playwright.chromium.connectOverCDP(`http://127.0.0.1:${port}`, { noDefaults: true });
+    const context = native.contexts()[0]!, id = randomUUID(), url = `${baseURL}/d/${id}`;
+    const peerBrowser = await playwright.chromium.launch(), peer = await peerBrowser.newContext();
+    try {
+      const first = await context.newPage(); await seed(first, id); await first.goto(url); await connected(first);
+      const other = await peer.newPage(); await other.goto(url); await connected(other);
+      await other.keyboard.press("ArrowRight");
+      let front = first;
+      for (let i = 1; i < 8; i++) {
+        const previous = front;
+        front = await context.newPage(); await front.bringToFront(); await front.goto(url);
+        await expect.poll(() => previous.evaluate(() => document.hidden)).toBe(true);
+        await connected(front);
+      }
+      expect(context.pages().filter(p => p.url() === url)).toHaveLength(8);
+      await enter(front); await front.keyboard.type("F");
+      await expect.poll(() => text(other)).toContain("Fwe utilize");
+      await other.keyboard.type("G");
+      await expect.poll(() => text(front)).toContain("G");
+      await ask(front);
+      await front.keyboard.press("Escape");
+      await expect(editor(front)).toHaveAttribute("data-session-state", "idle");
+      expect(await text(front)).toBe(await text(other));
+    } finally { await peerBrowser.close(); await native.close(); }
+  });
+});

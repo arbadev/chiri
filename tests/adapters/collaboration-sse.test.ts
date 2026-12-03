@@ -42,7 +42,7 @@ function harness() {
     if (request.method === "POST") { posts.push(init); return relay.post(request, address(url)); }
     return relay.get(request, address(url));
   });
-  return { transport: makeSseTransport(), posts, streams,
+  return { transport: makeSseTransport(Y.mergeUpdates), posts, streams,
     forget: () => { relay.stop(); relay = makeCollaborationRelay(); },
     hold: () => { pending = []; },
     release: (order: (p: (() => void)[]) => (() => void)[]) => { const deliveries = pending!; pending = null; order(deliveries).forEach(run => run()); },

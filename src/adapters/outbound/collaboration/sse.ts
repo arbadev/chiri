@@ -1,5 +1,4 @@
 import { Effect, Queue, Schema, Stream } from "effect";
-import { mergeUpdates } from "yjs";
 import type { CollaborationTransport } from "../../../application/ports/collaboration-transport";
 import { ClientId, Lineage, LineageMismatch, TransportUnavailable, type Incoming, type Outgoing } from "../../../domain/collaboration";
 
@@ -21,7 +20,7 @@ const unavailable = () => new TransportUnavailable();
 // Fetch's 64 KiB keepalive body budget is shared across in-flight requests, not per channel.
 let keepingAlive = 0;
 
-export function makeSseTransport(): typeof CollaborationTransport.Service {
+export function makeSseTransport(mergeUpdates: (updates: Uint8Array[]) => Uint8Array): typeof CollaborationTransport.Service {
   return {
     connect: (id, clientId) => Effect.gen(function* () {
       const queue = yield* Queue.unbounded<Incoming>();

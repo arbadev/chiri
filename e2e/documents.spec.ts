@@ -88,10 +88,12 @@ test("an address with no document says so, creates nothing, and New document ope
   const before = await keys(page);
   for (const path of [`/d/${randomUUID()}`, "/d/not-a-document"]) {
     await page.goto(path);
-    await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
-    await expect(page.getByRole("main")).toContainText(copy["missing.why"]);
-    await expect(page.getByRole("banner").getByText(copy["missing.short"], { exact: true })).toBeVisible();
-    await tab(page, copy["missing.short"]);
+    const malformed = path === "/d/not-a-document", title = copy[malformed ? "missing.short" : "collab.waiting"];
+    await expect(page.getByRole("main").getByRole("heading", { name: malformed ? copy["missing.title"] : title })).toBeVisible();
+    if (malformed) await expect(page.getByRole("main")).toContainText(copy["missing.why"]);
+    else await expect(page.locator('[data-collab="waiting"]')).toBeVisible();
+    await expect(page.getByRole("banner").getByText(title, { exact: true })).toBeVisible();
+    await tab(page, title);
     await expect(editor(page)).toHaveCount(0);
     expect(await keys(page)).toEqual(before);
   }
@@ -217,6 +219,8 @@ test("with two tabs, a suggestion pending in A applies only to A, whatever B's t
 });
 
 test("leaving waits for a save in flight, and asks first when saving has failed; Esc stays before it reaches a suggestion", async ({ page, context }) => {
+  // Exercise the disk/leave path, not delivery through the live relay.
+  await context.route("**/api/collaboration/**", route => route.abort());
   const b = await newDocument(page, "# Seed swap", "We utilize very clear words.");
   const words = editor(page).getByText("We utilize very clear words.");
   // A save held behind another tab's lock: Back waits for it with the document on screen, then leaves.
@@ -235,10 +239,10 @@ test("leaving waits for a save in flight, and asks first when saving has failed;
   await expect(editor(page)).toContainText("Bring envelopes.");
   expect((await record(page, b))?.markdown).not.toContain("Bring envelopes.");
   await holder.evaluate(() => window.dispatchEvent(new Event("release-lock")));
-  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["collab.waiting"] })).toBeVisible();
   expect((await record(page, b))?.markdown).toContain("Bring envelopes.");
 
-  // Saving fails: another tab saves B first, then this tab's edit conflicts while a suggestion waits.
+  // Saving fails: another tab saves B first, then this tab's store fills while a suggestion waits.
   await page.goForward();
   await saved(page);
   await improve(page, editor(page).getByText(/We utilize very clear words/));
@@ -247,9 +251,10 @@ test("leaving waits for a save in flight, and asks first when saving has failed;
   await caretAtEnd(editor(holder).getByRole("heading", { level: 1 }));
   await holder.keyboard.type(" day");
   await saved(holder);
+  await refuseSaves(page, b);
   await caretAtEnd(editor(page).getByRole("heading", { level: 1 }));
   await page.keyboard.type(" night");
-  await expect(editor(page)).toHaveAttribute("data-save-state", "conflict");
+  await expect(editor(page)).toHaveAttribute("data-save-state", "unavailable");
   await state(page, "pending");
   // The other tab then opens a third document last, so the mark leads away from B.
   await newDocument(holder, "Third");
@@ -268,10 +273,10 @@ test("leaving waits for a save in flight, and asks first when saving has failed;
   }
   await page.goBack();
   await guard.getByRole("button", { name: copy["leave.leave"] }).click();
-  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["collab.waiting"] })).toBeVisible();
   const title = "Seed swap night";
   await expect(announced(page)).toHaveText([
-    copy["announce.leftUnsaved"].replace("{title}", title), copy["announce.suggestionClosed"].replace("{title}", title), copy["missing.title"],
+    copy["announce.leftUnsaved"].replace("{title}", title), copy["announce.suggestionClosed"].replace("{title}", title), copy["collab.waiting"],
   ].join(" "));
   expect((await record(page, b))?.markdown).toBe("# Seed swap day\n\nWe utilize very clear words. Bring envelopes.");
   // The dropped edits are gone from this tab too: B opens again as saved, with no conflict.
@@ -292,7 +297,7 @@ test("Back and Forward before a document is left end on the document the locatio
     await holder.evaluate(({ id, newer }) => {
       void navigator.locks.request(`chiri:document:${id}`, () => new Promise<void>(resolve => window.addEventListener("release-lock", () => {
         const key = `chiri:document:${id}`, stored = JSON.parse(localStorage.getItem(key)!);
-        if (newer) localStorage.setItem(key, JSON.stringify({ ...stored, revision: stored.revision + 1, markdown: `${stored.markdown} Elsewhere.` }));
+        if (newer) localStorage.setItem(key, JSON.stringify({ ...stored, revision: stored.revision + 1, markdown: `${stored.markdown} Elsewhere.`, sync: "unreadable" }));
         resolve();
       }, { once: true })));
     }, { id: b, newer });
@@ -311,7 +316,7 @@ test("Back and Forward before a document is left end on the document the locatio
   await release();
   await saved(page);
   await expect.poll(async () => (await record(page, b))?.markdown).toBe("# Seed swap\n\nWe utilize very clear words. Bring envelopes.");
-  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["collab.waiting"] })).toHaveCount(0);
   await tab(page, "Seed swap");
 
   // The mark, then Back and Forward before its save lands: the writer came back, so the mark's way out is dropped.
@@ -425,6 +430,7 @@ test("with this browser's storage blocked, an address says this browser's docume
   await page.goto(`/d/${randomUUID()}`);
   await expect(page.getByRole("main").getByRole("heading", { name: copy["documents.unreadable"] })).toBeVisible();
   await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["collab.waiting"] })).toHaveCount(0);
   // The header and the tab give the sheet's own reason, and the line about the browser that wrote them is not it.
   await expect(page.getByRole("banner").getByText(copy["documents.unreadable"], { exact: true })).toBeVisible();
   await tab(page, copy["documents.unreadable"]);
@@ -435,7 +441,7 @@ test("with this browser's storage blocked, an address says this browser's docume
 test("when the store refuses a new document, New document keeps it in this page's memory at its own address, and says it cannot save", async ({ page }) => {
   const missing = `/d/${randomUUID()}`;
   await page.goto(missing);
-  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["collab.waiting"] })).toBeVisible();
   const before = await keys(page);
   await page.evaluate(() => {
     const set = Storage.prototype.setItem;
@@ -451,9 +457,9 @@ test("when the store refuses a new document, New document keeps it in this page'
   await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.unavailable"]);
   await page.keyboard.type("Kept for this visit.");
   await page.goBack();
-  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["collab.waiting"] })).toBeVisible();
   // Its header said it cannot save, so leaving it does not say Saved.
-  await expect(announced(page)).toHaveText(copy["missing.title"]);
+  await expect(announced(page)).toHaveText(copy["collab.waiting"]);
   await page.goForward();
   await expect(editor(page)).toHaveText("Kept for this visit.");
   expect(await keys(page)).toEqual(before);
@@ -469,6 +475,7 @@ const refuseSaves = (page: Page, id: string) => page.evaluate(id => {
 }, id);
 
 test("Stay after Forward takes the tab back to the document's own entry: Back then reaches the page before it, and Forward still offers the one after", async ({ page, context }) => {
+  await context.route("**/api/collaboration/**", route => route.abort()); // The refused words must exist only in the tab being left.
   const b = await newDocument(page, "# Seed swap", "We utilize very clear words.");
   const maker = await context.newPage();
   const c = await newDocument(maker, "# Third");
@@ -519,7 +526,7 @@ test("Stay after Forward takes the tab back to the document's own entry: Back th
   // Back asks again, since B still cannot save, and leaving reaches the sheet B was made on, not C.
   await page.goBack();
   await guard.getByRole("button", { name: copy["leave.leave"] }).click();
-  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["collab.waiting"] })).toBeVisible();
   await page.goForward();
   await expect(page).toHaveURL(`/d/${b}`);
   await saved(page);
@@ -588,7 +595,7 @@ test("the mark is the current page wherever it leads nowhere, and a plain link w
   await expect.poll(current).toBe("page");
   // From an address with no document, the mark leads to the root.
   await page.goto(`/d/${randomUUID()}`);
-  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["collab.waiting"] })).toBeVisible();
   await expect.poll(current).toBeNull();
   await maker.close();
 });
@@ -597,7 +604,7 @@ test("the sheet's heading is set like a document's title, not bold", async ({ pa
   await open(page);
   const weight = await editor(page).getByRole("heading", { level: 1 }).evaluate(el => getComputedStyle(el).fontWeight);
   await page.goto(`/d/${randomUUID()}`);
-  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toHaveCSS("font-weight", weight);
+  await expect(page.getByRole("main").getByRole("heading", { name: copy["collab.waiting"] })).toHaveCSS("font-weight", weight);
 });
 
 test("the page's own title, which the tab shows between two documents, reads like theirs, and the page describes itself", async ({ page }) => {

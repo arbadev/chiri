@@ -4,18 +4,20 @@ import { Effect, Layer, Option, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { usePathname } from "next/navigation";
 import { createElement } from "react";
+import { makeSseTransport } from "../adapters/outbound/collaboration/sse";
 import { makeHttpRepository } from "../adapters/outbound/document/http";
 import { makeInMemoryRepository } from "../adapters/outbound/document/in-memory";
+import { mergeUpdates, openHistory, seedRecord } from "../adapters/inbound/editor/collaboration/seed";
 import { EditorSurface } from "../adapters/inbound/editor/editor-surface";
 import {
-  BackedUpRecord, lastOpened, lastReadable, makeLocalStorageRepository, readableAt, readCurrentId, rememberCurrentId,
-  saveRecord, storageIO, strandedDraft, tabCheckpoint, withStorageLock,
+  BackedUpRecord, lastOpened, lastReadable, makeLocalStorageRepository, readableAt, readableSync, readCurrentId, rememberCurrentId,
+  saveRecord, storageIO, strandedDraft, syncStorage, tabCheckpoint, withStorageLock,
 } from "../adapters/outbound/document/local-storage";
 import { createDocument, listDocuments, openDocument } from "../application/document-library";
-import { loadOrCreateDocument } from "../application/documents";
+import { loadOrCreateDocument, saveMerged, type SyncStore } from "../application/documents";
 import { DocumentRepository } from "../application/ports/document-repository";
 import { DocumentNotFound, RepositoryError } from "../domain/errors";
-import { Document, DocumentId } from "../domain/model";
+import { Document, DocumentId, Revision } from "../domain/model";
 
 type Repository = typeof DocumentRepository.Service;
 // New documents take their ids from one source, the use cases' SecureRandom; suggestion ids are made apart
@@ -25,31 +27,42 @@ const decodeId = Schema.decodeUnknownOption(DocumentId);
 
 // Without `at`: the document this browser had open last, or a new one from the starter. With `at`: that document, which
 // becomes the one this browser had open last; it is never created, so a missing record is DocumentNotFound.
-export function openCurrentDocument(starter: string, getStorage = () => window.localStorage, getTab = () => window.sessionStorage, at?: DocumentId) {
+export function openCurrentDocument(starter: string, getStorage = () => window.localStorage, getTab = () => window.sessionStorage, at?: DocumentId, seed?: typeof seedRecord) {
   return Effect.gen(function*() {
     const storage = yield* storageIO(getStorage);
-    const repository = withIds(makeLocalStorageRepository(storage));
+    const repository = withIds(makeLocalStorageRepository(storage, seed));
     return yield* withStorageLock("chiri:current-document", Effect.gen(function*() {
       const current = yield* readCurrentId(storage), scratch = yield* storageIO(getTab);
       const id = at ?? current.id;
       const prior = id && tabCheckpoint(scratch, id);
-      const { draft, recovered } = prior ? yield* prior.read : { draft: null, recovered: false };
+      const pending = prior ? yield* prior.read : { draft: null, recovered: false };
+      const { draft, recovered } = pending;
+      const draftRecord = "sync" in pending && typeof pending.sync === "string" ? pending.sync : null;
+      if (id && seed && (yield* storageIO(() => storage.getItem(`chiri:document:${id}`) === null))) {
+        yield* syncStorage(storage, id).restoreCheckpoint(draft, draftRecord, seed, openHistory);
+      }
       const fallback = draft?.markdown ?? starter;
       const loaded = yield* Effect.gen(function*() {
         const document = at ? yield* openDocument(at) : yield* loadOrCreateDocument(id, fallback);
         return { document, recovered: (!at && current.recovered) || recovered };
       }).pipe(
-        // A damaged record gives way to a new document for the one this browser had open last, or to rescue this tab's
-        // draft; any other address with one opens nothing, so following a link to it never makes documents.
-        Effect.catchIf(error => error instanceof BackedUpRecord && (!at || draft !== null || current.id === at), () => createDocument(fallback).pipe(
-          Effect.map(document => ({ document, recovered: true })),
-        )),
+        Effect.catchIf(error => error instanceof BackedUpRecord, error => Effect.gen(function*() {
+          // A readable checkpoint proves ownership even if the primary envelope (not just its sync field) is damaged.
+          if (id && seed && (yield* syncStorage(storage, id).restoreCheckpoint(draft, draftRecord, seed, openHistory))) {
+            return { document: yield* openDocument(id), recovered: true };
+          }
+          if (!at || draft !== null || current.id === at) return { document: yield* createDocument(fallback), recovered: true };
+          return yield* Effect.fail(error);
+        })),
         Effect.provide(repository),
       );
       if (current.id !== loaded.document.id) yield* rememberCurrentId(storage, loaded.document.id);
       const rotated = id !== loaded.document.id;
       if (rotated && prior && draft) yield* prior.write(null);
-      return { ...loaded, draft: rotated ? null : draft, checkpoint: tabCheckpoint(scratch, loaded.document.id).write,
+      const store = syncStorage(storage, loaded.document.id), entry = seed && (yield* store.prepare(seed, openHistory, rotated ? null : draftRecord));
+      return { ...loaded, ...(entry && { document: entry.document, recovered: loaded.recovered || entry.recovered, sync: { store, record: entry.sync, missing: false,
+        draftRecord: rotated ? null : draftRecord } }),
+        draft: rotated ? null : draft, checkpoint: tabCheckpoint(scratch, loaded.document.id).write,
         saveOnLeave: saveRecord.bind(null, storage), repository, unavailable: false };
     })).pipe(Effect.catchTag("RepositoryError", error => Effect.gen(function*() {
       const readable = yield* (at ? readableAt(at, () => storage, getTab) : lastReadable(storage, getTab));
@@ -60,33 +73,62 @@ export function openCurrentDocument(starter: string, getStorage = () => window.l
 
 // Where a page keeps its documents, chosen once: this browser's storage, or one memory the editor and the library share.
 // root: the starter only that memory holds, which the root reopens for as long as the page lives.
-type Page = { readonly memory: Repository; readonly unavailable: boolean; root?: DocumentId };
+type Page = { readonly memory: Repository; readonly unavailable: boolean; root?: DocumentId; histories?: Map<DocumentId, string> };
+
+// The page can still join and edit when persistent storage is denied, but cannot promise a durable backup.
+function memoryHistory(page: Page, id: DocumentId): SyncStore {
+  const records = page.histories ??= new Map();
+  return {
+    backup: () => Effect.fail(new RepositoryError()),
+    adopt: (history, local, current) => Effect.gen(function*() {
+      if (local || !current()) return yield* Effect.fail(new RepositoryError());
+      const { markdown, sync } = history.snapshot();
+      const document = yield* page.memory.create({ id, markdown, revision: Revision.make(0) }).pipe(Effect.mapError(() => new RepositoryError()));
+      records.set(id, sync);
+      return document;
+    }),
+    save: (base, history, current) => saveMerged(base, history,
+      page.memory.get(id).pipe(Effect.map(document => ({ document, sync: records.get(id) ?? null })), Effect.mapError(() => new RepositoryError())),
+      (next, sync, prior) => Effect.gen(function*() {
+        if (next !== prior.document) yield* page.memory.save(next, prior.document.revision).pipe(Effect.mapError(() => new RepositoryError()));
+        records.set(id, sync);
+      }), current),
+  };
+}
 
 // The returned address is where the document opens from now on; null keeps the root's, for a document only this page
 // holds, which no address would find after a reload.
 export function openSessionDocument(starter: string, getStorage = () => window.localStorage, getTab = () => window.sessionStorage,
-  page: Page = { memory: makeInMemoryRepository(), unavailable: false }, at?: DocumentId) {
+  page: Page = { memory: makeInMemoryRepository(), unavailable: false }, at?: DocumentId, seed?: typeof seedRecord) {
   return Effect.gen(function*() {
     const memory = withIds(page.memory);
-    const inMemory = (document: Document, draft: Document | null, address: DocumentId | null) =>
-      ({ document, draft, address, repository: memory, unavailable: true, recovered: false, checkpoint: () => Effect.void });
+    const inMemory = (document: Document, draft: Document | null, address: DocumentId | null) => {
+      const value = { document, draft, address, repository: memory, unavailable: true, recovered: false, checkpoint: () => Effect.void };
+      if (!seed) return value;
+      const id = document.id, store = memoryHistory(page, id), records = page.histories!;
+      const draftRecord = readableSync(id, getTab, true);
+      // A legacy checkpoint has no character identities. Preserve it as a separate page-only copy.
+      const record = records.get(id) ?? (draft && draftRecord === null ? seed(draft.markdown) : readableSync(id, getStorage) ?? draftRecord ?? seed(document.markdown));
+      records.set(id, record);
+      return { ...value, sync: { store, record, draftRecord, missing: false } };
+    };
     // A document this page keeps in memory opens as this page left it.
     const kept = at ? yield* Effect.option(openDocument(at).pipe(Effect.provide(memory))) : Option.none<Document>();
     if (Option.isSome(kept)) return inMemory(kept.value, null, kept.value.id);
     const stored = page.unavailable ? null
-      : yield* openCurrentDocument(starter, getStorage, getTab, at).pipe(Effect.catchTag("RepositoryError", () => Effect.succeed(null)));
+      : yield* openCurrentDocument(starter, getStorage, getTab, at, seed).pipe(Effect.catchTag("RepositoryError", () => Effect.succeed(null)));
     if (stored && !stored.unavailable) return { ...stored, address: stored.document.id };
     // Keep any readable draft, but never write through a denied lock or overwrite a damaged record.
     const readable = !page.unavailable ? stored : yield* (at ? readableAt(at, getStorage, getTab)
       : Effect.flatMap(storageIO(getStorage), storage => lastReadable(storage, getTab))).pipe(Effect.orElseSucceed(() => null));
     const draft = readable ? readable.draft : at ? null : yield* strandedDraft(getStorage, getTab);
-    const seed = readable?.document ?? draft;
+    const source = readable?.document ?? draft;
     // Nothing to open: the address has no document, or this browser refuses its storage and the page cannot tell.
-    if (at && !seed) return yield* Effect.fail((yield* Effect.isSuccess(storageIO(getStorage))) ? new DocumentNotFound() : new RepositoryError());
-    if (seed) {
+    if (at && !source) return yield* Effect.fail((yield* Effect.isSuccess(storageIO(getStorage))) ? new DocumentNotFound() : new RepositoryError());
+    if (source) {
       // This page's own copy wins over what storage or the tab still holds, as at an address.
-      const held = yield* Effect.option(page.memory.get(seed.id));
-      return Option.isSome(held) ? inMemory(held.value, null, seed.id) : inMemory(yield* page.memory.create(seed), draft, seed.id);
+      const held = yield* Effect.option(page.memory.get(source.id));
+      return Option.isSome(held) ? inMemory(held.value, null, source.id) : inMemory(yield* page.memory.create(source), draft, source.id);
     }
     const root = page.root === undefined ? Option.none<Document>() : yield* Effect.option(page.memory.get(page.root));
     const document = Option.isSome(root) ? root.value : yield* createDocument(starter).pipe(Effect.provide(memory));
@@ -98,9 +140,9 @@ export function openSessionDocument(starter: string, getStorage = () => window.l
 // The layer createDocument, listDocuments and openDocument run in: this browser's storage, or the given memory when
 // storage cannot be reached or locked, or takes no write while it holds no document. Like the page, a full store keeps
 // serving its documents.
-export function openDocumentLibrary(getStorage = () => window.localStorage, memory = makeInMemoryRepository()) {
+export function openDocumentLibrary(getStorage = () => window.localStorage, memory = makeInMemoryRepository(), seed?: typeof seedRecord) {
   return withStorageLock("chiri:documents", Effect.gen(function*() {
-    const storage = yield* storageIO(getStorage), repository = makeLocalStorageRepository(storage);
+    const storage = yield* storageIO(getStorage), repository = makeLocalStorageRepository(storage, seed);
     const writes = yield* Effect.isSuccess(storageIO(() => { storage.setItem("chiri:probe", ""); storage.removeItem("chiri:probe"); }));
     return writes || (yield* repository.list()).length > 0 ? repository : null;
   })).pipe(
@@ -114,15 +156,27 @@ let page: Promise<Page & { readonly layer: Layer.Layer<DocumentRepository | Secu
 function thisPage() {
   if (!page) {
     const memory = makeInMemoryRepository();
-    page = Effect.runPromise(openDocumentLibrary(undefined, memory).pipe(Effect.map(library => ({ ...library, memory }))));
+    page = Effect.runPromise(openDocumentLibrary(undefined, memory, seedRecord).pipe(Effect.map(library => ({ ...library, memory }))));
   }
   return page;
 }
 
 const openAt = (starter: string, at: string | null) => Effect.flatMap(Effect.promise(thisPage), page => {
-  if (at === null) return openSessionDocument(starter, undefined, undefined, page);
-  const id = decodeId(at);
-  return Option.isSome(id) ? openSessionDocument(starter, undefined, undefined, page, id.value) : Effect.fail(new DocumentNotFound());
+  if (at === null) return openSessionDocument(starter, undefined, undefined, page, undefined, seedRecord);
+  const id = Option.getOrNull(decodeId(at));
+  if (!id) return Effect.fail(new DocumentNotFound());
+  return openSessionDocument(starter, undefined, undefined, page, id, seedRecord).pipe(Effect.catchTag("DocumentNotFound", () => Effect.gen(function*() {
+    const storage = yield* storageIO(() => window.localStorage);
+    // Waiting means both stores answered 'absent', not that this tab's recovery copy could not be read.
+    if (yield* storageIO(() => storage.getItem(`chiri:document:${id}`) !== null || window.sessionStorage.getItem(`chiri:pending:${id}`) !== null)) {
+      return yield* Effect.fail(new RepositoryError());
+    }
+    const store = page.unavailable ? memoryHistory(page, id) : syncStorage(storage, id);
+    return { document: { id, revision: Revision.make(0), markdown: "" }, address: id, unavailable: page.unavailable,
+      repository: page.layer, draft: null, recovered: false, checkpoint: (draft: Document | null, sync?: string) =>
+        page.unavailable ? Effect.void : storageIO(() => window.sessionStorage).pipe(Effect.flatMap(tab => tabCheckpoint(tab, id).write(draft, sync))),
+      sync: { store, record: null, draftRecord: null, missing: true } };
+  })));
 });
 // A full store refuses a new document; the page then keeps it in memory, as it does any document it cannot store.
 const newDocument = (markdown?: string) => Effect.flatMap(Effect.promise(thisPage), page => createDocument(markdown).pipe(
@@ -160,7 +214,7 @@ function openShared(starter: string, at: string | null, current: () => boolean) 
 const sharedDocuments = { lastOpened: lastShared, openDocument: openShared,
   createDocument: (text?: string) => createDocument(text).pipe(Effect.provide(sharedLayer)),
   listDocuments: () => listDocuments().pipe(Effect.provide(sharedLayer)) };
-const localDocuments = { lastOpened, openDocument: openAt, createDocument: newDocument, listDocuments: documents };
+const localDocuments = { lastOpened, openDocument: openAt, createDocument: newDocument, listDocuments: documents, transport: makeSseTransport(mergeUpdates) };
 
 export function BrowserEditor(props: { starterMarkdown: string; provider: string | null; shared?: boolean }) {
   const address = addressIn(usePathname() ?? "");

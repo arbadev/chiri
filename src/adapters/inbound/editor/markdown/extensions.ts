@@ -1,4 +1,4 @@
-import { decodeHtmlEntities, Extension, InputRule, type JSONContent, type MarkdownToken } from "@tiptap/core";
+import { decodeHtmlEntities, Extension, getSchema, InputRule, type Extensions, type JSONContent, type MarkdownToken } from "@tiptap/core";
 import { Code } from "@tiptap/extension-code";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Heading } from "@tiptap/extension-heading";
@@ -24,10 +24,11 @@ const imageInLink = (token: MarkdownToken): MarkdownToken => token.type === "ima
   ? { ...token, raw: token.raw!.replace(markdownTextEscape, (match, char?: string) => char ?? decodeHtmlEntities(match)) }
   : token.tokens ? { ...token, tokens: token.tokens.map(imageInLink) } : token;
 
+const kit = StarterKit.configure({
+  trailingNode: false, bulletList: false, orderedList: false, listItem: false, code: false, codeBlock: false, paragraph: false, heading: false, link: false,
+});
 export const extensions = [
-  StarterKit.configure({
-    trailingNode: false, bulletList: false, orderedList: false, listItem: false, code: false, codeBlock: false, paragraph: false, heading: false, link: false,
-  }),
+  kit,
   // The editor promises both keys; StarterKit binds history only to the platform's Mod.
   Extension.create({
     name: "historyKeys",
@@ -191,3 +192,8 @@ export const extensions = [
   }),
   Markdown,
 ];
+
+export const collaborationExtensions = (binding: Extensions) => [kit.configure({ undoRedo: false }), ...extensions.slice(1), ...binding];
+// Opening and migration use exactly the editor's schema and Markdown rules, without constructing an editor.
+export const manuscriptSchema = getSchema(extensions);
+export const manuscriptMarkdown = new MarkdownManager({ extensions });

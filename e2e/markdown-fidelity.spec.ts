@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { JSONContent, TiptapEditorHTMLElement } from "@tiptap/react";
@@ -190,8 +191,8 @@ test("this repository's live-check runbook pasted as plain text builds its block
   await unchangedOnReload(page, el);
 });
 
-const seeded = { id: "6f1c2a8e-3d4b-4c5a-9e7f-0a1b2c3d4e5f", revision: 3, markdown: "Setup\n=====\n\n* one\n* two" };
-async function seedNonCanonical(page: Page, stored: typeof seeded = seeded) {
+async function seedNonCanonical(page: Page, markdown = "Setup\n=====\n\n* one\n* two") {
+  const stored = { id: randomUUID(), revision: 3, markdown };
   await page.context().addInitScript(record => {
     if (!localStorage.getItem("chiri:current-document")) {
       localStorage.setItem("chiri:current-document", record.id);
@@ -204,27 +205,28 @@ async function seedNonCanonical(page: Page, stored: typeof seeded = seeded) {
       write.call(this, key, value);
     };
   }, stored);
+  return stored;
 }
 const documentWrites = (page: Page) => page.evaluate(() => (window as unknown as { documentWrites: number }).documentWrites);
 
-test("opening a record that is not in canonical form writes nothing in two tabs until the writer types", async ({ page, context }) => {
-  await seedNonCanonical(page);
+test("two tabs opening a legacy record add one sync record without rewriting the text or its save time", async ({ page, context }) => {
+  const seeded = await seedNonCanonical(page);
   const first = await open(page), other = await context.newPage(), second = await open(other);
   for (const el of [first, second]) await expect(el).toHaveAttribute("data-revision", "3");
   await expect(second.locator("h1")).toHaveText("Setup");
-  expect([await documentWrites(page), await documentWrites(other)]).toEqual([0, 0]);
-  expect(await record(other)).toEqual(seeded);
+  expect([await documentWrites(page), await documentWrites(other)]).toEqual([1, 0]);
+  expect(await record(other)).toEqual({ ...seeded, sync: expect.any(String) });
   await first.locator("li").first().click();
   await page.keyboard.press("End");
   await page.keyboard.insertText("!");
   await expect(first).toHaveAttribute("data-revision", "4");
   await expect(first).toHaveAttribute("data-save-state", "saved");
-  expect(await record(page)).toEqual({ ...seeded, revision: 4, markdown: "# Setup\n\n- one!\n- two", savedAt: expect.any(Number) });
+  expect(await record(page)).toEqual({ ...seeded, revision: 4, markdown: "# Setup\n\n- one!\n- two", savedAt: expect.any(Number), sync: expect.any(String) });
   expect(await documentWrites(other)).toBe(0);
 });
 
 test("leaving a document nobody edited does not save it", async ({ page, context }) => {
-  await seedNonCanonical(page);
+  const seeded = await seedNonCanonical(page);
   await open(page);
   const prompts: string[] = [];
   page.on("dialog", dialog => { prompts.push(dialog.type()); void dialog.accept(); });
@@ -234,7 +236,7 @@ test("leaving a document nobody edited does not save it", async ({ page, context
   expect(prompts).toEqual([]);
   const next = await context.newPage();
   await open(next);
-  expect(await record(next)).toEqual(seeded);
+  expect(await record(next)).toEqual({ ...seeded, sync: expect.any(String) });
   expect(await documentWrites(next)).toBe(0);
 });
 
@@ -249,8 +251,7 @@ test("a linked badge whose address holds & keeps its text and its link over thre
 });
 
 test("asking and accepting first on a record that is not in canonical form saves the next revision without a conflict", async ({ page }) => {
-  const stored = { ...seeded, markdown: "Notes\n=====\n\nWe utilize very clear words." };
-  await seedNonCanonical(page, stored);
+  const stored = await seedNonCanonical(page, "Notes\n=====\n\nWe utilize very clear words.");
   const el = await open(page);
   const sent = page.waitForRequest(request => request.url().endsWith("/api/suggestions"));
   await el.getByText("We utilize very clear words.").click();
@@ -258,9 +259,9 @@ test("asking and accepting first on a record that is not in canonical form saves
   await page.getByTestId("quick-improve").click();
   expect((await sent).postDataJSON()).toMatchObject({ baseRevision: 3, markdown: "# Notes\n\nWe utilize very clear words." });
   await expect(el).toHaveAttribute("data-session-state", "pending");
-  expect(await documentWrites(page)).toBe(0);
+  expect(await documentWrites(page)).toBe(1);
   await page.getByTestId("accept").click();
   await expect(el).toHaveAttribute("data-revision", "4");
   await expect(el).toHaveAttribute("data-save-state", "saved");
-  expect(await record(page)).toEqual({ ...stored, revision: 4, markdown: "# Notes\n\nWe use clear words.", savedAt: expect.any(Number) });
+  expect(await record(page)).toEqual({ ...stored, revision: 4, markdown: "# Notes\n\nWe use clear words.", savedAt: expect.any(Number), sync: expect.any(String) });
 });

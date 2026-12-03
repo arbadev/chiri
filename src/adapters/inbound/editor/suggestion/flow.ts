@@ -1,7 +1,7 @@
 import { GapCursor } from "@tiptap/pm/gapcursor";
 import { closeHistory } from "@tiptap/pm/history";
 import type { Fragment, Node } from "@tiptap/pm/model";
-import { Selection } from "@tiptap/pm/state";
+import { Selection, type Transaction } from "@tiptap/pm/state";
 import { Mapping, Transform } from "@tiptap/pm/transform";
 import { DecorationSet } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
@@ -24,7 +24,8 @@ type Documents = {
   current(): Document;
   flush(): Promise<Document | null>;
   dismissed(): void;
-  accept(suggestion: Suggestion, stillCurrent: () => boolean, show: () => void): void;
+  localEdits?: () => number;
+  accept(suggestion: Suggestion, stillCurrent: () => boolean, show: (dispatch?: (tr: Transaction) => void) => void, tr: Transaction): void;
 };
 
 // A top-level block's Markdown reads only the type of the block before it, whether that one is empty and, back through
@@ -210,6 +211,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       if (!base) return before._tag === "prompting" ? closeAll() : undefined;
     } while (snapshot !== editor.state.doc);
     if (base !== documents.current()) return;
+    return atPassage(base);
+  }
+  function atPassage(base: Document) {
     const { range } = overlay();
     const live = range && selectionTarget(editor, range);
     if (!live) return targetGone();
@@ -234,10 +238,11 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   async function accept() {
     const before = session.current();
     if (before._tag !== "pending") return;
-    const source = editor.state.doc, intent = decision, focus = document.activeElement;
-    const stillCurrent = () => !editor.isDestroyed && !editor.view.composing && editor.state.doc === source && session.current() === before && decision === intent;
-    // Typing elsewhere may still be saving; Accept applies on top of that stored revision.
-    const ready = await flushed(before);
+    const source = editor.state.doc, edits = documents.localEdits?.(), intent = decision, focus = document.activeElement;
+    const stillCurrent = () => !editor.isDestroyed && !editor.view.composing && session.current() === before && decision === intent &&
+      (documents.localEdits ? documents.localEdits() === edits : editor.state.doc === source);
+    // A sync save includes unsaved text. It needn't wait for the other writer to stop typing.
+    const ready = documents.localEdits ? atPassage(documents.current()) : await flushed(before);
     if (!ready || !stillCurrent()) return;
     const { base, range } = ready, carried = Effect.runSync(Effect.result(carrySuggestion(before.suggestion, base, ready.target)));
     if (Result.isFailure(carried)) return session.dispatch({ _tag: "documentChanged" });
@@ -257,14 +262,14 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const suggestion = suggestionToSave(carried.success, base.markdown, markdown);
     const applied = Effect.runSync(Effect.result(applySuggestion(base, suggestion)));
     if (Result.isFailure(applied) || applied.success.markdown !== markdown) return session.dispatch({ _tag: "documentChanged" });
-    documents.accept(suggestion, stillCurrent, () => {
+    documents.accept(suggestion, stillCurrent, (dispatch = tr => editor.view.dispatch(tr)) => {
       const selection = editor.state.selection, refocus = document.activeElement === focus || editor.view.dom.contains(document.activeElement);
-      tr.setSelection(selection.from >= range.from && selection.to <= range.to
+      if (editor.state.doc === source) tr.setSelection(selection.from >= range.from && selection.to <= range.to
         ? Selection.near(tr.doc.resolve(tr.mapping.map(range.to)), -1) : selection.map(tr.doc, tr.mapping));
-      editor.view.dispatch(tr.setMeta(acceptedEdit, true));
+      dispatch(tr.setMeta(acceptedEdit, true));
       session.dispatch({ _tag: "accept" });
       if (refocus) editor.view.focus();
-    });
+    }, tr);
   }
   editor.on("transaction", ({ transaction, appendedTransactions }) => {
     if (!mapping) return;
@@ -372,6 +377,7 @@ export function useSuggestionSession() {
   const [notice, setNotice] = useState<Notice>(null);
   function connect(editor: Editor, documents: Documents) {
     editor.on("selectionUpdate", () => setNotice(message => message === "ask.nothingToEdit" ? null : message));
+    setSession({ _tag: "idle" }); setNotice(null);
     setFlow(connectSuggestion(editor, documents, setSession, setNotice));
   }
   return { session, flow, notice, connect };

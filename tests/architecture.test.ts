@@ -30,6 +30,9 @@ function forbiddenImports(file: string, text: string) {
     if (name) {
       const target = destination(file, name);
       if (!target) {
+        const syncLibrary = /^(?:yjs|y-protocols|@tiptap\/(?:y-tiptap|extension-collaboration(?:-caret)?))(?:\/|$)/.test(name);
+        if (syncLibrary && !file.startsWith(join(src, "adapters/inbound/editor/collaboration") + sep) &&
+            file !== join(src, "adapters/inbound/http/collaboration.ts")) { violations.push(`${file}: ${name}`); return; }
         if ((layer !== "domain" && layer !== "application") || name === "effect" || name.startsWith("effect/")) return;
       } else if (allowed[layer]?.includes(layerOf(target))) {
         const [kind, side, group] = relative(src, target).split(sep);
@@ -96,6 +99,16 @@ test.each([
   const file = resolve(src, name!);
   expect(forbiddenImports(file, `import * as Selected from "${specifier}";`)).toEqual([`${file}: ${specifier}`]);
 });
+
+test.each(["yjs", "y-protocols/awareness", "@tiptap/y-tiptap", "@tiptap/extension-collaboration", "@tiptap/extension-collaboration-caret"])(
+  "the browser imports %s only in the editor collaboration adapter", name => {
+    const text = `const library = import("${name}");`;
+    for (const path of ["adapters/inbound/editor/editor-surface.tsx", "composition/browser.ts", "adapters/outbound/document/local-storage.ts"]) {
+      const file = join(src, path);
+      expect(forbiddenImports(file, text)).toEqual([`${file}: ${name}`]);
+    }
+    expect(forbiddenImports(join(src, "adapters/inbound/editor/collaboration/binding.ts"), text)).toEqual([]);
+  });
 
 const sourceFile = /\.(?:[jt]sx?|[cm][jt]s)$/;
 

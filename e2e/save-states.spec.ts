@@ -93,6 +93,7 @@ test("a successful exit save never reopens as a conflict after the next writer s
 });
 
 test("a queued save committed on navigation never conflicts with a later writer", async ({ page: a, context }) => {
+  await context.route("**/api/collaboration/**", route => route.abort());
   const first = await open(a), b = await context.newPage(), second = await open(b);
   await b.evaluate(() => {
     const key = `chiri:document:${localStorage.getItem("chiri:current-document")}`;
@@ -116,11 +117,20 @@ test("a queued save committed on navigation never conflicts with a later writer"
 
 for (const denied of ["locks", "localStorage"]) {
   test(`a tab-only draft warns on leaving even without another edit when ${denied} is denied`, async ({ page }) => {
+    await page.route("**/api/collaboration/**", route => route.abort());
     const editor = await open(page);
     await page.evaluate(() => {
-      const id = localStorage.getItem("chiri:current-document"), doc = JSON.parse(localStorage.getItem(`chiri:document:${id}`)!);
-      sessionStorage.setItem(`chiri:pending:${id}`, JSON.stringify({ ...doc, markdown: "only in this tab" }));
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key.startsWith("chiri:document:")) throw new DOMException("Full", "QuotaExceededError");
+        set.call(this, key, value);
+      };
     });
+    await editor.locator("p").first().click();
+    await page.keyboard.type("only in this tab");
+    await expect(editor).toHaveAttribute("data-save-state", "unavailable");
+    const draft = await page.evaluate(() => JSON.parse(sessionStorage.getItem(`chiri:pending:${localStorage.getItem("chiri:current-document")}`)!));
+    expect(draft).toMatchObject({ markdown: expect.stringContaining("only in this tab"), sync: expect.any(String) });
     await page.addInitScript(denied => {
       if (denied === "locks") Object.defineProperty(navigator, "locks", { value: undefined });
       else Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Denied", "SecurityError"); } });
@@ -133,26 +143,25 @@ for (const denied of ["locks", "localStorage"]) {
   });
 }
 
-test("a losing tab preserves its text, cannot Ask, and never replaces the winning revision", async ({ page: a, context }) => {
+test("a stale tab merges both writers once, can Ask, and both reopen the same saved words", async ({ page: a, context }) => {
+  await context.route("**/api/collaboration/**", route => route.abort()); // Meet on disk, not via the relay.
   const first = await open(a), b = await context.newPage(), second = await open(b);
   await first.locator("p").first().click();
   await a.keyboard.insertText("winning words");
   await expect(first).toHaveAttribute("data-save-state", "saved");
   await second.locator("p").first().click();
   await b.keyboard.insertText("losing words");
-  await expect(second).toHaveAttribute("data-save-state", "conflict");
-  await expect(b.getByText("Another tab saved a newer version. Copy your edits before closing this tab.")).toBeVisible();
-  await expectPhoneWarning(b);
-  await noAsk(b);
-  b.once("dialog", dialog => dialog.accept());
-  await b.reload();
-  await expect(second).toHaveAttribute("data-save-state", "conflict");
-  await expect(second).toContainText("losing words");
-  await expect(second).not.toContainText("winning words");
-  await noAsk(b);
-  await a.reload();
-  await expect(first).toContainText("winning words");
-  await expect(first).not.toContainText("losing words");
+  await expect(second).toHaveAttribute("data-save-state", "saved");
+  await b.keyboard.press("ControlOrMeta+k");
+  await expect(b.getByTestId("prompt")).toBeFocused();
+  await b.keyboard.press("Escape");
+  await Promise.all([b.reload(), a.reload()]);
+  for (const sheet of [first, second]) {
+    await expect(sheet).toHaveAttribute("data-save-state", "saved");
+    const text = await sheet.innerText();
+    for (const token of ["winning words", "losing words"]) expect(text.split(token)).toHaveLength(2);
+  }
+  expect(await first.innerText()).toBe(await second.innerText());
 });
 
 test("a failed save closes the prompt without a request and leaves the writer's words copyable", async ({ page }) => {
@@ -228,7 +237,8 @@ test("while storage refuses saves, a pending suggestion keeps its bar, says why,
   await expect.poll(stored).toContain("asks about the whole paragraph. Kept. More. Again.\n\nWe can use the seed shelf");
 });
 
-test("a conflict found by Accept's own save keeps the suggestion, applies nothing and says why", async ({ page: a, context }) => {
+test("Accept on unsaved typing merges another tab's sentence; one undo reverses only Accept", async ({ page: a, context }) => {
+  await context.route("**/api/collaboration/**", route => route.abort());
   const first = await open(a), seed = first.locator(":scope > p").filter({ hasText: "seed shelf" });
   const original = (await seed.textContent())!;
   await seed.click();
@@ -241,20 +251,22 @@ test("a conflict found by Accept's own save keeps the suggestion, applies nothin
   // Accept right after typing: its own save is the one that meets the other tab's revision.
   await typeAtEnd(a, "Try the draft below", " Mine.");
   await a.keyboard.press("ControlOrMeta+Enter");
-  await expect(first).toHaveAttribute("data-save-state", "conflict");
-  await expect(first).toHaveAttribute("data-session-state", "pending");
-  await expect(a.getByTestId("accept")).toBeDisabled();
-  await expect(a.getByTestId("refine")).toBeDisabled();
-  await expect(a.getByText(copy["save.blocked"], { exact: true })).toBeVisible();
-  await a.getByTestId("reject").click();
   await expect(first).toHaveAttribute("data-session-state", "idle");
+  await expect(seed).toHaveText(/^We can use the seed shelf/);
+  await expect(first).toHaveAttribute("data-save-state", "saved");
+  await a.keyboard.press("ControlOrMeta+z");
   await expect(seed).toHaveText(original);
-  await expect(first).toContainText(" Mine.");
+  for (const token of [" Mine.", " Theirs."]) expect((await first.innerText()).split(token)).toHaveLength(2);
+  await expect(first).toHaveAttribute("data-save-state", "saved");
+  await b.reload();
+  await expect(second).toHaveAttribute("data-save-state", "saved");
+  expect(await second.innerText()).toBe(await first.innerText());
 });
 
 // A is clean: the write queued behind B's lock is the proposed replacement itself, not an earlier autosave.
 for (const action of ["conflict", "quota", "unavailable", "type", "refine", "reject", "documents slip", "reject then reload", "type then reload"] as const) {
   test(`clean Accept waits for its own write: ${action}`, async ({ page: a, context }) => {
+    await context.route("**/api/collaboration/**", route => route.abort()); // B's durable save reaches A only at the checked write.
     const first = await open(a), b = await context.newPage(), second = await open(b);
     const words = () => first.evaluate(el => (el as TiptapEditorHTMLElement).editor!.getJSON());
     const stored = () => b.evaluate(() => localStorage.getItem(`chiri:document:${localStorage.getItem("chiri:current-document")}`)!);
@@ -280,6 +292,13 @@ for (const action of ["conflict", "quota", "unavailable", "type", "refine", "rej
     await expect.poll(() => b.evaluate(async key => (await navigator.locks.query()).pending?.some(lock => lock.name === key), key)).toBe(true);
     await expect(first).toHaveAttribute("data-session-state", "pending");
     expect(await words()).toEqual(original);
+    if (action === "conflict") await a.evaluate(key => {
+      const get = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (name) {
+        const raw = get.call(this, name);
+        return raw && name === key ? JSON.stringify({ ...JSON.parse(raw), sync: "unreadable" }) : raw;
+      };
+    }, key);
     if (action === "quota") await refuseSaves(a, true);
     if (action === "unavailable") await a.evaluate(() => { Storage.prototype.getItem = () => { throw new DOMException("Denied", "SecurityError"); }; });
     if (action === "refine") await a.getByTestId("refine").fill("Keep my instruction");
@@ -288,19 +307,25 @@ for (const action of ["conflict", "quota", "unavailable", "type", "refine", "rej
     if (reload) {
       const typed = action === "type then reload", { id, revision } = JSON.parse(before);
       a.once("dialog", dialog => dialog.accept());
-      await a.reload(); // B still holds the lock. Only manuscript edits belong in the local recovery draft.
-      await expect(first).toHaveAttribute("data-save-state", typed ? "conflict" : "saved");
-      await expect(first).toHaveAttribute("data-revision", String(typed ? revision - 1 : revision));
+      await a.reload(); // B still holds the lock. Only real manuscript edits belong in the exit checkpoint.
+      const exits = await b.evaluate(key => Object.keys(localStorage).filter(k => k.startsWith(`${key}:exit:`)).map(k => JSON.parse(localStorage.getItem(k)!)), key);
+      expect(exits).toHaveLength(typed ? 1 : 0);
+      if (typed) expect(exits[0]).toMatchObject({ markdown: expect.stringContaining(" Still writing."), sync: expect.any(String) });
+      expect(await stored()).toBe(before);
+      await b.evaluate(() => dispatchEvent(new Event("release-accept"))); // Recovery folds under the lock, not around it.
+      await expect(first).toHaveAttribute("data-save-state", "saved");
+      await expect(first).toHaveAttribute("data-revision", String(typed ? revision + 1 : revision));
       const draft = await a.evaluate(id => sessionStorage.getItem(`chiri:pending:${id}`), id);
       if (typed) {
         await expect(first).toContainText(" Still writing.");
-        expect(draft).toContain(" Still writing.");
+        await expect(first).toContainText(" B's new sentence.");
+        expect(draft).toBeNull();
       } else {
         expect(await words()).toEqual(await second.evaluate(el => (el as TiptapEditorHTMLElement).editor!.getJSON()));
         expect(draft).toBeNull();
       }
-      await b.evaluate(() => dispatchEvent(new Event("release-accept")));
-      expect(await stored()).toBe(before);
+      if (!typed) expect(await stored()).toBe(before);
+      else expect(JSON.parse(await stored()).markdown).toContain(" Still writing.");
       return;
     }
     if (action === "documents slip") {

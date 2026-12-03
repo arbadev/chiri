@@ -1,9 +1,47 @@
 import { Effect } from "effect";
 import { applySuggestion, editDocument } from "../domain/document";
-import { StaleSuggestion } from "../domain/errors";
+import { RepositoryError, RevisionConflict, StaleSuggestion } from "../domain/errors";
 import type { Document, DocumentId, Suggestion } from "../domain/model";
 import { createDocument } from "./document-library";
 import { DocumentRepository } from "./ports/document-repository";
+
+// Sync bytes stay outside Document: ordinary domain edits must never copy an obsolete sync record onto new text.
+export type SyncEntry = { readonly document: Document; readonly sync: string | null };
+export type SyncSnapshot = { readonly markdown: string; readonly sync: string };
+export type SyncHistory = { snapshot(): SyncSnapshot; mergeRecord(record: string): boolean; confirmed?(): void };
+
+export interface SyncStore {
+  backup(draft?: { markdown: string; sync?: string }): Effect.Effect<void, RepositoryError>;
+  adopt(history: SyncHistory, local: (() => SyncSnapshot) | null, current: () => boolean): Effect.Effect<Document, RepositoryError>;
+  save(base: Document, history: SyncHistory, current: () => boolean, exit: boolean): Effect.Effect<Document, RepositoryError | RevisionConflict | StaleSuggestion>;
+}
+
+// Normal writes hold the document lock; an exit uses its own durable key. A newer revision is a base, not a veto.
+export function saveMerged(base: Document, history: SyncHistory, read: Effect.Effect<SyncEntry, RepositoryError>,
+  write: (next: Document, sync: string, prior: SyncEntry) => Effect.Effect<void, RevisionConflict | RepositoryError>,
+  current = () => true) {
+  const attempt = Effect.gen(function*() {
+    if (!current()) return yield* Effect.fail(new StaleSuggestion());
+    const prior = yield* read;
+    if (prior.document.id !== base.id || !prior.sync || !history.mergeRecord(prior.sync)) return yield* Effect.fail(new RevisionConflict());
+    const { markdown, sync } = history.snapshot();
+    if (!current()) return yield* Effect.fail(new StaleSuggestion());
+    if (sync === prior.sync) { history.confirmed?.(); return prior.document; }
+    const next = editDocument(prior.document, markdown);
+    yield* write(next, sync, prior);
+    history.confirmed?.(); // Still inside the write lock: a later edit or dismissal cannot slip between confirmation and display.
+    return next;
+  });
+  // A changed compare-and-save must re-read and merge; never force a fourth write.
+  return Effect.gen(function*() {
+    for (let i = 0; i < 2; i++) {
+      const result = yield* Effect.result(attempt);
+      if (result._tag === "Success") return result.success;
+      if (result.failure._tag !== "RevisionConflict") return yield* Effect.fail(result.failure);
+    }
+    return yield* attempt;
+  });
+}
 
 // A new document comes from createDocument, so every id has one source.
 export function loadOrCreateDocument(currentId: DocumentId | null, starterMarkdown: string) {

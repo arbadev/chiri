@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import type { TiptapEditorHTMLElement } from "@tiptap/react";
 import { copy } from "../src/adapters/inbound/editor/copy";
@@ -6,18 +7,18 @@ const title = "Trail notes";
 const original = "We utilize local maps. Bring a compass.";
 const improved = "We use local maps. Bring a compass.";
 const markdown = (paragraph: string) => `# ${title}\n\n${paragraph}`;
-const id = "ec4fa2de-390f-457c-a713-85568d3e2911";
 const revision = 7;
-const record = (paragraph: string, rev: number) => ({ id, markdown: markdown(paragraph), revision: rev });
+const record = (id: string, paragraph: string, rev: number) => ({ id, markdown: markdown(paragraph), revision: rev });
 
 test.use({
   serviceWorkers: "block",
   // Chromium follows redirects outside route handlers; keep non-local hosts unreachable.
   launchOptions: { args: ["--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost"] },
   storageState: async ({ baseURL }, provide) => {
+    const id = randomUUID(); // Independent manuscripts must not share a relay room.
     await provide({ cookies: [], origins: [{ origin: new URL(baseURL!).origin, localStorage: [
       { name: "chiri:current-document", value: id },
-      { name: `chiri:document:${id}`, value: JSON.stringify(record(original, revision)) },
+      { name: `chiri:document:${id}`, value: JSON.stringify(record(id, original, revision)) },
     ] }] });
   },
 });
@@ -33,7 +34,8 @@ async function saved(page: Page, paragraph: string, rev: number) {
     return JSON.parse(localStorage.getItem(`chiri:document:${current}`) ?? "null") as unknown;
   });
   // Every save writes its time into the record; the seeded revision was written by main and has none.
-  expect(document).toEqual(rev === revision ? record(paragraph, rev) : { ...record(paragraph, rev), savedAt: expect.any(Number) });
+  const id = new URL(page.url()).pathname.slice(3);
+  expect(document).toEqual({ ...record(id, paragraph, rev), sync: expect.any(String), ...(rev !== revision && { savedAt: expect.any(Number) }) });
 }
 
 test.beforeEach(async ({ context, page }) => {

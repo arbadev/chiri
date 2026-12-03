@@ -38,7 +38,7 @@ function readPresence(bytes: Uint8Array, clientId: ClientId) {
   return { clock, update: state === null ? null : base64(bytes) };
 }
 type Client = { presence: ReturnType<typeof readPresence> | undefined; write(chunk: Uint8Array): void; close(): void };
-type Room = { held: Held; clients: Map<ClientId, Client> };
+type Room = { held: Held; clients: Map<ClientId, Client>; lastUsed: number };
 const hello = (room?: Room) => ({
   lineage: room?.held?.lineage ?? null, update: room?.held ? base64(room.held.state) : null,
   presence: room ? [...room.clients.values()].flatMap(c => c.presence?.update ? [c.presence.update] : []) : [],
@@ -50,11 +50,17 @@ function broadcast(room: Room, except: ClientId, event: string, data: unknown) {
 
 export function makeCollaborationRelay() {
   const rooms = new Map<DocumentId, Room>();
-  let stopping = false;
+  let stopping = false, clock = 0;
   function roomFor(id: DocumentId) {
     const room = rooms.get(id);
-    if (room || rooms.size >= maxRooms) return room;
-    const created: Room = { held: null, clients: new Map() };
+    if (room) { room.lastUsed = ++clock; return room; }
+    if (rooms.size >= maxRooms) {
+      let oldest: [DocumentId, Room] | undefined;
+      for (const entry of rooms) if (!entry[1].clients.size && (!oldest || entry[1].lastUsed < oldest[1].lastUsed)) oldest = entry;
+      if (!oldest) return;
+      rooms.delete(oldest[0]);
+    }
+    const created: Room = { held: null, clients: new Map(), lastUsed: ++clock };
     rooms.set(id, created);
     return created;
   }
@@ -69,7 +75,11 @@ export function makeCollaborationRelay() {
       const { id, clientId } = destination;
       if (stopping) return new Response(null, { headers });
       // A mismatch has a redacted error body. Its sender reads the held state in a successful response.
-      if (request.headers.get("accept") === "application/json") return json(hello(rooms.get(id)));
+      if (request.headers.get("accept") === "application/json") {
+        const existing = rooms.get(id);
+        if (existing) existing.lastUsed = ++clock;
+        return json(hello(existing));
+      }
       const room = roomFor(id);
       if (!room || (!room.clients.has(clientId) && room.clients.size >= maxClients)) return busy();
       let cancel: () => void;
@@ -101,6 +111,7 @@ export function makeCollaborationRelay() {
             // A delayed abort of a replaced stream cannot remove the new writer's presence.
             if (room.clients.get(clientId) !== client) return;
             room.clients.delete(clientId);
+            room.lastUsed = ++clock;
             if (!stopping) broadcast(room, clientId, "left", { clientId });
             if (!room.held && !room.clients.size) rooms.delete(id);
           };
@@ -139,6 +150,7 @@ export function makeCollaborationRelay() {
           if (state.length + Buffer.byteLength(JSON.stringify(message.lineage)) > maxStateBytes) return json({ error: "StateTooLarge" }, 413);
           room ??= roomFor(id);
           if (!room) return busy();
+          room.lastUsed = ++clock;
           room.held = { lineage: message.lineage, state };
           if (!held) {
             broadcast(room, clientId, "hello", hello(room));
