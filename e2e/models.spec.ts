@@ -65,6 +65,40 @@ test("the model menu fits both mastheads, takes real keys and remembers the writ
   await expect(header.getByRole("alert")).toHaveCount(0);
 });
 
+test("failed discovery cannot spend on a different model, and the next lookup restores the menu", async ({ page }) => {
+  await page.addInitScript(id => localStorage.setItem("chiri.model", id), second.id);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  let available = false;
+  await page.route("**/api/models", async route => {
+    if (available) return route.fulfill({ json: list() });
+    await promise;
+    await route.fulfill({ status: 503 });
+  });
+  await page.route("**/api/suggestions", respond);
+  await page.goto("/");
+  const editor = page.getByTestId("editor");
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  await editor.getByRole("paragraph").filter({ hasText: "seed shelf" }).click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByTestId("prompt")).toBeFocused();
+  await page.keyboard.type("Improve");
+  const generate = sent(page);
+  await page.keyboard.press("Enter");
+  await expect(editor).toHaveAttribute("data-session-state", "generating");
+  resolve();
+  expect((await generate).postDataJSON().model).toBe(second.id);
+  await expect(page.locator("#suggestion-reason")).toHaveText(`${second.id} · Remove filler.`);
+  available = true;
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByTestId("refine")).toBeFocused();
+  await page.keyboard.type("Shorter");
+  const refine = sent(page);
+  await page.keyboard.press("Enter");
+  expect((await refine).postDataJSON().model).toBe(second.id);
+  await expect(button(page, second)).toBeVisible();
+  await expect(page.locator("#suggestion-reason")).toHaveText(`${second.name} · Remove filler.`);
+});
+
 test("a different choice cannot relabel a waiting reply; Refine and Regenerate each use the current model", async ({ page }) => {
   const { promise, resolve } = Promise.withResolvers<void>();
   await page.route("**/api/models", route => route.fulfill({ json: list() }));

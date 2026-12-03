@@ -91,7 +91,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   let requestNumber = 0, decision = 0;
   // Typing or submitting a refinement also supersedes a waiting Accept; it must not close the field.
   bar.addEventListener("input", () => decision++);
-  let submitted: { base: Document; target: TextRange; range: TextRange; model: string | undefined };
+  let submitted: { base: Document; target: TextRange; range: TextRange; model: ReturnType<typeof requestModel> };
   let mapping: Mapping | undefined;
   // The passage's blocks, and what their Markdown reads of the blocks before them, when the shown diff was last carried.
   let carriedBlocks: ReadonlyArray<Node | string> = [];
@@ -141,9 +141,11 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   }, async ({ requestId, instruction, history, focus }, signal) => {
     const { base, range, target, model } = submitted;
     if (focus && !focusKey.getState(editor.state)?.find().length) return targetGone();
-    const input = { documentId: base.id, baseRevision: base.revision, markdown: base.markdown, target, instruction, history, ...(focus && { focus }), ...(model && { model }) };
     const source = editor.state.doc;
     const sinceRequest = mapping = new Mapping();
+    const selected = await model;
+    if (signal.aborted) { if (mapping === sinceRequest) mapping = undefined; return; }
+    const input = { documentId: base.id, baseRevision: base.revision, markdown: base.markdown, target, instruction, history, ...(focus && { focus }), ...(selected !== undefined && { model: selected }) };
     const result = await Effect.runPromise(Effect.result(postSuggestion(input, signal)));
     if (mapping === sinceRequest) mapping = undefined;
     if (signal.aborted || editor.isDestroyed) return;
@@ -244,8 +246,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     // A clicked button does not receive focus in every browser. Take ownership before waiting for saves.
     if (!bar.contains(document.activeElement)) holdBar();
     const before = session.current(), atSend = outsideEdits;
-    const model = await requestModel();
-    if (editor.isDestroyed || session.current() !== before) return;
+    const model = requestModel();
     const ready = await flushed(before);
     if (!ready || session.current() !== before) return;
     const requestId = String(++requestNumber);

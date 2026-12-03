@@ -58,6 +58,13 @@ test.each(["", " ", "test/one,", "no-provider", "test/one@", "test/one@@low", "t
   },
 );
 
+test("a configured list failure during membership validation is not logged as generation", async () => {
+  vi.stubEnv("OPENROUTER_MODELS", "test/invalid@");
+  expect((await ask(first)).status).toBe(503);
+  expect(send).not.toHaveBeenCalled();
+  expect(console.log).not.toHaveBeenCalled();
+});
+
 test.each(["not/offered", "test/no spaces", "test/m@high", `a/${"b".repeat(199)}`, ""])("shape and membership refusals are indistinguishable before HTTP (%#)", async model => {
   const response = await ask(model);
   expect(response.status).toBe(400);

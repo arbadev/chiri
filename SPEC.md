@@ -457,7 +457,7 @@ Ports are Effect services (`Context.Service`) provided by `Layer`s. `save` takes
 
 ### 4.6 HTTP contract
 
-`GET /api/models` returns `{ provider, default, models: [{ id, name }] }` in offer order. The provider is a display label, not a switch; no key or effort crosses the boundary. The browser reads it once per page. A single offer leaves the existing chip alone. With multiple offers, a Theme-style menu remembers the writer's choice in browser storage, independent of the manuscript. If that choice disappears, use the first offer.
+`GET /api/models` returns `{ provider, default, models: [{ id, name }] }` in offer order. The provider is a display label, not a switch; no key or effort crosses the boundary. The browser keeps a successful list for the page. A failed lookup is retried on the next ask; it does not silently substitute a paid model for a remembered one. A single offer leaves the existing chip alone. With multiple offers, a Theme-style menu remembers the writer's choice in browser storage, independent of the manuscript. If that choice disappears, use the first offer.
 
 `POST /api/suggestions`
 

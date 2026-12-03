@@ -49,7 +49,10 @@ export function makeSuggestionHandler(generator: () => Provider | Misconfigured)
             : { usage, outcome: outcome.failure._tag, response: failure(outcome.failure) }),
           // Exactly one record for every request that reaches a generator, written once its response is ready.
           Effect.onExit(exit => Effect.gen(function*() {
-            if (Exit.isFailure(exit) && Cause.squash(exit.cause) instanceof InvalidRequest) return;
+            if (Exit.isFailure(exit)) {
+              const failure = Cause.squash(exit.cause);
+              if (failure instanceof InvalidRequest || failure instanceof GeneratorMisconfigured) return;
+            }
             const latencyMs = Math.round(Number((yield* Clock.monotonicTimeNanos) - started) / 1e6);
             const { outcome, usage } = Exit.isSuccess(exit) ? exit.value
               : { outcome: Cause.hasInterruptsOnly(exit.cause) ? "Interrupted" : "UnexpectedFailure", usage: unreportedUsage };

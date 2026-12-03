@@ -8,33 +8,47 @@ import type { SuggestionRequest } from "../../../../domain/request";
 import { FailureResponse, ModelsResponse, modelName, SuggestionResponse } from "../../http/contract";
 
 const modelKey = "chiri.model";
-let catalogue: typeof ModelsResponse.Type | undefined, chosen: string | undefined;
-let loading: Promise<typeof catalogue> | undefined;
+let choice: { offers: typeof ModelsResponse.Type; id: string } | undefined;
+let loading: Promise<typeof choice> | undefined;
+const listeners = new Set<() => void>();
 
-export function offeredModels() {
-  return loading ??= fetch("/api/models", { cache: "no-store" }).then(async response => {
+function rememberedModel() {
+  try { return localStorage.getItem(modelKey) ?? undefined; } catch { return undefined; }
+}
+function publish(offers: typeof ModelsResponse.Type, id: string) {
+  choice = { offers, id };
+  listeners.forEach(notify => notify());
+  return choice;
+}
+function offeredModels() {
+  return choice ?? (loading ??= fetch("/api/models", { cache: "no-store", signal: AbortSignal.timeout(5_000) }).then(async response => {
     if (!response.ok) return;
     const offers = Schema.decodeUnknownSync(ModelsResponse)(await response.json());
     if (offers.models[0].id !== offers.default) return;
-    let saved: string | null = null;
-    try { saved = localStorage.getItem(modelKey); } catch { /* Storage is optional. */ }
-    chosen = offers.models.find(m => m.id === saved)?.id ?? offers.default;
-    return catalogue = offers;
-  }).catch(() => undefined);
+    const saved = rememberedModel();
+    return publish(offers, offers.models.find(m => m.id === saved)?.id ?? offers.default);
+  }).catch(() => undefined).finally(() => { loading = undefined; }));
 }
-
+export function watchModels(notify: () => void) {
+  listeners.add(notify);
+  void offeredModels();
+  return () => { listeners.delete(notify); };
+}
+export const modelChoice = () => choice;
 export function chooseModel(id: string) {
-  chosen = id;
+  if (!choice) return;
+  publish(choice.offers, id);
   try { localStorage.setItem(modelKey, id); } catch { /* The choice still holds for this page. */ }
 }
-export const currentModel = () => chosen;
 export async function requestModel() {
-  if (!catalogue) await offeredModels();
-  return catalogue && catalogue.models.length > 1 ? chosen : undefined;
+  const saved = choice ? undefined : rememberedModel();
+  const selection = await offeredModels();
+  // If discovery failed, only the server may decide if the remembered id is still offered.
+  return selection ? selection.offers.models.length > 1 ? selection.id : undefined : saved;
 }
 export function attributedRationale({ model, rationale }: Suggestion) {
   if (!model || model === "deterministic-fake") return rationale; // Demo already names itself in its reason.
-  const name = catalogue?.models.find(m => m.id === model)?.name ?? modelName(model);
+  const name = choice?.offers.models.find(m => m.id === model)?.name ?? modelName(model);
   return `${name} · ${rationale}`;
 }
 
