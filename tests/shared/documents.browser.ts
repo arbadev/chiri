@@ -300,6 +300,9 @@ test("an edit to the passage after the shared Accept is sent disables Regenerate
     await expect(editor(a)).toHaveAttribute("data-session-state", "idle");
     for (const p of [a, b]) await expect(editor(p).locator("p").first()).toHaveText(accepted + " Peer.");
     await expect.poll(() => storedHistory(request, id)).toMatchObject({ markdown: `# Proposal\n\n${accepted} Peer.\n\nNotes.` });
+    await Promise.all([saved(a), saved(b)]); await expect(a.getByTestId("regenerate")).toHaveCount(0);
+    await a.reload(); await connected(a); await expect(editor(a)).toHaveAttribute("data-session-state", "idle");
+    await expect(editor(a).locator("p").first()).toHaveText(accepted + " Peer.");
   } finally { reply.resolve(); await isolated.close(); }
 });
 

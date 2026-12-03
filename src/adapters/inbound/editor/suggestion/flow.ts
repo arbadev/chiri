@@ -293,7 +293,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       if (editor.state.doc === source) tr.setSelection(selection.from >= range.from && selection.to <= range.to
         ? Selection.near(tr.doc.resolve(tr.mapping.map(range.to)), -1) : selection.map(tr.doc, tr.mapping));
       dispatch(tr.setMeta(acceptedEdit, true));
-      session.dispatch({ _tag: "accept" });
+      session.dispatch({ _tag: session.current()._tag === "stale" ? "dismiss" : "accept" });
       if (refocus) editor.view.focus();
     }, tr);
   }
