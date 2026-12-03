@@ -348,7 +348,13 @@ test("a whole new passage keeps its blocks and its proof marks in every theme; A
     const insert = editor.locator("ins").first();
     await expect(insert).toHaveCSS("text-decoration-line", "underline");
     await expect(insert).toHaveCSS("border-inline-start-style", "double");
-    expect(await insert.evaluate(el => getComputedStyle(el).backgroundColor !== getComputedStyle(el.closest("main")!).backgroundColor && getComputedStyle(el).backgroundColor !== "rgba(0, 0, 0, 0)")).toBe(true);
+    const [wash, paper] = await insert.evaluate(async el => {
+      // The first ink-in frame deliberately uses the paper colour.
+      await Promise.all(el.getAnimations().map(animation => animation.finished));
+      return [getComputedStyle(el).backgroundColor, getComputedStyle(el.closest("main")!).backgroundColor];
+    });
+    expect(wash, theme).not.toBe(paper);
+    expect(wash, theme).not.toBe("rgba(0, 0, 0, 0)");
   }
   expect(await shape(editor)).toEqual(original);
   expect(await stored(page)).toEqual(record);
