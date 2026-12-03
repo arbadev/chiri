@@ -286,10 +286,10 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     if (editor.state.selection.from < range.from || editor.state.selection.to > range.to) outsideEdits++;
     const shown = state._tag === "pending" ? state : "attempt" in state && state.attempt.previous?._tag === "pending" ? state.attempt.previous : null;
     if (!shown) return;
-    // Untouched blocks keep their identity, so typing elsewhere, even just above, renders no other block.
+    // An unchanged passage needs no recheck, but a writing draft must still fit after typing elsewhere.
     const blocks = around(range);
     const unchanged = blocks.length === carriedBlocks.length && blocks.every((block, i) => block === carriedBlocks[i]);
-    if (!unchanged && !carry(shown.suggestion, documents.current(), range)) return session.dispatch({ _tag: "documentChanged" });
+    if ((!unchanged || shown.suggestion.target.emptyLine) && !carry(shown.suggestion, documents.current(), range)) return session.dispatch({ _tag: "documentChanged" });
     const preview = previews.get(shown.suggestion)!;
     if (shown.suggestion.target.emptyLine && !insertionFits(range, preview)) return session.dispatch({ _tag: "documentChanged" });
     const seam = seams(range, preview);

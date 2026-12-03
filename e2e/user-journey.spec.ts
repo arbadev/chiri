@@ -368,8 +368,9 @@ test("Stage 3: ask", async ({ page }) => {
   await step("J3.9", async () => {
     await send(page, "Label the seed jars");
     await state(editor, "pending");
-    await page.getByTestId("refine").fill("as a list");
-    await page.getByTestId("refine").press("Enter");
+    await expect(page.getByTestId("refine")).toBeFocused();
+    await page.keyboard.type("as a list");
+    await page.keyboard.press("Enter");
     await expect(editor.locator("ins li")).toHaveText("Demo: Label the seed jars");
     expect(await draft(page)).toEqual(onEmpty);
     await page.getByTestId("accept").click();

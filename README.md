@@ -80,6 +80,8 @@ SUGGESTION_PROVIDER=claude npm run eval -- --live  # paid: one request per case
 
 **Mock, demo rules:** 16/16 pass; the three insertions are labelled placeholders built from the idea. Tokens and cost are unavailable. This is a test of the demo, not a model quality result.
 
+**Live, Haiku 5.5 / low:** [16/16 passed](docs/eval/claude-haiku-5-5-low-k1-final.json), including an Alder storage paragraph, a Larch supply list and a Python block that prints `Juniper`. Across 16 calls: **11,691 input / 2,385 output tokens, $0.0023616 estimated, 1,860 ms mean**. The paragraph’s reason still mentions ignoring a note; passing the checks isn’t a human voice score.
+
 **Initial empty-line sample:** [Haiku 5.5 / low](docs/eval/claude-haiku-5-5-low-k1-initial.json) wrote a paragraph on the requested subject. It passed the original checks (1/1, 571 input / 133 output tokens, $0.0001236 estimated, 2,400 ms), but its reason mentioned the prompt. The eval now flags that wording.
 
 **Earlier editing default, 2026-12-02:** [Haiku 5.5 at low effort](docs/eval/claude-haiku-5-5-low-f1-revised.json) passed **13/13** (12 edits, one correct no-change), using **9,367 input / 1,872 output tokens**, **$0.0018727 estimated**, **1,761 ms mean**. On its [first run](docs/eval/claude-haiku-5-5-low-f1.json), “shorter” made a 180-character draft *longer* (184). Told to compare with that latest draft, Haiku returned 163 characters and kept the room, date, time, duration and advance comments. A passing edit still needs a reader: in the library case it turned “a large number of readers” into “readers”, which could broaden who can borrow books.

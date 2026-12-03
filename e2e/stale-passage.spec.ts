@@ -113,6 +113,9 @@ test("a request on an empty line marks that line while working; Cancel leaves it
     expect(decode((await sent).postDataJSON()).target).toEqual({ from: 8, to: 8, emptyLine: true });
     await state(editor, "generating");
     await expect(editor.locator("mark > p")).toHaveText("");
+    await expect(page.getByRole("group", { name: copy.wordmark })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(editor.locator("mark > p")).toHaveText("");
     await page.getByTestId("cancel").click();
     await state(editor, "idle");
     await expect(editor).toBeFocused();
@@ -190,10 +193,12 @@ test("retrying a failed refinement of an empty line retains its draft after a ne
   await expect(editor.locator("ins")).toHaveText("Demo: Label the");
 });
 
-for (const inFlight of [true, false]) {
-  test(`typing elsewhere that consumes the last unit of insertion room makes a ${inFlight ? "generating" : "pending"} draft out of date`, async ({ page }) => {
-    const suffix = "\n\nNote.\n\n1. Intro\n\n", replacement = "1. " + "x".repeat(19_997);
-    const source = "p".repeat(100_000 - replacement.length - "[//]: #\n\n".length - suffix.length) + suffix;
+for (const inFlight of [true, false]) for (const limit of ["canonical", "raw"]) {
+  test(`typing elsewhere that consumes the last unit of ${limit} insertion room makes a ${inFlight ? "generating" : "pending"} draft out of date`, async ({ page }) => {
+    // Two ordered lists gain a separator; filling the first of two blanks removes the next one's storage marker.
+    const suffix = limit === "canonical" ? "\n\nNote.\n\n1. Intro\n\n" : "\n\nNote.\n\nBefore\n\n\n\n&nbsp;\n\nAfter";
+    const replacement = "1. " + "x".repeat(19_997), extra = limit === "canonical" ? "[//]: #\n\n".length : 0;
+    const source = "p".repeat(100_000 - replacement.length - extra - suffix.length) + suffix;
     const editor = await setup(page, source);
     let release!: () => void;
     const held = new Promise<void>(resolve => { release = resolve; });
@@ -203,7 +208,7 @@ for (const inFlight of [true, false]) {
       await route.fulfill({ json: { suggestion: { ...suggestion, replacement } } });
     }, { times: 1 });
     try {
-      await editor.locator(":scope > p").last().click();
+      await editor.locator(":scope > p").filter({ hasText: /^$/ }).first().click();
       await editor.press("ControlOrMeta+k");
       await page.getByTestId("prompt").fill("An ordered list");
       await page.getByTestId("prompt").press("Enter");

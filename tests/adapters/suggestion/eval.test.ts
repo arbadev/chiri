@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { Effect } from "effect";
 import { describe, expect, test } from "vitest";
 import revisedHaiku from "../../../docs/eval/claude-haiku-5-5-low-f1-revised.json";
+import writingHaiku from "../../../docs/eval/claude-haiku-5-5-low-k1-final.json";
 import firstHaiku from "../../../docs/eval/claude-haiku-5-5-low-f1.json";
 import haiku from "../../../docs/eval/claude-haiku-5-5-low.json";
 import candidate from "../../../docs/eval/claude-opus-5-5-low-f1.json";
@@ -45,6 +46,14 @@ describe("eval fixtures", () => {
       const lost = sample === haiku && ["refine-shorter", "selection-paragraph"].includes(row.case);
       const leak = sample === haiku && row.case === "refine-shorter" || sample === candidate && ["cursor-heading", "spelling-only"].includes(row.case);
       expect(scoreEval(fixtures[row.case]!, row.draft), row.case).toEqual({ ...pass, facts: lost ? ["lost-fact"] : [], instruction: leak ? ["prompt-term-in-reason"] : [] });
+    }
+  });
+
+  test("the lead's writing sample passes the current checks for all sixteen drafts", () => {
+    expect(writingHaiku.cases.map(row => row.case).sort()).toEqual([...f1Cases, "write-code", "write-list", "write-paragraph"].sort());
+    for (const row of writingHaiku.cases) {
+      expect(row.hard, row.case).toEqual([]);
+      expect(scoreEval(fixtures[row.case]!, row.draft), row.case).toEqual(pass);
     }
   });
 
