@@ -1,7 +1,10 @@
+import { EditorState } from "@tiptap/pm/state";
+import { initProseMirrorDoc, undo, ySyncPlugin, yUndoPlugin } from "@tiptap/y-tiptap";
 import { Effect } from "effect";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { Manuscript } from "../../../src/adapters/inbound/editor/collaboration/manuscript";
+import { manuscriptSchema } from "../../../src/adapters/inbound/editor/markdown/extensions";
 import { document as base } from "../../fixtures/eng-2";
 
 const append = (copy: Manuscript, text: string) => {
@@ -102,4 +105,30 @@ test("a text-neutral withdrawal with no stored Accept wins a real revision check
   }) }, base, () => true, false));
   expect(settled).toEqual([false]); expect(live.snapshot().markdown).toBe(prior.markdown);
   live.destroy(); draft.destroy();
+});
+
+// shortcut: withdrawing or undoing an accepted change restores everything that change removed, including a character the other writer deleted meanwhile, because the sync library records that a character is deleted but not by whom; upgrade by keeping the original character identities for an Accept that is still waiting for its acknowledgement
+test.each(["withdraw", "ordinary Undo"])("%s before receiving a peer's overlapping replacement restores the shared deletion but keeps their insertion", choice => {
+  const a = Manuscript.seed("My old words."), b = Manuscript.fromBytes(a.held.state);
+  const fragment = a.doc.getXmlFragment("default"), accepted = Symbol("confirmed local accept");
+  const state = EditorState.create({ doc: initProseMirrorDoc(fragment, manuscriptSchema).doc,
+    plugins: [ySyncPlugin(fragment), yUndoPlugin({ trackedOrigins: [accepted] })] });
+  const { copy: stored, update } = a.stage(state.tr.insertText("new", 4, 7));
+  expect(stored.snapshot().markdown).toBe("My new words.");
+  if (choice === "ordinary Undo") Y.applyUpdate(a.doc, update, accepted);
+
+  // B replaces the still-visible l with X. Its deletion alone adds no evidence to the already committed Accept.
+  const before = stored.held.state, text = (b.doc.getXmlFragment("default").get(0) as Y.XmlElement).get(0) as Y.XmlText;
+  text.delete(4, 1); stored.merge(b.held);
+  expect(stored.held.state).toEqual(before);
+  text.insert(4, "X"); stored.merge(b.held);
+  expect(b.snapshot().markdown).toBe("My oXd words.");
+
+  if (choice === "ordinary Undo") expect(undo(state)).toBe(true); // The collaboration editor's Mod-Z command.
+  else {
+    a.withdraw(update);
+    const stop = a.watchFor(update, () => { stop(); a.publishRetraction(); });
+  }
+  a.merge(stored.held); stored.merge(a.held); b.merge(stored.held);
+  for (const copy of [a, b, stored]) { expect(copy.snapshot().markdown).toBe("My oldX words."); copy.destroy(); }
 });
