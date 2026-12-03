@@ -343,6 +343,147 @@ test("two offline tabs close together before their queued writes; reopening fold
   for (const token of "AZBYC") expect((await text(recovered)).split(token)).toHaveLength(2);
 });
 
+// AI-4: a pending suggestion under the other writer's edits. Writer A asks about the first paragraph; writer B, in its own
+// browser context, types elsewhere or in that passage. Real keys follow each state change, with no click, fill or focus.
+async function pair(a: Page, guest: BrowserContext, baseURL: string | undefined, markdown = original) {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`;
+  await seed(a.context(), id, markdown);
+  await a.goto(url); await connected(a); await enter(a);
+  const b = await guest.newPage(); await b.goto(url); await connected(b); await expect(editor(b)).toBeFocused();
+  return { a, b };
+}
+// The time from the next press of `key` to the session state `state`, measured in the page.
+async function timed(page: Page, key: string, state: string) {
+  await page.evaluate(({ key, state }) => {
+    const editor = document.querySelector('[data-testid="editor"]')!;
+    (window as unknown as { settled: Promise<number> }).settled = new Promise(resolve => {
+      let pressed = 0;
+      addEventListener("keydown", event => { if (!pressed && event.key === key) pressed = performance.now(); }, { capture: true });
+      new MutationObserver((_, watch) => {
+        if (pressed && editor.getAttribute("data-session-state") === state) { watch.disconnect(); resolve(performance.now() - pressed); }
+      }).observe(editor, { attributeFilter: ["data-session-state"] });
+    });
+  }, { key, state });
+  return () => page.evaluate(() => (window as unknown as { settled: Promise<number> }).settled);
+}
+// B types steadily; `typing` tells whether it is still at it.
+function steadily(b: Page, words: string) {
+  let typing = true;
+  const done = b.keyboard.type(words, { delay: 80 }).finally(() => { typing = false; });
+  return { done, typing: () => typing };
+}
+const marks = (page: Page) => editor(page).locator("del, ins").evaluateAll(nodes => nodes.map(node =>
+  [node.tagName, node.textContent, node.closest("[data-testid=editor] > *")?.textContent]));
+const asked = (page: Page) => {
+  const sent: { instruction: string; markdown: string; target: { from: number; to: number }; history: unknown[] }[] = [];
+  page.on("request", request => { if (request.url().endsWith("/api/suggestions")) sent.push(request.postDataJSON()); });
+  return sent;
+};
+
+test("typing in another paragraph leaves the suggestion pending on its words, and Accept lands within a second while it goes on", async ({ page, browser, baseURL }) => {
+  const guest = await browser.newContext();
+  try {
+    const { a, b } = await pair(page, guest, baseURL);
+    await b.keyboard.press("Meta+ArrowDown");
+    await ask(a);
+    const shown = await marks(a);
+    expect(shown.length).toBeGreaterThan(0);
+    const other = steadily(b, " and then some more words");
+    await expect.poll(() => text(a)).toContain("other words. and");
+    await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
+    expect(await marks(a)).toEqual(shown);
+    expect(await text(a)).toContain("we utilize maps."); // Nothing is applied by itself.
+    const accepted = await timed(a, "Enter", "idle");
+    await a.keyboard.press("Control+Enter");
+    expect(await accepted()).toBeLessThan(1000);
+    expect(other.typing()).toBe(true);
+    await other.done;
+    const final = "we use maps.other words. and then some more words";
+    await expect.poll(() => text(b)).toBe(final);
+    await expect.poll(() => text(a)).toBe(final);
+  } finally { await guest.close(); }
+});
+
+test("an edit to the passage makes it out of date; the half-typed Refine keeps its words and focus, and Enter asks once with them within a second while the other writer types", async ({ page, browser, baseURL }) => {
+  const guest = await browser.newContext();
+  try {
+    const { a, b } = await pair(page, guest, baseURL), sent = asked(a), refine = a.getByTestId("refine");
+    await ask(a);
+    await a.keyboard.type("shor");
+    await b.keyboard.press("Meta+ArrowUp");
+    await b.keyboard.type("X");
+    await expect(editor(a)).toHaveAttribute("data-session-state", "stale");
+    await a.keyboard.type("ter");
+    await expect(refine).toHaveValue("shorter");
+    await expect(refine).toBeFocused();
+    await expect(a.getByTestId("accept")).toBeDisabled();
+    await expect(a.getByTestId("stale-notice")).toHaveText(copy["stale.notice"]);
+    await expect(a.getByTestId("regenerate")).toBeEnabled();
+    await b.keyboard.press("Meta+ArrowDown");
+    const other = steadily(b, " and then some more words");
+    await expect.poll(() => text(a)).toContain("other words. and");
+    const regenerated = await timed(a, "Enter", "pending");
+    await a.keyboard.press("Enter");
+    expect(await regenerated()).toBeLessThan(1000);
+    expect(other.typing()).toBe(true);
+    expect(sent).toHaveLength(2);
+    const again = sent[1]!;
+    expect(again).toMatchObject({ instruction: "shorter", history: [] });
+    expect(again.markdown.slice(again.target.from, again.target.to)).toBe("Xwe utilize maps.");
+    await a.keyboard.press("Control+Enter");
+    await other.done;
+    const final = "Xwe use maps.other words. and then some more words";
+    await expect.poll(() => text(b)).toBe(final);
+    await expect.poll(() => text(a)).toBe(final);
+    expect(sent).toHaveLength(2);
+  } finally { await guest.close(); }
+});
+
+test("out of date with an empty field, Regenerate asks the original instruction once; words too short to send stay for the next suggestion", async ({ page, browser, baseURL }) => {
+  const guest = await browser.newContext();
+  try {
+    const { a, b } = await pair(page, guest, baseURL), sent = asked(a), refine = a.getByTestId("refine");
+    await ask(a);
+    await b.keyboard.press("Meta+ArrowUp");
+    await b.keyboard.type("X");
+    await expect(editor(a)).toHaveAttribute("data-session-state", "stale");
+    await a.keyboard.type("  ");
+    await a.keyboard.press("Enter");
+    await a.keyboard.press("Tab");
+    await expect(a.getByTestId("regenerate")).toBeFocused();
+    await a.keyboard.press("Enter");
+    await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
+    expect(sent.map(({ instruction }) => instruction)).toEqual(["Improve", "Improve"]);
+    expect(sent[1]!.markdown.slice(sent[1]!.target.from, sent[1]!.target.to)).toBe("Xwe utilize maps.");
+    await expect(refine).toHaveValue("  ");
+  } finally { await guest.close(); }
+});
+
+test("one undo reverses exactly an Accept made right after typing, while the other writer types", async ({ page, browser, baseURL }) => {
+  const guest = await browser.newContext();
+  try {
+    const { a, b } = await pair(page, guest, baseURL, "we utilize maps.\n\nmiddle words.\n\nother words.");
+    await b.keyboard.press("Meta+ArrowDown");
+    await ask(a);
+    await a.keyboard.press("Shift+Tab");
+    await expect(editor(a)).toBeFocused();
+    await a.keyboard.press("ArrowDown");
+    await a.keyboard.press("Meta+ArrowRight");
+    const other = steadily(b, " and then some more words");
+    await expect.poll(() => text(a)).toContain("other words. and");
+    await a.keyboard.type("ZZ");
+    await a.keyboard.press("Control+Enter");
+    await expect(editor(a)).toHaveAttribute("data-session-state", "idle");
+    expect(await text(a)).toContain("we use maps.middle words.ZZ");
+    await a.keyboard.press("Control+z");
+    await expect.poll(() => text(a)).toContain("we utilize maps.middle words.ZZ");
+    await other.done;
+    const final = "we utilize maps.middle words.ZZother words. and then some more words";
+    await expect.poll(() => text(b)).toBe(final);
+    await expect.poll(() => text(a)).toBe(final);
+  } finally { await guest.close(); }
+});
+
 test.describe("native foreground tabs", () => {
   test("eight tabs leave the front tab able to sync in both directions and ask the fake provider", async ({ browser, playwright, baseURL }) => {
     test.setTimeout(60_000);

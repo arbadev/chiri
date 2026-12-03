@@ -21,7 +21,7 @@ export type Session =
 
 export type SessionEvent =
   | (Focus & { readonly _tag: "ask"; readonly target: TextRange })
-  | { readonly _tag: "regenerate"; readonly target: TextRange; readonly requestId: string; readonly resetHistory?: boolean }
+  | { readonly _tag: "regenerate"; readonly target: TextRange; readonly requestId: string; readonly resetHistory?: boolean; readonly instruction?: string }
   | { readonly _tag: "submit" | "refine"; readonly instruction: string; readonly requestId: string; readonly target?: TextRange }
   | { readonly _tag: "retry"; readonly requestId: string; readonly target?: TextRange; readonly instruction?: string; readonly resetHistory?: boolean }
   | { readonly _tag: "received"; readonly requestId: string; readonly suggestion: Suggestion; readonly document: Document }
@@ -77,7 +77,7 @@ export function transition(state: Session, event: SessionEvent): Session {
         requestId: event.requestId,
         target: event.target,
         focus: state.focus,
-        instruction: state.suggestion.instruction,
+        instruction: event.instruction ?? state.suggestion.instruction,
         history: event.resetHistory ? [] : state.suggestion.history,
       } };
       break;

@@ -4,6 +4,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Transform, type Mapping } from "@tiptap/pm/transform";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { TextRange } from "../../../../domain/model";
+import { transactionMapping } from "./mapping";
 import styles from "./suggestion.module.css";
 
 // The default encoder ignores marks and attributes: even bold-only suggestions must be visible.
@@ -266,8 +267,9 @@ export const overlayPlugin = new Plugin<Overlay>({
       const next: Overlay | undefined = tr.getMeta(overlayKey);
       if (next) return next;
       if (!last.range || !tr.docChanged) return last;
-      const range = mapTarget(last.range, tr.mapping, tr.doc, emptyParagraphAt(tr.before, last.range));
-      return range ? { ...last, range, diff: last.diff.map(tr.mapping, tr.doc) } : emptyOverlay;
+      const mapping = transactionMapping(tr);
+      const range = mapTarget(last.range, mapping, tr.doc, emptyParagraphAt(tr.before, last.range));
+      return range ? { ...last, range, diff: last.diff.map(mapping, tr.doc) } : emptyOverlay;
     },
   },
   props: {

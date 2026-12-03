@@ -28,7 +28,8 @@ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
   if (mod && event.key.toLowerCase() === "k") {
     if (!event.repeat) {
       if (tag === "idle") flow.ask();
-      else focusBar(flow, "input, button:not(:disabled)");
+      // Out of date, Regenerate comes first; it asks with the words in the field too.
+      else focusBar(flow, tag === "stale" ? "button:not(:disabled)" : "input, button:not(:disabled)");
     }
   }
   // While a bar is open Ctrl/⌘ Enter is Accept or nothing, never Tiptap's line break over the selection.
@@ -153,6 +154,9 @@ export function SuggestionControls({ editor, flow, session, blocked }: { editor:
     };
   }, []);
   const rested = useRef<Editor["state"] | null>(null);
+  // Words too short to send stay in the field when Regenerate asks without them, and come back with the next suggestion.
+  const draft = useRef("");
+  useEffect(() => { if (idle) draft.current = ""; }, [idle]);
   useLayoutEffect(() => {
     // Keep one plugin: a remount's delayed Strict Mode cleanup can remove the new menu.
     if (!idle || blocked) { editor.commands.setMeta(askMenu, "hide"); return; }
@@ -230,17 +234,19 @@ export function SuggestionControls({ editor, flow, session, blocked }: { editor:
         if (tag !== "generating" && e.target === e.currentTarget && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) resumeBar(flow, tag);
       }}
       onKeyDown={e => { if (e.key === " " && e.target instanceof HTMLElement && e.target.tabIndex === -1) e.preventDefault(); }}>
-      <Actions key={tag} session={session} flow={flow} blocked={blocked} lastSeen={lastSeen} scrolling={scrolling} pendingShow={pendingShow} />
+      {/* Going out of date keeps the same controls, so the Refine field keeps its words, caret and focus. */}
+      <Actions key={tag === "stale" ? "pending" : tag} session={session} flow={flow} blocked={blocked} lastSeen={lastSeen}
+        scrolling={scrolling} pendingShow={pendingShow} draft={draft} />
     </div>, flow.bar)}
   </>;
 }
 
-function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow }: {
+function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow, draft }: {
   session: Exclude<Session, { _tag: "idle" }>; flow: SuggestionFlow; blocked: boolean;
-  lastSeen: RefObject<Suggestion | null>; scrolling: RefObject<boolean>; pendingShow: RefObject<ShowRequest | null>;
+  lastSeen: RefObject<Suggestion | null>; scrolling: RefObject<boolean>; pendingShow: RefObject<ShowRequest | null>; draft: RefObject<string>;
 }) {
   const { _tag: tag } = session;
-  const [value, setValue] = useState(tag === "failed" ? session.attempt.instruction : "");
+  const [value, setValue] = useState(tag === "failed" ? session.attempt.instruction : draft.current);
   // What saves or sends would fail while saving is blocked: it waits here. A prompt keeps closing as before.
   const waits = blocked && tag !== "prompting";
   const line = useRef<HTMLParagraphElement>(null);
@@ -290,7 +296,7 @@ function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow }: {
     requestShow.current = () => {
       if (seen || queued()) return;
       if (!scrolling.current) return reveal();
-      // A scroll need not send scrollend. Keep this click's deadline even if Actions remounts as stale.
+      // A scroll need not send scrollend. Keep this click's deadline even if the bar goes out of date.
       const deadline = performance.now() + 900;
       pendingShow.current = { suggestion: quiet, deadline };
       wait(deadline);
@@ -331,9 +337,14 @@ function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow }: {
   const retryable = tag !== "failed" || (session.error._tag !== "GeneratorMisconfigured" && session.error._tag !== "InvalidRequest");
   const instruction = value.trim();
   const canSubmit = !waits && !!instruction && (retryable || (tag === "failed" && instruction !== session.attempt.instruction));
+  // Out of date, Enter in the field and Regenerate ask the same way: with the field's words, else the original instruction.
+  const ask = (words: string) => {
+    draft.current = words ? "" : value;
+    void flow.request(tag === "failed" ? "retry" : tag === "prompting" ? "submit" : tag === "stale" ? "regenerate" : "refine", words);
+  };
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (canSubmit) void flow.request(tag === "failed" ? "retry" : tag === "prompting" ? "submit" : "refine", instruction);
+    if (canSubmit) ask(instruction);
   };
   // A control that waits says why, also to a screen reader that comes across it disabled.
   const described = (...ids: (string | false)[]) => ids.filter(Boolean).join(" ") || undefined;
@@ -366,23 +377,21 @@ function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow }: {
     case "generating": controls = <>
       <span role="status" aria-label={copy.generating}>{copy.generating}</span>{button("cancel", copy["generating.cancel"], flow.close)}
     </>; break;
-    case "pending": controls = <form className="action-bar" data-quiet={quiet ? "" : undefined} onSubmit={submit}>
-      <span id="suggestion-reason" className={styles.rationale}>{session.suggestion.rationale}</span>
+    // One form for both, so that going out of date leaves the Refine field, its words and its caret in place.
+    case "pending": case "stale": controls = <form className="action-bar" data-quiet={quiet ? "" : undefined}
+      tabIndex={tag === "stale" ? -1 : undefined} onSubmit={submit}>
+      {tag === "pending" ? <span id="suggestion-reason" className={styles.rationale}>{session.suggestion.rationale}</span>
+        : <p data-testid="stale-notice" className={styles.rationale}>{copy["stale.notice"]}</p>}
       {why}
       {field("refine", copy["pending.refine.placeholder"])}
       <div className={styles.decisions}>
-        {show}{button("accept", copy["pending.accept"], flow.accept, true, waits)}{button("reject", copy["pending.reject"], flow.close)}
+        {show}{tag === "pending" ? <>{button("accept", copy["pending.accept"], flow.accept, true, waits)}{button("reject", copy["pending.reject"], flow.close)}</> : <>
+          <button data-testid="accept" type="button" disabled>{copy["pending.accept"]}<kbd aria-hidden="true">{copy["key.accept"]}</kbd></button>
+          {button("regenerate", copy["stale.regenerate"], () => ask(instruction), true, waits)}
+          {button("dismiss", copy["stale.dismiss"], flow.close)}
+        </>}
       </div>
     </form>; break;
-    case "stale": controls = <div className="action-bar" data-quiet={quiet ? "" : undefined} tabIndex={-1}>
-      <p data-testid="stale-notice" className={styles.rationale}>{copy["stale.notice"]}</p>
-      {why}
-      <div className={styles.decisions}>
-        {show}<button data-testid="accept" type="button" disabled>{copy["pending.accept"]}<kbd aria-hidden="true">{copy["key.accept"]}</kbd></button>
-        {button("regenerate", copy["stale.regenerate"], () => void flow.request("regenerate"), true, waits)}
-        {button("dismiss", copy["stale.dismiss"], flow.close)}
-      </div>
-    </div>; break;
     case "failed": controls = <form className="action-bar" onSubmit={submit}>
       <div role={session.error._tag === "NoChangeSuggested" ? "status" : "alert"}
         aria-labelledby="suggestion-message"

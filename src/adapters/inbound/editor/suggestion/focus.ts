@@ -2,6 +2,7 @@ import type { Node } from "@tiptap/pm/model";
 import { Plugin, PluginKey, Selection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { TextRange } from "../../../../domain/model";
+import { transactionMapping } from "./mapping";
 
 function visibleText(doc: Node, from: number, to: number) {
   return doc.textBetween(from, to, "\n", node => node.type.name === "hardBreak" ? "\n" : "");
@@ -33,7 +34,7 @@ export const focusPlugin = new Plugin<DecorationSet>({
         return DecorationSet.create(tr.doc, [Decoration.inline(from, to, { "data-selection-focus": "" }, { focus: markFocus.focus })]);
       }
       if (!tr.docChanged || last === DecorationSet.empty) return last;
-      const mapped = last.map(tr.mapping, tr.doc), [mark] = mapped.find();
+      const mapped = last.map(transactionMapping(tr), tr.doc), [mark] = mapped.find();
       // Don't underline a different quote if the writer overwrote the selection.
       return mark && visibleText(tr.doc, mark.from, mark.to) === mark.spec.focus ? mapped : DecorationSet.empty;
     },

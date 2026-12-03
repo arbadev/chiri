@@ -88,6 +88,15 @@ test("a failed idea retries on the writer's newly filled passage; losing that pa
   expect(transition(gone, { _tag: "received", requestId: "again", suggestion, document })).toBe(gone);
 });
 
+test.each([[undefined, false], [undefined, true], ["Warmer", false], ["Warmer", true]] as const)(
+  "regenerating an out-of-date suggestion asks with the typed words (%s) or the original, and drops history only when reset (%s)", (instruction, resetHistory) => {
+    const asked = { ...stale, suggestion: { ...suggestion, history: [turn] } };
+    expect(transition(asked, { _tag: "regenerate", requestId: "again", target: remapped, resetHistory, ...(instruction && { instruction }) })).toEqual({
+      _tag: "generating", attempt: { requestId: "again", target: remapped, instruction: instruction ?? suggestion.instruction, history: resetHistory ? [] : [turn] },
+    });
+  },
+);
+
 test("rephrasing a failed refinement changes only its instruction and request id", () => {
   expect(transition(refineFailed, { _tag: "retry", requestId: "edited", instruction: "Clearer" })).toEqual({
     ...refining, attempt: { ...refining.attempt, requestId: "edited", instruction: "Clearer" },

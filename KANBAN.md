@@ -920,7 +920,7 @@ Final verification, run by the project lead:
 
 ### AI-4 · Suggestions under remote edits
 
-- Status: To do
+- Status: Done
 - Area: AI · Depends on: ENG-S1, ENG-9c · Estimate: 90 m
 - Owns: `src/adapters/inbound/editor/suggestion/**` and its tests.
 - Acceptance: a remote edit to the passage blocks Accept; a remote edit elsewhere does not, and Accept works while the other writer types. Regenerate re-requests against current text; nothing is applied automatically. Test the six cases of ENG-8 §8.2 and the checks of appendix F for `changeMap`, computed once per transaction and used for decoration, focus and in-flight mapping. Deleting the passage closes the suggestion with its notice. Test the identical-neighbour case in appendix F: never let Accept act on a twin when the original was deleted. On the fake, Accept and Regenerate each finish within one second while the other writer keeps typing elsewhere. A half-typed Refine survives an edit to its passage. Keep ENG-S2's write-before-view rule: a refused Accept sends no replacement, and a late save reply does not reverse newer edits or dismissal. One undo reverses only the accepted change even when Accept follows typing.

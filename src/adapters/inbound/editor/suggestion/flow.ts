@@ -12,11 +12,13 @@ import { InvalidGeneratorOutput, NoChangeSuggested } from "../../../../domain/er
 import { insertionLimit, MAX_MARKDOWN_LENGTH } from "../../../../domain/limits";
 import type { Document, Suggestion, TextRange } from "../../../../domain/model";
 import type { Session } from "../../../../domain/session";
+import { remoteTransaction } from "../collaboration/binding";
 import { plainKey } from "../keys";
 import { blockRange, canonicalMarkdown, markdownBlocks } from "../markdown/blocks";
 import { postSuggestion } from "./client";
 import { diffDecorations, emptyOverlay, listJoins, overlayKey, overlayPlugin } from "./decorations";
 import { focusKey, focusPlugin, selectionFocus } from "./focus";
+import { transactionMapping } from "./mapping";
 import { wireSession } from "./session";
 
 export const acceptedEdit = "chiri-accept";
@@ -121,8 +123,10 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const dim = state._tag === "stale" || (attempting && !!state.attempt.previous &&
       (state._tag === "generating" || state.attempt.previous._tag === "stale"));
     bar.classList.toggle("stale", dim);
-    // Park focus on the group that outlives its controls, but only if the writer is still in the bar.
-    if (state._tag !== "idle" && bar.contains(document.activeElement)) holdBar();
+    // Park focus on the group that outlives its controls, but only if the writer is still in the bar. The Refine field
+    // outlives a change to out of date: a writer typing there keeps the words, the caret and the keyboard.
+    if (state._tag !== "idle" && bar.contains(document.activeElement) &&
+        !(event._tag === "documentChanged" && document.activeElement instanceof HTMLInputElement)) holdBar();
     const tr = editor.state.tr;
     if (event._tag === "ask" || state._tag === "idle") {
       tr.setMeta(focusKey, event._tag === "ask" && range && event.focus ? { block: range, focus: event.focus } : false);
@@ -200,16 +204,26 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     closeAll();
     notice("stale.gone");
   }
-  // Start from a committed revision with no write in flight, and from the passage where it is now.
+  // Another writer may never stop typing: wait for this writer's save, or for their next edit, then take the live text.
+  const savedOrLive = () => new Promise<Document | null>(resolve => {
+    const arrived = ({ transaction }: { transaction: Transaction }) => { if (transaction.docChanged && remoteTransaction(transaction)) done(documents.current()); };
+    const done = (base: Document | null) => { editor.off("transaction", arrived); resolve(base); };
+    editor.on("transaction", arrived);
+    void documents.flush().then(done);
+  });
+  // Start from a committed revision with no write in flight, and from the passage where it is now. Co-editing starts from
+  // the live text instead: a reply is carried onto the current text anyway.
   async function flushed(before: Session) {
-    let base: Document | null, snapshot: Node;
+    const coEditing = !!documents.localEdits, own = () => documents.localEdits?.() ?? editor.state.doc;
+    let base: Document | null, snapshot: Node | number;
     do {
-      snapshot = editor.state.doc;
-      base = await documents.flush();
+      snapshot = own();
+      base = await (coEditing ? savedOrLive() : documents.flush());
       if (editor.isDestroyed || session.current() !== before) return;
       // Saving is blocked: a prompt closes as before; a suggestion or a failed request stays, and its bar says why.
       if (!base) return before._tag === "prompting" ? closeAll() : undefined;
-    } while (snapshot !== editor.state.doc);
+    } while (snapshot !== own());
+    if (coEditing) return atPassage(documents.current());
     if (base !== documents.current()) return;
     return atPassage(base);
   }
@@ -233,7 +247,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       original !== ready.base.markdown.slice(ready.target.from, ready.target.to);
     submitted = ready;
     sentAfter = atSend;
-    session.dispatch({ _tag: action, requestId, target: ready.target, instruction, resetHistory });
+    // Regenerate asks with the field's words, or with the suggestion's own instruction when the field is empty.
+    session.dispatch(action === "regenerate" ? { _tag: action, requestId, target: ready.target, resetHistory, ...(instruction && { instruction }) }
+      : { _tag: action, requestId, target: ready.target, instruction, resetHistory });
   }
   async function accept() {
     const before = session.current();
@@ -273,8 +289,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   }
   editor.on("transaction", ({ transaction, appendedTransactions }) => {
     if (!mapping) return;
-    mapping.appendMapping(transaction.mapping);
-    for (const tr of appendedTransactions) mapping.appendMapping(tr.mapping);
+    for (const tr of [transaction, ...appendedTransactions]) mapping.appendMapping(transactionMapping(tr));
   });
   editor.on("update", ({ transaction }) => {
     notice(null);
