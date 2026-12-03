@@ -68,10 +68,11 @@ const leadsNowhere = (address: string | null, id: string | null, last: string | 
   address === null || (id !== null && last === id);
 
 function DocumentView({
-  starterMarkdown, openDocument, provider, at, serial, home, nowhere, documents, onOpened, onTitle, claimedEnter, createFailed, here, shared = false, transport,
+  starterMarkdown, openDocument, provider, at, urlAddress, serial, home, nowhere, documents, onOpened, onTitle, claimedEnter, createFailed, here, shared = false, transport,
 }: {
   transport?: typeof CollaborationTransport.Service;
-  starterMarkdown: string; openDocument: OpenDocument; provider: string | null; at: string | null; serial: number; claimedEnter: RefObject<boolean>;
+  starterMarkdown: string; openDocument: OpenDocument; provider: string | null; at: string | null; urlAddress: string | null;
+  serial: number; claimedEnter: RefObject<boolean>;
   home: () => void; nowhere: boolean; documents: Documents; createFailed: boolean; here: () => string | null; shared?: boolean;
   onOpened: (opened: Opened) => void; onTitle: (serial: number, title: string) => void;
 }) {
@@ -570,11 +571,10 @@ function DocumentView({
       <DocumentsMenu shared={shared} className={styles.title} name={title} untitled={title === copy["document.untitled"]} documents={documents}
         describe={describe} titled={name => titledMarkdown(name, editor!.schema, editor!.markdown!)} drops={holdsSuggestion(session)} asking={guard !== null}
         focusWriting={() => editor?.view.focus()} />
-      {/* Apart from the save state. The invitation while no one else is here (two writers is the promise), and only where a
-          link finds the document: its own address, not the root. */}
+      {/* Back or Forward can change the URL while this manuscript stays to finish saving. Never invite with that next URL. */}
       {live && !missing && <p className={styles.connection} data-connection={shown ?? ""}>
         {shown === "connected" && others.length ? <>{joinedBefore}{writersHere(others)}{joinedAfter}</> : said}
-        {shown === "connected" && !others.length && at !== null && <> {copy["collab.connected.invite"]}</>}
+        {shown === "connected" && !others.length && at !== null && at === urlAddress && <> {copy["collab.connected.invite"]}</>}
       </p>}
       <span className={`caption ${styles.provider}`}>
         {provider === "fake" ? copy["demo.badge"]
@@ -772,7 +772,7 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, l
   const documents: Documents = { list: listDocuments, open, create, cameFrom: () => came.current };
 
   return <>
-    <DocumentView key={shown.key} {...view} at={shown.address} serial={shown.key} home={home} nowhere={nowhere}
+    <DocumentView key={shown.key} {...view} at={shown.address} urlAddress={address} serial={shown.key} home={home} nowhere={nowhere}
       documents={documents} onOpened={opens} onTitle={titles} claimedEnter={claimedEnter} createFailed={createFailed} here={here} />
     {/* Outside the manuscript and its masthead, so that it lasts from one document to the next. */}
     <p className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true" data-testid="announcement">{announcement}</p>

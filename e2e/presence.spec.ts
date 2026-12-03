@@ -216,6 +216,51 @@ test("at the app's root address, where no link finds the document, there is no i
   } finally { await context.close(); }
 });
 
+test("Forward does not invite sharing the next document's address while this one is still on screen", async ({ context, page }) => {
+  const b = randomUUID(), c = randomUUID(), alone = copy["collab.connected.alone"];
+  await seed(context, b); await seed(context, c, "# Third");
+  await page.goto(`/d/${b}`);
+  await connected(page);
+  await page.keyboard.press("ControlOrMeta+o");
+  await page.getByRole("option", { name: /^Third/ }).click();
+  await expect(page).toHaveURL(`/d/${c}`);
+  await expect(editor(page).getByRole("heading")).toHaveText("Third");
+  await page.goBack();
+  await expect(page).toHaveURL(`/d/${b}`);
+  await expect(line(page)).toHaveText(invited(alone));
+
+  // Keep B's save in flight until asked to finish; the store then refuses it.
+  const key = `chiri:document:${b}`;
+  await page.evaluate(key => {
+    const put = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(k, value) {
+      if (k === key) throw new DOMException("Full", "QuotaExceededError");
+      put.call(this, k, value);
+    };
+    void navigator.locks.request(key, () => new Promise<void>(resolve =>
+      addEventListener("release-save", () => resolve(), { once: true })));
+  }, key);
+  await expect.poll(() => page.evaluate(async key => (await navigator.locks.query()).held!.some(lock => lock.name === key), key)).toBe(true);
+  await editor(page).getByRole("paragraph").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Mine.");
+  await page.goForward();
+  await expect(page).toHaveURL(`/d/${c}`);
+  await expect(editor(page).getByRole("heading")).toHaveText("Seed swap");
+  await expect(editor(page)).toContainText("Mine.");
+  await expect(line(page)).toHaveText(alone);
+  await page.evaluate(() => dispatchEvent(new Event("release-save")));
+  const guard = page.getByRole("group", { name: copy["leave.unsaved"] });
+  await expect(guard).toBeVisible();
+  await expect(line(page)).toHaveText(alone);
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(`/d/${b}`);
+  await expect(guard).toHaveCount(0);
+  await page.keyboard.type(" Kept.");
+  await expect(editor(page)).toContainText("Mine. Kept.");
+  await expect(line(page)).toHaveText(invited(alone));
+});
+
 test("on a phone the narrow margin holds the other writer's initial, level with their line", async ({ browser, baseURL }) => {
   const id = randomUUID(), url = `${baseURL}/d/${id}`, phone = { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true };
   const first = await browser.newContext(phone), second = await browser.newContext(phone);
