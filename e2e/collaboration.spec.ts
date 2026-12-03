@@ -418,6 +418,10 @@ test("an edit to the passage makes it out of date; the half-typed Refine keeps i
     await expect(refine).toBeFocused();
     await expect(a.getByTestId("accept")).toBeDisabled();
     await expect(a.getByTestId("stale-notice")).toHaveText(copy["stale.notice"]);
+    const slot = editor(a).locator(":scope > p").first();
+    await expect(slot).toContainText("Xwe ");
+    await expect(slot.locator("del")).toHaveText("utilize");
+    await expect(slot.locator("ins")).toHaveText("use");
     await expect(a.getByTestId("regenerate")).toBeEnabled();
     await b.keyboard.press("Meta+ArrowDown");
     const other = steadily(b, " and then some more words");

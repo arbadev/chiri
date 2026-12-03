@@ -90,6 +90,24 @@ test("typing the same words as an unchanged neighbour keeps the edited passage o
   expect(mapTarget(range, transactionMapping(tr), tr.doc)).toEqual({ from: 0, to: tr.doc.firstChild!.nodeSize });
 });
 
+// shortcut: a block removed and replaced in its slot within one update reads as an edit, because the editor's before and after are identical; upgrade by passing the binding's block identities to the mapper if writers report a suggestion following a replaced paragraph
+test("typing a period and replacing the paragraph in its slot with the same result look like the same edit", () => {
+  const run = (replace: boolean) => {
+    const { a, b, sync } = pair("Draft\n\nAnchor"), range = blockAt(a.doc, "Draft"), start = b.seen.length;
+    if (replace) {
+      b.edit(tr => tr.delete(range.from, range.to));
+      b.edit(tr => tr.insert(0, para("Draft.")));
+    } else b.edit(tr => tr.insertText(".", range.to - 1));
+    const tr = sync(), slot = blockAt(tr.doc, "Draft.");
+    const own = new Mapping(b.seen.slice(start).flatMap(edit => edit.mapping.maps));
+    expect(mapTarget(range, own, tr.doc)).toEqual(replace ? null : slot);
+    expect(tr.doc.lastChild).toBe(tr.before.lastChild);
+    expect(mapTarget(range, transactionMapping(tr), tr.doc)).toEqual(slot);
+    return [tr.before.toJSON(), tr.doc.toJSON(), tr.steps.map(step => step.toJSON())];
+  };
+  expect(run(false)).toEqual(run(true));
+});
+
 test("the map is computed once per transaction and only for the binding's own transactions", () => {
   const { a, b, sync } = pair(source);
   b.edit(tr => tr.insertText("X", inside(tr.doc, "LeftRight", 4)));
