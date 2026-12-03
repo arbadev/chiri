@@ -129,6 +129,44 @@ test("the header names the other writer, their caret and name stay out of copy a
   } finally { await first.close(); await second.close().catch(() => {}); }
 });
 
+for (const prefix of ["# ", ""]) {
+  test(`replacing a ${prefix ? "heading" : "paragraph"} beside a peer's end caret stores no untyped break`, async ({ browser, baseURL }) => {
+    const id = randomUUID(), first = await browser.newContext(), second = await browser.newContext();
+    try {
+      await seed(first, id, `${prefix}Original words`);
+      const a = await first.newPage(), b = await second.newPage();
+      for (const page of [a, b]) { await page.goto(`${baseURL}/d/${id}`); await connected(page); }
+      const block = (page: Page) => editor(page).getByRole(prefix ? "heading" : "paragraph");
+      const end = async (page: Page) => {
+        const point = await block(page).evaluate(el => {
+          const { view } = (el.closest(".ProseMirror") as TiptapEditorHTMLElement).editor!;
+          const box = view.coordsAtPos(view.posAtDOM(el, el.childNodes.length));
+          return { x: box.left, y: (box.top + box.bottom) / 2 };
+        });
+        await page.mouse.click(point.x, point.y); await page.keyboard.press("End");
+        await expect.poll(() => editor(page).evaluate(el => { const { $head } = (el as TiptapEditorHTMLElement).editor!.state.selection; return $head.parentOffset === $head.parent.content.size; })).toBe(true);
+      };
+      await end(b);
+      await expect(block(a).locator(".writer-caret")).toHaveCount(1);
+      await end(a); await a.keyboard.type(" here");
+      const exact = async (words: string) => {
+        for (const page of [a, b]) await expect.poll(() => editor(page).evaluate((el, id) => [
+          (el as TiptapEditorHTMLElement).editor!.getMarkdown(), JSON.parse(localStorage.getItem(`chiri:document:${id}`)!).markdown,
+        ], id)).toEqual([prefix + words, prefix + words]);
+      };
+      await exact("Original words here");
+      await end(b);
+      await expect.poll(() => block(a).locator(".writer-caret").evaluate(el => el.previousSibling?.textContent)).toBe("Original words here");
+      await end(a);
+      await a.keyboard.press("Shift+Home");
+      await expect.poll(() => a.evaluate(() => getSelection()?.toString())).toBe("Original words here");
+      // One native text commit, as from an input method, rather than a stream of single ASCII key events.
+      await a.keyboard.insertText("The new line"); await a.keyboard.press("!");
+      await exact("The new line!");
+    } finally { await first.close(); await second.close(); }
+  });
+}
+
 test("a dropped connection says reconnecting, then offline, apart from the save state, hides the stale caret and lets the writer keep writing", async ({ browser, baseURL }) => {
   const id = randomUUID(), url = `${baseURL}/d/${id}`, first = await browser.newContext(), second = await browser.newContext();
   try {

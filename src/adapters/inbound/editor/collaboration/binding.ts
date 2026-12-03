@@ -82,6 +82,8 @@ export function bindManuscript(copy: Manuscript, remember = true) {
           caret.dataset.tone = tone;
           // Generated text, not manuscript DOM text: no flag in selection, copied HTML or the accessibility tree.
           flag.className = "writer-flag";
+          // An out-of-flow child in the last noneditable widget makes Chromium insert a real <br> on replacement.
+          flag.style.cssText = "position:relative;display:inline-block;inset:auto auto auto -1px;vertical-align:text-top;transform:translateY(-100%)";
           flag.dataset.writer = caret.dataset.writer = cleanName(writer.name) || automatic(tone);
           caret.append(flag);
           showFlag(caret);

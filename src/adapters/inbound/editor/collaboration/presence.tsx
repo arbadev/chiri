@@ -55,7 +55,10 @@ export function usePresence(binding: Binding | null, editor: Editor | null, conn
         if (el.dataset.writer !== peer.label || el.dataset.tone !== peer.tone) {
           flag.dataset.writer = el.dataset.writer = peer.label; el.dataset.tone = peer.tone; showFlag(el);
         }
-        const pen = el.getBoundingClientRect(), width = flag.getBoundingClientRect().width;
+        const width = flag.getBoundingClientRect().width;
+        // Keep the flag in inline layout, but give its name no advance in the manuscript.
+        if (flag.style.marginInlineEnd !== `${-width}px`) flag.style.marginInlineEnd = `${-width}px`;
+        const pen = el.getBoundingClientRect();
         // Turn inward at the edge; even a wide name can meet the pen partway along its bottom.
         const left = pen.left + width <= document.documentElement.clientWidth ? -1 : Math.max(-pen.left, pen.width - width) - 1;
         if (flag.style.left !== `${left}px`) flag.style.left = `${left}px`;
