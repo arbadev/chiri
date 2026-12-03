@@ -901,11 +901,11 @@ test("Stage 8: Markdown in and out", async ({ page, context }) => {
 });
 
 test("Stage 9: saving and tabs", async ({ page, context }) => {
-  // J9.2 stops time to leave before the delayed save. The clock belongs to the whole context: every tab of this stage runs on it,
-  // at the usual pace except in J9.2. While it is stopped nothing that waits on a timer or a frame may be awaited (frames() would hang).
-  // The two writers here meet through browser storage. The live-transport walk is separate.
-  await context.route("**/api/collaboration/**", route => route.abort());
+  test.slow(); // The eight-step walk measured 17.5 s on a quiet machine.
+  // These tabs meet only on disk. Disabling EventSource keeps Chromium's HTTP cache on across reloads; routing disables it.
+  await context.addInitScript(() => { Object.defineProperty(window, "EventSource", { value: undefined }); });
   await page.clock.install();
+  const passSaveDelay = () => context.clock.fastForward(300); // Run the real debounce; only J9.2 must leave before it fires.
   const editor = await open(page), lastItem = editor.getByRole("listitem").last();
   const start = await draft(page);
   const typeAtEnd = async (tab: Page, words: string, nth = 0) => {
@@ -950,11 +950,14 @@ test("Stage 9: saving and tabs", async ({ page, context }) => {
     await expect(lastItem).toHaveText(`${items[1]} Kept.`);
     expect((await draft(page)).markdown).toMatch(/next person\. Kept\.$/);
   });
+  let reopened: Page;
   await step("J9.3", async () => {
     const second = await context.newPage(), other = await open(second);
     await typeAtEnd(page, " One.");
+    await passSaveDelay();
     await expect.poll(async () => (await draft(page)).markdown).toMatch(/Kept\. One\.$/);
     await typeAtEnd(second, " Two.");
+    await passSaveDelay();
     await expect(other).toHaveAttribute("data-save-state", "saved");
     await second.keyboard.press("ControlOrMeta+k");
     await expect(second.getByTestId("prompt")).toBeFocused();
@@ -969,11 +972,8 @@ test("Stage 9: saving and tabs", async ({ page, context }) => {
     expect(asked).toEqual([]);
     const mergedItem = await other.getByRole("listitem").last().innerText();
     await second.close();
-    const third = await context.newPage();
-    await expect((await open(third)).getByRole("listitem").last()).toHaveText(mergedItem);
-    await third.close();
-    await page.reload();
-    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    reopened = await context.newPage();
+    await expect((await open(reopened)).getByRole("listitem").last()).toHaveText(mergedItem);
   });
   await step("J9.4", async () => {
     for (const without of ["storage", "a secure address"]) {
@@ -1005,24 +1005,27 @@ test("Stage 9: saving and tabs", async ({ page, context }) => {
     }
   });
   await step("J9.5", async () => {
-    await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("Full", "QuotaExceededError"); }; });
-    await typeAtEnd(page, " More.", 1);
-    await expect(editor).toHaveAttribute("data-save-state", "unavailable");
-    await expect(page.getByRole("banner").getByRole("alert")).toHaveText(cannotSave);
-    await expect(lastItem).toHaveText(/Kept\.(?: One\. Two\.| Two\. One\.) More\.$/);
-    await cannotAsk(page, "3");
+    const sheet = reopened.getByTestId("editor");
+    await expect(sheet).toHaveAttribute("data-save-state", "saved");
+    await reopened.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("Full", "QuotaExceededError"); }; });
+    await typeAtEnd(reopened, " More.", 1);
+    await passSaveDelay();
+    await expect(sheet).toHaveAttribute("data-save-state", "unavailable");
+    await expect(reopened.getByRole("banner").getByRole("alert")).toHaveText(cannotSave);
+    await expect(sheet.getByRole("listitem").last()).toHaveText(/Kept\.(?: One\. Two\.| Two\. One\.) More\.$/);
+    await cannotAsk(reopened, "3");
   });
   await step("J9.6", async () => {
-    const tab = await context.newPage(), sheet = await open(tab);
-    await tab.evaluate(() => localStorage.setItem(`chiri:document:${localStorage.getItem("chiri:current-document")}`, "{unreadable"));
-    await tab.reload();
-    await expect(sheet).toHaveAttribute("data-save-state", "saved");
-    const notice = tab.getByRole("main").getByText("The previous draft was unreadable. A backup was kept and a new draft opened.");
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    await page.evaluate(() => localStorage.setItem(`chiri:document:${localStorage.getItem("chiri:current-document")}`, "{unreadable"));
+    await page.reload();
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    const notice = page.getByRole("main").getByText("The previous draft was unreadable. A backup was kept and a new draft opened.");
     await expect(notice).toBeVisible();
     expect(await notice.evaluate(el => el.getBoundingClientRect().bottom <= document.querySelector('[data-testid="editor"]')!.getBoundingClientRect().top)).toBe(true);
-    await expect(sheet.getByRole("heading", { level: 1 })).toHaveText("A shelf for spare seeds");
-    await expect(sheet.getByRole("listitem")).toHaveText(items);
-    expect(await tab.evaluate(() => Object.entries(localStorage).filter(([key]) => key.includes(":backup:")).map(([, kept]) => kept))).toEqual(["{unreadable"]);
+    await expect(editor.getByRole("heading", { level: 1 })).toHaveText("A shelf for spare seeds");
+    await expect(editor.getByRole("listitem")).toHaveText(items);
+    expect(await page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.includes(":backup:")).map(([, kept]) => kept))).toEqual(["{unreadable"]);
   });
   const tab = await context.newPage(), sheet = await open(tab);
   await step("J9.7", async () => {
@@ -1038,6 +1041,7 @@ test("Stage 9: saving and tabs", async ({ page, context }) => {
     await state(sheet, "pending");
     await full(true);
     await typeAtEnd(tab, " Full.");
+    await passSaveDelay();
     await expect(sheet).toHaveAttribute("data-save-state", "unavailable");
     await state(sheet, "pending");
     await expect(accept).toBeDisabled();
@@ -1045,6 +1049,7 @@ test("Stage 9: saving and tabs", async ({ page, context }) => {
     await expect(tab.locator(".action-bar").getByText("Saving is blocked; see the notice at the top.")).toBeVisible();
     await full(false);
     await typeAtEnd(tab, " Room.", 1);
+    await passSaveDelay();
     await expect(sheet).toHaveAttribute("data-save-state", "saved");
     await expect(accept).toBeEnabled();
     await expect(refine).toBeEnabled();
@@ -1056,6 +1061,7 @@ test("Stage 9: saving and tabs", async ({ page, context }) => {
   await step("J9.8", async () => {
     await tab.keyboard.press("ControlOrMeta+z");
     await expect(seed(sheet)).toHaveText(seedShelf);
+    await passSaveDelay();
     await expect(sheet).toHaveAttribute("data-save-state", "saved");
     await caret(seed(sheet));
     await tab.keyboard.press("ControlOrMeta+k");
@@ -1063,6 +1069,7 @@ test("Stage 9: saving and tabs", async ({ page, context }) => {
     await state(sheet, "pending");
     const other = await context.newPage(), theirs = await open(other);
     await typeAtEnd(other, " Another sentence.");
+    await passSaveDelay();
     await expect(theirs).toHaveAttribute("data-save-state", "saved");
     const before = await draft(other);
     await tab.keyboard.press("ControlOrMeta+Enter");
@@ -1073,6 +1080,7 @@ test("Stage 9: saving and tabs", async ({ page, context }) => {
     expect(after.markdown.split(" Another sentence.")).toHaveLength(2);
     await tab.keyboard.press("ControlOrMeta+z");
     await expect(seed(sheet)).toHaveText(seedShelf);
+    await passSaveDelay();
     await expect(sheet).toHaveAttribute("data-save-state", "saved");
     expect((await draft(other)).markdown).toBe(before.markdown);
     await expect(theirs.getByRole("listitem").last()).toHaveText(/ Another sentence\.$/);
