@@ -25,8 +25,12 @@ export function makeDocumentHandlers(source: Effect.Effect<typeof DocumentReposi
   };
   return {
     list: (request: Request) => respond(request, Effect.flatMap(DocumentRepository, repo => repo.list())),
+    // `?history` asks for the text with its co-editing history, read together.
     get: (request: Request, address: Address) => respond(request, Effect.gen(function*() {
-      return yield* (yield* DocumentRepository).get(yield* idAt(address));
+      const repository = yield* DocumentRepository, id = yield* idAt(address);
+      if (!new URL(request.url).searchParams.has("history")) return yield* repository.get(id);
+      const { document, sync } = yield* repository.getEntry(id);
+      return { ...document, sync };
     })),
     create: (request: Request) => respond(request, Effect.gen(function*() {
       const document = yield* Schema.decodeUnknownEffect(StoredDocument)(yield* body(request)).pipe(Effect.mapError(invalid));
@@ -34,9 +38,10 @@ export function makeDocumentHandlers(source: Effect.Effect<typeof DocumentReposi
     }), 201),
     save: (request: Request, address: Address) => respond(request, Effect.gen(function*() {
       const id = yield* idAt(address);
-      const { document, expectedRevision } = yield* Schema.decodeUnknownEffect(SaveDocument)(yield* body(request)).pipe(Effect.mapError(invalid));
+      const { document, expectedRevision, sync } = yield* Schema.decodeUnknownEffect(SaveDocument)(yield* body(request)).pipe(Effect.mapError(invalid));
       if (document.id !== id) return yield* Effect.fail(new InvalidRequest({ field: "documentId" }));
-      return yield* (yield* DocumentRepository).save(document, expectedRevision);
+      const repository = yield* DocumentRepository;
+      return yield* (sync === undefined ? repository.save(document, expectedRevision) : repository.saveEntry(document, sync, expectedRevision));
     })),
   };
 }

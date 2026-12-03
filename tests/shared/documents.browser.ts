@@ -5,7 +5,7 @@ import { copy } from "../../src/adapters/inbound/editor/copy";
 const editor = (page: Page) => page.getByTestId("editor");
 const saved = (page: Page) => expect(editor(page)).toHaveAttribute("data-save-state", "saved");
 
-test("isolated browsers share a document; reload sees saves, stale edits stay in their own tab", async ({ page: a, browser, baseURL }) => {
+test("isolated browsers share a document; reload sees saves; their edits merge, and a refused draft stays in its own tab", async ({ page: a, browser, baseURL }) => {
   await a.goto(`/d/${randomUUID()}`);
   await expect(a.getByRole("main")).toContainText(copy["missing.shared"]);
   await a.getByRole("button", { name: copy["documents.new"], exact: true }).click();
@@ -27,29 +27,33 @@ test("isolated browsers share a document; reload sees saves, stale edits stay in
     await expect(editor(b)).toHaveText(`${name} - first save`);
     await a.keyboard.insertText(" - winner");
     await saved(a);
+    // ENG-10: writers of one history merge. B gets A's words without a reload; B's later edit reaches A, not a conflict.
+    await expect(editor(b)).toHaveText(`${name} - first save - winner`);
     const draft = `${name} - first save - keep my draft`;
     await editor(b).fill(draft);
-    const conflict = b.getByRole("banner").getByRole("alert");
-    await expect(conflict).toHaveText(copy["save.conflict"]);
+    await saved(b);
     await expect(editor(b)).toHaveText(draft);
+    await expect(editor(a)).toHaveText(draft);
     await a.reload();
     await saved(a);
-    await expect(editor(a)).toHaveText(`${name} - first save - winner`);
-    b.once("dialog", dialog => dialog.accept());
-    await b.reload();
-    await expect(conflict).toHaveText(copy["save.conflict"]);
-    await expect(editor(b)).toHaveText(draft);
+    await expect(editor(a)).toHaveText(draft);
+    // A draft the server refused stays in its tab, shown read-only to copy when reading fails as well. B's caret is
+    // still where fill left it, at the end.
+    await b.route("**/api/documents/*", route => route.request().method() === "PUT" ? route.abort() : route.fallback());
+    await b.keyboard.insertText(" - unsaved");
+    const refused = b.getByRole("banner").getByRole("alert");
+    await expect(refused).toHaveText(copy["save.sharedUnavailable"]);
     await b.route("**/api/documents/*", route => route.abort());
     b.once("dialog", dialog => dialog.accept());
     await b.reload();
     await expect(b.getByRole("heading", { name: copy["documents.sharedUnreadable"] })).toBeVisible();
     const rescue = b.getByRole("textbox", { name: copy["save.copyDraft"] });
-    await expect(rescue).toHaveValue(`# ${draft}`);
+    await expect(rescue).toHaveValue(`# ${draft} - unsaved`);
     await expect(rescue).not.toBeEditable();
     await expect(editor(b)).toHaveCount(0);
     const id = new URL(a.url()).pathname.slice(3);
     await b.goto(`/d/${id.toUpperCase()}`);
-    await expect(rescue).toHaveValue(`# ${draft}`);
+    await expect(rescue).toHaveValue(`# ${draft} - unsaved`);
   } finally { await isolated.close(); }
 });
 
@@ -64,7 +68,7 @@ async function pending(page: Page, id: string) {
   await expect(editor(page)).toHaveAttribute("data-session-state", "pending");
 }
 
-test("a clean shared Accept meets another browser's write without changing the manuscript or closing the bar", async ({ page: a, browser, request, baseURL }) => {
+test("a clean shared Accept meets another browser's write and merges with it", async ({ page: a, browser, request, baseURL }) => {
   const id = randomUUID(), address = `/api/documents/${id}`;
   expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
   await pending(a, id);
@@ -77,20 +81,22 @@ test("a clean shared Accept meets another browser's write without changing the m
     await b.keyboard.press("End");
     await b.keyboard.insertText(" Another browser saved this.");
     await saved(b);
-    const winner = { id, markdown: `${proposalDocument} Another browser saved this.`, revision: 1 };
-    expect(await (await request.get(address)).json()).toEqual(winner);
-    await a.getByTestId("accept").click();
-    await expect(a.getByRole("banner").getByRole("alert")).toHaveText(copy["save.conflictClean"]);
+    const winner = `${proposalDocument} Another browser saved this.`;
+    expect((await (await request.get(address)).json()).markdown).toBe(winner);
+    // ENG-10: the edit elsewhere reaches A and leaves its suggestion pending; Accept then merges instead of conflicting.
+    await expect(editor(a).locator("p").last()).toHaveText("Notes. Another browser saved this.");
     await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
-    await expect(a.getByTestId("accept")).toBeDisabled();
-    await expect(editor(a)).toHaveAttribute("data-revision", "0");
-    await a.getByTestId("reject").click();
-    await expect(editor(a).locator("p").first()).toHaveText(original);
-    await expect(editor(a).locator("p").last()).toHaveText("Notes.");
-    expect(await (await request.get(address)).json()).toEqual(winner);
+    await a.getByTestId("accept").click();
+    await expect(editor(a)).toHaveAttribute("data-session-state", "idle");
+    await saved(a);
+    const accepted = await editor(a).locator("p").first().innerText();
+    expect(accepted).not.toBe(original);
+    await expect(editor(b).locator("p").first()).toHaveText(accepted);
+    const merged = `# Proposal\n\n${accepted}\n\nNotes. Another browser saved this.`;
+    await expect.poll(async () => (await (await request.get(address)).json()).markdown).toBe(merged);
     await a.reload();
     await saved(a);
-    await expect(editor(a)).toHaveAttribute("data-revision", "1");
+    await expect(editor(a).locator("p").first()).toHaveText(accepted);
     await expect(editor(a).locator("p").last()).toHaveText("Notes. Another browser saved this.");
   } finally { await isolated.close(); }
 });
@@ -168,20 +174,23 @@ for (const change of ["type", "reject", "later writer", "offline", "offline type
         await page.keyboard.press("End");
         await page.keyboard.insertText(typed);
       } else if (rejected) await page.getByTestId("reject").click();
+      // ENG-10: text alone no longer replaces a document that has a history, so this later writer is refused.
       if (change === "later writer") expect((await request.put(address, { data: {
         document: { id, markdown: "# Later writer", revision: 2 }, expectedRevision: 1,
-      } })).status()).toBe(200);
+      } })).status()).toBe(409);
     } finally { release.resolve(); }
-    if (change === "later writer" || offline) {
-      await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy[offline ? "save.sharedUnavailable" : "save.conflict"]);
+    if (offline) {
+      await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.sharedUnavailable"]);
       if (!rejected) await expect(page.getByTestId("accept")).toBeDisabled();
     } else await saved(page);
-    await expect(editor(page)).toHaveAttribute("data-session-state", rejected ? "idle" : "pending");
-    if (!rejected) await page.getByTestId("reject").click();
+    // ENG-10: an Accept the server stored after the writer typed is taken back out of the text, the same words in new
+    // characters; until AI-4 maps a passage through such a replacement, that closes its bar.
+    const retracted = !offline && typed !== "";
+    await expect(editor(page)).toHaveAttribute("data-session-state", rejected || retracted ? "idle" : "pending");
+    if (!rejected && !retracted) await page.getByTestId("reject").click();
     await expect(editor(page).locator("p").first()).toHaveText(original);
     await expect(editor(page).locator("p").last()).toHaveText(`Notes.${typed}`);
-    expect(await (await request.get(address)).json()).toEqual({ id,
-      markdown: change === "later writer" ? "# Later writer" : proposalDocument + (offline ? "" : typed), revision: offline ? 0 : 2 });
+    expect(await (await request.get(address)).json()).toEqual({ id, markdown: proposalDocument + (offline ? "" : typed), revision: offline ? 0 : 2 });
   });
 }
 
@@ -210,7 +219,7 @@ for (const action of ["reload before acknowledgement", "lost acknowledgement", "
         await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.sharedUnavailable"]);
         if (rejected && action !== "reject then lose acknowledgement") await page.getByTestId("reject").click();
         if (action === "reject and retry offline") {
-          await page.route(`**${address}`, route => route.abort(), { times: 1 });
+          await page.route(`**${address}`, route => route.abort());
           await editor(page).locator("p").last().click();
           await page.keyboard.press("End");
           await page.keyboard.insertText("!");
@@ -220,14 +229,23 @@ for (const action of ["reload before acknowledgement", "lost acknowledgement", "
           await page.keyboard.press("ControlOrMeta+o");
           await page.getByRole("option", { name: copy["documents.new"], exact: true }).click();
           await page.getByRole("button", { name: copy["leave.stay"] }).click();
+          await page.unroute(`**${address}`);
         }
       }
       page.once("dialog", dialog => dialog.accept());
       await page.reload();
-      await expect(editor(page)).toHaveAttribute("data-save-state", rejected ? "conflict" : "saved");
-      await expect(editor(page)).toHaveAttribute("data-revision", rejected ? "0" : "1");
+      // ENG-10: the tab's history merges instead of conflicting, and a rejected Accept leaves its steps out of the text.
+      await expect(editor(page)).toHaveAttribute("data-save-state", "saved");
       await expect(editor(page).locator("p").first()).toHaveText(rejected ? original : stored.markdown.split("\n\n")[1]);
-      expect(await (await request.get(address)).json()).toEqual(stored);
+      if (!rejected) {
+        await expect(editor(page)).toHaveAttribute("data-revision", "1");
+        expect(await (await request.get(address)).json()).toEqual(stored);
+      } else {
+        await expect.poll(async () => (await (await request.get(address)).json()).markdown).toBe(proposalDocument);
+        const now = await (await request.get(address)).json();
+        expect(now.revision).toBeGreaterThan(stored.revision);
+        await expect(editor(page)).toHaveAttribute("data-revision", String(now.revision));
+      }
     } finally { drop.resolve(); }
   });
 }
@@ -262,9 +280,11 @@ test("leaving an unsaved draft does not discard edits typed while a shared creat
   expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: "# Source" } })).status()).toBe(201);
   await page.goto(`/d/${id}`);
   await saved(page);
-  expect((await request.put(address, { data: { document: { id, revision: 1, markdown: "# Winner" }, expectedRevision: 0 } })).status()).toBe(200);
+  // ENG-10: text alone can no longer win over a document that has a history; a refused save leaves the draft unsaved.
+  expect((await request.put(address, { data: { document: { id, revision: 1, markdown: "# Winner" }, expectedRevision: 0 } })).status()).toBe(409);
+  await page.route(`**${address}`, route => route.request().method() === "PUT" ? route.abort() : route.fallback());
   await editor(page).fill("First unsaved text");
-  await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.conflict"]);
+  await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.sharedUnavailable"]);
   const hold = Promise.withResolvers<void>();
   await page.route("**/api/documents", async route => {
     if (route.request().method() === "POST") await hold.promise;

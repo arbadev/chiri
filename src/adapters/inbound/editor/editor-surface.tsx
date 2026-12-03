@@ -117,8 +117,8 @@ function DocumentView({
     if (!editor || editor.isDestroyed) return;
     const { dataset } = editor.view.dom;
     dataset.revision = revision?.toString() ?? ""; dataset.saveState = displaySaveState; dataset.sessionState = session._tag;
-    if (!shared) dataset.collab = separate && connection === "connected" ? "separate" : connection;
-  }, [editor, revision, displaySaveState, session._tag, shared, connection, separate]);
+    dataset.collab = separate && connection === "connected" ? "separate" : connection;
+  }, [editor, revision, displaySaveState, session._tag, connection, separate]);
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
@@ -315,6 +315,8 @@ function DocumentView({
     let timer: ReturnType<typeof setTimeout> | undefined;
     let writing: Promise<boolean> | null = null, accepting: (() => boolean) | null = null, exited = false;
     let preparing = false, acceptRefusal: "refused" | "unconfirmed" | undefined;
+    // A shared Accept whose write may have landed unconfirmed: letting its proposal go takes those steps back out.
+    let landed: Uint8Array | null = null;
     const current = () => editDocument(saved, canonicalMarkdown(editor.state.doc, manager));
     // A stale recovery uses the draft as its save baseline, but the notice compares against the committed words.
     let recoveredCommitted: string | undefined;
@@ -337,7 +339,7 @@ function DocumentView({
         if (Result.isSuccess(result)) {
           saved = result.success;
           setRevision(saved.revision);
-          acceptRefusal = undefined;
+          acceptRefusal = undefined; landed = null;
           onSaved?.();
         } else if (result.failure._tag !== "StaleSuggestion") {
           conflict = result.failure._tag === "RevisionConflict";
@@ -383,7 +385,8 @@ function DocumentView({
       timer = setTimeout(flush, saveDelay);
     };
     function finish() {
-      if (memory || retiring || conflict || (!saveOnLeave && !sync)) return false;
+      // A shared page cannot wait for the server as it closes; leaving keeps the tab's draft and the page warns.
+      if (memory || retiring || conflict || shared || (!saveOnLeave && !sync)) return false;
       let next = current();
       if (next === saved && (acceptRefusal || writing)) return false;
       stash({ ...saved, markdown: next.markdown });
@@ -416,6 +419,7 @@ function DocumentView({
     editor.on("update", changed);
     suggestions.connect(editor, { current, flush, ...(binding && { localEdits: () => localEdits }),
       dismissed() {
+        if (landed && binding) { binding.copy.retract(landed); landed = null; }
         if (acceptRefusal === "unconfirmed") { dirty = true; protect(); stashDraft(); }
       },
       accept(suggestion, stillCurrent, show, tr) {
@@ -433,11 +437,18 @@ function DocumentView({
               mergeRecord: record => staged.copy.mergeRecord(record) && staged.copy.merge(binding.copy.held),
               snapshot: () => staged.copy.snapshot(),
               confirmed() {
-                show(transaction => binding.confirm(editor, staged.update, transaction));
+                // Only a server write can land after the writer moved on; its steps then stay in the history, not the text.
+                if (valid()) show(transaction => binding.confirm(editor, staged.update, transaction));
+                else binding.copy.retract(staged.update);
                 binding.copy.merge(staged.copy.held, fromDisk);
               },
             }, valid, false);
             commit(operation);
+            // An unknown outcome: take the steps back out now if the writer already let the proposal go, else when they do.
+            if (shared) void writing!.then(() => {
+              if (acceptRefusal !== "unconfirmed") return;
+              if (holdsSuggestion(sessionNow.current)) landed = staged.update; else binding.copy.retract(staged.update);
+            });
             void writing!.finally(() => staged.copy.doc.destroy());
             void flush();
           };
@@ -540,7 +551,7 @@ function DocumentView({
         {session._tag === "stale" ? `${copy["stale.notice"]}${staleByline ? ` · ${staleByline}` : ""}`
           : session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => attributedRationale(session.suggestion))}
       </span>
-      {missing ? <div className={styles.missing} data-collab={shared ? undefined : connection}>
+      {missing ? <div className={styles.missing} data-collab={connection}>
         <h1 ref={sheetHeading} tabIndex={-1}>{missing}</h1>
         {missing === copy["missing.title"] && <p>{copy[shared ? "missing.shared" : "missing.why"]}</p>}
         {copyable !== null && <label>{copy["save.copyDraft"]}<textarea readOnly value={copyable} /></label>}

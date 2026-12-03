@@ -341,5 +341,22 @@ export function makeLocalStorageRepository(storage: Storage, seed?: (text: strin
     save: (document, expectedRevision, beforeWrite = Effect.void) => withStorageLock(documentKey(document.id),
       Effect.andThen(beforeWrite, saveRecord(storage, document, expectedRevision))),
     list: () => list(storage),
+    // The port's history pair, in the record format syncStorage keeps; the browser editor itself still saves through syncStorage.
+    getEntry: id => Effect.gen(function*() {
+      const raw = yield* storageIO(() => storage.getItem(documentKey(id)));
+      if (raw === null) return yield* Effect.fail(new DocumentNotFound());
+      const document = Option.getOrNull(decodeRecord(raw)), sync: unknown = document && JSON.parse(raw).sync;
+      if (document?.id !== id) return yield* Effect.fail(new RepositoryError());
+      return { document, sync: typeof sync === "string" ? sync : null };
+    }),
+    saveEntry: (document, sync, expectedRevision) => withStorageLock(documentKey(document.id), Effect.gen(function*() {
+      const current = yield* get(storage, document.id), key = documentKey(document.id);
+      const fields = yield* storageIO(() => JSON.parse(storage.getItem(key)!));
+      const first = document.revision === expectedRevision && typeof fields.sync !== "string" && document.markdown === current.markdown;
+      if (current.revision !== expectedRevision || (document.revision <= expectedRevision && !first)) return yield* Effect.fail(new RevisionConflict());
+      if (!first) return yield* write(storage, document, yield* Clock.currentTimeMillis, sync);
+      yield* storageIO(() => storage.setItem(key, JSON.stringify({ ...fields, sync })));
+      return document;
+    })),
   };
 }

@@ -4,7 +4,7 @@ import { makeDocumentHandlers } from "../../../src/adapters/inbound/http/documen
 import { makeHttpRepository } from "../../../src/adapters/outbound/document/http";
 import { makeInMemoryRepository } from "../../../src/adapters/outbound/document/in-memory";
 import { MAX_MARKDOWN_LENGTH } from "../../../src/domain/limits";
-import { documentRepositoryContract } from "../../contract/document-repository";
+import { documentRepositoryContract, sharedHistoryContract } from "../../contract/document-repository";
 import { document, otherId } from "../../fixtures/eng-2";
 
 const address = (documentId: string) => ({ params: Promise.resolve({ documentId }) });
@@ -16,6 +16,7 @@ function server(clock?: Clock.Clock) {
   const stamped = <A, E>(op: Effect.Effect<A, E>) => clock ? op.pipe(Effect.provideService(Clock.Clock, clock)) : op;
   const handlers = makeDocumentHandlers(Effect.succeed({ ...store,
     create: doc => stamped(store.create(doc)), save: (doc, rev) => stamped(store.save(doc, rev)),
+    saveEntry: (doc, sync, rev) => stamped(store.saveEntry(doc, sync, rev)),
   }));
   const client = () => makeHttpRepository((url, options) => {
     const request = new Request(new URL(String(url), "http://chiri.test"), options);
@@ -29,6 +30,7 @@ documentRepositoryContract("HTTP to document handlers", clock => server(clock).c
   const { client } = server(clock);
   return [client(), client()];
 });
+sharedHistoryContract("HTTP to document handlers", () => server().client());
 
 describe("document routes", () => {
   test.each([
@@ -56,6 +58,31 @@ describe("document routes", () => {
     expect((await handlers.save(post(JSON.stringify(payload)), address(otherId))).status).toBe(400);
     expect((await handlers.save(post(JSON.stringify({ ...payload, expectedRevision: 1.5 })), address(document.id))).status).toBe(400);
     expect(await Effect.runPromise(store.get(document.id))).toEqual(document);
+  });
+  test("a history is read only when asked for, and written only as bounded base64 with its text", async () => {
+    const { handlers, store } = server();
+    await Effect.runPromise(store.create(document));
+    const at = (query = "") => new Request(`http://chiri.test/api/documents/${document.id}${query}`);
+    expect(await (await handlers.get(at(), address(document.id))).json()).toEqual(document);
+    expect(await (await handlers.get(at("?history"), address(document.id))).json()).toEqual({ ...document, sync: null });
+    const edited = { ...document, markdown: "new", revision: document.revision + 1 };
+    const put = (sync: unknown) => handlers.save(post(JSON.stringify({ document: edited, expectedRevision: document.revision, sync })), address(document.id));
+    for (const sync of ["", "not base64!", "AAA", 4, null, "A".repeat(4 * Math.ceil(2 * 1024 * 1024 / 3) + 4)]) expect((await put(sync)).status).toBe(400);
+    expect(await Effect.runPromise(store.getEntry(document.id))).toEqual({ document, sync: null });
+    const longest = "A".repeat(4 * Math.ceil(2 * 1024 * 1024 / 3));
+    expect((await put(longest)).status).toBe(200);
+    expect(await (await handlers.get(at("?history"), address(document.id))).json()).toEqual({ ...edited, sync: longest });
+  });
+  test("a stored history that is not bounded base64 reads as unavailable, never as text without its history", async () => {
+    const entry = { ...document, sync: "not base64!" };
+    for (const body of [entry, { ...entry, sync: undefined }, { ...entry, id: otherId, sync: "AAAA" }]) {
+      const repository = makeHttpRepository(() => Promise.resolve(Response.json(body)));
+      expect((await Effect.runPromise(Effect.flip(repository.getEntry(document.id))))._tag).toBe("RepositoryError");
+    }
+    const sent: string[] = [];
+    const repository = makeHttpRepository(url => { sent.push(String(url)); return Promise.resolve(Response.json({ ...document, sync: "AAAA" })); });
+    expect(await Effect.runPromise(repository.getEntry(document.id))).toEqual({ document, sync: "AAAA" });
+    expect(sent).toEqual([`/api/documents/${document.id}?history`]);
   });
   test("a backend failure discloses no details; mutable responses forbid caching", async () => {
     const { get } = makeDocumentHandlers(Effect.die(new Error("private connection details")));

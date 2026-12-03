@@ -2,7 +2,7 @@ import { Effect, Option, Schema } from "effect";
 import type { DocumentRepository } from "../../../application/ports/document-repository";
 import { DocumentAlreadyExists, DocumentNotFound, RepositoryError, RevisionConflict } from "../../../domain/errors";
 import type { DocumentId } from "../../../domain/model";
-import { DocumentFailure, documentStatus, StoredDocument, Summaries } from "../../inbound/http/document-contract";
+import { DocumentFailure, documentStatus, StoredDocument, StoredEntry, Summaries } from "../../inbound/http/document-contract";
 
 const unavailable = () => new RepositoryError();
 const responseFailure = Schema.decodeUnknownOption(DocumentFailure);
@@ -25,6 +25,7 @@ export function makeHttpRepository(send: typeof fetch = (...args) => fetch(...ar
   const documentAt = (id: DocumentId) => (json: unknown) => Schema.decodeUnknownEffect(StoredDocument)(json).pipe(
     Effect.mapError(unavailable), Effect.filterOrFail(doc => doc.id.toLowerCase() === id.toLowerCase(), unavailable),
   );
+  const conflict = (tag: string) => tag === "RevisionConflict" ? new RevisionConflict() : missing(tag);
   return {
     list: () => request("/api/documents", "GET", undefined, unavailable).pipe(
       Effect.flatMap(json => Schema.decodeUnknownEffect(Summaries)(json).pipe(Effect.mapError(unavailable))),
@@ -33,7 +34,13 @@ export function makeHttpRepository(send: typeof fetch = (...args) => fetch(...ar
     create: document => request("/api/documents", "POST", document, tag => tag === "DocumentAlreadyExists" ? new DocumentAlreadyExists() : unavailable())
       .pipe(Effect.flatMap(documentAt(document.id))),
     save: (document, expectedRevision, beforeWrite = Effect.void) => Effect.andThen(beforeWrite,
-      request(address(document.id), "PUT", { document, expectedRevision }, tag => tag === "RevisionConflict" ? new RevisionConflict() : missing(tag))
-        .pipe(Effect.flatMap(documentAt(document.id)))),
+      request(address(document.id), "PUT", { document, expectedRevision }, conflict).pipe(Effect.flatMap(documentAt(document.id)))),
+    getEntry: id => request(`${address(id)}?history`, "GET", undefined, missing).pipe(
+      Effect.flatMap(json => Schema.decodeUnknownEffect(StoredEntry)(json).pipe(Effect.mapError(unavailable))),
+      Effect.filterOrFail(entry => entry.id.toLowerCase() === id.toLowerCase(), unavailable),
+      Effect.map(({ sync, ...document }) => ({ document, sync })),
+    ),
+    saveEntry: (document, sync, expectedRevision) => request(address(document.id), "PUT", { document, expectedRevision, sync }, conflict)
+      .pipe(Effect.flatMap(documentAt(document.id))),
   };
 }

@@ -14,7 +14,7 @@ import {
   saveRecord, storageIO, strandedDraft, syncStorage, tabCheckpoint, withStorageLock,
 } from "../adapters/outbound/document/local-storage";
 import { createDocument, listDocuments, openDocument } from "../application/document-library";
-import { loadOrCreateDocument, saveMerged, type SyncStore } from "../application/documents";
+import { loadOrCreateDocument, saveMerged, type SyncEntry, type SyncStore } from "../application/documents";
 import { DocumentRepository } from "../application/ports/document-repository";
 import { DocumentNotFound, RepositoryError } from "../domain/errors";
 import { Document, DocumentId, Revision } from "../domain/model";
@@ -198,32 +198,85 @@ const go = (to: string | null, replace: boolean) => window.history[replace ? "re
 const addressIn = (pathname: string) => /^\/d\/([^/]+)$/.exec(pathname)?.[1] ?? null;
 const here = () => addressIn(window.location.pathname);
 
-const sharedLayer = withIds(makeHttpRepository());
+const sharedRepository = makeHttpRepository(), sharedLayer = withIds(sharedRepository);
 const sharedKey = "chiri:shared-current";
 const lastShared = () => lastOpened(undefined, sharedKey);
 const sharedTab = (id: DocumentId) => storageIO(() => tabCheckpoint(window.sessionStorage, id, "chiri:shared-pending:"));
+// What this browser could not merge stays in this browser, beside its shared keys; the same text is never kept twice.
+const keepShared = (id: DocumentId, kept?: { markdown: string; sync?: string }) => kept === undefined ? Effect.void : storageIO(() => {
+  const storage = window.localStorage, prefix = `chiri:shared-backup:${id}:`, raw = JSON.stringify({ id, ...kept });
+  for (let i = 0; i < storage.length; i++) if (storage.key(i)?.startsWith(prefix) && storage.getItem(storage.key(i)!) === raw) return;
+  storage.setItem(prefix + Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(36)).join(""), raw);
+});
+// The server keeps each history beside its text. Past a document's first history every write advances the revision,
+// so the save check alone tells this browser whether another one wrote since it read.
+function sharedHistory(id: DocumentId): SyncStore {
+  const read = sharedRepository.getEntry(id).pipe(Effect.mapError(() => new RepositoryError()));
+  const write = (next: Document, sync: string, prior: SyncEntry) => sharedRepository.saveEntry(
+    next.revision > prior.document.revision ? next : { ...next, revision: Revision.make(prior.document.revision + 1) }, sync, prior.document.revision,
+  ).pipe(Effect.catchTag("DocumentNotFound", () => Effect.fail(new RepositoryError())));
+  return {
+    backup: kept => keepShared(id, kept),
+    // Adopt the relay's copy: merge the stored history when it is the same one, otherwise keep it here before replacing it.
+    adopt: (history, local, current) => Effect.gen(function*() {
+      if (local) yield* keepShared(id, local());
+      for (let attempt = 0; ; attempt++) {
+        const prior = yield* read;
+        if (!current()) return yield* Effect.fail(new RepositoryError());
+        if (prior.sync !== null && !history.mergeRecord(prior.sync)) yield* keepShared(id, { markdown: prior.document.markdown, sync: prior.sync });
+        const { markdown, sync } = history.snapshot();
+        const written = yield* Effect.result(write({ ...prior.document, markdown }, sync, prior));
+        if (written._tag === "Success") return written.success;
+        if (written.failure._tag !== "RevisionConflict" || attempt === 2) return yield* Effect.fail(new RepositoryError());
+      }
+    }),
+    // A closing page cannot wait for the server: the tab keeps its draft with its history, and the page warns.
+    save: (base, history, current, exit) => exit ? Effect.fail(new RepositoryError()) : Effect.suspend(() => {
+      let written: Document | undefined;
+      return saveMerged(base, history, read, (next, sync, prior) => Effect.map(write(next, sync, prior), document => { written = document; }), current)
+        .pipe(Effect.map(next => written ?? next));
+    }),
+  };
+}
+// A text-only entry gets its first history here, once: only one browser's can fill it at that revision, and every
+// other browser opens the stored one. The stored Markdown, revision and save time stay as they are.
+const sharedEntry = (id: DocumentId) => Effect.gen(function*() {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const entry = yield* sharedRepository.getEntry(id);
+    if (entry.sync !== null) return { document: entry.document, sync: entry.sync };
+    const sync = seedRecord(entry.document.markdown);
+    const seeded = yield* Effect.result(sharedRepository.saveEntry(entry.document, sync, entry.document.revision));
+    if (seeded._tag === "Success") return { document: entry.document, sync };
+    if (seeded.failure._tag !== "RevisionConflict") return yield* Effect.fail(seeded.failure);
+  }
+  return yield* Effect.fail(new RepositoryError());
+});
 function openShared(starter: string, at: string | null, current: () => boolean) {
   const open = Effect.gen(function*() {
     const id = Option.getOrNull(decodeId((at ?? lastShared())?.toLowerCase()));
     if (at !== null && !id) return yield* Effect.fail(new DocumentNotFound());
     const empty = { draft: null, recovered: false };
-    const { draft, recovered } = id ? yield* sharedTab(id).pipe(Effect.flatMap(tab => tab.read), Effect.orElseSucceed(() => empty)) : empty;
+    const pending = id ? yield* sharedTab(id).pipe(Effect.flatMap(tab => tab.read), Effect.orElseSucceed(() => empty)) : empty;
+    const { draft, recovered } = pending, draftRecord = "sync" in pending && typeof pending.sync === "string" ? pending.sync : null;
+    const unreadable = (error: { readonly _tag: string }) => ({ _tag: error._tag, draft: draft?.markdown ?? null });
     // With a pending draft even the root must not replace a missing document with a starter.
-    const document = id && (at !== null || draft) ? yield* openDocument(id).pipe(
-      Effect.mapError(error => ({ _tag: error._tag, draft: draft?.markdown ?? null })),
-    ) : yield* loadOrCreateDocument(id, starter);
+    const opened = id && (at !== null || draft) ? yield* openDocument(id).pipe(Effect.mapError(unreadable)) : yield* loadOrCreateDocument(id, starter);
+    const { document, sync: record } = yield* sharedEntry(opened.id).pipe(Effect.mapError(unreadable));
     // The next address may already have opened while this response was on the wire.
     if (current()) yield* storageIO(() => window.localStorage).pipe(Effect.flatMap(storage => rememberCurrentId(storage, document.id, sharedKey)), Effect.ignore);
     return { document, draft, recovered, repository: sharedLayer, unavailable: false, address: document.id,
-      checkpoint: (draft: Document | null) => Effect.flatMap(sharedTab(document.id), tab => tab.write(draft)) };
+      checkpoint: (draft: Document | null, sync?: string) => Effect.flatMap(sharedTab(document.id), tab => tab.write(draft, sync)),
+      sync: { store: sharedHistory(document.id), record, draftRecord, missing: false } };
   }).pipe(Effect.provide(sharedLayer));
   // Two first visits from the same browser should not both create a starter.
   return at === null && navigator.locks ? withStorageLock(sharedKey, open) : open;
 }
+// Both storage modes reach the other writers through the same relay.
+const transport = makeSseTransport(mergeUpdates);
 const sharedDocuments = { lastOpened: lastShared, openDocument: openShared,
   createDocument: (text?: string) => createDocument(text).pipe(Effect.provide(sharedLayer)),
-  listDocuments: () => listDocuments().pipe(Effect.provide(sharedLayer)) };
-const localDocuments = { lastOpened, openDocument: openAt, createDocument: newDocument, listDocuments: documents, transport: makeSseTransport(mergeUpdates) };
+  listDocuments: () => listDocuments().pipe(Effect.provide(sharedLayer)), transport };
+const localDocuments = { lastOpened, openDocument: openAt, createDocument: newDocument, listDocuments: documents, transport };
 
 export function BrowserEditor(props: { starterMarkdown: string; provider: string | null; shared?: boolean }) {
   const address = addressIn(usePathname() ?? "");

@@ -56,6 +56,13 @@ export class Manuscript {
     return true;
   }
 
+  // Steps a server may have stored after the writer let them go: kept in the history, so a later merge cannot bring
+  // them back, and taken out of the text at once.
+  retract(update: Uint8Array) {
+    const origin = Symbol("retracted"), steps = new Y.UndoManager(this.doc.getXmlFragment(field), { trackedOrigins: new Set([origin]) });
+    try { Y.applyUpdate(this.doc, update, origin); steps.undo(); } finally { steps.destroy(); }
+  }
+
   // Keep a competing tab's merge private until the write succeeds. Refusal must leave the live draft alone.
   save(store: SyncStore, base: Document, current: () => boolean, exit: boolean) {
     const fork = Manuscript.fromBytes(this.held.state);

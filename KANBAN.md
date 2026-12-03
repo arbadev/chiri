@@ -119,7 +119,7 @@ Changes outside owned paths: none, or the list with reasons
 | `DocumentRepository` | In-memory | Ships, card 1 | ENG-2 |
 | `DocumentRepository` | Browser local storage | Ships, card 1 | ENG-4 |
 | Inbound | HTTP document routes | Ships, card 3 | ENG-7 |
-| `DocumentRepository` | HTTP (browser), PostgreSQL (server) | Ships, card 3 | ENG-7 |
+| `DocumentRepository` | HTTP (browser), PostgreSQL (server) | Ships, card 3; keeps the co-editing history, card 4 | ENG-7, ENG-10 |
 | `DocumentRepository` | Supabase API | Not planned unless its API or Realtime is used | — |
 | `CollaborationTransport` | Port and in-memory fake | Done; not wired into the app | ENG-9a |
 | `CollaborationTransport` | Browser EventSource + fetch to the Next.js relay | Done; editor wiring separate | ENG-9b |
@@ -935,7 +935,7 @@ Final verification, run by the project lead:
 - **Estimate:** 10 h 50 of agent effort after the ENG-8 decision, including PRD-4 and ENG-10.
 - **Acceptance check:** the two-browser test of SPEC §9.4 passes: neither writer's edits in the test are silently lost, and a pending suggestion is blocked by the other writer's edit to its passage until regenerated, and left pending by an edit elsewhere.
 - **Order:** PRD-4 from the start. ENG-9a first, then ENG-9b and ENG-9c together (ENG-9c builds against the fake and connects the real transport when ENG-9b is ready). Then AI-4, DSN-4 and ENG-10 together, then QA-5. ENG-9c owns the editor shell before DSN-4's presentation pass; AI-4 alone edits the suggestion code. DSN-4 adds the copy list to the journey before ENG-10 updates its shared-storage limits.
-- **Shared storage:** ENG-7 shipped PostgreSQL, so ENG-10 is required. Co-editing stays off in shared-storage mode until ENG-10 lands (SPEC §9.1).
+- **Shared storage:** ENG-7 shipped PostgreSQL, so ENG-10 was required. ENG-10 keeps the history beside the text in PostgreSQL, and co-editing works in shared-storage mode too (SPEC §9.1).
 
 ### PRD-4 · Co-editing scope and wording
 
@@ -1002,9 +1002,9 @@ Final verification, run by the project lead:
 
 ### ENG-10 · Server storage keeps the sync record
 
-- Status: To do
+- Status: In progress
 - Area: Tech · Depends on: ENG-7, ENG-9b, ENG-9c · Estimate: 60 m
-- Owns: `src/adapters/outbound/document/postgres.ts` and the relay (`src/adapters/inbound/http/collaboration.ts`, from ENG-9b) or the repository port (`src/application/ports/document-repository.ts`), and their tests. Enable co-editing for shared storage in `src/composition/browser.ts` once that proof passes. After DSN-4's copy edit, update the limits for shared storage in `docs/user-journey.md`; pair any changed step with `e2e/user-journey.spec.ts`.
+- Owns (as the 3 December brief widened it): the PostgreSQL adapter and its schema, the HTTP repository and the document routes for the sync record, the repository port (`src/application/ports/document-repository.ts`) with every adapter and the shared contract suite, the shared-mode wiring in `src/composition/browser.ts` and in the editor's collaboration wiring, `tests/postgres`, `tests/shared`, and the shared-storage lines of SPEC §§4, 8 and 9. After DSN-4's copy edit, update the limits for shared storage in `docs/user-journey.md`; pair any changed step with `e2e/user-journey.spec.ts`.
 - Acceptance: co-editing works with shared PostgreSQL storage. Store the sync record with the document under the same revision check and prove both are restored after a server restart. Use the real PostgreSQL contract at `tests/postgres/documents.integration.ts` and shared browser suite at `tests/shared/documents.browser.ts` for this proof, outside the database-free gate.
 - Guardrails: no SQL outside the PostgreSQL adapter. Do not turn a server failure into a private copy or weaken the revision check.
 

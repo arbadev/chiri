@@ -140,5 +140,69 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
       expect((await Effect.runPromise(Effect.flip(repo.create({ ...document, markdown: "collision" }))))._tag).toBe("DocumentAlreadyExists");
       expect(await Effect.runPromise(repo.get(document.id))).toEqual(document);
     });
+
+    // Card 4: a co-editing history (opaque base64 here) is read and written with its text.
+    const failure = <A, E extends { readonly _tag: string }>(operation: Effect.Effect<A, E>) => Effect.runPromise(Effect.flip(operation)).then(error => error._tag);
+    test("a document has no history until one is saved with its text; the two are read back together", async () => {
+      const repo = make();
+      await Effect.runPromise(repo.create(document));
+      expect(await Effect.runPromise(repo.getEntry(document.id))).toEqual({ document, sync: null });
+      const edited = next("with a history");
+      expect(await Effect.runPromise(repo.saveEntry(edited, "AAAA", document.revision))).toEqual(edited);
+      expect(await Effect.runPromise(repo.getEntry(document.id))).toEqual({ document: edited, sync: "AAAA" });
+      expect(await Effect.runPromise(repo.get(document.id))).toEqual(edited);
+    });
+    test("a first history is added once, to the same text, keeping its revision and save time", () => timed(Effect.gen(function*() {
+      const repo = make(yield* Clock.Clock);
+      yield* TestClock.adjust("1 second");
+      yield* repo.create(document);
+      yield* TestClock.adjust("1 second");
+      expect(yield* Effect.flip(repo.saveEntry({ ...document, markdown: "other text" }, "AAAA", document.revision))).toMatchObject({ _tag: "RevisionConflict" });
+      expect(yield* repo.saveEntry(document, "AAAA", document.revision)).toEqual(document);
+      expect(yield* Effect.flip(repo.saveEntry(document, "BBBB", document.revision))).toMatchObject({ _tag: "RevisionConflict" });
+      expect(yield* repo.getEntry(document.id)).toEqual({ document, sync: "AAAA" });
+      expect((yield* repo.list()).map(({ savedAt }) => savedAt)).toEqual([1000]);
+    })));
+    test("when two writers add a first history at once, exactly one is kept", async () => {
+      const [a, b] = openTwoTabs();
+      await Effect.runPromise(a.create(document));
+      const results = await Promise.all([a, b].map((r, i) => Effect.runPromise(Effect.result(r.saveEntry(document, `AAA${i}`, document.revision)))));
+      expect(results.filter(Result.isFailure).map(r => r.failure._tag)).toEqual(["RevisionConflict"]);
+      const kept = results.findIndex(Result.isSuccess);
+      expect(await Effect.runPromise(b.getEntry(document.id))).toEqual({ document, sync: `AAA${kept}` });
+    });
+    test("a history replaces another only over the revision it was read at, and only by advancing it", async () => {
+      const repo = make();
+      await Effect.runPromise(repo.create(document));
+      const first = next("first");
+      await Effect.runPromise(repo.saveEntry(first, "AAAA", document.revision));
+      expect(await failure(repo.saveEntry(next("late"), "BBBB", document.revision))).toBe("RevisionConflict");
+      for (const revision of [first.revision, Revision.make(first.revision - 1)]) {
+        expect(await failure(repo.saveEntry({ ...first, revision }, "CCCC", first.revision))).toBe("RevisionConflict");
+      }
+      expect(await Effect.runPromise(repo.getEntry(document.id))).toEqual({ document: first, sync: "AAAA" });
+      const second = next("first", first);
+      expect(await Effect.runPromise(repo.saveEntry(second, "DDDD", first.revision))).toEqual(second);
+      expect(await Effect.runPromise(repo.getEntry(document.id))).toEqual({ document: second, sync: "DDDD" });
+    });
+    test("reading or writing the history of a missing document fails without creating it", async () => {
+      const repo = make();
+      expect(await failure(repo.getEntry(document.id))).toBe("DocumentNotFound");
+      expect(await failure(repo.saveEntry(next("new"), "AAAA", document.revision))).toBe("DocumentNotFound");
+      expect(await failure(repo.saveEntry(document, "AAAA", document.revision))).toBe("DocumentNotFound");
+      expect(await failure(repo.get(document.id))).toBe("DocumentNotFound");
+    });
+  });
+}
+
+// Stores more than one browser writes to. Browser storage keeps its own rule, since its editor saves through syncStorage.
+export function sharedHistoryContract(name: string, make: () => Repository) {
+  test(`${name}: text alone never replaces a document that has a history`, async () => {
+    const repo = make(), edited = { ...document, markdown: "with a history", revision: Revision.make(document.revision + 1) };
+    await Effect.runPromise(repo.create(document));
+    await Effect.runPromise(repo.saveEntry(edited, "AAAA", document.revision));
+    const plain = { ...edited, markdown: "text only", revision: Revision.make(edited.revision + 1) };
+    expect((await Effect.runPromise(Effect.flip(repo.save(plain, edited.revision))))._tag).toBe("RevisionConflict");
+    expect(await Effect.runPromise(repo.getEntry(document.id))).toEqual({ document: edited, sync: "AAAA" });
   });
 }
