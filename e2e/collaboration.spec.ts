@@ -500,7 +500,12 @@ test("a peer caret at either edge leaves the pending passage and its marks uncha
     const shown = await marks(a), caret = editor(a).locator(".writer-caret");
     for (const [key, offset] of [["Meta+ArrowRight", original.indexOf("\n")], ["Meta+ArrowLeft", 0]] as const) {
       await b.keyboard.press(key);
-      await expect.poll(() => caret.evaluate(el => (el.closest(".ProseMirror") as TiptapEditorHTMLElement).editor!.view.posAtDOM(el.parentNode!, Array.from(el.parentNode!.childNodes).indexOf(el)))).toBe(offset + 1);
+      await expect.poll(() => caret.evaluate(el => {
+        const root = el.closest<TiptapEditorHTMLElement>(".ProseMirror");
+        return el.isConnected && root
+          ? root.editor!.view.posAtDOM(el.parentNode!, Array.from(el.parentNode!.childNodes).indexOf(el))
+          : null;
+      })).toBe(offset + 1);
       await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
       expect(await marks(a)).toEqual(shown);
     }
