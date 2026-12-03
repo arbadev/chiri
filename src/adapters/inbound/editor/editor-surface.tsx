@@ -329,6 +329,7 @@ function DocumentView({
     let localEdits = 0;
     let timer: ReturnType<typeof setTimeout> | undefined, retryDelay = 1000;
     let writing: Promise<boolean> | null = null, accepting: (() => boolean) | null = null, exited = false;
+    let asking: (() => void) | null = null;
     let preparing = false, acceptRefusal: "refused" | undefined, unknown: ReturnType<typeof Promise.withResolvers<null>> | undefined;
     const lock = (value: boolean) => { locked.current = value; setSavingAccept(value); };
     if (shared) editor.registerPlugin(new Plugin({
@@ -393,13 +394,13 @@ function DocumentView({
       }).finally(() => { writing = null; accepting = null; });
     }
     function retry() {
-      if (dirty && !exited && !retiring && !editor.isDestroyed && !locked.current) void flush();
+      if (dirty && !exited && !retiring && !editor.isDestroyed && !locked.current && !asking) void flush();
     }
     async function flush(): Promise<Document | null> {
       clearTimeout(timer);
       for (;;) {
         if (writing) { if (!await writing) return null; continue; }
-        if (conflict) return null;
+        if (conflict || asking) return null;
         if (!dirty) return acceptRefusal ? null : saved;
         const markdown = canonicalMarkdown(editor.state.doc, manager);
         // A no-op after a refused Accept isn't proof storage works again.
@@ -537,7 +538,7 @@ function DocumentView({
     });
     listen(loaded.success);
     const suggestionOpen = () => holdsSuggestion(sessionNow.current);
-    let departing: Promise<Left | null> | null = null, asking: (() => void) | null = null, cancelled = false;
+    let departing: Promise<Left | null> | null = null, cancelled = false;
     // The way out of this document: it waits for a save in flight and, when saving has failed, asks the writer first.
     const leave: Leave = () => {
       cancelled = false;
@@ -553,11 +554,14 @@ function DocumentView({
         // The location came back here while saving: the writer stays, whether or not the save went through.
         if (cancelled) return null;
         if (kept) return left(false);
+        clearTimeout(timer); // Don't store a draft the writer is deciding whether to discard.
         return new Promise<Left | null>(resolve => setGuard({
           stay: asking = () => {
             asking = null;
             setGuard(null);
             resolve(null);
+            // Stay can restore the address asynchronously. The pending save belongs to this editor until it exits.
+            if (dirty && !conflict) { clearTimeout(timer); timer = setTimeout(retry, 1000); }
             editor.view.focus();
           },
           leave: () => {
@@ -648,7 +652,7 @@ function DocumentView({
           {displaySaveState !== "opening" && (displaySaveState === "conflict" && !conflictHasDraft ? copy["save.conflictClean"]
             : shared && displaySaveState === "unavailable" ? copy["save.sharedUnavailable"] : copy[`save.${displaySaveState}`])}
         </span>
-        {saveState === "unavailable" && !missing && retrySave && <button type="button" onClick={() => { retrySave(); editor?.view.focus(); }}>{copy["save.retry"]}</button>}
+        {saveState === "unavailable" && !missing && retrySave && <button type="button" disabled={guard !== null} onClick={() => { retrySave(); editor?.view.focus(); }}>{copy["save.retry"]}</button>}
       </span>
       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
         {refused && !blocked && copy["save.saved"]}

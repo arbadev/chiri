@@ -32,7 +32,7 @@ export function listing(found: Found, current: Current, cameFrom: string | null,
   const names = [...listed, ...(current ? [current] : [])].flatMap(({ title }) => title === null ? [] : [fold(title)]);
   const named = asked && !names.includes(asked) ? query.trim() : null;
   const here = current !== null && !isBlank(current);
-  const line = found === "unreadable" ? copy[shared ? "documents.sharedUnreadable" : "documents.unreadable"] : found === "loading" ? copy["documents.loading"]
+  const line = found === "unreadable" || "unreadable" in all ? copy[shared ? "documents.sharedUnreadable" : "documents.unreadable"] : found === "loading" ? copy["documents.loading"]
     : found === "waiting" || others.length ? null
     : asked ? (here && fold(shown(current)).includes(asked) ? null : copy["documents.none"])
     : here ? copy["documents.noOthers"] : copy["documents.empty"];

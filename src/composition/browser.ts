@@ -202,10 +202,12 @@ const documents = () => Effect.flatMap(Effect.promise(thisPage), page => Effect.
   const held = yield* page.memory.list();
   const unsaved = held.map(row => ({ ...row, unsaved: true }));
   if (page.unavailable) return unsaved;
-  const stored = yield* listDocuments().pipe(Effect.provide(page.layer));
-  if (!held.length) return stored;
+  const readStored = listDocuments().pipe(Effect.provide(page.layer));
+  if (!held.length) return yield* readStored;
+  const stored = yield* Effect.option(readStored);
+  if (Option.isNone(stored)) return Object.assign(unsaved, { unreadable: true });
   const ids = new Set(held.map(row => row.id));
-  return [...unsaved, ...stored.filter(row => !ids.has(row.id))].sort(newestFirst);
+  return [...unsaved, ...stored.value.filter(row => !ids.has(row.id))].sort(newestFirst);
 }));
 // The native History API: switching documents renders no route, so the editor decides when a document has been left.
 const go = (to: string | null, replace: boolean) => window.history[replace ? "replaceState" : "pushState"](null, "", to === null ? "/" : `/d/${to}`);

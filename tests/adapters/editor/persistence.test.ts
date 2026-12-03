@@ -7,7 +7,7 @@ import { document, otherId } from "../../fixtures/eng-2";
 import { createDocument, listDocuments, openDocument } from "../../../src/application/document-library";
 import { recordEdit } from "../../../src/application/documents";
 import { openCurrentDocument, openDocumentLibrary, openSessionDocument } from "../../../src/composition/browser";
-import { makeLocalStorageRepository, saveRecord } from "../../../src/adapters/outbound/document/local-storage";
+import { makeLocalStorageRepository, saveRecord, tabCheckpoint } from "../../../src/adapters/outbound/document/local-storage";
 import { DocumentId, Revision } from "../../../src/domain/model";
 
 function freshStorage(): Storage {
@@ -86,6 +86,17 @@ test.each([
     if (!primary) tab.setItem(`chiri:pending:${document.id}`, raw);
     expect(await Effect.runPromise(openCurrentDocument("starter", () => storage, () => tab))).toMatchObject({ previousDraft });
   }
+});
+
+test.each([
+  ["{raw private words", null], [JSON.stringify({ markdown: "private words" }), null],
+  [JSON.stringify({ id: 123, markdown: "private words" }), null],
+  [JSON.stringify({ id: document.id, revision: -1, markdown: "my words" }), "my words"],
+] as const)("a damaged shared checkpoint stays backed up, but only a matching id may offer its words: %s", (raw, previousDraft) => {
+  const storage = freshStorage(), prefix = "chiri:shared-pending:", key = prefix + document.id;
+  storage.setItem(key, raw);
+  expect(Effect.runSync(tabCheckpoint(storage, document.id, prefix).read)).toMatchObject({ recovered: true, previousDraft });
+  expect(storage.getItem(key)).toBeNull(); expect(storage.getItem(storage.key(0)!)).toBe(raw);
 });
 
 test("invalid current pointer is preserved; storage denial never masquerades as a missing record", async () => {

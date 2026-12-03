@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { editor, enter, seed } from "./collaboration-helpers";
 
-const editor = (page: Page) => page.getByTestId("editor");
 const saved = (page: Page) => expect(editor(page)).toHaveAttribute("data-save-state", "saved");
 
 async function tabTo(page: Page, name: string) {
@@ -11,9 +11,7 @@ async function tabTo(page: Page, name: string) {
   await expect(button).toBeFocused();
 }
 
-test("a refused browser save reaches storage without another edit, or immediately from Retry save", async ({ page }) => {
-  await page.clock.install();
-  await page.goto("/"); await saved(page);
+async function quotaSwitch(page: Page) {
   const key = `chiri:document:${new URL(page.url()).pathname.split("/").pop()}`;
   const stored = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as { revision: number; markdown: string }, key);
   await page.evaluate(key => {
@@ -23,6 +21,12 @@ test("a refused browser save reaches storage without another edit, or immediatel
       set.call(this, name, value);
     };
   }, key);
+  return stored;
+}
+
+test("a refused browser save reaches storage without another edit, or immediately from Retry save", async ({ page }) => {
+  await page.clock.install(); await page.goto("/"); await saved(page);
+  const stored = await quotaSwitch(page);
   for (const manual of [false, true]) {
     const before = await stored(), words = manual ? "Manual recovery." : "Automatic recovery.";
     await page.evaluate(() => sessionStorage.setItem("full", "1"));
@@ -46,6 +50,35 @@ test("a refused browser save reaches storage without another edit, or immediatel
   }
 });
 
+test("the leave question owns a refused save until the writer chooses Stay or Leave without saving", async ({ page }) => {
+  // Only this tab holds the refused words: leaving cannot retract edits that were already sent to a room.
+  await page.route("**/api/collaboration/**", route => route.abort());
+  await page.clock.install(); await page.goto("/"); await saved(page);
+  const first = page.url();
+  await page.keyboard.press("ControlOrMeta+o"); await page.keyboard.type("Leave decision");
+  await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter"); await expect(page).not.toHaveURL(first);
+  await expect(editor(page).getByRole("heading", { name: "Leave decision" })).toBeVisible(); await saved(page); await expect(editor(page)).toBeFocused();
+  const note = page.url(), read = await quotaSwitch(page), stored = async () => (await read()).markdown;
+  for (const stay of [true, false]) {
+    const before = await stored(), words = stay ? "Keep this sentence." : "Discard these words.";
+    await page.evaluate(() => sessionStorage.setItem("full", "1")); await page.keyboard.type(words);
+    await expect(editor(page)).toHaveAttribute("data-save-state", "unavailable");
+    await page.goBack(); const question = page.getByRole("group", { name: "This draft has edits that are not saved." });
+    await expect(question.getByRole("button", { name: "Stay" })).toBeFocused();
+    await page.keyboard.press("Tab"); await expect(question.getByRole("button", { name: "Leave without saving" })).toBeFocused();
+    await page.evaluate(() => sessionStorage.removeItem("full")); await page.clock.fastForward(10_000);
+    expect(await stored()).toBe(before);
+    await page.keyboard.press(stay ? "Escape" : "Enter"); await expect(question).toHaveCount(0);
+    await expect(page).toHaveURL(stay ? note : first); await saved(page);
+    if (stay) expect(await stored()).toContain(words);
+    else {
+      expect(await stored()).toBe(before); await page.goForward();
+      await expect(editor(page).getByRole("heading", { name: "Leave decision" })).toBeVisible(); await saved(page);
+      await expect(editor(page)).not.toContainText(words); expect(await stored()).toBe(before);
+    }
+  }
+});
+
 test("a writer can copy their previous draft after two independently typed histories join", async ({ page: a, browser, baseURL }) => {
   const id = randomUUID(), url = `${baseURL}/d/${id}`;
   const guest = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
@@ -54,8 +87,8 @@ test("a writer can copy their previous draft after two independently typed histo
     const b = await guest.newPage();
     await b.route(`**/api/collaboration/${id}?*`, async route => { await resume.promise; await route.continue(); }, { times: 1 });
     for (const [page, initial, typed] of [[a, "Room draft", " stays here."], [b, "Previous draft", " with my final words."]] as const) {
-      await page.addInitScript(({ id, initial }) => localStorage.setItem(`chiri:document:${id}`, JSON.stringify({ id, revision: 0, markdown: initial })), { id, initial });
-      await page.goto(url); await saved(page); await page.keyboard.press("Tab"); await expect(editor(page)).toBeFocused();
+      await seed(page.context(), id, initial);
+      await page.goto(url); await saved(page); await enter(page);
       await page.keyboard.press("Meta+ArrowRight"); await page.keyboard.type(typed); await saved(page);
     }
     resume.resolve(); await expect(editor(b)).toHaveAttribute("data-collab", "separate");
@@ -102,6 +135,13 @@ test("a memory-only note is listed as unsaved and found by name without creating
   await expect(found).toHaveCount(1); await expect(found).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Enter"); await expect(page).toHaveURL(note); await expect(editor(page)).toContainText("My precious words.");
   await page.keyboard.type(" Still here."); await expect(editor(page)).toContainText("My precious words. Still here.");
+  await page.goBack(); await saved(page);
+  await page.evaluate(() => { Storage.prototype.key = () => { throw new DOMException("Denied", "SecurityError"); }; });
+  await page.keyboard.press("ControlOrMeta+o"); await page.keyboard.type("My temporary notes");
+  await expect(page.getByRole("dialog").getByRole("status")).toHaveText("Can't read documents in this browser.");
+  await expect(found).toHaveCount(1); await page.keyboard.press("Enter"); await expect(page).toHaveURL(note);
+  await expect(editor(page)).toHaveAttribute("data-save-state", "unavailable");
+  await page.keyboard.type(" Found again."); await expect(editor(page)).toContainText("Still here. Found again.");
 });
 
 test("a memory-only note retains just one unload warning across repeated visits", async ({ page }) => {

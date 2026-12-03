@@ -20,13 +20,13 @@ export class BackedUpRecord extends RepositoryError {
 }
 
 // An unreadable envelope may still contain the writer's Markdown. Never offer another document's text as theirs.
-function backedUpText(raw: string, id: DocumentId): string | null {
+function backedUpText(raw: string, id: DocumentId, requireOwner = false): string | null {
   try {
     const record = JSON.parse(raw);
-    if (typeof record?.id === "string" && record.id !== id) return null;
+    if ((requireOwner || record?.id !== undefined) && record?.id !== id) return null;
     if (typeof record?.markdown === "string") return record.markdown;
   } catch { /* The raw text is all that could be kept. */ }
-  return raw;
+  return requireOwner ? null : raw;
 }
 
 export function storageIO<A>(operation: () => A) {
@@ -179,7 +179,7 @@ export function tabCheckpoint(storage: Storage, id: DocumentId, prefix = pending
       backup(storage, key, raw);
       // A local open must not mistake a damaged checkpoint for an absent one before another history opens.
       if (prefix !== pendingPrefix) storage.removeItem(key);
-      return { draft: null, recovered: true, previousDraft: backedUpText(raw, id) };
+      return { draft: null, recovered: true, previousDraft: backedUpText(raw, id, prefix !== pendingPrefix) };
     }),
     write: (draft: Document | null, sync?: string) => storageIO(() => {
       if (draft === null) storage.removeItem(key);

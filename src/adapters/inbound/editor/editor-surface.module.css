@@ -232,6 +232,8 @@ p.notice { margin-block-end: var(--space-4); color: var(--warning); }
   }
   .title { grid-column: 1 / 3; grid-row: 2; }
   .save { grid-column: 3; grid-row: 2; justify-self: end; }
+  .save > button { position: relative; min-height: 0; block-size: var(--control-height-compact); }
+  .save > button::after { content: ""; position: absolute; inset: min(0px, calc((100% - var(--control-height)) / 2)) 0; }
   .save:is([data-state="conflict"], [data-state="unavailable"]) { grid-column: 1 / -1; grid-row: auto; justify-self: start; }
   /* The connection takes two held lines under the title; a save warning, the more urgent, takes its place until saving
      works, so the masthead keeps its height. */
