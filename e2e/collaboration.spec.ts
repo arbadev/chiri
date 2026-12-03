@@ -367,26 +367,53 @@ test("the editor library treats a jump to document start just after focus as a b
   expect(await text(page)).toBe("we utilize maps.!other words.");
 });
 
-for (const presence of [true, false]) test(`an incoming prefix maps a pending native caret ${presence ? "with a peer caret" : "without any peer presence redraw"}`, async ({ page: a, browser, baseURL }) => {
+const holdSelectionChange = (p: Page) => p.evaluateHandle(() => {
+  const hold = new AbortController();
+  document.addEventListener("selectionchange", event => event.stopImmediatePropagation(), { capture: true, signal: hold.signal });
+  return hold;
+});
+
+for (const peer of ["edit", "caret"] as const) test(`a peer ${peer} received before selectionchange leaves the next key at the pending caret`, async ({ page: a, browser, baseURL }) => {
   const guest = await browser.newContext();
   try {
-    // With presence muted, only the document update can hand off the pending selection.
-    if (!presence) await guest.route("**/api/collaboration/**", route => route.request().method() === "POST" && route.request().postDataJSON().type === "presence"
+    // Isolate the two redraws: send text without presence, or a new caret without any text.
+    if (peer === "edit") await guest.route("**/api/collaboration/**", route => route.request().method() === "POST" && route.request().postDataJSON().type === "presence"
       ? route.fulfill({ json: { ok: true } }) : route.continue());
     const { b } = await pair(a, guest, baseURL);
-    const pending = await a.evaluateHandle(() => {
-      const hold = new AbortController();
-      document.addEventListener("selectionchange", event => event.stopImmediatePropagation(), { capture: true, signal: hold.signal });
-      return hold;
-    });
+    const pending = await holdSelectionChange(a);
     await a.keyboard.press("Meta+ArrowRight");
-    await b.keyboard.type("Before ");
-    await expect.poll(() => text(a)).toBe("Before we utilize maps.other words.");
+    if (peer === "edit") {
+      await b.keyboard.type("Before ");
+      await expect.poll(() => text(a)).toBe("Before we utilize maps.other words.");
+    } else {
+      await b.keyboard.press("Meta+ArrowDown");
+      await expect(editor(a).getByRole("paragraph").last().locator(".writer-caret")).toHaveCount(1);
+    }
     await pending.evaluate(hold => hold.abort());
     await a.keyboard.type("!");
-    const expected = "Before we utilize maps.!other words.";
+    const expected = `${peer === "edit" ? "Before " : ""}we utilize maps.!other words.`;
     await expect.poll(() => Promise.all([text(a), text(b)])).toEqual([expected, expected]);
   } finally { await guest.close(); }
+});
+
+test("a single writer's next key stays at the new caret when their own save finishes", async ({ page, context, baseURL }) => {
+  const id = randomUUID(); await seed(context, id); await page.goto(`${baseURL}/d/${id}`); await connected(page); await enter(page);
+  await page.evaluate(id => new Promise<void>(held => { void navigator.locks.request(`chiri:document:${id}`, () => new Promise<void>(release => {
+    window.addEventListener("unlock", () => release(), { once: true }); held();
+  })); }), id);
+  await page.keyboard.type("A");
+  await expect.poll(() => page.evaluate(async id => (await navigator.locks.query()).pending?.some(lock => lock.name === `chiri:document:${id}`), id)).toBe(true);
+  const pending = await holdSelectionChange(page);
+  await page.keyboard.press("Meta+ArrowRight");
+  await page.evaluate(() => dispatchEvent(new Event("unlock")));
+  await expect(editor(page)).toHaveAttribute("data-save-state", "saved");
+  expect(await editor(page).evaluate(el => {
+    const caret = document.getSelection()!;
+    return (el as TiptapEditorHTMLElement).editor!.view.posAtDOM(caret.focusNode!, caret.focusOffset);
+  })).toBe("Awe utilize maps.".length + 1);
+  await pending.evaluate(hold => hold.abort());
+  await page.keyboard.type("!");
+  expect(await text(page)).toBe("Awe utilize maps.!other words.");
 });
 
 test("a word typed immediately after a click in another paragraph lands at the click in both copies", async ({ page: a, browser, baseURL }) => {

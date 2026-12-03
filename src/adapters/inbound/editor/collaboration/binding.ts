@@ -7,7 +7,7 @@ import { getRelativeSelection, yCursorPluginKey, ySyncPluginKey, yUndoPluginKey 
 import { Awareness } from "y-protocols/awareness";
 import * as Y from "yjs";
 import { copy as words } from "../copy";
-import { fromDisk, Manuscript, received } from "./manuscript";
+import { Manuscript, received } from "./manuscript";
 
 export const writers = [
   [words["collab.writer.blue"], "#28669d"], [words["collab.writer.green"], "#386b49"],
@@ -22,10 +22,10 @@ export const bindingTransaction = isChangeOrigin;
 
 // A native move can precede selectionchange; only read text endpoints owned by the focused writer.
 function pendingSelection(view: EditorView) {
-  if (!view.hasFocus() || view.composing) return;
-  const native = view.dom.ownerDocument.getSelection();
-  if (!native?.anchorNode || !native.focusNode || !view.dom.contains(native.anchorNode) || !view.dom.contains(native.focusNode)) return;
   const { doc, selection } = view.state;
+  if (!(selection instanceof TextSelection) || !view.hasFocus() || view.composing) return;
+  const native = view.dom.ownerDocument.getSelection();
+  if (!native || native.rangeCount !== 1 || !native.anchorNode || !native.focusNode || !view.dom.contains(native.anchorNode) || !view.dom.contains(native.focusNode)) return;
   const anchor = view.posAtDOM(native.anchorNode, native.anchorOffset), head = view.posAtDOM(native.focusNode, native.focusOffset);
   if (anchor === selection.anchor && head === selection.head) return;
   const $anchor = doc.resolve(anchor), $head = doc.resolve(head);
@@ -81,7 +81,8 @@ export function bindManuscript(copy: Manuscript, remember = true) {
         addProseMirrorPlugins() {
           return [new Plugin({ view(view) {
             const before = ({ origin }: Y.Transaction) => {
-              if (origin !== received && origin !== fromDisk) return;
+              // Adopt before Yjs integrates room changes; a local save acknowledgement isn't a peer edit.
+              if (origin !== received) return;
               const selection = pendingSelection(view);
               if (selection) view.dispatch(view.state.tr.setSelection(selection));
             };
@@ -90,7 +91,7 @@ export function bindManuscript(copy: Manuscript, remember = true) {
           } })];
         },
         dispatchTransaction({ transaction, next }) {
-          if (peerPresence && transaction.getMeta(yCursorPluginKey)?.awarenessUpdated) {
+          if (peerPresence && transaction.getMeta(yCursorPluginKey)) {
             peerPresence = false;
             const selection = pendingSelection(this.editor.view);
             if (selection) transaction.setSelection(selection);
