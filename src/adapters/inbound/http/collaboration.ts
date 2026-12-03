@@ -135,7 +135,8 @@ export function makeCollaborationRelay() {
           if (held && held.lineage !== message.lineage) return json({ error: "LineageMismatch" }, 409);
           // Merge before mutating the room, including on the first start: a malformed update cannot seed it.
           const state = mergeUpdates([held?.state ?? emptyUpdate, message.update]);
-          if (state.length + Buffer.byteLength(message.lineage) > maxStateBytes) return json({ error: "StateTooLarge" }, 413);
+          // Count JSON escaping so even a full room's base64 state and presence fit in its first hello.
+          if (state.length + Buffer.byteLength(JSON.stringify(message.lineage)) > maxStateBytes) return json({ error: "StateTooLarge" }, 413);
           room ??= roomFor(id);
           if (!room) return busy();
           room.held = { lineage: message.lineage, state };

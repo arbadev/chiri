@@ -39,6 +39,20 @@ test("bounds and decodes JSON, base64 and Yjs before changing the room; errors n
   expect((await (await relay.get(snapshot(), at())).json()).update).toBe(message.update);
 });
 
+test("the history budget includes JSON escaping so every admitted snapshot can rejoin", async () => {
+  const relay = makeCollaborationRelay(), lineage = "\n".repeat(1024 * 1024 - 128);
+  const initial = { ...seed("draft"), lineage };
+  try {
+    expect((await relay.post(post(initial), at())).status).toBe(201);
+    const next = { ...seed("more".repeat(128)), type: "update", lineage };
+    expect((await relay.post(post(next), at())).status).toBe(413);
+    const reader = (await relay.get(new Request(url(2)), at())).body!.getReader();
+    const hello = new TextDecoder().decode((await reader.read()).value);
+    expect(hello).toContain("event: hello");
+    expect(JSON.parse(hello.split("data: ")[1]!)).toEqual({ lineage, update: initial.update, presence: [] });
+  } finally { relay.stop(); }
+});
+
 test("document ids and client ids are validated and rooms stay isolated", async () => {
   const relay = makeCollaborationRelay();
   for (const method of [relay.get, relay.post]) {
