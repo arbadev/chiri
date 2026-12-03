@@ -90,6 +90,28 @@ test("a guest with no copy waits without writing, then mounts a fresh editor on 
   await until(() => expect(new Set([...guest.awareness!.getStates().values()].map(value => value.user.name))).toEqual(new Set(["Blue", "Green"])));
 });
 
+test("while a caret is in flight the peer still edits, then sees only the latest pending caret", async () => {
+  const relay = hub(), a = Manuscript.seed("Both"), peer = visitor(relay, memory(), Manuscript.read(a.snapshot().sync));
+  const resume = Promise.withResolvers<void>(); let hold = false, posts = 0;
+  const local = visitor({ transport: { connect: (id, client) => relay.transport.connect(id, client).pipe(Effect.map(channel => ({
+    ...channel, send: message => {
+      if (hold && message._tag === "presence") {
+        posts++; return Effect.promise(() => resume.promise).pipe(Effect.flatMap(() => channel.send(message)));
+      }
+      return channel.send(message);
+    },
+  }))) } }, memory(), a);
+  await until(() => expect([local.state, peer.state]).toEqual(["connected", "connected"]));
+  hold = true; local.awareness!.setLocalStateField("position", 1);
+  await until(() => expect(posts).toBe(1));
+  for (let i = 2; i <= 20; i++) local.awareness!.setLocalStateField("position", i);
+  append(peer.copy!, "-peer");
+  try { await until(() => expect(a.snapshot().markdown).toBe("Both-peer")); expect(posts).toBe(1); }
+  finally { resume.resolve(); }
+  await until(() => expect(peer.awareness!.getStates().get(a.doc.clientID)?.position).toBe(20));
+  expect(posts).toBe(2);
+});
+
 test("same-history holders merge on join and on the second start after a relay restart", async () => {
   const relay = hub(), a = Manuscript.seed("Common"), b = Manuscript.read(a.snapshot().sync);
   append(a, "-A"); append(b, "-B");

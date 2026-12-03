@@ -72,6 +72,26 @@ test("a waiting guest joins from the link; concurrent keys at opposite ends and 
   } finally { await guest.close(); }
 });
 
+test("a stalled relay cannot queue a caret POST per key or hold up a suggestion", async ({ page, context, baseURL }) => {
+  const id = randomUUID(); await seed(context, id); await page.goto(`${baseURL}/d/${id}`); await connected(page);
+  const resume = Promise.withResolvers<void>(); let carets = 0, edits = 0;
+  await page.route("**/api/collaboration/**", async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    const type = route.request().postDataJSON().type;
+    if (type === "presence") carets++; else if (type === "update") edits++;
+    await resume.promise; await route.continue();
+  });
+  try {
+    await enter(page); await page.keyboard.press("Meta+ArrowUp");
+    await page.keyboard.type("While the relay is stalled, ");
+    const before = await text(page); expect(before).toContain("While the relay is stalled, we utilize maps.");
+    await expect.poll(() => edits).toBeGreaterThan(0); await expect.poll(() => carets).toBeGreaterThan(0);
+    await ask(page); // Every outgoing relay write is still unacknowledged.
+    await page.keyboard.press("Enter"); await expect(page.getByTestId("refine")).toBeFocused();
+    expect(await text(page)).toBe(before); expect(carets).toBe(1);
+  } finally { resume.resolve(); await page.unrouteAll({ behavior: "wait" }); }
+});
+
 test("an unreadable tab checkpoint is not a guest invitation even when a writer is online", async ({ page, context, browser, baseURL }) => {
   const id = randomUUID(), url = `${baseURL}/d/${id}`, guest = await browser.newContext();
   try {

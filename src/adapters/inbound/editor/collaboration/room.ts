@@ -62,13 +62,23 @@ export function joinRoom(transport: typeof CollaborationTransport.Service, id: D
     await send(held ? { _tag: "update", lineage, update: bytes } : { _tag: "start", lineage, state: bytes });
     if (connected && !replacing && !scope.signal.aborted) {
       clearTimeout(timer); timer = undefined; offline = false; backoff = 250;
-      state("connected"); await presence();
+      state("connected"); presence();
     }
   }
   const update = (update: Uint8Array, origin: unknown) => {
     if (connected && binding && origin !== received) void send({ _tag: "update", lineage: binding.copy.lineage, update });
   };
-  const presence = () => binding && connected && send({ _tag: "presence", update: encodeAwarenessUpdate(binding.awareness, [client]) });
+  // Only the latest caret matters. Never queue a connection-consuming POST for every keystroke.
+  let postingPresence = false, presenceChanged = false;
+  function presence() {
+    if (!binding || !connected || replacing || scope.signal.aborted) return;
+    if (postingPresence) { presenceChanged = true; return; }
+    postingPresence = true; presenceChanged = false;
+    void send({ _tag: "presence", update: encodeAwarenessUpdate(binding.awareness, [client]) }).finally(() => {
+      postingPresence = false;
+      if (presenceChanged) presence();
+    });
+  }
   const localPresence = (_changes: unknown, origin: unknown) => { if (origin === "local") void presence(); };
   binding?.copy.doc.on("update", update);
   binding?.awareness.on("update", localPresence);
