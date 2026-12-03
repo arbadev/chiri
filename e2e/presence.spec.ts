@@ -1,0 +1,210 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { copy } from "../src/adapters/inbound/editor/copy";
+
+// DSN-4: what a writer sees of another writer and of the connection, from two isolated browsers on one address.
+const editor = (page: Page) => page.getByTestId("editor");
+// The polite region that says who is here (outside the masthead, which keeps its one region for saving), and the masthead's line.
+const presence = (page: Page) => page.getByTestId("presence");
+const line = (page: Page) => page.getByRole("banner").locator("[data-connection]");
+const joined = (name: string) => copy["collab.connected"].replace("{writers}", name);
+const invited = (status: string) => `${status} ${copy["collab.connected.invite"]}`;
+const markdown = "# Seed swap\n\nWe are able to make use of the shelf by the door.\n\nBring envelopes and a pencil.";
+
+async function seed(context: BrowserContext, id: string) {
+  await context.addInitScript(({ id, markdown }) => {
+    const key = `chiri:document:${id}`;
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ id, markdown, revision: 0 }));
+  }, { id, markdown });
+}
+// Each change of the connection status, as a screen reader's polite region would hear it.
+async function listen(context: BrowserContext) {
+  await context.addInitScript(() => {
+    const heard: string[] = [];
+    Object.assign(window, { heard });
+    let last = "";
+    new MutationObserver(() => {
+      const now = document.querySelector('[data-testid="presence"]')?.textContent ?? "";
+      if (now !== last) heard.push(last = now);
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+}
+// Chromium's offline mode fails every new request but leaves an open event stream alone. Drop the connection as a dead
+// network does: offline, and the open stream ends with its error event, so the transport retries into the void.
+async function trackStreams(context: BrowserContext) {
+  await context.addInitScript(() => {
+    const streams: EventSource[] = [];
+    Object.assign(window, { streams });
+    window.EventSource = class extends window.EventSource {
+      constructor(...args: ConstructorParameters<typeof EventSource>) { super(...args); streams.push(this); }
+    };
+  });
+}
+async function drop(context: BrowserContext, page: Page) {
+  await context.setOffline(true);
+  await page.evaluate(() => { for (const stream of (window as unknown as { streams: EventSource[] }).streams) stream.dispatchEvent(new Event("error")); });
+}
+const heard = (page: Page) => page.evaluate(() => (window as unknown as { heard: string[] }).heard.filter(Boolean));
+const connected = (page: Page) => expect(editor(page)).toHaveAttribute("data-collab", "connected");
+const name = (page: Page) => page.evaluate(() => localStorage.getItem("chiri:writer")!);
+// Put the caret at the start of the first body paragraph with a click, then select a few characters with real keys.
+async function selectWords(page: Page, count: number) {
+  await editor(page).getByRole("paragraph").first().click({ position: { x: 2, y: 8 } });
+  for (let i = 0; i < count; i++) await page.keyboard.press("Shift+ArrowRight");
+}
+
+test("the header names the other writer, their caret and name stay out of copy and assistive technology, and each change is heard once", async ({ browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, first = await browser.newContext(), second = await browser.newContext();
+  try {
+    await seed(first, id); await listen(first);
+    const a = await first.newPage(); await a.goto(url); await connected(a);
+    // Alone at the document's own address: the invitation shows, in the same line, after the status.
+    await expect(line(a)).toHaveText(invited(copy["collab.connected.alone"]));
+    await expect(presence(a)).toHaveText(copy["collab.connected.alone"]);
+    const b = await second.newPage(); await b.goto(url); await connected(b);
+    const other = await name(b);
+    expect([copy["collab.writer.blue"], copy["collab.writer.green"]]).toContain(other);
+    await expect(presence(a)).toHaveText(joined(other));
+    await expect(line(a)).toHaveText(invited(joined(other)));
+    await expect(presence(b)).toHaveText(joined(await name(a)));
+    // The name is printed, not only coloured.
+    await expect(line(a).locator(".writer-name")).toHaveText(other);
+
+    await selectWords(b, 6);
+    const caret = editor(a).locator(".writer-caret");
+    await expect(caret).toHaveCount(1);
+    await expect(caret).toHaveAttribute("data-writer", other);
+    await expect(caret).toHaveAttribute("aria-hidden", "true");
+    await expect(editor(a).locator(".writer-selection")).toHaveText("We are");
+    // The label is drawn in the margin past the end of the paragraph that holds the caret, never over its words.
+    const label = await caret.evaluate(mark => {
+      const after = getComputedStyle(mark, "::after"), block = mark.closest("p")!.getBoundingClientRect();
+      return { text: after.content, start: parseFloat(after.left), width: block.width, display: getComputedStyle(mark).display };
+    });
+    expect(label.text).toBe(`"${other}"`);
+    expect(label.display).toBe("inline");
+    expect(label.start).toBeGreaterThanOrEqual(label.width);
+
+    // Selecting everything and copying carries the words only, as plain text, as HTML and as the browser's own selection.
+    await editor(a).getByRole("heading").click();
+    await a.keyboard.press("ControlOrMeta+a");
+    const copied = await editor(a).evaluate(el => {
+      const data = new DataTransfer();
+      el.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
+      return [data.getData("text/plain"), data.getData("text/html"), getSelection()!.toString()];
+    });
+    expect(copied[0]).toContain("We are able to make use of the shelf by the door.");
+    for (const text of copied) expect(text).not.toContain(other);
+    // Assistive technology meets the writing and its words, not the other writer's caret or name.
+    expect(await editor(a).ariaSnapshot()).not.toContain(other);
+
+    await second.close();
+    await expect(presence(a)).toHaveText(copy["collab.connected.alone"]);
+    await expect(caret).toHaveCount(0);
+    expect(await heard(a)).toEqual([copy["collab.connected.alone"], joined(other), copy["collab.connected.alone"]]);
+  } finally { await first.close(); await second.close().catch(() => {}); }
+});
+
+test("a dropped connection says reconnecting, then offline, apart from the save state, hides the stale caret and lets the writer keep writing", async ({ browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, first = await browser.newContext(), second = await browser.newContext();
+  try {
+    await seed(first, id); await listen(first); await trackStreams(first);
+    const a = await first.newPage(); await a.goto(url); await connected(a);
+    const b = await second.newPage(); await b.goto(url); await connected(b);
+    const other = await name(b);
+    await selectWords(b, 2);
+    const caret = editor(a).locator(".writer-caret");
+    await expect(caret).toBeVisible();
+
+    await drop(first, a);
+    await expect(editor(a)).toHaveAttribute("data-collab", "reconnecting");
+    await expect(line(a)).toHaveText(copy["collab.reconnecting"]);
+    await expect(line(a)).toHaveAttribute("data-connection", "reconnecting");
+    await expect(caret).toHaveCount(1);
+    await expect(caret).toBeHidden();
+    // Writing goes on, and the save state speaks for itself, in its own element.
+    await editor(a).getByRole("paragraph").last().click();
+    await a.keyboard.press("ArrowDown");
+    await a.keyboard.type(" Kept offline.");
+    await expect(editor(a).getByRole("paragraph").last()).toHaveText("Bring envelopes and a pencil. Kept offline.");
+    const save = a.getByRole("banner").locator("[data-save]");
+    await expect(save).toHaveText(copy["save.saved"]);
+    await expect(line(a)).not.toContainText(copy["save.saved"]);
+    await expect(editor(a)).toHaveAttribute("data-collab", "offline", { timeout: 10_000 });
+    await expect(line(a)).toHaveText(copy["collab.offline"]);
+    await expect(line(a)).toHaveAttribute("data-connection", "offline");
+
+    await first.setOffline(false);
+    await expect(editor(a)).toHaveAttribute("data-collab", "connected", { timeout: 20_000 });
+    await expect(presence(a)).toHaveText(joined(other));
+    await expect(editor(b).getByRole("paragraph").last()).toHaveText("Bring envelopes and a pencil. Kept offline.");
+    expect(await heard(a)).toEqual([copy["collab.connected.alone"], joined(other), copy["collab.reconnecting"], copy["collab.offline"], joined(other)]);
+  } finally { await first.close(); await second.close(); }
+});
+
+test("a guest waiting for the document is never told to keep writing, even when the connection drops", async ({ browser, baseURL }) => {
+  const guest = await browser.newContext();
+  try {
+    await trackStreams(guest);
+    const page = await guest.newPage(), id = randomUUID();
+    await page.goto(`${baseURL}/d/${id}`);
+    await expect(page.getByRole("main").getByRole("heading", { name: copy["collab.waiting"] })).toBeVisible();
+    await expect(page.locator("[data-collab]")).toHaveAttribute("data-collab", "waiting");
+    await expect(line(page)).toHaveCount(0);
+    await expect(presence(page)).toHaveCount(0);
+    // The transport has taken the drop once it tries the stream again, and fails.
+    const dropped = page.waitForEvent("requestfailed", request => request.url().includes(`/api/collaboration/${id}`));
+    await drop(guest, page);
+    await dropped;
+    await expect(page.locator("[data-collab]")).toHaveAttribute("data-collab", "waiting");
+    await expect(page.getByRole("main").getByRole("heading", { name: copy["collab.waiting"] })).toBeVisible();
+    await expect(line(page)).toHaveCount(0);
+    await expect(page.getByText(/Keep writing/)).toHaveCount(0);
+  } finally { await guest.close(); }
+});
+
+test("at the app's root address, where no link finds the document, there is no invitation", async ({ browser, baseURL }) => {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    // With storage refused the document lives in this page only, at the root.
+    await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Denied", "SecurityError"); } }));
+    await page.goto(`${baseURL}/`);
+    await connected(page);
+    await expect(line(page)).toHaveText(copy["collab.connected.alone"]);
+    expect(new URL(page.url()).pathname).toBe("/");
+  } finally { await context.close(); }
+});
+
+test("nothing of the other writer blinks or slides while they type", async ({ browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, first = await browser.newContext({ reducedMotion: "no-preference" }), second = await browser.newContext();
+  try {
+    await seed(first, id);
+    const a = await first.newPage(); await a.goto(url); await connected(a);
+    const b = await second.newPage(); await b.goto(url); await connected(b);
+    await editor(b).getByRole("paragraph").last().click();
+    await b.keyboard.press("ArrowDown");
+    const caret = editor(a).locator(".writer-caret");
+    const sample = () => caret.evaluate(mark => ({
+      animated: document.getAnimations().filter(animation => {
+        const target = (animation.effect as KeyframeEffect).target;
+        return target?.matches(".writer-caret, .writer-selection") || target === document.querySelector("header p");
+      }).length,
+      label: [getComputedStyle(mark, "::after").top, getComputedStyle(mark, "::after").left],
+      moving: [getComputedStyle(mark).transitionDuration, getComputedStyle(mark, "::after").transitionDuration, getComputedStyle(mark, "::after").animationName],
+    }));
+    await expect(caret).toHaveCount(1);
+    const before = await sample();
+    let typed = "";
+    for (const key of " and string") {
+      await b.keyboard.type(key);
+      typed += key;
+      await expect(editor(a).getByRole("paragraph").last()).toHaveText(`Bring envelopes and a pencil.${typed}`);
+      const now = await sample();
+      expect(now.animated).toBe(0);
+      expect(now.moving).toEqual(["0s", "0s", "none"]);
+      // The name stays put on its line while the caret moves along it.
+      expect(now.label).toEqual(before.label);
+    }
+  } finally { await first.close(); await second.close(); }
+});

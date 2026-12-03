@@ -164,6 +164,17 @@ The title in the header is also the way to every other document this browser kee
 - **J13.9** On a phone, tap the title. The slip docks to the bottom edge over the page with nothing marked, and its field waits for a tap, so the keyboard stays down. Tap the page above it to close it. From the text, tap the title again. Hold Enter to move to the find field and press Esc: the text regains focus without a new paragraph.
 - **J13.10** *(hard by hand)* A document last saved yesterday is listed as saved “Yesterday”, and one saved before this browser kept save times as “Earlier”. At a valid address in a browser that keeps no copy, the sheet says “Waiting for the document. You can edit when a writer with a copy opens it.” and the slip says “No documents yet.” When the list is slow to come, the slip shows three still rows after a moment and tells a screen reader “Loading documents”; when they cannot be read, it says “Can't read documents in this browser.” and still offers **New document**.
 
+## 14. Writing together
+
+In browser mode a note's address lets another browser write in it with you, at the same time. Each browser is named Blue or Green automatically, and two never share a name.
+
+- **J14.1** Open the page. The header, apart from “Saved”, says “Only you here.” and “Share this link to invite a writer. Anyone with it can edit.”; on a phone this takes a line of its own under the title.
+- **J14.2** Open the note's address in a private window, which keeps no copy. The same note opens there, and each header names the other writer, for example “Editing with Green.” in this window and “Editing with Blue.” in the private one. A screen reader hears it once.
+- **J14.3** In the private window, click at the start of the seed-shelf paragraph and select a few words with Shift and the arrow keys. In this window those words take a light tint with a fine line under them, a thin caret in the same colour stands where the other writer is, and the name “Green” sits in the right margin on that line, clear of the words (on a phone, just its first letter). Type there: the caret follows, and nothing blinks or slides.
+- **J14.4** In this window, select everything with Ctrl/⌘ A and copy. What you copy holds the words only, without the other writer's name, and a screen reader reading the text does not meet it either.
+- **J14.5** Close the private window. The header says “Only you here.” again, the caret and the tint go, and a screen reader hears that once.
+- **J14.6** Stop `npm run dev` (Ctrl C). The header says “Reconnecting. Keep writing. We'll try to send your saved edits.”, and after five seconds, more visibly, “Offline. Keep writing. We'll try to send your saved edits when you reconnect.” Type a few words: they stay, and the save state still says “Saved” on its own. Start `npm run dev` again: the header says “Only you here.” once more.
+
 ## Limits on this journey
 
 A malformed address still says “There is no document at this address.” and “Documents are kept in the browser that wrote them.”; its short title is “Not found”. Co-writers are “Blue” and “Green”. If a different history already exists: “You can edit the shared copy. Your copy was kept as a backup.” When two histories cannot merge, the save warning is “Another tab saved a newer version. Copy your edits before closing this tab.”
@@ -195,3 +206,4 @@ Retired identifiers: none.
 | 11 A real model | Not walked: it needs your own provider setup | `tests/adapters/http/provider-switch.test.ts`, `docs/live-checks.md` |
 | 12 Documents by address | Stage 12: documents by address | `e2e/documents.spec.ts`, `tests/adapters/editor/addresses.test.ts` |
 | 13 Finding and making documents | Stage 13: finding and making documents | `e2e/document-menu.spec.ts`, `tests/adapters/editor/documents.test.ts`, `tests/domain/opening.test.ts` |
+| 14 Writing together | Stage 14: writing together | `e2e/presence.spec.ts`, `e2e/collaboration.spec.ts`, `tests/design/writers.test.ts`, `tests/design/writer-marks.test.ts` |

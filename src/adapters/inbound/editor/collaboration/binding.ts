@@ -12,6 +12,8 @@ export const writers = [
   [words["collab.writer.blue"], "#28669d"], [words["collab.writer.green"], "#386b49"],
 ] as const;
 const identity = (index: number) => ({ name: writers[index]![0], color: writers[index]![1] });
+// Which token a writer wears (--writer-blue, --writer-green): the hex colours above travel to the other browser, CSS never paints them.
+export const tone = (name: unknown) => (["blue", "green"] as const).find(key => words[`collab.writer.${key}`] === name) ?? "";
 const accepted = Symbol("confirmed local accept");
 export const remoteTransaction = (tr: Transaction) => isChangeOrigin(tr) && !tr.getMeta(ySyncPluginKey)?.isUndoRedoOperation;
 // Every transaction the binding applies: other writers' updates and this writer's own undo and redo.
@@ -52,11 +54,13 @@ export function bindManuscript(copy: Manuscript, remember = true) {
           caret.setAttribute("aria-hidden", "true");
           caret.contentEditable = "false";
           // The label is not a text node in the manuscript: selection and clipboard contain only the writer's words.
+          // CSS draws it from these attributes in the writer's token colour (base.css); a narrow sheet's margin holds the initial.
           caret.dataset.writer = label;
-          caret.style.userSelect = "none";
+          caret.dataset.initial = label.slice(0, 1);
+          caret.dataset.tone = tone(label);
           return caret;
         },
-        selectionRender: writer => ({ class: "writer-selection", "data-writer": writers.find(([name]) => name === writer.name)?.[0] ?? "" }),
+        selectionRender: writer => ({ class: "writer-selection", "data-writer": writers.find(([name]) => name === writer.name)?.[0] ?? "", "data-tone": tone(writer.name) }),
       }),
       Extension.create({ name: "confirmedEdit", dispatchTransaction({ transaction, next }) {
         if (confirming) transaction.setMeta("chiri-accept", true).setMeta("preventAutolink", true);

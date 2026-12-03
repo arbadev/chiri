@@ -1783,3 +1783,84 @@ test("Stage 13: finding and making documents", async ({ page, context, browser }
     await expect(marked).toHaveText("New document");
   });
 });
+
+test("Stage 14: writing together", async ({ page, context, browser }) => {
+  // Each browser is named Blue or Green automatically; the walk fixes which is which so that its sentences are exact.
+  await context.addInitScript(() => localStorage.setItem("chiri:writer", "Blue"));
+  // Chromium's offline mode leaves an open event stream alone: J14.6 ends it as a stopped server does, with its error event.
+  await context.addInitScript(() => {
+    const streams: EventSource[] = [];
+    Object.assign(window, { streams });
+    window.EventSource = class extends window.EventSource {
+      constructor(...args: ConstructorParameters<typeof EventSource>) { super(...args); streams.push(this); }
+    };
+  });
+  const invite = "Share this link to invite a writer. Anyone with it can edit.";
+  const editor = await open(page), header = page.getByRole("banner"), line = header.locator("[data-connection]"), heard = page.getByTestId("presence");
+  await step("J14.1", async () => {
+    await expect(editor).toHaveAttribute("data-collab", "connected");
+    await expect(line).toHaveText(`Only you here. ${invite}`);
+    await expect(header.locator("[data-save]")).toHaveText("Saved");
+    await expect(line.locator("[data-save]")).toHaveCount(0);
+  });
+  const guest = await browser.newContext();
+  try {
+    await guest.addInitScript(() => localStorage.setItem("chiri:writer", "Green"));
+    const other = await guest.newPage(), theirs = other.getByTestId("editor");
+    await step("J14.2", async () => {
+      await other.goto(page.url());
+      await expect(theirs).toHaveAttribute("data-collab", "connected");
+      await expect(seed(theirs)).toHaveText(seedShelf);
+      await expect(line).toHaveText(`Editing with Green. ${invite}`);
+      await expect(other.getByRole("banner").locator("[data-connection]")).toHaveText(`Editing with Blue. ${invite}`);
+      await expect(heard).toHaveText("Editing with Green.");
+    });
+    const mark = editor.locator(".writer-caret");
+    await step("J14.3", async () => {
+      await caret(seed(theirs));
+      for (let i = 0; i < 6; i++) await other.keyboard.press("Shift+ArrowRight");
+      await expect(editor.locator(".writer-selection")).toHaveText("We are");
+      await expect(mark).toHaveAttribute("data-writer", "Green");
+      const label = await mark.evaluate(el => ({ text: getComputedStyle(el, "::after").content, start: parseFloat(getComputedStyle(el, "::after").left), end: el.closest("p")!.getBoundingClientRect().width }));
+      expect(label.text).toBe('"Green"');
+      expect(label.start).toBeGreaterThan(label.end);
+      await other.keyboard.press("ArrowRight");
+      for (const key of " too") {
+        await other.keyboard.type(key);
+        await expect.poll(() => mark.evaluate(el => document.getAnimations().filter(animation => {
+          const target = (animation.effect as KeyframeEffect).target;
+          return target === el || !!target?.closest(".writer-selection");
+        }).length)).toBe(0);
+      }
+      await expect(seed(editor)).toHaveText(seedShelf.replace("We are", "We are too"));
+    });
+    await step("J14.4", async () => {
+      await caret(editor.getByRole("heading"));
+      await page.keyboard.press("ControlOrMeta+a");
+      const words = await copied(editor);
+      expect(words).toContain("We are too able to make use of the seed shelf");
+      expect(words).not.toContain("Green");
+      expect(await editor.ariaSnapshot()).not.toContain("Green");
+    });
+    await step("J14.5", async () => {
+      await guest.close();
+      await expect(line).toHaveText(`Only you here. ${invite}`);
+      await expect(heard).toHaveText("Only you here.");
+      await expect(mark).toHaveCount(0);
+      await expect(editor.locator(".writer-selection")).toHaveCount(0);
+    });
+  } finally { await guest.close().catch(() => {}); }
+  await step("J14.6", async () => {
+    await context.setOffline(true);
+    await page.evaluate(() => { for (const stream of (window as unknown as { streams: EventSource[] }).streams) stream.dispatchEvent(new Event("error")); });
+    await expect(line).toHaveText("Reconnecting. Keep writing. We'll try to send your saved edits.");
+    await expect(line).toHaveText("Offline. Keep writing. We'll try to send your saved edits when you reconnect.", { timeout: 10_000 });
+    await expect(line).toHaveCSS("font-weight", "550");
+    await caretAtEnd(editor.getByRole("listitem").last());
+    await page.keyboard.type(" Kept.");
+    await expect(editor.getByRole("listitem").last()).toHaveText(`${items[1]} Kept.`);
+    await expect(header.locator("[data-save]")).toHaveText("Saved");
+    await context.setOffline(false);
+    await expect(line).toHaveText(`Only you here. ${invite}`, { timeout: 20_000 });
+  });
+});

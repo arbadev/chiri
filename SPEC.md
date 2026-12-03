@@ -205,7 +205,7 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 
 ### 3.7 Microcopy
 
-Plain and short, no hype. One module (`src/adapters/inbound/editor/copy.ts`) holds the editor's interface copy. The `collab.*` rows are planned for card 4, not shipped copy. The document and suggestion rationales are content, including the demo generator's reasons for a change or for leaving the text alone.
+Plain and short, no hype. One module (`src/adapters/inbound/editor/copy.ts`) holds the editor's interface copy. The `collab.*` rows are card 4's co-editing copy (§3.9). The document and suggestion rationales are content, including the demo generator's reasons for a change or for leaving the text alone.
 
 | Key | Text |
 |---|---|
@@ -334,6 +334,7 @@ Target: WCAG 2.2 AA.
   - **Started separately:** the relay has a different edit history. Back up this writer's copy before opening the shared one and showing `collab.startedSeparately`. If the backup fails, leave the local text on screen to copy and show `save.unavailable` instead.
 
   Keep the connection and save indicators separate. If saving fails, keep the save warning; connection copy never promises that unsaved text was kept.
+  - **How it looks (DSN-4):** another writer's caret is a 2px line in their ink that takes no room, so no word moves. Their name hangs in the sheet's right margin level with that line, never over the words; where the margin is narrow (under 48rem) it is their initial. Their selection takes a light tint in their colour with a 1px line under it in their ink, so its extent never rests on colour alone; on struck words only the line shows, and inside it this writer's own selection is three fifths of its usual wash. All of it is drawn by CSS from the editor's `render` and `selectionRender` attributes (`data-writer`, `data-initial`, `data-tone`) and the tokens `--writer-blue`, `--writer-blue-wash`, `--writer-green` and `--writer-green-wash`; nothing of theirs blinks, slides or animates, and while the connection is down their caret and tint are hidden rather than left stale. In the masthead, one line apart from the save state, before the provider badge (on a phone, a line of its own under the title), says who is here, each name in that writer's ink, followed by the invitation on a document's own address; it says reconnecting in muted ink and offline in warning ink and weight, and nothing over a waiting or refused sheet. A polite region outside the masthead says each arrival, departure and connection change once, without the invitation. Floors, from the tokens of every theme (`tests/design/writers.test.ts`): names and caret 4.5:1 on the paper, the caret 3:1 on a marked passage and on both washes, the tint 1.2:1 from the paper with body text 7:1 on it and this writer's own selected text 4.5:1 over it.
 
 ## 4. Architecture
 

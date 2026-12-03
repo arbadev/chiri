@@ -60,6 +60,11 @@
   --diff-stale-text: light-dark(#201f19, #edf7e9);
   --danger: light-dark(#8e3c32, #f0b7a6);
   --warning: light-dark(#79571f, #e1c38a);
+  /* Another writer: their caret, name and the hairline under their selection in ink; a translucent tint over the selection. */
+  --writer-blue: light-dark(#2456a3, #9dbcf2);
+  --writer-blue-wash: light-dark(#2f63b82e, #4f7fd834);
+  --writer-green: light-dark(#276a40, #8fd3a5);
+  --writer-green-wash: light-dark(#3d8a5a36, #3f9a6330);
   --shadow-raised: 0 2px 4px light-dark(#202b2910, #10161540), 0 7px 18px light-dark(#202b290a, #10161526);
 }
 [data-theme="paper"] { color-scheme: light; }
@@ -89,6 +94,10 @@
   --diff-stale-text: #131311;
   --danger: #8a2f24;
   --warning: #6f4e12;
+  --writer-blue: #264d85;
+  --writer-blue-wash: #2f5a9a2e;
+  --writer-green: #275a37;
+  --writer-green-wash: #3a7a4c32;
   --shadow-raised: 0 2px 4px #1c1c1a14, 0 7px 18px #1c1c1a0d;
 }
 
@@ -116,6 +125,10 @@
   --diff-stale-text: #faf5ea;
   --danger: #f4ab9c;
   --warning: #ecd98a;
+  --writer-blue: #a9c6ff;
+  --writer-blue-wash: #5b86e82e;
+  --writer-green: #98d8ae;
+  --writer-green-wash: #40a8722c;
   --shadow-raised: 0 2px 4px #05091240, 0 7px 18px #05091233;
 }
 
