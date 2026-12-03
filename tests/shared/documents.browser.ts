@@ -692,6 +692,36 @@ test("a fresh guest refuses a readable history paired with different words, not 
   expect(await (await request.get(`/api/documents/${id}?history`)).json()).toEqual({ ...document, sync });
 });
 
+test("a refused tab backup preserves readable words and the original malformed record", async ({ page, request }) => {
+  const id = randomUUID(), address = `/api/documents/${id}`, key = `chiri:shared-pending:${id}`;
+  const markdown = "My unsaved words.", raw = JSON.stringify({ id, revision: 0, markdown, sync: null });
+  expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: "Other writer's saved words." } })).status()).toBe(201);
+  await page.goto(`/d/${id}`); await saved(page);
+  const stored = await (await request.get(`${address}?history`)).json();
+  await page.evaluate(({ key, raw }) => sessionStorage.setItem(key, raw), { key, raw });
+  await page.addInitScript(key => {
+    const put = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(name, value) {
+      if (this === sessionStorage && name.startsWith(key + ":backup:")) throw new DOMException("full", "QuotaExceededError");
+      put.call(this, name, value);
+    };
+  }, key);
+  await page.reload();
+  const rescue = page.getByRole("textbox", { name: copy["save.copyDraft"] });
+  await expect(rescue).toHaveValue(markdown); await expect(rescue).not.toBeEditable(); await expect(editor(page)).toHaveCount(0);
+  await page.keyboard.type("x");
+  expect(await page.evaluate(key => sessionStorage.getItem(key), key)).toBe(raw);
+  const foreign = JSON.stringify({ id: randomUUID(), revision: 0, markdown: "Not this writer's words.", sync: null });
+  await page.evaluate(({ key, foreign }) => sessionStorage.setItem(key, foreign), { key, foreign }); await page.reload();
+  await expect(page.getByRole("heading", { name: copy["documents.sharedUnreadable"] })).toBeVisible();
+  await expect(rescue).toHaveCount(0); await expect(editor(page)).toHaveCount(0);
+  expect(await page.evaluate(key => sessionStorage.getItem(key), key)).toBe(foreign);
+  const denied = await page.context().newPage();
+  await denied.addInitScript(() => Object.defineProperty(window, "sessionStorage", { get() { throw new DOMException("Denied", "SecurityError"); } }));
+  await denied.goto(`/d/${id}`); await saved(denied); await expect(editor(denied)).toHaveText(stored.markdown);
+  expect(await (await request.get(`${address}?history`)).json()).toEqual(stored);
+});
+
 test("a returning writer keeps the exact tab pair when its readable history lacks their words", async ({ page, request }) => {
   const id = randomUUID(), source = "* one\n* two", raw = source + "\n\nMy unsaved words.";
   expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: source } })).status()).toBe(201);

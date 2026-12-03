@@ -200,7 +200,8 @@ const here = () => addressIn(window.location.pathname);
 
 const sharedKey = "chiri:shared-current";
 const lastShared = () => lastOpened(undefined, sharedKey);
-const sharedTab = (id: DocumentId) => storageIO(() => tabCheckpoint(window.sessionStorage, id, "chiri:shared-pending:"));
+const sharedPending = "chiri:shared-pending:";
+const sharedTab = (id: DocumentId) => storageIO(() => tabCheckpoint(window.sessionStorage, id, sharedPending));
 // What this browser could not merge stays in this browser, beside its shared keys; the same text is never kept twice.
 const keepShared = (id: DocumentId, kept?: { markdown: string; sync?: string }) => kept === undefined ? Effect.void : storageIO(() => {
   const storage = window.localStorage, prefix = `chiri:shared-backup:${id}:`, raw = JSON.stringify({ id, ...kept });
@@ -271,7 +272,13 @@ function openShared(starter: string, at: string | null, current: () => boolean) 
     const id = Option.getOrNull(decodeId((at ?? lastShared())?.toLowerCase()));
     if (at !== null && !id) return yield* Effect.fail(new DocumentNotFound());
     const empty = { draft: null, recovered: false };
-    const pending = id ? yield* sharedTab(id).pipe(Effect.flatMap(tab => tab.read), Effect.orElseSucceed(() => empty)) : empty;
+    const pending = id ? yield* sharedTab(id).pipe(Effect.flatMap(tab => tab.read), Effect.catch(() => Effect.gen(function*() {
+      // A refused backup may be the only thing that failed. Never open over a readable checkpoint in that case.
+      const raw = yield* storageIO(() => window.sessionStorage.getItem(sharedPending + id)).pipe(Effect.orElseSucceed(() => null));
+      if (raw === null) return empty;
+      const draft = Option.getOrNull(Schema.decodeUnknownOption(Schema.fromJsonString(Document))(raw));
+      return yield* Effect.fail({ _tag: "RepositoryError", draft: draft?.id === id ? draft.markdown : null });
+    }))) : empty;
     const { draft, recovered } = pending, draftRecord = "sync" in pending && typeof pending.sync === "string" ? pending.sync : null;
     const unreadable = (error: { readonly _tag: string }) => ({ _tag: error._tag, draft: draft?.markdown ?? (error instanceof UnpairedText ? error.copyable : null) });
     if (draft && draftRecord !== null && (yield* keptMismatch(draft.id, draft.markdown, draftRecord).pipe(Effect.mapError(unreadable)))) {
