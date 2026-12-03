@@ -1,4 +1,4 @@
-import { Config, ConfigProvider, Effect, Layer, Predicate, Redacted, Result, Schema } from "effect";
+import { Config, ConfigProvider, Effect, Layer, Option, Predicate, Redacted, Result, Schema } from "effect";
 import {
   SuggestionGenerator, unreportedUsage, type GenerateRequest, type Generation, type Usage,
 } from "../../../application/ports/suggestion-generator";
@@ -13,6 +13,7 @@ const nonBlank = Schema.String.check(Schema.isPattern(/\S/));
 const config = Config.all({
   key: Config.schema(Schema.Redacted(nonBlank), "OPENROUTER_API_KEY"),
   model: Config.schema(nonBlank, "OPENROUTER_MODEL"),
+  effort: Config.schema(Schema.Literals(["none", "minimal", "low", "medium", "high", "xhigh", "max"]), "OPENROUTER_EFFORT").pipe(Config.option),
 });
 
 const apiError = Schema.optionalKey(Schema.NullOr(Schema.Struct({ code: Schema.Number, metadata: Schema.optionalKey(Schema.Unknown) })));
@@ -113,7 +114,8 @@ function readDraft(
 /** A paid call counts in the usage record even when its draft fails: keep the serving model and usage after a refusal or an invalid draft. */
 export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fetch, privateField?: (field: string) => boolean): Effect.Effect<Generation> {
   return Effect.gen(function*() {
-    const { key, model } = yield* config.parse(ConfigProvider.fromEnv()).pipe(Effect.mapError(() => new GeneratorMisconfigured()));
+    const { key, model, effort } = yield* config.parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true }))
+      .pipe(Effect.mapError(() => new GeneratorMisconfigured()));
     const { system, user } = buildPrompt(request);
     const apiKey = Redacted.value(key).trim();
     const response = yield* Effect.tryPromise({
@@ -125,6 +127,7 @@ export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fe
             model, messages: [{ role: "system", content: system }, { role: "user", content: user }],
             response_format: { type: "json_schema", json_schema: { name: "suggestion", strict: true, schema: suggestionDraftJsonSchema } },
             provider: { require_parameters: true }, max_completion_tokens: 16_000,
+            ...(Option.isSome(effort) ? { reasoning: { effort: effort.value } } : {}),
           }),
         });
         if (!response.ok) {

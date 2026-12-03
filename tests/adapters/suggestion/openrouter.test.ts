@@ -23,6 +23,7 @@ beforeEach(() => {
   vi.stubEnv("SUGGESTION_PROVIDER", "openrouter");
   vi.stubEnv("OPENROUTER_API_KEY", sentinel);
   vi.stubEnv("OPENROUTER_MODEL", model);
+  vi.stubEnv("OPENROUTER_EFFORT", undefined);
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -53,7 +54,7 @@ test("copying the example supplies a model for the first OpenRouter request", as
   vi.stubEnv("OPENROUTER_MODEL", example.OPENROUTER_MODEL);
   const send = vi.fn(reply(canned.success));
   await Effect.runPromise(generate(send));
-  expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body)).model).toMatch(/^\S+\/\S+$/);
+  expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body)).model).toBe("openai/gpt-6-luna");
 });
 
 test("one chat completion carries the shared prompt and strict schema; no sampling parameters", async () => {
@@ -68,11 +69,18 @@ test("one chat completion carries the shared prompt and strict schema; no sampli
   const headers = new Headers(init?.headers);
   expect(headers.get("Authorization") === `Bearer ${sentinel}`).toBe(true);
   expect(headers.get("Content-Type")).toBe("application/json");
-  expect(JSON.parse(String(init?.body))).toEqual({
+  expect(init?.body).toBe(JSON.stringify({
     model, messages: [{ role: "system", content: system }, { role: "user", content: user }],
     response_format: { type: "json_schema", json_schema: { name: "suggestion", strict: true, schema: suggestionDraftJsonSchema } },
     provider: { require_parameters: true }, max_completion_tokens: 16000,
-  });
+  }));
+});
+
+test.each(["none", "minimal", "low", "medium", "high", "xhigh", "max"])("sends the configured reasoning effort %s", async effort => {
+  vi.stubEnv("OPENROUTER_EFFORT", effort);
+  const send = vi.fn(reply(canned.success));
+  await Effect.runPromise(generate(send));
+  expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body)).reasoning).toEqual({ effort });
 });
 
 test.each([
@@ -151,7 +159,8 @@ test("the single 60-second deadline aborts the pending fetch", async () => {
 test.each([
   ["OPENROUTER_API_KEY", undefined], ["OPENROUTER_MODEL", undefined],
   ["OPENROUTER_API_KEY", ""], ["OPENROUTER_MODEL", " "],
-] as const)("missing or blank %s fails at request time without HTTP", async (name, value) => {
+  ["OPENROUTER_EFFORT", ""], ["OPENROUTER_EFFORT", "unknown"],
+] as const)("invalid %s fails at request time without HTTP (%#)", async (name, value) => {
   vi.stubEnv(name, value);
   const send = vi.fn(networkError);
   vi.stubGlobal("fetch", send);

@@ -19,6 +19,7 @@ beforeEach(() => {
   vi.stubEnv("ANTHROPIC_API_KEY", anthropicKey);
   vi.stubEnv("OPENROUTER_API_KEY", openRouterKey);
   vi.stubEnv("OPENROUTER_MODEL", "anthropic/claude-sonnet-5.5");
+  vi.stubEnv("OPENROUTER_EFFORT", undefined);
   for (const name of ["ANTHROPIC_WORKSPACE_ID", "CLAUDE_MODEL", "CLAUDE_EFFORT", "CLAUDE_REFUSAL_FALLBACK"]) vi.stubEnv(name, undefined);
 });
 afterEach(() => { vi.unstubAllEnvs(); });
@@ -38,6 +39,14 @@ describe("price table", () => {
   test("Haiku prompts over 100,000 tokens use its long-prompt rates", () => {
     expect(estimateCost("claude-haiku-5-5", 100_000, 100)).toBe(0.01005);
     expect(estimateCost("claude-haiku-5-5", 100_001, 100)).toBe(0.0502505);
+  });
+
+  test.each([
+    ["anthropic/claude-haiku-5.5", 100_000, 0.01005, 0.0502505],
+    ["openai/gpt-6-luna", 272_000, 0.02725, 0.0544752],
+  ] as const)("%s switches rates only over the listed threshold", (model, threshold, base, long) => {
+    expect(estimateCost(model, threshold, 100)).toBe(base);
+    expect(estimateCost(model, threshold + 1, 100)).toBe(long);
   });
 });
 
@@ -94,6 +103,10 @@ describe("OpenRouter usage", () => {
     expect(await run({ ...success, usage: { ...success.usage, cost: 0.00042 } }))
       .toEqual({ model: "anthropic/claude-sonnet-5.5", inputTokens: 90, outputTokens: 15, cost: { usd: 0.00042, source: "reported" } });
     expect(await run(success)).toEqual({ model: "anthropic/claude-sonnet-5.5", inputTokens: 90, outputTokens: 15, cost: { usd: 0.00033, source: "estimate" } });
+  });
+
+  test.each(["anthropic/claude-haiku-5.5", "openai/gpt-6-luna"])("falls back to the listed price for serving model %s", async model => {
+    expect((await run({ ...success, model })).cost).toEqual({ usd: 0.0000165, source: "estimate" });
   });
 
   test("cache tokens are carried; without a reported cost they leave it unavailable", async () => {
