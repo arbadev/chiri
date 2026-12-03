@@ -17,6 +17,8 @@ export const newestFirst = (a: DocumentSummary, b: DocumentSummary) => (b.savedA
 export class DocumentRepository extends Context.Service<DocumentRepository, {
   readonly get: (id: DocumentId) => Effect.Effect<Document, DocumentNotFound | RepositoryError>;
   readonly create: (document: Document) => Effect.Effect<Document, DocumentAlreadyExists | RepositoryError>;
-  readonly save: (document: Document, expectedRevision: Revision) => Effect.Effect<Document, RevisionConflict | DocumentNotFound | RepositoryError>;
+  // Check under the storage lock (before sending a remote write). Once submitted, return its real acknowledgement.
+  readonly save: <E = never>(document: Document, expectedRevision: Revision, beforeWrite?: Effect.Effect<void, E>) =>
+    Effect.Effect<Document, RevisionConflict | DocumentNotFound | RepositoryError | E>;
   readonly list: () => Effect.Effect<ReadonlyArray<DocumentSummary>, RepositoryError>;
 }>()("chiri/DocumentRepository") {}

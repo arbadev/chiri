@@ -252,6 +252,57 @@ test("a conflict found by Accept's own save keeps the suggestion, applies nothin
   await expect(first).toContainText(" Mine.");
 });
 
+// A is clean: the write queued behind B's lock is the proposed replacement itself, not an earlier autosave.
+for (const action of ["conflict", "quota", "unavailable", "type", "refine", "reject"] as const) {
+  test(`clean Accept waits for its own write: ${action}`, async ({ page: a, context }) => {
+    const first = await open(a), b = await context.newPage(), second = await open(b);
+    const words = () => first.evaluate(el => (el as TiptapEditorHTMLElement).editor!.getJSON());
+    const stored = () => b.evaluate(() => localStorage.getItem(`chiri:document:${localStorage.getItem("chiri:current-document")}`)!);
+    const original = await words();
+    await first.locator(":scope > p").filter({ hasText: "seed shelf" }).click();
+    await a.keyboard.press("ControlOrMeta+k");
+    await a.getByTestId("quick-improve").click();
+    await expect(first).toHaveAttribute("data-session-state", "pending");
+    if (action === "conflict") {
+      await typeAtEnd(b, "Try the draft below", " B's new sentence.");
+      await expect(second).toHaveAttribute("data-save-state", "saved");
+    }
+    const before = await stored();
+    await b.evaluate(() => {
+      void navigator.locks.request(`chiri:document:${localStorage.getItem("chiri:current-document")}`, () =>
+        new Promise<void>(resolve => addEventListener("release-accept", () => resolve(), { once: true })));
+    });
+    await a.getByTestId("accept").click();
+    await expect.poll(() => b.evaluate(async () => (await navigator.locks.query()).pending?.length)).toBe(1);
+    await expect(first).toHaveAttribute("data-session-state", "pending");
+    expect(await words()).toEqual(original);
+    if (action === "quota") await refuseSaves(a, true);
+    if (action === "unavailable") await a.evaluate(() => { Storage.prototype.getItem = () => { throw new DOMException("Denied", "SecurityError"); }; });
+    if (action === "refine") await a.getByTestId("refine").fill("Keep my instruction");
+    if (action === "type") await typeAtEnd(a, "Try the draft below", " Still writing.");
+    if (action === "reject") await a.getByTestId("reject").click();
+    await b.evaluate(() => dispatchEvent(new Event("release-accept")));
+    if (action === "quota" || action === "unavailable" || action === "conflict") {
+      await expect(first).toHaveAttribute("data-save-state", action === "conflict" ? "conflict" : "unavailable");
+      await expect(a.getByRole("banner").getByRole("alert")).toHaveText(copy[action === "conflict" ? "save.conflict" : "save.unavailable"]);
+      await expect(first).toHaveAttribute("data-session-state", "pending");
+      await expect(a.getByTestId("accept")).toBeDisabled();
+      expect(await words()).toEqual(original);
+      await typeAtEnd(a, "Try the draft below", " Kept after refusal.");
+      await expect(first).toContainText(" Kept after refusal.");
+    } else {
+      await expect(first).toHaveAttribute("data-save-state", "saved");
+      await expect(first).toHaveAttribute("data-session-state", action === "reject" ? "idle" : "pending");
+      if (action === "refine") await expect(a.getByTestId("refine")).toHaveValue("Keep my instruction");
+    }
+    if (action === "type") {
+      const { revision, markdown } = JSON.parse(before);
+      expect(JSON.parse(await stored())).toMatchObject({ revision: revision + 1,
+        markdown: (markdown as string).replace("whole paragraph.", "whole paragraph. Still writing.") });
+    } else expect(await stored()).toBe(before);
+  });
+}
+
 test("a refinement whose own save fails keeps the suggestion and its words, and hands focus to the reason", async ({ page }) => {
   const editor = await open(page), refine = page.getByTestId("refine");
   await editor.locator(":scope > p").filter({ hasText: "seed shelf" }).click();

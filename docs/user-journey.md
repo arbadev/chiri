@@ -112,6 +112,8 @@ const n = 2
 - **J9.6** *(hard by hand)* Open the page when the stored draft cannot be read. The sheet says “The previous draft was unreadable. A backup was kept and a new draft opened.” above the starter note.
 - **J9.7** *(hard by hand)* In a new tab, ask for **Improve** on the seed-shelf paragraph, then keep writing after the browser's storage fills up. The suggestion stays: **Accept** and the Refine field are greyed out, and the bar says “Saving is blocked; see the notice at the top.” Once the browser can save again and you type, they come back and **Accept** works.
 
+- **J9.8** Undo the last change, ask for **Improve** again, and leave the proposal open. Open the note in another tab and save one sentence there. Without typing in the first tab, click **Accept**. The manuscript waits for its save: the conflict notice appears, the original words and the proposal stay put, and the other tab keeps its sentence. Typing or rejecting a proposal while its save waits is not undone by the answer.
+
 ## 10. Keys, long passages and small screens
 
 - **J10.1** Use only the keyboard: Tab enters the text, Ctrl/⌘ A selects it all, Ctrl/⌘ K opens the bar, “Improve” and Enter send, and focus stays with the bar, moving to Refine when the reply arrives. Shift+Tab returns to a caret in the text; Tab returns to Refine. Esc backs out of whatever is open: it cancels, rejects or dismisses.

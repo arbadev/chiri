@@ -141,7 +141,7 @@ Transitions:
 - `failed` → `generating` on retry with the same or an edited instruction; dismiss restores the previous diff (stale if its passage changed), or returns to `idle`.
 - Every state but `idle` → `idle` when the passage is deleted, with the notice `stale.gone`.
 
-After you ask, the bar keeps keyboard focus while the co-author works and moves it to **Refine** when the suggestion arrives. Type a follow-up without clicking first. If you return to the manuscript or another control, the reply leaves focus where you put it. Typing outside the passage after Send, even before a save finishes, makes the reply arrive quietly: the page does not scroll, the arrival is announced, and while its change is out of view the bar offers **Show change**, which goes once the change has been in view. While saving is blocked (a conflict, or a save this browser refused; not memory mode), Accept, Refine, Regenerate, Try again and Rephrase wait, disabled, under `save.blocked`, and come back once saving works. A save that fails under them closes nothing; an open prompt still closes when its save fails.
+After you ask, the bar keeps keyboard focus while the co-author works and moves it to **Refine** when the suggestion arrives. Type a follow-up without clicking first. If you return to the manuscript or another control, the reply leaves focus where you put it. Typing outside the passage after Send, even before a save finishes, makes the reply arrive quietly: the page does not scroll, the arrival is announced, and while its change is out of view the bar offers **Show change**, which goes once the change has been in view. While saving is blocked (a conflict, or a save this browser refused; not memory mode), Accept, Refine, Regenerate, Try again and Rephrase wait, disabled, under `save.blocked`, and come back once saving works. A save that fails under them closes nothing; an open prompt still closes when its save fails. Accept leaves the manuscript and the pending proposal on screen until storage confirms the replacement. If the writer edits or dismisses it while waiting, the later answer does not replace their text or reverse their decision.
 
 ### 3.4 Diff legibility
 
@@ -363,7 +363,7 @@ Rules, all pure functions:
 - `editDocument(document, markdown)` returns the same document when the text is unchanged, otherwise revision + 1.
 - `transition(session, event)` is the suggestion session state machine of §3.3. Each attempt keeps the optional focus from Ask, including on Refine, Regenerate and Retry. If the writer overwrites those words, a new attempt stops locally rather than sending a different occurrence for editing. The focus is not stored in the document or used by stale, diff or apply: those still compare and replace the whole target.
 
-The stale rule lives in one function, `carrySuggestion`: a suggestion moves to a new revision while the Markdown of its passage is unchanged, and is stale otherwise (D12).
+The stale rule lives in one function, `carrySuggestion`: a suggestion moves to a new revision while the Markdown of its passage is unchanged, and is stale otherwise (D12). Accept saves the candidate against that revision before applying its one undoable editor transaction. A queued local write checks the decision under its lock. An already submitted shared write can finish after a newer decision: its acknowledgement advances the save baseline, not the view; the current draft then saves against that acknowledged revision, never over a later writer.
 
 ### 4.3 Use cases
 

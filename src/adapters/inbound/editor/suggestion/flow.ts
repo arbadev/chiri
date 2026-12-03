@@ -1,13 +1,13 @@
 import { GapCursor } from "@tiptap/pm/gapcursor";
 import { closeHistory } from "@tiptap/pm/history";
 import type { Fragment, Node } from "@tiptap/pm/model";
-import { Selection, type Transaction } from "@tiptap/pm/state";
+import { Selection } from "@tiptap/pm/state";
 import { Mapping } from "@tiptap/pm/transform";
 import { DecorationSet } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
 import { Effect, Result } from "effect";
 import { useState } from "react";
-import { carrySuggestion } from "../../../../domain/document";
+import { applySuggestion, carrySuggestion } from "../../../../domain/document";
 import { InvalidGeneratorOutput, NoChangeSuggested } from "../../../../domain/errors";
 import type { Document, Suggestion, TextRange } from "../../../../domain/model";
 import type { Session } from "../../../../domain/session";
@@ -22,7 +22,7 @@ export const acceptedEdit = "chiri-accept";
 type Documents = {
   current(): Document;
   flush(): Promise<Document | null>;
-  accept(suggestion: Suggestion, transaction: Transaction): boolean;
+  accept(suggestion: Suggestion, stillCurrent: () => boolean, show: () => void): void;
 };
 
 // A top-level block's Markdown reads only the type of the block before it, whether that one is empty and, back through
@@ -58,7 +58,7 @@ type Notice = "stale.gone" | "ask.nothingToEdit" | null;
 // `submitted` and moves the session to generating; the session's generate callback below posts the stored document and
 // dispatches the reply as received or as a failure; on arrival, and after every edit while it is shown, a suggestion is
 // carried onto the current revision while its passage reads the same, else it goes stale (or closes when the passage is
-// gone); accept() saves the writer's edits, carries it once more, then replaces the passage with its preview and saves.
+// gone); accept() saves the writer's edits, carries the proposal, then shows its preview only after the write succeeds.
 // Other state: `mapping` collects the edits made since the request, to draw a reply that could not be carried on the
 // current text; `previews` keeps each suggestion's parsed replacement, which Accept inserts as drawn; `outsideEdits`
 // counts edits outside the passage so a reply knows whether the writer kept writing since Send, even during a save;
@@ -77,7 +77,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   // them, and their bar offers to show them.
   const quiet = new WeakSet<Suggestion>();
   let outsideEdits = 0, sentAfter = 0;
-  let requestNumber = 0;
+  let requestNumber = 0, decision = 0;
+  // Typing or submitting a refinement also supersedes a waiting Accept; it must not close the field.
+  bar.addEventListener("input", () => decision++);
   let submitted: { base: Document; target: TextRange; range: TextRange };
   let mapping: Mapping | undefined;
   // The passage's blocks, and what their Markdown reads of the blocks before them, when the shown diff was last carried.
@@ -195,6 +197,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     return { base, ...live };
   }
   async function request(action: "submit" | "refine" | "retry" | "regenerate", instruction = ""): Promise<void> {
+    decision++;
     // A clicked button does not receive focus in every browser. Take ownership before waiting for saves.
     if (!bar.contains(document.activeElement)) holdBar();
     const before = session.current(), atSend = outsideEdits, ready = await flushed(before);
@@ -210,9 +213,11 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   async function accept() {
     const before = session.current();
     if (before._tag !== "pending") return;
+    const source = editor.state.doc, intent = decision;
+    const stillCurrent = () => !editor.isDestroyed && !editor.view.composing && editor.state.doc === source && session.current() === before && decision === intent;
     // Typing elsewhere may still be saving; Accept applies on top of that stored revision.
     const ready = await flushed(before);
-    if (!ready || session.current() !== before) return;
+    if (!ready || !stillCurrent()) return;
     const { base, range } = ready, carried = Effect.runSync(Effect.result(carrySuggestion(before.suggestion, base, ready.target)));
     if (Result.isFailure(carried)) return session.dispatch({ _tag: "documentChanged" });
     const tr = closeHistory(editor.state.tr).setMeta("preventAutolink", true);
@@ -221,12 +226,17 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     tr.replaceWith(range.from, range.to, replacement);
     if (joins.right) tr.join(tr.mapping.map(range.to));
     if (joins.left && replacement.size) tr.join(tr.mapping.map(range.from));
-    const suggestion = suggestionToSave(carried.success, base.markdown, canonicalMarkdown(tr.doc, editor.markdown!));
-    const { from, to } = editor.state.selection;
-    if (from >= range.from && to <= range.to) tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(range.to)), -1));
-    if (documents.accept(suggestion, tr.setMeta(acceptedEdit, true))) session.dispatch({ _tag: "accept" });
-    else session.dispatch({ _tag: "documentChanged" });
-    editor.view.focus();
+    const markdown = canonicalMarkdown(tr.doc, editor.markdown!), suggestion = suggestionToSave(carried.success, base.markdown, markdown);
+    const applied = Effect.runSync(Effect.result(applySuggestion(base, suggestion)));
+    if (Result.isFailure(applied) || applied.success.markdown !== markdown) return session.dispatch({ _tag: "documentChanged" });
+    documents.accept(suggestion, stillCurrent, () => {
+      const selection = editor.state.selection;
+      tr.setSelection(selection.from >= range.from && selection.to <= range.to
+        ? Selection.near(tr.doc.resolve(tr.mapping.map(range.to)), -1) : selection.map(tr.doc, tr.mapping));
+      editor.view.dispatch(tr.setMeta(acceptedEdit, true));
+      session.dispatch({ _tag: "accept" });
+      editor.view.focus();
+    });
   }
   editor.on("transaction", ({ transaction, appendedTransactions }) => {
     if (!mapping) return;

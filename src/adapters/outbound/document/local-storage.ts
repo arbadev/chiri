@@ -155,7 +155,8 @@ export function makeLocalStorageRepository(storage: Storage): typeof DocumentRep
       if (raw !== null) return yield* Effect.fail(new DocumentAlreadyExists());
       return yield* write(storage, document, yield* Clock.currentTimeMillis);
     })),
-    save: (document, expectedRevision) => withStorageLock(documentKey(document.id), saveRecord(storage, document, expectedRevision)),
+    save: (document, expectedRevision, beforeWrite = Effect.void) => withStorageLock(documentKey(document.id),
+      Effect.andThen(beforeWrite, saveRecord(storage, document, expectedRevision))),
     list: () => list(storage),
   };
 }

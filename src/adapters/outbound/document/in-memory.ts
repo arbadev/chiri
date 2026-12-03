@@ -17,12 +17,14 @@ export function makeInMemoryRepository(): typeof DocumentRepository.Service {
       documents.set(document.id, { document: { ...document }, savedAt });
       return Effect.succeed(document);
     }),
-    save: (document, expectedRevision) => Effect.flatMap(Clock.currentTimeMillis, (savedAt): ReturnType<typeof DocumentRepository.Service.save> => {
+    save: (document, expectedRevision, beforeWrite = Effect.void) => Effect.gen(function*() {
+      const savedAt = yield* Clock.currentTimeMillis;
+      yield* beforeWrite;
       const current = documents.get(document.id)?.document;
-      if (!current) return Effect.fail(new DocumentNotFound());
-      if (current.revision !== expectedRevision || document.revision <= expectedRevision) return Effect.fail(new RevisionConflict());
+      if (!current) return yield* Effect.fail(new DocumentNotFound());
+      if (current.revision !== expectedRevision || document.revision <= expectedRevision) return yield* Effect.fail(new RevisionConflict());
       documents.set(document.id, { document: { ...document }, savedAt });
-      return Effect.succeed(document);
+      return document;
     }),
     list: () => Effect.sync(() => Array.from(documents.values(), ({ document: { id, markdown }, savedAt }) => ({
       id, title: documentTitle(markdown), opening: documentOpening(markdown), savedAt,

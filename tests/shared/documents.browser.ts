@@ -53,6 +53,84 @@ test("isolated browsers share a document; reload sees saves, stale edits stay in
   } finally { await isolated.close(); }
 });
 
+const original = "We utilize very clear words.";
+const proposalDocument = `# Proposal\n\n${original}\n\nNotes.`;
+async function pending(page: Page, id: string) {
+  await page.goto(`/d/${id}`);
+  await saved(page);
+  await editor(page).locator("p").first().click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("quick-improve").click();
+  await expect(editor(page)).toHaveAttribute("data-session-state", "pending");
+}
+
+test("a clean shared Accept meets another browser's write without changing the manuscript or closing the bar", async ({ page: a, browser, request, baseURL }) => {
+  const id = randomUUID(), address = `/api/documents/${id}`;
+  expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
+  await pending(a, id);
+  const isolated = await browser.newContext({ baseURL: baseURL! });
+  try {
+    const b = await isolated.newPage();
+    await b.goto(`/d/${id}`);
+    await saved(b);
+    await editor(b).locator("p").last().click();
+    await b.keyboard.press("End");
+    await b.keyboard.insertText(" Another browser saved this.");
+    await saved(b);
+    const winner = { id, markdown: `${proposalDocument} Another browser saved this.`, revision: 1 };
+    expect(await (await request.get(address)).json()).toEqual(winner);
+    await a.getByTestId("accept").click();
+    await expect(a.getByRole("banner").getByRole("alert")).toHaveText(copy["save.conflict"]);
+    await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
+    await expect(a.getByTestId("accept")).toBeDisabled();
+    await expect(editor(a)).toHaveAttribute("data-revision", "0");
+    await a.getByTestId("reject").click();
+    await expect(editor(a).locator("p").first()).toHaveText(original);
+    await expect(editor(a).locator("p").last()).toHaveText("Notes.");
+    expect(await (await request.get(address)).json()).toEqual(winner);
+  } finally { await isolated.close(); }
+});
+
+for (const change of ["type", "reject", "later writer", "offline", "offline type", "offline reject"] as const) {
+  test(`a shared Accept with its response held: ${change}`, async ({ page, request }) => {
+    const id = randomUUID(), address = `/api/documents/${id}`, offline = change.startsWith("offline");
+    const typed = change.endsWith("type") || change === "later writer" ? " My new sentence." : "", rejected = change.endsWith("reject");
+    expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
+    await pending(page, id);
+    const sent = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+    await page.route(`**${address}`, async route => {
+      const response = offline ? null : await route.fetch();
+      sent.resolve();
+      await release.promise;
+      if (response) await route.fulfill({ response }); else await route.abort();
+    }, offline ? {} : { times: 1 });
+    await page.getByTestId("accept").click();
+    await sent.promise;
+    try {
+      await expect(editor(page)).toHaveAttribute("data-session-state", "pending");
+      await expect(editor(page)).toHaveAttribute("data-revision", "0");
+      if (typed) {
+        await editor(page).locator(":scope > p").last().click();
+        await page.keyboard.press("End");
+        await page.keyboard.insertText(typed);
+      } else if (rejected) await page.getByTestId("reject").click();
+      if (change === "later writer") expect((await request.put(address, { data: {
+        document: { id, markdown: "# Later writer", revision: 2 }, expectedRevision: 1,
+      } })).status()).toBe(200);
+    } finally { release.resolve(); }
+    if (change === "later writer" || offline) {
+      await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy[offline ? "save.sharedUnavailable" : "save.conflict"]);
+      if (!rejected) await expect(page.getByTestId("accept")).toBeDisabled();
+    } else await saved(page);
+    await expect(editor(page)).toHaveAttribute("data-session-state", rejected ? "idle" : "pending");
+    if (!rejected) await page.getByTestId("reject").click();
+    await expect(editor(page).locator("p").first()).toHaveText(original);
+    await expect(editor(page).locator("p").last()).toHaveText(`Notes.${typed}`);
+    expect(await (await request.get(address)).json()).toEqual({ id,
+      markdown: change === "later writer" ? "# Later writer" : proposalDocument + (offline ? "" : typed), revision: offline ? 0 : 2 });
+  });
+}
+
 test("a server read failure never opens an editable starter or claims a document is missing", async ({ page }) => {
   await page.route("**/api/documents**", route => route.abort());
   await page.goto("/");

@@ -6,7 +6,7 @@ import { Effect, type Layer, Result } from "effect";
 import Link from "next/link";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { acceptSuggestion, recordEdit } from "../../../application/documents";
-import { applySuggestion, editDocument } from "../../../domain/document";
+import { editDocument } from "../../../domain/document";
 import type { DocumentRepository, DocumentSummary } from "../../../application/ports/document-repository";
 import type { Document } from "../../../domain/model";
 import type { Session } from "../../../domain/session";
@@ -216,21 +216,24 @@ function DocumentView({
     if (draft && !unsaved) stash(null);
 
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let writing: Promise<boolean> | null = null, exited = false;
-    function commit(operation: ReturnType<typeof recordEdit> | ReturnType<typeof acceptSuggestion>) {
+    let writing: Promise<boolean> | null = null, exited = false, writeRefused = false;
+    function commit(operation: ReturnType<typeof recordEdit> | ReturnType<typeof acceptSuggestion>, onSaved?: () => void) {
       protect();
       writing = Effect.runPromise(operation.pipe(Effect.provide(repository), Effect.result)).then(result => {
         if (exited) return true;
-        if (Result.isFailure(result)) {
+        if (Result.isSuccess(result)) {
+          saved = result.success;
+          setRevision(saved.revision);
+          writeRefused = false;
+          onSaved?.();
+        } else if (result.failure._tag !== "StaleSuggestion") {
           conflict = result.failure._tag === "RevisionConflict";
-          dirty = true;
+          writeRefused = dirty = true;
           if (!conflict) setRefused(true);
           setSaveState(conflict ? "conflict" : "unavailable");
           stashDraft();
           return false;
         }
-        saved = result.success;
-        setRevision(saved.revision);
         if (!dirty) {
           if (!memory) { release(); setSaveState("saved"); }
           if (checkpointed) stash(null);
@@ -244,8 +247,11 @@ function DocumentView({
         if (writing) { if (!await writing) return null; continue; }
         if (conflict) return null;
         if (!dirty) return saved;
+        const markdown = canonicalMarkdown(editor.state.doc, manager);
+        // A no-op after a refused Accept isn't proof storage works again.
+        if (writeRefused && markdown === saved.markdown) return null;
         dirty = false;
-        commit(recordEdit(saved, canonicalMarkdown(editor.state.doc, manager)));
+        commit(recordEdit(saved, markdown));
       }
     }
     const current = () => editDocument(saved, canonicalMarkdown(editor.state.doc, manager));
@@ -263,6 +269,7 @@ function DocumentView({
     function finish() {
       if (conflict || !saveOnLeave) return false;
       const next = current();
+      if (writeRefused && next === saved) return false;
       stash({ ...saved, markdown: next.markdown });
       if (next !== saved) {
         // A closing page cannot wait for a Web Lock. Never replace a different committed revision.
@@ -288,14 +295,19 @@ function DocumentView({
     if (dirty && !conflict) void flush();
     const onVisibility = () => { if (document.visibilityState === "hidden") leaving(); };
     editor.on("update", changed);
-    suggestions.connect(editor, { current, flush, accept(suggestion, tr) {
-      if (dirty || writing || conflict) return false;
-      const applied = Effect.runSync(Effect.result(applySuggestion(saved, suggestion)));
-      if (Result.isFailure(applied) || canonicalMarkdown(tr.doc, manager) !== applied.success.markdown) return false;
+    suggestions.connect(editor, { current, flush, accept(suggestion, stillCurrent, show) {
+      if (dirty || writing || conflict || exited) return;
       if (!memory) setSaveState("saving");
-      commit(acceptSuggestion(saved, suggestion));
-      editor.view.dispatch(tr);
-      return true;
+      const valid = () => !exited && stillCurrent();
+      commit(acceptSuggestion(saved, suggestion, valid), () => {
+        if (valid()) show();
+        else {
+          // A submitted PUT can commit after a dismissal or an edit. Save the live draft against our acknowledged revision.
+          dirty = true;
+          stashDraft();
+        }
+      });
+      void flush();
     } });
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", leaving);

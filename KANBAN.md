@@ -751,6 +751,14 @@ Final verification, run by the project lead:
 - Acceptance: (1) with a selection and Ask AI or Ctrl/⌘ K, or a caret and Ctrl/⌘ K, send a typed instruction with Enter or click a quick action. Plain Enter while working or after arrival, including held across the reply, leaves the draft unchanged, pending and ready to accept. (2) Type “shorter” and Enter after arrival without clicking; nothing goes into the text. (3) No plain key can replace the inherited Ask selection; a selection made by the writer still works. (4) Typing elsewhere keeps the quiet reply and typing in the passage makes it stale. (5) Fresh Ctrl/⌘ Enter, Esc, Tab and Shift+Tab, held-key protections, polite arrival and visible focus still work. (6) Browser tests use real keys with no refocusing after a state change, including Backspace on arrival. (7) SPEC §§3.3, 3.6 and the journey match the walk and pass its drift check. (8) Gate and secret scan pass with before/after counts.
 - Guardrails: suggestion focus and selection in `flow.ts`, `controls.tsx` and `keys.ts` if needed, their browser tests, the named SPEC and journey lines and this entry only. Leave providers and prompts, storage and the documents slip, Docker, accept/save order (ENG-S2) and the empty-line path (ENG-K1) alone. No dependency or paid request; remove or skip no tests.
 
+### ENG-S2 · Accept waits for its save
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes)
+- Definition: confirm the replacement's guarded write before changing the manuscript or closing its proposal.
+- Acceptance: (1) A clean, older tab's refused Accept leaves its text, pending proposal and the other writer's stored revision intact, with the existing conflict notice. (2) Typing and dismissal during the write survive success or refusal. (3) Full, unavailable and unreachable storage leave the draft and proposal in place. (4) Browser and shared storage use the same use case; change the port only if necessary and cover every adapter in the contract. (5) A successful Accept keeps its undo step, announcements and focus. (6) Cover use-case interleavings, real tabs with a held lock, and isolated browsers on Compose; no regression test is removed, skipped or loosened. (7) SPEC §§3.3, 4.2 and the saving journey describe write before view. (8) Gate and secret scan with before/after counts; real PostgreSQL and shared browser suites pass.
+- Guardrails: only the accept/save path, document use cases, necessary repository changes, their tests, the saving journey and its walk, the two SPEC sections and this entry. No provider, prompt, look, focus-after-asking or empty-line changes, dependency or gate changes. Shared definition of done and evaluation sequence above.
+
 ---
 
 ## Card 3 — Later: multiple documents (in progress)

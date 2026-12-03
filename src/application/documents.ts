@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { applySuggestion, editDocument } from "../domain/document";
+import { StaleSuggestion } from "../domain/errors";
 import type { Document, DocumentId, Suggestion } from "../domain/model";
 import { createDocument } from "./document-library";
 import { DocumentRepository } from "./ports/document-repository";
@@ -21,10 +22,11 @@ export function recordEdit(document: Document, markdown: string) {
   });
 }
 
-export function acceptSuggestion(document: Document, suggestion: Suggestion) {
+export function acceptSuggestion(document: Document, suggestion: Suggestion, stillCurrent = () => true) {
   return Effect.gen(function*() {
     const updated = yield* applySuggestion(document, suggestion);
     const repository = yield* DocumentRepository;
-    return yield* repository.save(updated, document.revision);
+    return yield* repository.save(updated, document.revision,
+      Effect.suspend(() => stillCurrent() ? Effect.void : Effect.fail(new StaleSuggestion())));
   });
 }

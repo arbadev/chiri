@@ -95,6 +95,15 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
       expect(await Effect.runPromise(repo.get(document.id))).toEqual(updated);
       expect(await Effect.runPromise(repo.get(other.id))).toEqual(other);
     });
+    test("a cancelled write changes neither the document nor its save time", () => timed(Effect.gen(function*() {
+      const repo = make(yield* Clock.Clock);
+      yield* repo.create(document);
+      const listed = yield* repo.list();
+      yield* TestClock.adjust("1 second");
+      expect(yield* Effect.flip(repo.save(next("cancelled"), document.revision, Effect.fail("cancelled")))).toBe("cancelled");
+      expect(yield* repo.get(document.id)).toEqual(document);
+      expect(yield* repo.list()).toEqual(listed);
+    })));
     test("a stale expected revision fails without overwriting the winning edit", async () => {
       const repo = make();
       const winner = { ...document, revision: Revision.make(document.revision + 1), markdown: "winner" };

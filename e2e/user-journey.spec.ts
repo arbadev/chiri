@@ -950,8 +950,9 @@ test("Stage 9: saving and tabs", async ({ page, context }) => {
     await expect(sheet.getByRole("listitem")).toHaveText(items);
     expect(await tab.evaluate(() => Object.entries(localStorage).filter(([key]) => key.includes(":backup:")).map(([, kept]) => kept))).toEqual(["{unreadable"]);
   });
+  const tab = await context.newPage(), sheet = await open(tab);
   await step("J9.7", async () => {
-    const tab = await context.newPage(), sheet = await open(tab), accept = tab.getByTestId("accept"), refine = tab.getByTestId("refine");
+    const accept = tab.getByTestId("accept"), refine = tab.getByTestId("refine");
     const full = (on: boolean) => tab.evaluate(on => {
       const w = window as unknown as { allowedSetItem?: Storage["setItem"] };
       w.allowedSetItem ??= Storage.prototype.setItem;
@@ -977,6 +978,27 @@ test("Stage 9: saving and tabs", async ({ page, context }) => {
     await state(sheet, "idle");
     await expect(seed(sheet)).toHaveText(/^We can use the seed shelf/);
     await expect(sheet.getByRole("listitem").last()).toHaveText(`${items[1]} Full. Room.`);
+  });
+  await step("J9.8", async () => {
+    await tab.keyboard.press("ControlOrMeta+z");
+    await expect(seed(sheet)).toHaveText(seedShelf);
+    await expect(sheet).toHaveAttribute("data-save-state", "saved");
+    await caret(seed(sheet));
+    await tab.keyboard.press("ControlOrMeta+k");
+    await tab.getByTestId("quick-improve").click();
+    await state(sheet, "pending");
+    const other = await context.newPage(), theirs = await open(other);
+    await typeAtEnd(other, " Another sentence.");
+    await expect(theirs).toHaveAttribute("data-save-state", "saved");
+    const winner = await draft(other);
+    await tab.getByTestId("accept").click();
+    await expect(sheet).toHaveAttribute("data-save-state", "conflict");
+    await state(sheet, "pending");
+    await expect(tab.getByTestId("reject")).toBeEnabled();
+    await tab.getByTestId("reject").click();
+    await expect(seed(sheet)).toHaveText(seedShelf);
+    expect(await draft(other)).toEqual(winner);
+    await expect(theirs.getByRole("listitem").last()).toHaveText(/ Another sentence\.$/);
   });
 });
 

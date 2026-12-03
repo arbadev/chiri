@@ -29,8 +29,9 @@ export function makePostgresRepository(sql: postgres.Sql): typeof DocumentReposi
       if (!rows.length) return yield* Effect.fail(new DocumentAlreadyExists());
       return document;
     }),
-    save: (document, expected) => Effect.gen(function*() {
+    save: (document, expected, beforeWrite = Effect.void) => Effect.gen(function*() {
       const now = new Date(yield* Clock.currentTimeMillis), { id, markdown, revision } = document;
+      yield* beforeWrite;
       // PostgreSQL rechecks the guarded UPDATE after a competing writer commits. The same statement distinguishes a missing id.
       const [outcome] = yield* query(() => sql<{ saved: boolean; present: boolean }[]>`WITH changed AS (
         UPDATE documents SET markdown = ${markdown}, revision = ${revision}, title = ${documentTitle(markdown)},

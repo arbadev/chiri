@@ -64,6 +64,53 @@ test("accept applies a carried suggestion on top of an edit elsewhere, and never
   }).pipe(Effect.provide(InMemoryDocumentRepository)));
 });
 
+test.each(["superseded", "conflict", "confirmed"] as const)("a waiting Accept rechecks at the write: %s", async outcome => {
+  const store = makeInMemoryRepository();
+  await Effect.runPromise(store.create(document));
+  const waiting = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+  const repo: typeof DocumentRepository.Service = { ...store, save: (doc, rev, check) => Effect.gen(function*() {
+    waiting.resolve();
+    yield* Effect.promise(() => release.promise);
+    return yield* store.save(doc, rev, check);
+  }) };
+  let current = true;
+  const accept = Effect.runPromise(acceptSuggestion(document, suggestion, () => current).pipe(Effect.provideService(DocumentRepository, repo), Effect.result));
+  await waiting.promise;
+  const winner = editDocument(document, "another writer");
+  if (outcome === "superseded") current = false;
+  if (outcome === "conflict") await Effect.runPromise(store.save(winner, document.revision));
+  release.resolve();
+  const result = await accept, stored = await Effect.runPromise(store.get(document.id));
+  if (outcome === "confirmed") {
+    expect(result).toMatchObject({ success: stored });
+    expect(stored.markdown).toBe(document.markdown.replace(suggestion.original, suggestion.replacement));
+  } else {
+    expect(result).toMatchObject({ failure: { _tag: outcome === "conflict" ? "RevisionConflict" : "StaleSuggestion" } });
+    expect(stored).toEqual(outcome === "conflict" ? winner : document);
+  }
+});
+
+test("an Accept superseded after submission returns the committed revision, not a cancellation", async () => {
+  const store = makeInMemoryRepository(), sent = Promise.withResolvers<void>(), acknowledge = Promise.withResolvers<void>();
+  await Effect.runPromise(store.create(document));
+  const repo: typeof DocumentRepository.Service = { ...store, save: (doc, rev, check) => Effect.gen(function*() {
+    const saved = yield* store.save(doc, rev, check);
+    sent.resolve();
+    yield* Effect.promise(() => acknowledge.promise);
+    return saved;
+  }) };
+  let current = true;
+  const accept = Effect.runPromise(acceptSuggestion(document, suggestion, () => current).pipe(Effect.provideService(DocumentRepository, repo)));
+  await sent.promise;
+  current = false;
+  acknowledge.resolve();
+  const ack = await accept;
+  expect(ack).toEqual(await Effect.runPromise(store.get(document.id)));
+  const draft = await Effect.runPromise(recordEdit(ack, "my subsequent typing").pipe(Effect.provideService(DocumentRepository, store)));
+  expect(draft.revision).toBe(document.revision + 2);
+  expect(await Effect.runPromise(store.get(document.id))).toEqual(draft);
+});
+
 test("a document made for a missing current one takes its id from SecureRandom, the source of every new document's id", () => {
   const sevens = SecureRandom.make(size => new Uint8Array(size).fill(7));
   const made = Effect.runSync(loadOrCreateDocument(otherId, "# Starter").pipe(
