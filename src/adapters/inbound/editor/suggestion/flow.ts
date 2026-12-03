@@ -9,6 +9,7 @@ import { Effect, Result } from "effect";
 import { useState } from "react";
 import { applySuggestion, carrySuggestion } from "../../../../domain/document";
 import { InvalidGeneratorOutput, NoChangeSuggested } from "../../../../domain/errors";
+import { insertionLimit, MAX_MARKDOWN_LENGTH } from "../../../../domain/limits";
 import type { Document, Suggestion, TextRange } from "../../../../domain/model";
 import type { Session } from "../../../../domain/session";
 import { plainKey } from "../keys";
@@ -34,8 +35,13 @@ export function precedingKey(doc: Node, index: number) {
   return doc.content.content.slice(start, index).map(node => `${node.type.name}:${node.content.size > 0}`);
 }
 
-export function selectionTarget(editor: Editor, selection: TextRange = editor.state.selection) {
-  const blocks = markdownBlocks(editor.state.doc, editor.markdown!);
+export function selectionTarget(editor: Editor, mapped?: TextRange) {
+  const selection = mapped ?? editor.state.selection, blocks = markdownBlocks(editor.state.doc, editor.markdown!);
+  // Only a caret starts a writing request. Later the mapped span identifies that same paragraph, even at zero Markdown width.
+  const blank = blocks.find(b => b.node.type.name === "paragraph" && !b.node.content.size && (mapped
+    ? mapped.from === b.editorFrom && mapped.to === b.editorTo
+    : selection.from === selection.to && selection.from === b.editorFrom + 1));
+  if (blank) return { target: { from: blank.from, to: blank.to, emptyLine: true as const }, range: { from: blank.editorFrom, to: blank.editorTo } };
   const target = blockRange(blocks, selection);
   if (!target) return null;
   const from = blocks.find(block => block.from === target.from)!.editorFrom;
@@ -50,7 +56,8 @@ function suggestionToSave(suggestion: Suggestion, markdown: string, accepted: st
   let start = 0, oldEnd = markdown.length, end = accepted.length;
   while (start < suggestion.target.from && markdown[start] === accepted[start]) start++;
   while (oldEnd > suggestion.target.to && end > start && markdown[oldEnd - 1] === accepted[end - 1]) { oldEnd--; end--; }
-  return { ...suggestion, target: { from: start, to: oldEnd }, original: markdown.slice(start, oldEnd), replacement: accepted.slice(start, end) };
+  const target = start === suggestion.target.from && oldEnd === suggestion.target.to ? suggestion.target : { from: start, to: oldEnd };
+  return { ...suggestion, target, original: markdown.slice(start, oldEnd), replacement: accepted.slice(start, end) };
 }
 
 type Notice = "stale.gone" | "ask.nothingToEdit" | null;
@@ -138,7 +145,10 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     try {
       const parsed = parse(raw.replacement);
       const replacement = canonicalMarkdown(parsed, editor.markdown!);
-      if (replacement === raw.original || parsed.content.eq(source.slice(range.from, range.to).content)) {
+      if (raw.target.emptyLine && replacement.length > insertionLimit(base.markdown.length, raw.original.length)) {
+        return session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
+      }
+      if (replacement === raw.original || (raw.target.emptyLine && !replacement) || parsed.content.eq(source.slice(range.from, range.to).content)) {
         return session.dispatch({ _tag: "failure", requestId, error: new NoChangeSuggested({ rationale: raw.rationale }) });
       }
       const current = documents.current(), liveRange = overlay().range;
@@ -228,7 +238,14 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     tr.replaceWith(range.from, range.to, replacement);
     if (joins.right) tr.join(tr.mapping.map(range.to));
     if (joins.left && replacement.size) tr.join(tr.mapping.map(range.from));
-    const markdown = canonicalMarkdown(tr.doc, editor.markdown!), suggestion = suggestionToSave(carried.success, base.markdown, markdown);
+    const markdown = canonicalMarkdown(tr.doc, editor.markdown!);
+    // Context-sensitive storage markers can change bytes across a seam, never the neighbouring editor blocks.
+    if (ready.target.emptyLine && (markdown.length > MAX_MARKDOWN_LENGTH ||
+        !tr.doc.content.cut(0, range.from).eq(tr.before.content.cut(0, range.from)) ||
+        !tr.doc.content.cut(range.from + replacement.size).eq(tr.before.content.cut(range.to)))) {
+      return session.dispatch({ _tag: "documentChanged" });
+    }
+    const suggestion = suggestionToSave(carried.success, base.markdown, markdown);
     const applied = Effect.runSync(Effect.result(applySuggestion(base, suggestion)));
     if (Result.isFailure(applied) || applied.success.markdown !== markdown) return session.dispatch({ _tag: "documentChanged" });
     documents.accept(suggestion, stillCurrent, () => {
@@ -251,8 +268,12 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     if (transaction.getMeta(acceptedEdit) || state._tag === "idle") return;
     const { range } = overlay();
     const first = range && editor.state.doc.nodeAt(range.from);
-    // Multiple blocks always have a Markdown separator. Only a lone target can serialize to nothing.
-    if (!range || !first || (range.to - range.from === first.nodeSize && !editor.markdown!.serialize(first.toJSON()))) return targetGone();
+    const target = "target" in state ? state.target : "attempt" in state ? state.attempt.target : state.suggestion.target;
+    // An empty writing line still exists; an edit whose last block has been emptied no longer does.
+    if (!range || !first || (range.to - range.from === first.nodeSize && !(target.emptyLine && first.type.name === "paragraph") &&
+        !editor.markdown!.serialize(first.toJSON()))) return targetGone();
+    // If the writer starts filling the line themselves, don't silently turn an unsent idea into a passage edit.
+    if (state._tag === "prompting" && target.emptyLine && (first.content.size || first.nodeSize !== range.to - range.from)) return closeAll();
     if (editor.state.selection.from < range.from || editor.state.selection.to > range.to) outsideEdits++;
     const shown = state._tag === "pending" ? state : "attempt" in state && state.attempt.previous?._tag === "pending" ? state.attempt.previous : null;
     if (!shown) return;

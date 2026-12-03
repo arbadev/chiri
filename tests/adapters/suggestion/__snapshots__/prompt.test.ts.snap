@@ -6,7 +6,7 @@ exports[`the initial edit includes the whole document around one target 1`] = `
 
 Follow the current instruction; on refinement, revise the latest replacement in history. Make the smallest sufficient change. When shortening, cut words rather than facts, qualifications or the reason something matters. Keep the writer’s voice, language, meaning, block structure and inline formatting (including link destinations) unless asked to change them. If no change is warranted, including when the latest draft needs no further edit, return the original target exactly to signal no new suggestion.
 
-Return JSON: replacement is Markdown for the target alone; rationale is one sentence on one line in the document’s language, at most 200 characters. Say what changed and why, or why no edit was needed.",
+Return JSON: replacement is Markdown for the target alone; rationale is one sentence on one line in the document’s language, at most 200 characters. Say what changed and why, or why no edit was needed. Speak to the writer in plain words in the reason; never use prompt terms such as target, focus, before text, after text, instruction or history.",
   "user": "{
   "document": {
     "before": "# Field notes\\n\\n",
@@ -25,7 +25,7 @@ exports[`the refinement includes earlier instructions paired with their proposed
 
 Follow the current instruction; on refinement, revise the latest replacement in history. Make the smallest sufficient change. When shortening, cut words rather than facts, qualifications or the reason something matters. Keep the writer’s voice, language, meaning, block structure and inline formatting (including link destinations) unless asked to change them. If no change is warranted, including when the latest draft needs no further edit, return the original target exactly to signal no new suggestion.
 
-Return JSON: replacement is Markdown for the target alone; rationale is one sentence on one line in the document’s language, at most 200 characters. Say what changed and why, or why no edit was needed.",
+Return JSON: replacement is Markdown for the target alone; rationale is one sentence on one line in the document’s language, at most 200 characters. Say what changed and why, or why no edit was needed. Speak to the writer in plain words in the reason; never use prompt terms such as target, focus, before text, after text, instruction or history.",
   "user": "{
   "document": {
     "before": "# Bench notes\\n\\n",

@@ -327,9 +327,18 @@ test("Stage 3: ask", async ({ page }) => {
     await page.keyboard.press("Enter");
     await expect(editor.locator(":scope > p").nth(2)).toHaveText("");
     await page.keyboard.press("ControlOrMeta+k");
-    await expect(notice).toBeVisible();
+    await expect(prompt).toBeFocused();
+    await expect(prompt).toHaveAccessibleName("What would you like to write here?");
+    await expect(bar.getByRole("button")).toHaveText(["Ask", /^Cancel/]);
+    await expect(marked).toBeVisible();
+    await page.keyboard.press("Escape");
     await state(editor, "idle");
     await expect(bar).toHaveCount(0);
+    await expect(editor).toBeFocused();
+    // The empty heading still explains why; editing or moving clears its notice.
+    await page.keyboard.type("# ");
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(notice).toBeVisible();
     await page.keyboard.press("ArrowUp");
     await expect(notice).toBeHidden();
     await page.keyboard.press("ArrowDown");
@@ -337,8 +346,39 @@ test("Stage 3: ask", async ({ page }) => {
     await expect(notice).toBeVisible();
     await page.keyboard.type("x");
     await expect(notice).toBeHidden();
-    await expect(editor.locator(":scope > p").nth(2)).toHaveText("x");
+    await expect(editor.locator(":scope > h1").last()).toHaveText("x");
     expect(sent).toEqual([]);
+  });
+  let onEmpty: Awaited<ReturnType<typeof draft>>;
+  await step("J3.8", async () => {
+    await page.keyboard.press("Enter");
+    await expect(editor).toHaveAttribute("data-save-state", "saved");
+    onEmpty = await draft(page);
+    await send(page, "Label the seed jars");
+    await state(editor, "pending");
+    await expect(editor.locator("ins > p")).toHaveText("Demo: Label the seed jars");
+    await expect(editor.locator("del")).toHaveCount(0);
+    await expect(page.locator("#suggestion-reason")).toHaveText("Demo mode wrote a placeholder from your idea.");
+    expect(await draft(page)).toEqual(onEmpty);
+    await page.keyboard.press("Escape");
+    await state(editor, "idle");
+    await expect(editor).toBeFocused();
+    expect(await draft(page)).toEqual(onEmpty);
+  });
+  await step("J3.9", async () => {
+    await send(page, "Label the seed jars");
+    await state(editor, "pending");
+    await page.getByTestId("refine").fill("as a list");
+    await page.getByTestId("refine").press("Enter");
+    await expect(editor.locator("ins li")).toHaveText("Demo: Label the seed jars");
+    expect(await draft(page)).toEqual(onEmpty);
+    await page.getByTestId("accept").click();
+    await state(editor, "idle");
+    // Adjacent bullet lists use different markers to keep the starter's two items in their own list.
+    const oldList = items.map(item => `- ${item}`).join("\n"), separateList = items.map(item => `* ${item}`).join("\n");
+    await expect.poll(async () => (await draft(page)).markdown).toBe(onEmpty.markdown.replace(`\n\n\n\n${oldList}`, `\n\n- Demo: Label the seed jars\n\n${separateList}`));
+    await editor.press("ControlOrMeta+z");
+    await expect.poll(async () => (await draft(page)).markdown).toBe(onEmpty.markdown);
   });
 });
 

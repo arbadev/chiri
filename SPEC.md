@@ -67,7 +67,7 @@ A writer drafting a document: notes, a README, a post. They stay in the text. Th
 1. Open the page. The last saved document loads; on first run a starter document explains the flow in a few lines.
 2. Write. Markdown shortcuts format as you type (`#`, `-`, `**`, `` ` ``, `>`); the document is stored as Markdown.
 3. Select text to show **Ask AI** at the selection. With just a cursor, no control appears. `Ctrl/⌘ K` opens the prompt for the selection or, with just a cursor, for the current block.
-4. Pick a quick action (Improve, Shorten, Fix tone) or type an instruction.
+4. Pick a quick action (Improve, Shorten, Fix tone) or type an instruction. On an empty paragraph, including the last line, `Ctrl/⌘ K` asks for an idea instead. The co-author writes new Markdown there as a tracked insertion. No selection is needed.
 5. While the co-author works, the target is marked and the request can be cancelled.
 6. The suggestion arrives as a tracked change in place: removed words struck through, added words underlined, one line saying why, and three actions.
 7. **Refine** with a follow-up ("shorter", "more formal"): a new suggestion replaces the pending one for the same text.
@@ -127,6 +127,7 @@ These names are the states of the suggestion session in the code (§4.2) and the
 |---|---|---|---|
 | `idle` | Start; after accept, reject or dismiss | The plain document; the Ask control when there is a selection or on `Ctrl/⌘ K`, but not while saving is blocked | Ask |
 | `prompting` | Ask is opened on a target | Target softly highlighted; a prompt bar with quick actions and an instruction field | Submit, Cancel |
+| `prompting` on an empty paragraph | `Ctrl/⌘ K` at the caret | The line is marked; an idea field and no edit quick actions | Ask, Cancel |
 | `generating` | An instruction, refine, regenerate or retry is sent | Target marked as being worked on; a progress indicator; when refining, the previous diff stays visible, dimmed | Cancel |
 | `pending` | A suggestion arrives and its passage is unchanged | The tracked change in place, the rationale, the action bar | Accept, Reject, Refine; Show change while a quiet arrival's change is out of view |
 | `stale` | Its passage changes while pending, or before the suggestion arrives | Diff dimmed; a notice that the text changed; Accept disabled | Regenerate, Dismiss; Show change while a quiet arrival's change is out of view |
@@ -175,7 +176,8 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 | Key | Where | Does |
 |---|---|---|
 | `Ctrl/⌘ K` | Page | Open Ask on the selection or current block, or focus the open bar; explain when there is no target. Prevent the shortcut while saving is blocked and no bar is open. On a sheet with no document leave it to the browser |
-| `Enter` | Instruction or Refine field | Send a nonempty instruction for this passage. With an empty field, or on the bar itself while the co-author works, Enter does nothing. Holding Enter does not type into the text or send again across a reply |
+| `Ctrl/⌘ K` | Caret in an empty top-level paragraph | Open the idea field at that line. Esc returns the caret there. A list item still belongs to its whole list; an empty heading is not a paragraph. |
+| `Enter` | Instruction, idea or Refine field | Send a nonempty instruction for this passage. With an empty field, or on the bar itself while the co-author works, Enter does nothing. Holding Enter does not type into the text or send again across a reply |
 | `Esc` | Anywhere while prompting or generating | Cancel and return to the text. If a previous change stays open, return to a caret instead of an inherited Ask selection |
 | `Ctrl/⌘ Enter` | Anywhere while a bar is open, except in the documents slip | Accept on a fresh press while pending; holding the key across a reply never accepts it. A press in the documents slip accepts nothing and does not type into the text when the slip closes |
 | `Esc` | Anywhere while pending, stale or failed | Reject or dismiss and return to the text, as with Cancel |
@@ -205,6 +207,7 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | `ask.open` | Ask AI |
 | `ask.open.tooltip` | Ask the AI co-author to edit the selected text |
 | `ask.placeholder` | What should change? |
+| `ask.idea` | What would you like to write here? |
 | `ask.improve` | Improve |
 | `ask.shorten` | Shorten |
 | `ask.tone` | Fix tone |
@@ -341,7 +344,7 @@ type Revision     = number   // branded; non-negative integer; +1 per committed 
 type SuggestionId = string   // branded
 
 interface Document  { id: DocumentId; revision: Revision; markdown: string }
-interface TextRange { from: number; to: number }   // UTF-16 offsets into markdown; from < to
+interface TextRange { from: number; to: number; emptyLine?: true } // UTF-16; only a tagged empty paragraph can have from === to
 interface Turn      { instruction: string; replacement: string }   // an earlier attempt in this refinement
 
 interface Suggestion {
@@ -441,7 +444,7 @@ Success is `200` with `{ "suggestion": { … } }` in the shape of §4.2. A failu
 
 The HTTP reader stops at 4 MiB of UTF-8 JSON, including streamed bodies. All POST requests must use `application/json`. An invalid body returns the usual `400 InvalidRequest`.
 
-Limits, enforced when decoding: `markdown` up to 100,000 characters; the target non-empty, inside the document and up to 20,000 characters; optional `focus` 1 to 20,000 UTF-16 units (plain text, not Markdown offsets); `instruction` 1 to 500 characters; `history` up to 5 turns. These constants live in one shared module.
+Limits, enforced when decoding: `markdown` up to 100,000 characters; the target inside the document and up to 20,000 characters (normally non-empty; `emptyLine: true` covers exactly a blank block at paragraph boundaries, either zero UTF-16 units or a whole `&nbsp;` storage marker, without a focus); optional `focus` 1 to 20,000 UTF-16 units (plain text, not Markdown offsets); `instruction` 1 to 500 characters; `history` up to 5 turns. These constants live in one shared module.
 
 The handlers use Web `Request` and `Response`; the Next.js route files only re-export them. With shared storage, `GET /api/documents` lists summaries, `POST` creates from a document (201), `GET /api/documents/<uuid>` reads, and `PUT` there saves `{ document, expectedRevision }`; the address and body id must match. Successful writes return the document. Bodies must be JSON, at most 4 MiB; Markdown is limited to 100,000 UTF-16 units of PostgreSQL text (valid Unicode, no NUL). Responses are not cached. Errors contain only `{ error: { _tag } }`, not SQL, credentials or the document.
 
@@ -525,7 +528,9 @@ TypeScript runs with `strict`, `noUncheckedIndexedAccess` and `exactOptionalProp
 
 ### 5.1 Role
 
-A co-author making one scoped edit, not a chatbot or a continuation. Even a request to rewrite the whole document changes only the target. When a focus is present, change only that part unless the instruction cannot be met otherwise; return the whole target with the rest unchanged. Preserve the author's voice, language, meaning, block structure and inline Markdown (including link destinations) unless asked otherwise. Make the smallest sufficient change. When shortening, cut words rather than facts, qualifications or reasons. In one sentence in the document's language, say what changed and why, or why no edit was needed.
+A co-author making one scoped edit, not a chatbot or a continuation. Even a request to rewrite the whole document changes only the target. When a focus is present, change only that part unless the instruction cannot be met otherwise; return the whole target with the rest unchanged. Preserve the author's voice, language, meaning, block structure and inline Markdown (including link destinations) unless asked otherwise. Make the smallest sufficient change. When shortening, cut words rather than facts, qualifications or reasons. In one sentence in the document's language, say what changed and why, or why no edit was needed. The reason speaks to the writer, without the prompt's terms (target, focus, before text, after text, instruction, history).
+
+For a tagged empty paragraph, write just the new Markdown from the writer's idea, in the language and voice of the title and neighbouring prose. The model sees an empty passage, never its storage marker. Its reason says what was written; if the idea cannot be met, return nothing and say why. An insertion may span blocks but is limited to 20,000 UTF-16 units or the remaining 100,000-unit document budget after removing the marker, whichever is smaller. These are the existing passage and document budgets, not a larger generation allowance. Accept verifies both neighbouring editor fragments stayed identical, even if their canonical separators or list markers must be re-encoded.
 
 ### 5.2 What is sent
 
@@ -581,7 +586,7 @@ Deterministic and pure: the same request gives the same draft. Improve removes f
 
 Sixteen contract cases with structural expectations rather than golden rewrites: shorten, tone, list, refinement, code, injected instructions outside and inside the target, no change, Spanish, heading only, paragraph plus list, whole-document request with a scoped target, bounded expansion, inline emphasis plus a link, a focused second sentence, and a focused repeated word disambiguated by the instruction. The focused fixtures require the surrounding text back byte-for-byte. An additional case, `--only near-limit`, requests a complete spelling check on a 19,910-character selection. Structural checks catch specific failures; the owner judges voice, fluency and meaning from the decoded drafts.
 
-Thirteen eval cases in `tests/fixtures/ai/eval/` cover the original nine (selections, documents, refinements, Markdown and dense facts), a cursor in a heading beside an injected instruction, the tone of one list item, a second refinement that must not revert the latest facts, and a spelling-only request that needs no edit. Three dimensions have deterministic checks: instruction (change or abstain as requested, focus, length and case-specific signals), facts (listed literals, selected meaning signals and no invented figure), and Markdown (block shape, list items, link destinations, code and emphasis). Hard checks run on every output, mock or live: the domain's apply changes only the target's bytes; requesting a suggestion leaves the stored document's text and revision alone, and only Accept changes them (a regression guard: the use case is handed the store but has no use for it today); an edit inside the passage at a new revision refuses both applying and carrying the suggestion. A case passes only if every dimension and hard check passes, whatever it cost; a valid schema alone is not a pass. A person scores whether a live rewrite actually improves the text with the rubric in `docs/eval-rubric.md`; until then the run reports the human rubric as not scored.
+Sixteen eval cases in `tests/fixtures/ai/eval/` cover writing a paragraph, a list and a fenced code block on an empty line, the original nine (selections, documents, refinements, Markdown and dense facts), a cursor in a heading beside an injected instruction, the tone of one list item, a second refinement that must not revert the latest facts, and a spelling-only request that needs no edit. Three dimensions have deterministic checks: instruction (change or abstain as requested, focus, length, plain-language reason and case-specific signals), facts (listed literals, selected meaning signals and no invented figure), and Markdown (block shape, list items, link destinations, code and emphasis). Hard checks run on every output, mock or live: the domain's apply changes only the target's bytes; requesting a suggestion leaves the stored document's text and revision alone, and only Accept changes them (a regression guard: the use case is handed the store but has no use for it today); an edit inside the passage at a new revision refuses both applying and carrying the suggestion. A case passes only if every dimension and hard check passes, whatever it cost; a valid schema alone is not a pass. A person scores whether a live rewrite actually improves the text with the rubric in `docs/eval-rubric.md`; until then the run reports the human rubric as not scored.
 
 ### 5.9 Measuring usefulness in production
 

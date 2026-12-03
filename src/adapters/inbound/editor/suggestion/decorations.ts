@@ -96,8 +96,15 @@ function* equalSiblings(a: readonly Node[], b: readonly Node[], preferUnique = t
   yield [a.length, b.length];
 }
 
+function emptyParagraphAt(doc: Node, { from, to }: TextRange) {
+  const node = doc.nodeAt(from);
+  return node?.type.name === "paragraph" && !node.content.size && to - from === node.nodeSize;
+}
+
 // Only newly exposed seams join. Existing boundaries, including those inside the proposal, survive.
 export function listJoins(doc: Node, range: TextRange, replacement: Fragment) {
+  // Writing on a blank line must not join, renumber or change either neighbouring list.
+  if (emptyParagraphAt(doc, range)) return { left: null, right: null };
   const start = doc.resolve(range.from), end = doc.resolve(range.to), left = start.nodeBefore, right = end.nodeAfter;
   const joins = (a: Node | null, b: Node | null) => a && b?.type === a.type && a.type.isInGroup("list") && a.attrs.type === b.attrs.type;
   return {
@@ -107,6 +114,8 @@ export function listJoins(doc: Node, range: TextRange, replacement: Fragment) {
 }
 
 export function diffDecorations(doc: Node, range: TextRange, replacement: Fragment): DecorationSet {
+  if (emptyParagraphAt(doc, range)) return DecorationSet.create(doc,
+    replacement.content.map((node, index) => insertion(range.from, Fragment.from(node), true, index + 1)));
   const { left, right } = listJoins(doc, range, replacement), first = replacement.firstChild;
   if (left?.type.name === "orderedList" && first) {
     replacement = replacement.replaceChild(0, first.type.create({ ...left.attrs, start: left.attrs.start + left.childCount }, first.content));
@@ -229,7 +238,7 @@ export function diffDecorations(doc: Node, range: TextRange, replacement: Fragme
 }
 
 // Opposite associations keep insertions just outside the target from stealing its identity.
-export function mapTarget(range: TextRange, mapping: Mapping, doc: Node): TextRange | null {
+export function mapTarget(range: TextRange, mapping: Mapping, doc: Node, wasEmpty = false): TextRange | null {
   let { from, to } = range;
   for (const step of mapping.maps) {
     let nextFrom = step.map(from, 1), nextTo = step.map(to, -1);
@@ -241,6 +250,8 @@ export function mapTarget(range: TextRange, mapping: Mapping, doc: Node): TextRa
     from = nextFrom; to = nextTo;
   }
   const start = doc.resolve(from), end = doc.resolve(to);
+  // A blank paragraph has no text to follow into a joined neighbour.
+  if (wasEmpty && (start.depth || end.depth)) return null;
   return { from: start.depth ? start.before(1) : from, to: end.depth ? end.after(1) : to };
 }
 
@@ -255,7 +266,7 @@ export const overlayPlugin = new Plugin<Overlay>({
       const next: Overlay | undefined = tr.getMeta(overlayKey);
       if (next) return next;
       if (!last.range || !tr.docChanged) return last;
-      const range = mapTarget(last.range, tr.mapping, tr.doc);
+      const range = mapTarget(last.range, tr.mapping, tr.doc, emptyParagraphAt(tr.before, last.range));
       return range ? { ...last, range, diff: last.diff.map(tr.mapping, tr.doc) } : emptyOverlay;
     },
   },

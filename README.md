@@ -41,7 +41,7 @@ Shared checks (outside the setup-free gate): `npm run test:postgres` uses `DATAB
 ## What I built
 
 1. Markdown pasted from VS Code or as plain text becomes headings, lists and prose, and copies back as Markdown; a Theme menu offers five looks.
-2. Select words and choose **Ask AI**, or press **Ctrl/⌘ K** for the block holding the cursor. Type an instruction or pick a quick action, then read the tracked change and its reason in place. The model sees the whole document but edits only that passage; the preview isn’t saved.
+2. Select words and choose **Ask AI**, or press **Ctrl/⌘ K** for the block holding the cursor. On an empty line, type an idea to draft new Markdown there, including lists and fenced code. On existing text, type an instruction or pick a quick action. Read the tracked change and its reason in place. The model sees the whole document but edits only that passage; the preview isn’t saved.
 3. **Accept** replaces the touched blocks in one edit; **Ctrl/⌘ Z** takes it back and **Ctrl/⌘ Shift Z** restores it. **Reject** keeps the original. To refine instead, type a follow-up in the bar and press **Enter**.
 4. Each document saves at its own address (in this browser by default, on the server with Compose), and its title in the header opens the others (**Ctrl/⌘ O**): find one by name, go back to the one you came from, or start a new one, named or blank ([journey stage 13](docs/user-journey.md#13-finding-and-making-documents)). Every way out asks before dropping unsaved edits (**Stay** keeps your place and the tab’s history; [stage 12](docs/user-journey.md#12-documents-by-address)).
 
@@ -71,16 +71,18 @@ One whole proposal in the text lets the writer decide or refine a near miss: no 
 
 Each request that reaches a provider logs one JSON line with its model, outcome, latency, tokens and estimated cost; anything unreported reads `unavailable`, never 0, and no line holds document text or keys ([SPEC §5.7](SPEC.md#57-cost-and-latency)).
 
-Thirteen synthetic cases check that an edit follows its instruction and keeps its facts and Markdown, including a heading, one list item, a two-turn refinement and a spelling request that needs no edit; hard checks confirm that only the passage changes, nothing is stored before **Accept**, and an edited passage refuses the old suggestion. A valid response alone is not a pass.
+Sixteen synthetic cases check new writing on an empty line (a paragraph, a list and fenced code) as well as whether an edit follows its instruction and keeps its facts and Markdown, including a heading, one list item, a two-turn refinement and a spelling request that needs no edit; hard checks confirm that only the passage changes, nothing is stored before **Accept**, and an edited passage refuses the old suggestion. A valid response alone is not a pass.
 
 ```sh
 npm run eval                                       # mock: the demo’s rules, no network, no key
 SUGGESTION_PROVIDER=claude npm run eval -- --live  # paid: one request per case
 ```
 
-**Mock, demo rules:** 13/13 pass; tokens and cost are unavailable. This is a test of the demo, not a model quality result.
+**Mock, demo rules:** 16/16 pass; the three insertions are labelled placeholders built from the idea. Tokens and cost are unavailable. This is a test of the demo, not a model quality result.
 
-**Live default, 2026-12-02:** [Haiku 5.5 at low effort](docs/eval/claude-haiku-5-5-low-f1-revised.json) passed **13/13** (12 edits, one correct no-change), using **9,367 input / 1,872 output tokens**, **$0.0018727 estimated**, **1,761 ms mean**. On its [first run](docs/eval/claude-haiku-5-5-low-f1.json), “shorter” made a 180-character draft *longer* (184). Told to compare with that latest draft, Haiku returned 163 characters and kept the room, date, time, duration and advance comments. A passing edit still needs a reader: in the library case it turned “a large number of readers” into “readers”, which could broaden who can borrow books.
+**Initial empty-line sample:** [Haiku 5.5 / low](docs/eval/claude-haiku-5-5-low-k1-initial.json) wrote a paragraph on the requested subject. It passed the original checks (1/1, 571 input / 133 output tokens, $0.0001236 estimated, 2,400 ms), but its reason mentioned the prompt. The eval now flags that wording.
+
+**Earlier editing default, 2026-12-02:** [Haiku 5.5 at low effort](docs/eval/claude-haiku-5-5-low-f1-revised.json) passed **13/13** (12 edits, one correct no-change), using **9,367 input / 1,872 output tokens**, **$0.0018727 estimated**, **1,761 ms mean**. On its [first run](docs/eval/claude-haiku-5-5-low-f1.json), “shorter” made a 180-character draft *longer* (184). Told to compare with that latest draft, Haiku returned 163 characters and kept the room, date, time, duration and advance comments. A passing edit still needs a reader: in the library case it turned “a large number of readers” into “readers”, which could broaden who can borrow books.
 
 **Live comparison, 2026-12-02:** [Opus 5.5 at low effort](docs/eval/claude-opus-5-5-low-f1.json) passed **13/13**, including all nine original cases. Across 13 calls: 9,109 input / 1,538 output tokens, **$0.067196 estimated**, **2,263 ms mean**. It kept the meeting’s duration and the volunteers’ safety reason, softened only the selected list item and returned the correctly spelled passage untouched.
 
@@ -99,7 +101,7 @@ SUGGESTION_PROVIDER=claude npm run eval -- --live  # paid: one request per case
 | selection-sentence | Pass | 734 / 122 | 0.005376 | 2,072 ms | Pass | 734 / 127 | 0.0001369 | 1,719 ms |
 | **Total, 9 calls each** | **9 of 9** | 6,078 / 1,219 | 0.048692 | mean 2,219 ms | **9 of 9** | 6,078 / 1,234 | 0.0012248 | mean 1,741 ms |
 
-Both passed the checks then in use. Rescoring those same drafts, without new calls, gives **Opus 9/9, Haiku 7/9**: Haiku dropped the meeting’s duration and the reason “to keep the day safe”. Haiku cost about 1/40 as much on those nine. Use the Opus override for comparison; neither sample proves which voice a writer will prefer. The [human rubric](docs/eval-rubric.md) is unscored; small samples support a mean, not a percentile. OpenRouter has not been checked live with the assessment’s key.
+Both passed the checks then in use. Rescoring those same drafts on the stronger fact checks, before the check on prompt terms in reasons, gave **Opus 9/9, Haiku 7/9**: Haiku dropped the meeting’s duration and the reason “to keep the day safe”. Haiku cost about 1/40 as much on those nine. Use the Opus override for comparison; neither sample proves which voice a writer will prefer. The [human rubric](docs/eval-rubric.md) is unscored; small samples support a mean, not a percentile. OpenRouter has not been checked live with the assessment’s key.
 
 In production I’d watch cost per accepted edit (all generation and refinement spend, discarded attempts included, over accepted edits), with acceptance, rejection and refinement rates apart; acceptance shows usefulness, not correctness. Accepts happen in the browser and aren’t reported yet ([SPEC §5.9](SPEC.md#59-measuring-usefulness-in-production)).
 

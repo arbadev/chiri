@@ -260,6 +260,12 @@ test.each([{ documentId: otherId }, { baseRevision: 4 }, { target: { from: 0, to
   },
 );
 
+test("client rejects a valid six-unit edit instead of the empty line requested", async () => {
+  const range = { from: 2, to: 8 }, markdown = "\n\n&nbsp;";
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ suggestion: { ...suggestion, target: range, original: "&nbsp;" } })));
+  expect(await Effect.runPromise(Effect.flip(postSuggestion({ ...request, target: { ...range, emptyLine: true }, markdown }, new AbortController().signal)))).toMatchObject({ _tag: "InvalidGeneratorOutput" });
+});
+
 test.each(["markdown", "instruction", "target"])("the client preserves the rejected %s field", async field => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: { _tag: "InvalidRequest", message: `Invalid ${field}.` } }, { status: 400 })));
   expect(await Effect.runPromise(Effect.flip(postSuggestion(request, new AbortController().signal)))).toMatchObject({ _tag: "InvalidRequest", field });

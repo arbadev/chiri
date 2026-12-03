@@ -29,7 +29,9 @@ Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is
 - **J3.4** *(hard by hand)* Choose **Ask AI** again, type “Improve” and press Enter. While the co-author works, focus stays on the bar, which says “Working on it…” and offers **Cancel**. Pressing or holding Enter on the bar itself does not add lines to the draft.
 - **J3.5** *(hard by hand)* Press Esc while it works. The request stops, the bar closes and nothing has changed.
 - **J3.6** Click in the seed-shelf paragraph without selecting, then press Ctrl/⌘ K. The same bar opens and the whole paragraph is the passage. Press Esc and do the same in the list, then in a quote you type below it (Enter twice at the end of the list, then `> `): the whole list, and the whole quote, is the passage. Press Esc.
-- **J3.7** Press Enter at the end of the seed-shelf paragraph and, on that empty line, Ctrl/⌘ K. No bar opens; the header says “Nothing to edit here. Put the cursor in some text, or select a few words.” until you type or move the cursor.
+- **J3.7** Press Enter at the end of the seed-shelf paragraph and, on that empty line, Ctrl/⌘ K. The field reads “What would you like to write here?” with just **Ask** and **Cancel**. Press Esc: the cursor is back on the line. Type `# ` to turn it into an empty heading and try again. No bar opens; the header says “Nothing to edit here. Put the cursor in some text, or select a few words.” until you type or move the cursor. Type `x` in the heading.
+- **J3.8** Press Enter for an empty paragraph, press Ctrl/⌘ K and type `Label the seed jars`. Press Enter: the whole proposed line, “Demo: Label the seed jars”, is marked as inserted. The reason says “Demo mode wrote a placeholder from your idea.” Press Esc to reject it. Nothing was saved, and the cursor is back on the empty line.
+- **J3.9** Ask for the same idea again. Type `as a list` in the refinement field and press Enter: the line becomes a proposed bullet. Choose **Accept** to add it. Press Ctrl/⌘ Z once: the whole bullet goes and the empty line is back.
 
 ## 4. Read the change
 

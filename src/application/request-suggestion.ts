@@ -18,7 +18,7 @@ export function requestSuggestion(input: unknown) {
     const { draft, usage } = yield* generator.generate({ ...request, original });
     const outcome = Result.flatMap(draft, ({ replacement, rationale }): Result.Result<Suggestion, NoChangeSuggested | InvalidGeneratorOutput> => {
       if (target.emptyLine && replacement.length > insertionLimit(markdown.length, original.length)) return Result.fail(new InvalidGeneratorOutput());
-      if (replacement === original || (target.emptyLine && !replacement.trim())) return Result.fail(new NoChangeSuggested({ rationale }));
+      if (replacement === original || (target.emptyLine && /^(?:\s|&nbsp;)*$/.test(replacement))) return Result.fail(new NoChangeSuggested({ rationale }));
       return Result.succeed({ id, documentId, baseRevision, target, original, replacement, rationale, instruction, history });
     });
     return { outcome, usage };

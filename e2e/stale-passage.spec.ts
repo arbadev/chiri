@@ -102,6 +102,60 @@ test("typing in another block keeps a pending suggestion; Accept applies the pre
   await expect.poll(() => stored(page)).toEqual({ ...typed, revision: accepted.revision + 1 });
 });
 
+test("a request on an empty line marks that line while working; Cancel leaves it and the record alone", async ({ page }) => {
+  const editor = await setup(page, "Before\n\n\n\nAfter"), record = await stored(page), release = await hold(page);
+  try {
+    await editor.locator(":scope > p").nth(1).click();
+    await editor.press("ControlOrMeta+k");
+    await page.getByTestId("prompt").fill("Label the jars");
+    const sent = requested(page);
+    await page.getByTestId("prompt").press("Enter");
+    expect(decode((await sent).postDataJSON()).target).toEqual({ from: 8, to: 8, emptyLine: true });
+    await state(editor, "generating");
+    await expect(editor.locator("mark > p")).toHaveText("");
+    await page.getByTestId("cancel").click();
+    await state(editor, "idle");
+    await expect(editor).toBeFocused();
+    expect(await stored(page)).toEqual(record);
+  } finally { release(); }
+});
+
+test("typing one's own text on the empty line closes its unsent idea instead of switching to an edit", async ({ page }) => {
+  const editor = await setup(page, "Before\n\n\n\nAfter"), sent: string[] = [];
+  page.on("request", request => { if (request.url().endsWith("/api/suggestions")) sent.push(request.url()); });
+  await editor.locator(":scope > p").nth(1).click();
+  await editor.press("ControlOrMeta+k");
+  await page.getByTestId("prompt").fill("Draft a label");
+  await editor.locator("mark > p").click();
+  await page.keyboard.insertText("Mine.");
+  await state(editor, "idle");
+  await expect.poll(async () => (await stored(page)).markdown).toBe("Before\n\nMine.\n\nAfter");
+  expect(sent).toEqual([]);
+});
+
+test("writing above a marker-backed empty line carries its insertion; filling that line makes it stale, deleting it closes it", async ({ page }) => {
+  const editor = await setup(page, "Before\n\n\n\n&nbsp;\n\nAfter"), blank = editor.locator(":scope > p").nth(2);
+  await blank.click();
+  await editor.press("ControlOrMeta+k");
+  await page.getByTestId("prompt").fill("Label the jars");
+  await page.getByTestId("prompt").press("Enter");
+  await state(editor, "pending");
+  await editor.locator(":scope > p").nth(1).click();
+  await page.keyboard.insertText("Mine");
+  await expect.poll(async () => (await stored(page)).markdown).toBe("Before\n\nMine\n\n\n\nAfter");
+  await state(editor, "pending");
+  await expect(editor.locator(":scope > p:nth-child(2) + ins")).toHaveText("Demo: Label the jars");
+  await blank.click();
+  await page.keyboard.insertText("X");
+  await outOfDate(page, editor);
+  await page.keyboard.press("Backspace");
+  await outOfDate(page, editor);
+  await page.keyboard.press("Backspace");
+  await state(editor, "idle");
+  await expect(page.getByTestId("stale-notice")).toHaveText(copy["stale.gone"]);
+  await expect.poll(async () => (await stored(page)).markdown).toBe("Before\n\nMine\n\nAfter");
+});
+
 test("typing in another block while the co-author works still lands the reply as pending", async ({ page }) => {
   const editor = await setup(page);
   const release = await hold(page), sent = improve(page, editor);

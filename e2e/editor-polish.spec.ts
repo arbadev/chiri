@@ -239,7 +239,7 @@ test("asking on an empty document explains why without sending a request", async
   expect(sent).toEqual([]);
 });
 
-test("asking on an empty last paragraph explains why without losing the caret on a phone", async ({ page }) => {
+test("asking on an empty last paragraph offers an idea field without losing the caret on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   const editor = await openDocument(page, Array(80).fill("An ordinary paragraph.").join("\n\n"));
   const sent: string[] = [];
@@ -250,11 +250,20 @@ test("asking on an empty last paragraph explains why without losing the caret on
   const badge = page.getByRole("banner").getByText("Demo mode");
   const badgeHeight = await badge.evaluate(el => el.getBoundingClientRect().height);
   await editor.press("ControlOrMeta+k");
-  const notice = page.getByRole("status").filter({ hasText: "Nothing to edit here. Put the cursor in some text, or select a few words." });
-  await expect(notice).toBeInViewport({ ratio: 1 });
+  const idea = page.getByRole("textbox", { name: "What would you like to write here?" });
+  await expect(idea).toBeInViewport({ ratio: 1 });
+  await expect(idea).toBeFocused();
+  await expect(editor.locator("mark")).toBeInViewport();
   expect(await badge.evaluate(el => el.getBoundingClientRect().height)).toBe(badgeHeight);
+  await idea.press("Escape");
   await expect(editor.locator("p").last()).toBeInViewport();
   await expect(editor).toBeFocused();
+  // An empty heading is still structural, not a paragraph to fill; keep its notice in view on a phone.
+  await page.keyboard.type("# ");
+  await expect(editor.locator(":scope > h1").last()).toHaveText("");
+  await editor.press("ControlOrMeta+k");
+  const notice = page.getByRole("status").filter({ hasText: "Nothing to edit here. Put the cursor in some text, or select a few words." });
+  await expect(notice).toBeInViewport({ ratio: 1 });
   expect(sent).toEqual([]);
   await editor.locator("p").nth(79).dblclick();
   await expect(notice).toBeHidden();

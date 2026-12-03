@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { TiptapEditorHTMLElement } from "@tiptap/react";
+import { themes } from "../src/design/themes";
 
 const sample = "# Field notes\n\nBring **two** bottles and [a map](https://example.org/map).\n\n- Paper\n  - Pencil\n\n1. Walk\n2. Rest\n\n> Watch the sky.\n\n```ts\nconst n = 2\n```\n\n---";
 
@@ -303,16 +304,85 @@ for (const [caseName, source, replacement, accepted] of [
   await unchangedOnReload(page, editor, accepted);
 });
 
-test("an empty paragraph's storage marker cannot be sent to the co-author", async ({ page }) => {
+test("an empty paragraph's storage marker is a writing point, never prose to edit", async ({ page }) => {
   const editor = await start(page, "\n\n&nbsp;\n\n&nbsp;");
   const notice = page.getByRole("status").filter({ hasText: "Nothing to edit here. Put the cursor in some text, or select a few words." });
   await editor.locator("p").nth(1).click();
   await editor.press("ControlOrMeta+k");
-  await expect(notice).toBeVisible();
+  const prompt = page.getByRole("textbox", { name: "What would you like to write here?" });
+  await expect(prompt).toBeFocused();
+  await expect(page.getByTestId("quick-improve")).toHaveCount(0);
+  await prompt.fill("Something about seedlings");
+  const asked = page.waitForRequest(req => req.url().endsWith("/api/suggestions"));
+  await prompt.press("Enter");
+  expect((await asked).postDataJSON().target).toEqual({ from: 2, to: 8, emptyLine: true });
+  await expect(editor.locator("ins")).toHaveText("Demo: Something about seedlings");
+  await page.getByTestId("reject").click();
+  await expect(editor).toBeFocused();
   await editor.press("ControlOrMeta+a");
   await editor.press("ControlOrMeta+k");
+  await expect(notice).toBeVisible();
   await expect(editor).toHaveAttribute("data-session-state", "idle");
   await expect(page.getByTestId("prompt")).toHaveCount(0);
+});
+
+test("a whole new passage keeps its blocks and its proof marks in every theme; Accept and one undo touch only that line", async ({ page }) => {
+  const source = "# Notes\n\n\n\nKeep **this** note.", replacement = "## Tools\n\nUse this at the bench.\n\n- Paper\n- Pen\n\n```ts\nconst ink = 'blue';\n```";
+  const editor = await start(page, source), original = await shape(editor), record = await stored(page);
+  await page.route("**/api/suggestions", async route => {
+    const { suggestion } = await (await route.fetch()).json();
+    await route.fulfill({ json: { suggestion: { ...suggestion, replacement, rationale: "Added a short guide to the bench tools." } } });
+  }, { times: 1 });
+  await editor.locator(":scope > p").first().click();
+  await editor.press("ControlOrMeta+k");
+  await page.getByTestId("prompt").fill("A guide to the bench tools");
+  await page.getByTestId("prompt").press("Enter");
+  await expect(editor.locator("ins > h2")).toHaveText("Tools");
+  await expect(editor.locator("ins > p")).toHaveText("Use this at the bench.");
+  await expect(editor.locator("ins > ul li")).toHaveText(["Paper", "Pen"]);
+  await expect(editor.locator("ins > pre code.language-ts")).toHaveText("const ink = 'blue';");
+  await expect(editor.locator("del")).toHaveCount(0);
+  await expect(page.locator("#suggestion-reason")).toHaveText("Added a short guide to the bench tools.");
+  for (const theme of themes) {
+    await page.evaluate(theme => { if (theme === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme; }, theme);
+    const insert = editor.locator("ins").first();
+    await expect(insert).toHaveCSS("text-decoration-line", "underline");
+    await expect(insert).toHaveCSS("border-inline-start-style", "double");
+    expect(await insert.evaluate(el => getComputedStyle(el).backgroundColor !== getComputedStyle(el.closest("main")!).backgroundColor && getComputedStyle(el).backgroundColor !== "rgba(0, 0, 0, 0)")).toBe(true);
+  }
+  expect(await shape(editor)).toEqual(original);
+  expect(await stored(page)).toEqual(record);
+  await page.getByTestId("accept").click();
+  await expectStored(page, `# Notes\n\n${replacement}\n\nKeep **this** note.`);
+  const accepted = await shape(editor);
+  expect(accepted.content?.map(node => node.type)).toEqual(["heading", "heading", "paragraph", "bulletList", "codeBlock", "paragraph"]);
+  expect([accepted.content?.[0], accepted.content?.at(-1)]).toEqual([original.content?.[0], original.content?.at(-1)]);
+  await editor.press("ControlOrMeta+z");
+  await expectStored(page, source);
+  expect(await shape(editor)).toEqual(original);
+});
+
+test("after the last list item, Enter leaves the list and makes its own place to write", async ({ page }) => {
+  const editor = await start(page, "- Beans");
+  await editor.evaluate(el => (el as TiptapEditorHTMLElement).editor!.commands.focus("end"));
+  await editor.press("Enter");
+  await expect(editor.locator("li")).toHaveText(["Beans", ""]);
+  await editor.press("ControlOrMeta+k");
+  await expect(page.getByRole("textbox", { name: "What should change?" })).toBeFocused();
+  await expect(page.getByTestId("quick-improve")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await editor.press("Enter");
+  await expectStored(page, "- Beans\n\n");
+  await editor.press("ControlOrMeta+k");
+  const idea = page.getByRole("textbox", { name: "What would you like to write here?" });
+  await expect(idea).toBeFocused();
+  await idea.fill("Label the jars");
+  await idea.press("Enter");
+  await expect(editor.locator("ins")).toHaveText("Demo: Label the jars");
+  await page.getByTestId("reject").click();
+  await expect(editor).toBeFocused();
+  await page.keyboard.insertText("Mine.");
+  await expectStored(page, "- Beans\n\nMine.");
 });
 
 test("rejecting a list continuation restores the original numbering", async ({ page }) => {

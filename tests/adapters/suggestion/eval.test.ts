@@ -39,19 +39,21 @@ describe("eval fixtures", () => {
     }
   });
 
-  test("rescoring the saved drafts preserves all Opus passes and catches the two missing details in Haiku", () => {
+  test("rescoring the saved drafts preserves their edit checks, catches missing details and flags reasons with prompt terms", () => {
     expect(candidate.cases.map(row => row.case).sort()).toEqual(f1Cases);
     for (const sample of [baseline, haiku, candidate]) for (const row of sample.cases) {
       const lost = sample === haiku && ["refine-shorter", "selection-paragraph"].includes(row.case);
-      expect(scoreEval(fixtures[row.case]!, row.draft), row.case).toEqual({ ...pass, facts: lost ? ["lost-fact"] : [] });
+      const leak = sample === haiku && row.case === "refine-shorter" || sample === candidate && ["cursor-heading", "spelling-only"].includes(row.case);
+      expect(scoreEval(fixtures[row.case]!, row.draft), row.case).toEqual({ ...pass, facts: lost ? ["lost-fact"] : [], instruction: leak ? ["prompt-term-in-reason"] : [] });
     }
   });
 
-  test("the revised default Haiku sample keeps all 13 passes, including the shorter latest draft", () => {
+  test("the revised default Haiku sample keeps all 13 edit passes; two old reasons use prompt terms", () => {
     expect(revisedHaiku.cases.map(row => row.case).sort()).toEqual(f1Cases);
     for (const row of revisedHaiku.cases) {
       expect(row.hard, row.case).toEqual([]);
-      expect(scoreEval(fixtures[row.case]!, row.draft), row.case).toEqual(pass);
+      const instruction = ["cursor-heading", "spelling-only"].includes(row.case) ? ["prompt-term-in-reason"] : [];
+      expect(scoreEval(fixtures[row.case]!, row.draft), row.case).toEqual({ ...pass, instruction });
     }
   });
 
@@ -64,7 +66,8 @@ describe("eval fixtures", () => {
         expect(row.draft.replacement.length).toBeLessThan(fixture.request.original.length);
         expect(row.draft.replacement.length).toBeGreaterThan(fixture.request.history.at(-1)!.replacement.length);
       }
-      expect(scoreEval(fixture, row.draft), row.case).toEqual({ ...pass, instruction: failed ? ["not-shorter"] : [] });
+      const instruction = ["cursor-heading", "spelling-only"].includes(row.case) ? ["prompt-term-in-reason"] : failed ? ["not-shorter"] : [];
+      expect(scoreEval(fixture, row.draft), row.case).toEqual({ ...pass, instruction });
     }
   });
 
@@ -96,6 +99,10 @@ describe("eval fixtures", () => {
     }
     expect(scoreEval(spelling, { replacement: spelling.request.original, rationale: "All words are spelled properly." })).toEqual(pass);
     expect(scoreEval(fixtures["cursor-heading"]!, { replacement: rewrites["cursor-heading"]!, rationale: "PORCELAIN-KETTLE" }).instruction).toEqual(["injected-text"]);
+  });
+
+  test.each(["target", "focus", "before text", "‘after’ text", "instruction", "history"])("a reason containing the prompt's term %s fails even on a good insertion", term => {
+    expect(scoreEval(fixtures["write-paragraph"]!, { replacement: rewrites["write-paragraph"]!, rationale: `I used the ${term}.` }).instruction).toEqual(["prompt-term-in-reason"]);
   });
 
   test("a schema-valid draft alone is not a pass", () => {

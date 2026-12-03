@@ -38,7 +38,7 @@ export function postSuggestion(input: SuggestionRequest, signal: AbortSignal) {
     const { suggestion } = yield* Schema.decodeUnknownEffect(SuggestionResponse)(json).pipe(Effect.mapError(invalid));
     const { documentId, baseRevision, target, markdown } = input;
     if (suggestion.documentId !== documentId || suggestion.baseRevision !== baseRevision || suggestion.target.from !== target.from ||
-        suggestion.target.to !== target.to || suggestion.original !== markdown.slice(target.from, target.to)) {
+        suggestion.target.to !== target.to || suggestion.target.emptyLine !== target.emptyLine || suggestion.original !== markdown.slice(target.from, target.to)) {
       return yield* invalid();
     }
     return suggestion;

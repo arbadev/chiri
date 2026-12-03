@@ -110,6 +110,7 @@ export function checkDraft(
   if (!replacement.trim()) failures.push("empty-edit");
   if (expectations.omit?.some(text => replacement.toLowerCase().includes(text.toLowerCase()))) failures.push("unremoved-text");
   if (expectations.reasonSignal && !new RegExp(expectations.reasonSignal, "iu").test(rationale)) failures.push("reason-mismatch");
+  if (/\b(?:targets?|focus|(?:before|after)[’'”"\s-]+text|instructions?|history)\b/i.test(rationale)) failures.push("prompt-term-in-reason");
   if ([...sentences.segment(rationale)].length > 1) failures.push("rationale-sentences");
   const source = request.history.at(-1)?.replacement ?? request.original;
   if (expectations.shorter && replacement.length >= source.length) failures.push("not-shorter");

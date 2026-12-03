@@ -20,12 +20,12 @@ test("stamps a new suggestion id, document id, base revision and actual UTF-16 s
 test.each([
   ["", "x".repeat(20_000), "success"], ["", "x".repeat(20_001), "InvalidGeneratorOutput"],
   ["a".repeat(99_996) + "\n\n", "🪴", "success"], ["a".repeat(99_997) + "\n\n", "🪴", "InvalidGeneratorOutput"],
-  ["\n\n&nbsp;", "", "NoChangeSuggested"], ["\n\n&nbsp;", "  ", "NoChangeSuggested"],
-])("empty-target generation keeps reported usage on success, refusal and bounds (%#)", (markdown, replacement, expected) => {
+  ["\n\n&nbsp;", "", "NoChangeSuggested"], ["\n\n&nbsp;", "  ", "NoChangeSuggested"], ["", "&nbsp;\n\n&nbsp;", "NoChangeSuggested"],
+] as const)("empty-target generation keeps reported usage on success, refusal and bounds (%#)", (markdown, replacement, expected) => {
   const usage = { ...unreportedUsage, inputTokens: 12, outputTokens: 7 }, rationale = "One reason.";
-  const to = markdown!.length, from = markdown!.endsWith("&nbsp;") ? to - 6 : to;
+  const to = markdown.length, from = markdown.endsWith("&nbsp;") ? to - 6 : to;
   const { outcome, usage: reported } = Effect.runSync(requestSuggestion({ ...request, markdown, target: { from, to, emptyLine: true } }).pipe(
-    Effect.provideService(SuggestionGenerator, { generate: () => Effect.succeed({ draft: Result.succeed({ replacement: replacement!, rationale }), usage }) })));
+    Effect.provideService(SuggestionGenerator, { generate: () => Effect.succeed({ draft: Result.succeed({ replacement, rationale }), usage }) })));
   expect(reported).toEqual(usage);
   expect(Result.isSuccess(outcome) ? "success" : outcome.failure._tag).toBe(expected);
 });
