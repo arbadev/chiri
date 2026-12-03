@@ -362,18 +362,54 @@ test("a whole new passage keeps its blocks and its proof marks in every theme; A
   expect(await shape(editor)).toEqual(original);
 });
 
-test("after the last list item, Enter leaves the list and makes its own place to write", async ({ page }) => {
+for (const fits of [true, false]) {
+  test(`a 20,000-unit new ordered list ${fits ? "is accepted" : "is declined"} when the canonical lists ${fits ? "fit" : "exceed"} 100,000 units`, async ({ page }) => {
+    const source = (fits ? "" : "a".repeat(79_984) + "\n\n") + "1. Intro\n\n", replacement = "1. " + "x".repeat(19_997);
+    const editor = await start(page, source);
+    await page.route("**/api/suggestions", async route => {
+      const { suggestion } = await (await route.fetch()).json();
+      await route.fulfill({ json: { suggestion: { ...suggestion, replacement } } });
+    }, { times: 1 });
+    await editor.locator(":scope > p").last().click();
+    await editor.press("ControlOrMeta+k");
+    await page.getByTestId("prompt").fill("An ordered list");
+    await page.getByTestId("prompt").press("Enter");
+    if (!fits) {
+      await expect(editor).toHaveAttribute("data-session-state", "failed");
+      await expect(page.getByTestId("accept")).toHaveCount(0);
+      await expectStored(page, source);
+      return;
+    }
+    await expect(editor.locator("ins > ol")).toHaveCount(1);
+    await page.getByTestId("accept").click();
+    await expectStored(page, source + "[//]: #\n\n" + replacement);
+    await expect(editor.locator(":scope > ol")).toHaveCount(2);
+    await editor.press("ControlOrMeta+z");
+    await expectStored(page, source);
+  });
+}
+
+test("inside a list, an empty item still edits the list as a block", async ({ page }) => {
   const editor = await start(page, "- Beans");
-  await editor.evaluate(el => (el as TiptapEditorHTMLElement).editor!.commands.focus("end"));
-  await editor.press("Enter");
+  await editor.getByText("Beans").click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
   await expect(editor.locator("li")).toHaveText(["Beans", ""]);
   await editor.press("ControlOrMeta+k");
   await expect(page.getByRole("textbox", { name: "What should change?" })).toBeFocused();
   await expect(page.getByTestId("quick-improve")).toBeVisible();
   await page.keyboard.press("Escape");
-  await editor.press("Enter");
+  await expect(editor).toBeFocused();
+});
+
+test("after the last list item, Enter twice makes a trailing empty line to write on", async ({ page }) => {
+  const editor = await start(page, "- Beans");
+  await editor.getByText("Beans").click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
   await expectStored(page, "- Beans\n\n");
-  await editor.press("ControlOrMeta+k");
+  await page.keyboard.press("ControlOrMeta+k");
   const idea = page.getByRole("textbox", { name: "What would you like to write here?" });
   await expect(idea).toBeFocused();
   await idea.fill("Label the jars");

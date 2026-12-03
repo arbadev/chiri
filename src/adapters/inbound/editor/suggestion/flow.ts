@@ -2,7 +2,7 @@ import { GapCursor } from "@tiptap/pm/gapcursor";
 import { closeHistory } from "@tiptap/pm/history";
 import type { Fragment, Node } from "@tiptap/pm/model";
 import { Selection } from "@tiptap/pm/state";
-import { Mapping } from "@tiptap/pm/transform";
+import { Mapping, Transform } from "@tiptap/pm/transform";
 import { DecorationSet } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
 import { Effect, Result } from "effect";
@@ -145,8 +145,11 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     try {
       const parsed = parse(raw.replacement);
       const replacement = canonicalMarkdown(parsed, editor.markdown!);
-      if (raw.target.emptyLine && replacement.length > insertionLimit(base.markdown.length, raw.original.length)) {
-        return session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
+      if (raw.target.emptyLine) {
+        const inserted = new Transform(source).replaceWith(range.from, range.to, parsed.content);
+        if (replacement.length > insertionLimit(base.markdown.length, raw.original.length) || canonicalMarkdown(inserted.doc, editor.markdown!).length > MAX_MARKDOWN_LENGTH) {
+          return session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
+        }
       }
       if (replacement === raw.original || (raw.target.emptyLine && !replacement) || parsed.content.eq(source.slice(range.from, range.to).content)) {
         return session.dispatch({ _tag: "failure", requestId, error: new NoChangeSuggested({ rationale: raw.rationale }) });
@@ -217,7 +220,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const requestId = String(++requestNumber);
     const original = before._tag === "stale" ? before.suggestion.original : before._tag === "failed"
       ? submitted.base.markdown.slice(submitted.target.from, submitted.target.to) : undefined;
-    const resetHistory = original !== undefined && original !== ready.base.markdown.slice(ready.target.from, ready.target.to);
+    const previousTarget = before._tag === "stale" ? before.suggestion.target : submitted?.target;
+    const resetHistory = original !== undefined && !(previousTarget?.emptyLine && ready.target.emptyLine) &&
+      original !== ready.base.markdown.slice(ready.target.from, ready.target.to);
     submitted = ready;
     sentAfter = atSend;
     session.dispatch({ _tag: action, requestId, target: ready.target, instruction, resetHistory });

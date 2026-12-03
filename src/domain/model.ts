@@ -22,8 +22,15 @@ export type TextRange = typeof TextRange.Type;
 // Consecutive empty paragraphs after the first have a storage marker, not six characters of prose.
 export const emptyParagraph = (markdown: string) => markdown === "" || markdown === "&nbsp;";
 export function coversEmptyLine(markdown: string, { from, to }: TextRange) {
-  return to <= markdown.length && emptyParagraph(markdown.slice(from, to)) &&
-    (from === 0 || markdown.endsWith("\n\n", from)) && (to === markdown.length || markdown.startsWith("\n\n", to));
+  if (to > markdown.length || !emptyParagraph(markdown.slice(from, to)) ||
+      (from !== 0 && !markdown.endsWith("\n\n", from)) || (to !== markdown.length && !markdown.startsWith("\n\n", to))) return false;
+  // A top-level fence in canonical Markdown starts in column one. Its blank lines are code, not paragraphs.
+  let fence = "";
+  for (const [, run, info] of markdown.slice(0, from).matchAll(/^(`{3,}|~{3,})([^\n]*)$/gm)) {
+    if (fence) { if (run!.startsWith(fence) && !info!.trim()) fence = ""; }
+    else if (run![0] === "~" || !info!.includes("`")) fence = run!;
+  }
+  return !fence;
 }
 
 export const Instruction = Schema.String.check(Schema.isBetweenLength(MIN_INSTRUCTION_LENGTH, MAX_INSTRUCTION_LENGTH));

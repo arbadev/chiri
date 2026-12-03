@@ -270,12 +270,20 @@ export const overlayPlugin = new Plugin<Overlay>({
       return range ? { ...last, range, diff: last.diff.map(tr.mapping, tr.doc) } : emptyOverlay;
     },
   },
-  props: { decorations(state) {
-    const overlay = overlayKey.getState(state);
-    if (!overlay?.range || !overlay.bar) return null;
-    const { range, diff, bar, mark, dim } = overlay;
-    return diff.add(state.doc, controlDecorations(state.doc, range, bar, mark, dim));
-  } },
+  props: {
+    handleDOMEvents: { mousedown(view, event) {
+      const overlay = overlayKey.getState(view.state);
+      if (event.button !== 0 || !overlay?.mark || !overlay.range || !overlay.bar?.contains(view.dom.ownerDocument.activeElement)) return;
+      // Restore the native caret before ProseMirror handles the click or drag back from the idea field.
+      if (emptyParagraphAt(view.state.doc, overlay.range) && event.target instanceof Element && view.nodeDOM(overlay.range.from)?.contains(event.target)) view.focus();
+    } },
+    decorations(state) {
+      const overlay = overlayKey.getState(state);
+      if (!overlay?.range || !overlay.bar) return null;
+      const { range, diff, bar, mark, dim } = overlay;
+      return diff.add(state.doc, controlDecorations(state.doc, range, bar, mark, dim));
+    },
+  },
 });
 
 function controlDecorations(doc: Node, range: TextRange, bar: HTMLElement, mark = false, dim = false) {

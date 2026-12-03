@@ -17,13 +17,14 @@ test("accepts all four inclusive upper limits and the lower target/instruction l
 });
 
 test.each([
-  ["", 0, 0], ["\n\nAfter", 0, 0], ["A🪶\n\n\n\nB", 5, 5], ["A\n\n", 3, 3], ["A\n\n\n\n&nbsp;\n\nZ", 5, 11],
+  ["```ts\nx\n```\n\n", 13, 13], ["A\n\n- ```\n  b\n  ```\n\n", 20, 20], ["", 0, 0], ["\n\nAfter", 0, 0], ["A🪶\n\n\n\nB", 5, 5], ["A\n\n", 3, 3], ["A\n\n\n\n&nbsp;\n\nZ", 5, 11],
 ] as const)("validates a whole empty paragraph in %j at %i..%i", (markdown, from, to) => {
   const target = { from, to, emptyLine: true };
   expect(Effect.runSync(decodeSuggestionRequest({ ...request, markdown, target })).target).toEqual(target);
 });
 
 test.each([
+  ["```txt\na\n\n\n\nb\n```", 10, 10], ["~~~~\n~~~\n\n\n\n~~~~", 10, 10],
   ["ABC", 1, 1], ["ABC", 0, 3], ["X\n\nY", 2, 2], ["A\n", 2, 2], ["", 1, 1], ["\n\n&nbsp;X", 2, 8], ["\n\n ", 2, 3],
 ] as const)("rejects a forged empty target in %j at %i..%i", (markdown, from, to) => {
   expect(Effect.runSync(Effect.flip(decodeSuggestionRequest({ ...request, markdown, target: { emptyLine: true, from, to } })))).toMatchObject({ _tag: "InvalidRequest", field: "target" });
