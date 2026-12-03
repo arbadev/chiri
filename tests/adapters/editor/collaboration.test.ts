@@ -315,6 +315,21 @@ test.each(["malformed+tab", "legacy+exit", "legacy+tab", "malformed+exit"])("pub
   });
 });
 
+test.each([true, false])("a malformed tab-only draft does not become an empty room or a new starter: at address=%s", async at => {
+  const disk = memory(), tab = memory(), pending = `chiri:pending:${id}`, seed = vi.fn(seedRecord);
+  disk.setItem("chiri:current-document", id); tab.setItem(pending, "{broken");
+  const open = () => openSessionDocument("unrelated", () => disk, () => tab, undefined, at ? id : undefined, seed);
+  for (let i = 0; i < 2; i++) {
+    expect(await Effect.runPromise(Effect.result(open()))).toMatchObject({ failure: { _tag: "RepositoryError" } });
+    expect(disk.getItem(key)).toBeNull(); expect(tab.getItem(pending)).toBe("{broken");
+    expect(tab.length).toBe(2); expect(seed).not.toHaveBeenCalled();
+  }
+  // Only a successful open of another local history may retire the damaged active key. Keep the original backup.
+  disk.setItem(key, JSON.stringify({ ...base, sync: seedRecord(base.markdown) }));
+  expect(await Effect.runPromise(open())).toMatchObject({ document: base, recovered: true });
+  expect(tab.getItem(pending)).toBeNull(); expect(tab.length).toBe(1); expect(tab.getItem(tab.key(0)!)).toBe("{broken");
+});
+
 test.each([true, false])("a no-write open merges the tab and every readable exit without changing a stored byte: at address=%s", async at => {
   const disk = memory(), tab = memory(), original = Manuscript.seed("Base"); cleanups.push(() => original.destroy());
   const raw = JSON.stringify({ ...base, ...original.snapshot() }); disk.setItem(key, raw); disk.setItem("chiri:current-document", id);

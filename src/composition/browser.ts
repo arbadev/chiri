@@ -39,7 +39,8 @@ export function openCurrentDocument(starter: string, getStorage = () => window.l
       const { draft, recovered } = pending;
       const draftRecord = "sync" in pending && typeof pending.sync === "string" ? pending.sync : null;
       if (id && seed && (yield* storageIO(() => storage.getItem(`chiri:document:${id}`) === null))) {
-        yield* syncStorage(storage, id).restoreCheckpoint(draft, draftRecord, seed, openHistory);
+        const restored = yield* syncStorage(storage, id).restoreCheckpoint(draft, draftRecord, seed, openHistory);
+        if (!restored && recovered) return yield* Effect.fail(new RepositoryError());
       }
       const fallback = draft?.markdown ?? starter;
       const loaded = yield* Effect.gen(function*() {
@@ -58,8 +59,8 @@ export function openCurrentDocument(starter: string, getStorage = () => window.l
       );
       if (current.id !== loaded.document.id) yield* rememberCurrentId(storage, loaded.document.id);
       const rotated = id !== loaded.document.id;
-      if (rotated && prior && draft) yield* prior.write(null);
       const store = syncStorage(storage, loaded.document.id), entry = seed && (yield* store.prepare(seed, openHistory, rotated ? null : draftRecord));
+      if (prior && (recovered || (rotated && draft))) yield* prior.write(null);
       return { ...loaded, ...(entry && { document: entry.document, recovered: loaded.recovered || entry.recovered, sync: { store, record: entry.sync, missing: false,
         draftRecord: rotated ? null : draftRecord } }),
         draft: rotated ? null : draft, checkpoint: tabCheckpoint(scratch, loaded.document.id).write,

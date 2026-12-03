@@ -165,7 +165,8 @@ export function tabCheckpoint(storage: Storage, id: DocumentId, prefix = pending
         return { draft: decoded.value, recovered: false, ...(typeof sync === "string" && { sync }) };
       }
       backup(storage, key, raw);
-      storage.removeItem(key);
+      // A local open must not mistake a damaged checkpoint for an absent one before another history opens.
+      if (prefix !== pendingPrefix) storage.removeItem(key);
       return { draft: null, recovered: true };
     }),
     write: (draft: Document | null, sync?: string) => storageIO(() => {

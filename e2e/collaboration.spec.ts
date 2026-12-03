@@ -90,6 +90,28 @@ test("an unreadable tab checkpoint is not a guest invitation even when a writer 
   } finally { await guest.close(); }
 });
 
+test("a malformed tab-only checkpoint is backed up, not mistaken for a guest on this or the next open", async ({ page, context, browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, isolated = await browser.newContext();
+  try {
+    await seed(context, id); await page.goto(url); await connected(page);
+    const b = await isolated.newPage(), contacts: string[] = [];
+    b.on("request", r => { if (r.url().includes(`/api/collaboration/${id}`)) contacts.push(r.method()); });
+    await b.goto(`${baseURL}/d/bad-address`);
+    await b.evaluate(id => sessionStorage.setItem(`chiri:pending:${id}`, "{broken"), id);
+    await b.goto(url);
+    for (let visit = 0; visit < 2; visit++) {
+      if (visit) await b.reload();
+      await expect(b.getByRole("heading", { name: copy["documents.unreadable"] })).toBeVisible();
+      await b.keyboard.type("not an edit"); await expect(editor(b)).toHaveCount(0);
+      expect(contacts).toEqual([]);
+      expect(await b.evaluate(id => { const key = `chiri:pending:${id}`;
+        return [localStorage.getItem(`chiri:document:${id}`), sessionStorage.getItem(key),
+          ...Object.keys(sessionStorage).filter(k => k.startsWith(`${key}:backup:`)).map(k => sessionStorage.getItem(k))];
+      }, id)).toEqual([null, "{broken", "{broken"]);
+    }
+  } finally { await isolated.close(); }
+});
+
 for (const recovery of ["refused fold", "foreign tab", "corrupt tab", "legacy tab", "unreadable exit"] as const) {
   test(`an unavailable store never publishes a replacement history: ${recovery}`, async ({ page, browser, baseURL }) => {
     const id = randomUUID(), url = `${baseURL}/d/${id}`, room = await browser.newContext();
