@@ -649,7 +649,20 @@ test("two isolated browsers on one shared address type at opposite ends and at o
       await expect(page.getByRole("banner").locator("[data-connection]")).toHaveText(joined);
       await expect(page.getByTestId("presence")).toHaveText(joined);
     }
-    expect(labels.sort()).toEqual(["Blue", "Green"]);
+    expect([...labels].sort()).toEqual(["Blue", "Green"]);
+    const line = (p: Page) => p.getByRole("banner").locator("[data-connection]");
+    const panel = (p: Page) => p.getByRole("dialog", { name: copy["collab.writers"] });
+    await line(a).getByRole("button").click();
+    await expect(panel(a).getByRole("button", { name: copy["collab.go"].replace("{writer}", labels[0]!) })).toBeFocused();
+    await a.keyboard.press("Tab"); await expect(panel(a).getByLabel(copy["collab.name"])).toBeFocused();
+    await a.keyboard.type("Fern"); await a.keyboard.press("Enter"); await a.keyboard.press("ArrowLeft");
+    await expect(editor(a)).toBeFocused();
+    const joined = copy["collab.connected"].replace("{writers}", "Fern");
+    await expect(line(b).getByRole("button", { name: joined })).toBeVisible(); await expect(b.getByTestId("presence")).toContainText(joined);
+    await line(b).getByRole("button").click();
+    await expect(panel(b).getByRole("button", { name: copy["collab.go"].replace("{writer}", "Fern") })).toBeFocused();
+    await b.keyboard.press("Enter"); await expect(editor(b).locator(".writer-flag[data-writer=Fern]")).toBeVisible();
+    expect(await text(b)).toBe(final);
     await b.reload();
     await connected(b);
     expect(await text(b)).toBe(final);
