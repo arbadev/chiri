@@ -815,6 +815,14 @@ Final verification, run by the project lead:
 | AI-4 | Pending suggestion under concurrent edits | AI | ENG-9 | 30 m | A remote edit to the passage blocks Apply; Regenerate re-requests against current text; nothing is applied automatically |
 | QA-5 | Two-browser acceptance test | QA | ENG-9, AI-4 | 90 m | The four steps of SPEC §9.4 pass in two isolated browser contexts |
 
+### ENG-9a · Co-editing transport contract
+
+- Status: Done
+- Definition: the opaque-byte port, domain types and in-memory transport from ENG-8 §6 and appendix E. No running app behaviour changes.
+- Owns: `src/domain/collaboration.ts`, `src/application/ports/collaboration-transport.ts`, `src/adapters/outbound/collaboration/in-memory.ts`, `tests/contract/collaboration-transport.ts`, `tests/adapters/collaboration-in-memory.test.ts`, the five exact Yjs dependencies in `package.json` and `package-lock.json`, and this entry.
+- Acceptance: (1) Effect-only inner layers and no sync-library use in the port; (2) a reusable suite proves join, start and same-lineage merge, refusal of a different lineage, update/presence fan-out, leave, forget/rejoin and reordered delivery; (3) four Yjs tests prove late/reversed/repeated delivery, refusal of a separately started copy, recovery after forget and two starts of one history; (4) the exact dependency pins and unchanged architecture checks; (5) gate and secret scan pass without dropped tests.
+- Guardrails: no relay or SSE, editor/storage wiring, suggestions or SPEC changes. ENG-9b runs the shared suite against the real transport.
+
 ENG-H2b terminology note: “Apply” in ENG-5, QA-1 and AI-4 refers to the **Accept** button; “Apply is disabled” means **Accept** is disabled.
 
 AI-E1 command note: `npm run ai:check` in AI-1, AI-2, AI-3 and AI-Q1 is now `npm run eval`; `--live --contract` runs their sixteen contract fixtures.
