@@ -364,6 +364,82 @@ for (const theme of themes) {
   });
 }
 
+for (const width of [360, 1280]) {
+  test(`Theme closes when focus leaves its list or the page at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await open(page);
+    const trigger = menu(page), system = choice(page, "system"), paper = choice(page, "paper");
+    for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(system).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(paper).toBeFocused();
+    await expect(paper).toBeChecked();
+    await page.evaluate(() => window.addEventListener("blur", () => { document.body.dataset.leftPage = "true"; }, { once: true }));
+    await page.keyboard.press("Tab");
+    await expect.poll(() => page.evaluate(() => ({ focused: document.hasFocus(), left: document.body.dataset.leftPage })))
+      .toEqual({ focused: false, left: "true" });
+    await expect(paper).toBeHidden();
+    await page.keyboard.press("Shift+Tab");
+    await expect(trigger).toBeFocused();
+    await expect(paper).toBeHidden();
+    await expect.poll(() => worn(page)).toBe("paper");
+
+    await page.keyboard.press("Enter");
+    await expect(paper).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(trigger).toBeFocused();
+    await expect(paper).toBeHidden();
+    await expect.poll(() => worn(page)).toBe("paper");
+  });
+}
+
+test.describe("phone masthead hit areas", () => {
+  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+  test("Chiri has its own 44px square and the title and Theme keep theirs", async ({ page }) => {
+    await open(page);
+    const distances = await page.getByRole("banner").evaluate(header => {
+      const targets = [header.querySelector(".wordmark")!, header.querySelector("button[aria-haspopup=dialog]")!, header.querySelector(".menu-button")!];
+      const bottom = header.getBoundingClientRect().bottom;
+      const heights = targets.map(() => new Uint8Array(innerWidth));
+      const squares = targets.map((): { x: number; top: number } | null => null);
+      let overlaps = 0, spill = 0;
+      for (let y = 0; y + 0.5 < bottom + 12; y++) {
+        const runs = [0, 0, 0];
+        for (let x = 0; x < innerWidth; x++) {
+          const hits = document.elementsFromPoint(x + 0.5, y + 0.5).filter(el => targets.includes(el));
+          if (hits.length > 1) overlaps++;
+          if (hits.length && y + 0.5 >= bottom) spill++;
+          targets.forEach((target, i) => {
+            runs[i] = hits.includes(target) ? runs[i]! + 1 : 0;
+            const column = heights[i]!;
+            column[x] = runs[i]! >= 44 ? column[x]! + 1 : 0;
+            if (column[x] === 44 && !squares[i]) squares[i] = { x: x - 21, top: y - 43 };
+          });
+        }
+      }
+      return { overlaps, spill, squares };
+    });
+    expect(distances).toMatchObject({ overlaps: 0, spill: 0 });
+    expect(distances.squares).not.toContain(null);
+    const [mark, , theme] = distances.squares;
+    // Hit the extended home area with touch. We are already at home, so the trusted click leaves this draft alone.
+    const home = page.getByRole("link", { name: copy.wordmark });
+    await home.evaluate(el => el.addEventListener("click", event => { if (event.isTrusted) el.setAttribute("data-tapped", "true"); }, { once: true }));
+    await page.touchscreen.tap(mark!.x, mark!.top + 4);
+    await expect(home).toHaveAttribute("data-tapped", "true");
+    // Tap in Theme's invisible reach, and again to close it without reopening.
+    await page.touchscreen.tap(theme!.x, theme!.top + 4);
+    await expect(choice(page, "system")).toBeVisible();
+    await page.touchscreen.tap(theme!.x, theme!.top + 4);
+    await expect(choice(page, "system")).toBeHidden();
+    await page.keyboard.press("ArrowDown");
+    await expect(choice(page, "system")).toBeHidden();
+    await expect.poll(() => worn(page)).toBe("system");
+  });
+});
+
 for (const pointer of ["fine", "coarse"] as const) {
   test.describe(`${pointer} pointer at 360px`, () => {
     test.use({ hasTouch: pointer === "coarse", viewport: { width: 360, height: 740 } });

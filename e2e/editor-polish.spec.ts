@@ -16,6 +16,42 @@ async function openDocument(page: Page, markdown: string) {
   return editor;
 }
 
+const lineMeasure = (block: Locator) => block.evaluate(el => ({
+  full: el.getBoundingClientRect().width === el.parentElement!.getBoundingClientRect().width,
+  cue: getComputedStyle(el).borderBottomStyle === "dashed",
+}));
+
+for (const [place, markdown, tag] of [
+  ["a lone paragraph", "This is the first line.", "p"],
+  ["a lone title", "# Notes", "h1"],
+  ["the paragraph after a title", "# Notes\n\nThis is the first line.", "p"],
+] as const) {
+  test(`Shift+Enter keeps the measure of ${place}`, async ({ page }) => {
+    const editor = await openDocument(page, markdown), line = editor.locator(`:scope > ${tag}`);
+    await line.click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Shift+Enter");
+    const soft = line.locator("br:not(.ProseMirror-trailingBreak)");
+    await expect(soft).toHaveCount(1);
+    expect(await lineMeasure(line)).toEqual({ full: true, cue: false });
+    await page.keyboard.type("This is the second line.");
+    await expect(line).toContainText("This is the second line.");
+    await expect(soft).toHaveCount(1);
+    expect(await lineMeasure(line)).toEqual({ full: true, cue: false });
+  });
+}
+
+test("the starter dash is for an empty block, not a line with only a soft break", async ({ page }) => {
+  const editor = await openDocument(page, "# Notes\n\n&nbsp;"), line = editor.locator(":scope > p");
+  expect(await lineMeasure(line)).toEqual({ full: false, cue: true });
+  await line.click();
+  await page.keyboard.press("Shift+Enter");
+  expect(await lineMeasure(line)).toEqual({ full: true, cue: false });
+  await page.keyboard.press("Backspace");
+  await expect(line).toBeEmpty();
+  expect(await lineMeasure(line)).toEqual({ full: false, cue: true });
+});
+
 test("Ask floats only for a selection; the shortcut also works at the cursor", async ({ page }) => {
   const editor = await openDocument(page, "# Notes\n\nWe utilize clear words.");
   const ask = page.getByTestId("ask"), prompt = page.getByTestId("prompt");
@@ -374,6 +410,81 @@ test("Ask stays off a blank line while saving is blocked", async ({ page }) => {
 
 test.describe("empty-line Ask on a touch phone", () => {
   test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+  const full = "The first draft tells us what to try next.", run = Array<string>(16).fill(full);
+  for (const [place, markdown, index] of [
+    ["between short paragraphs", "First neighbour.\n\n&nbsp;\n\nLast neighbour.", 1],
+    ["between longer paragraphs", [...run, "&nbsp;", ...run].join("\n\n"), run.length],
+    ["on the first line", `&nbsp;\n\n${full}`, 0],
+    ["on the last line", `${full}\n\n&nbsp;`, 1],
+  ] as const) {
+    test(`Ask covers no ink ${place}`, async ({ page }) => {
+      const editor = await openDocument(page, markdown), ask = page.getByTestId("ask"), blank = editor.locator(":scope > p").nth(index);
+      await blank.tap({ position: { x: 2, y: 12 } });
+      await expect(ask).toBeInViewport({ ratio: 1 });
+      expect((await blankAskPlacement(editor)).blank).toBe(true);
+      const readHit = () => ask.evaluate(button => {
+        const el = document.querySelector<TiptapEditorHTMLElement>(".ProseMirror")!, { state, view } = el.editor!;
+        const caret = view.coordsAtPos(state.selection.from), box = button.getBoundingClientRect(), style = getComputedStyle(button);
+        const range = document.createRange(), text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let checked = 0, covered = "";
+        for (let node = text.nextNode(); node; node = text.nextNode()) {
+          for (let i = 0; i < node.textContent!.length; i++) {
+            if (/\s/u.test(node.textContent![i]!)) continue;
+            range.setStart(node, i);
+            range.setEnd(node, i + 1);
+            for (const rect of range.getClientRects()) {
+              const x = (rect.left + rect.right) / 2, y = (rect.top + rect.bottom) / 2;
+              if (x < 0 || x >= innerWidth || y < 0 || y >= innerHeight) continue;
+              checked++;
+              if (button.contains(document.elementFromPoint(x, y))) covered += node.textContent![i];
+            }
+          }
+        }
+        const level = box.top < caret.bottom && box.bottom > caret.top;
+        const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+        return { checked, covered, width: box.width, height: box.height,
+          caretClear: !level || caret.right < box.left, level,
+          focus: button.matches(":focus-visible"), outline: style.outlineWidth, offset: style.outlineOffset,
+          ringClear: box.top - ring > document.querySelector("header")!.getBoundingClientRect().bottom && box.bottom + ring < innerHeight };
+      });
+      const hit = await readHit();
+      expect(hit.checked).toBeGreaterThan(10);
+      expect(hit).toMatchObject({ covered: "", caretClear: true });
+      // There is no room above at the right of a full line; use the empty block instead.
+      if (place === "between longer paragraphs") expect(hit.level).toBe(true);
+      expect(Math.min(hit.width, hit.height)).toBeGreaterThanOrEqual(44);
+      await page.keyboard.press("Tab");
+      await expect(ask).toBeFocused();
+      const clear = { covered: "", caretClear: true, focus: true, outline: "2px", offset: "3px", ringClear: true };
+      expect(await readHit()).toMatchObject(clear);
+      if (place === "between longer paragraphs") {
+        await page.mouse.move(352, 370);
+        for (const edge of ["top", "bottom"]) {
+          const toEdge = () => blank.evaluate((el, edge) => {
+            const line = el.getBoundingClientRect();
+            return edge === "top" ? line.top - document.querySelector("header")!.getBoundingClientRect().bottom - 1 : line.bottom - innerHeight + 1;
+          }, edge);
+          await page.mouse.wheel(0, Math.round(await toEdge()));
+          await expect.poll(async () => Math.abs(await toEdge())).toBeLessThan(2);
+          await expect.poll(readHit, { message: `reachable at the ${edge} edge` }).toMatchObject(clear);
+        }
+        await page.mouse.wheel(0, -120);
+        await expect(ask).toBeHidden();
+        await expect(editor).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("link", { name: copy.wordmark })).toBeFocused();
+        await page.keyboard.press("Shift+Tab");
+        await expect(editor).toBeFocused();
+        await page.mouse.wheel(0, 120);
+        await expect(ask).toBeInViewport({ ratio: 1 });
+        await page.keyboard.press("Tab");
+        await expect(ask).toBeFocused();
+      }
+      await page.keyboard.press("Enter");
+      await expect(emptyIdea(page)).toBeFocused();
+    });
+  }
+
   test("the label stays clear of the line and a tap opens the existing phone dock", async ({ page }) => {
     const editor = await openDocument(page, "# Notes\n\nA line.");
     const ask = page.getByTestId("ask");

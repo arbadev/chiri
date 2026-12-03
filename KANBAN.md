@@ -729,6 +729,14 @@ Final verification, run by the project lead:
 - Guardrails: the reveal rule in `suggestion/flow.ts`, the stale rule in `base.css`, J10.4 and its walk, new tests; authorised beside them, J6.1's sentence and walk and design.md's stale line now say dashed. No dependency; `controls.tsx`, `editor-surface.tsx`, composition, README.md and SPEC.md untouched.
 - Hand-off: on a phone only a pending reply whose first change starts on screen is lifted. A failed bar is never revealed, nor is a suggestion that goes out of date while it waits; a reply that arrives out of date is revealed by the first-change rule but never lifted, so these docks can still cover the passage (out-of-date replies need only `flow.ts`, failed bars `controls.tsx` too). A reply whose first change starts below the window, and Show change for one, still bring the passage under the header rather than just above the dock: a design question for phones. On desktop the sticky bar can still cover a passage's unchanged last line (8px at 1280 × 520, as on main); the lift could count the passage's end there too. SPEC and README say nothing of the stale look or the dock's scroll.
 
+### ENG-H12 · Soft lines, clear words and full targets on a phone
+
+- Status: Done
+- Area: Tech · Method: taste, Hallmark app screen and full ponytail · Council: experience, skeptic (two passes) · From VAL-UX1 findings 6–8 and the Theme focus note
+- Definition: keep the blank-line cue on a truly empty opening block, keep Ask AI off the words next to an empty line, and finish the masthead's touch and focus behavior without redrawing it.
+- Acceptance: (1) Shift+Enter keeps the full measure without a dash in a lone paragraph, lone title and paragraph after a title; a truly empty starter block keeps its cue. (2) On a 360px touch phone, first, middle and last empty lines get a 44px Ask AI target with its visible focus ring, clear of the caret and neighbouring glyphs by hit test; selection placement is unchanged. (3) Chiri has a separate 44 × 44px hit area without changing the masthead's look or stealing the title or Theme's hit area. (4) Theme closes on focus exit, including to browser controls at 360 and 1280px, and keeps the choice. (5) Before/after captures in six looks at both widths show no other difference; existing placement and theme tests stay intact. (6) Real keys and pointer or touch. (7) SPEC and design.md agree; journey walk and drift check pass. (8) Gate and secret scan pass, with before/after counts and no tests removed, skipped or loosened.
+- Guardrails: owns the cue and masthead hit CSS, the narrow-window empty-line branch of `suggestion/controls.tsx`, Theme closing in `menu.tsx`, the named tests and docs, and this entry. No change to selection placement, the suggestion bar or flow, leave or conflict copy, co-editing, storage, dependencies, icons, fonts or paid APIs.
+
 ### PRD-R2 · The last documentation pass: what the repository says is what it does
 
 - Status: Done

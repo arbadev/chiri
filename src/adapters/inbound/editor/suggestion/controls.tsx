@@ -58,7 +58,7 @@ function showAsk(editor: Editor) {
   editor.commands.setMeta(askMenu, "updatePosition");
 }
 
-// Use the paper's right margin, or keep Ask AI above the target (below it at the masthead).
+// Use the paper's right margin when it fits; only a blank paragraph has room inside the writing column.
 function askAnchor(editor: Editor, button: HTMLButtonElement) {
   const { view } = editor, { from, to, empty } = view.state.selection, gap = 8;
   button.classList.toggle("primary", !empty);
@@ -78,15 +78,45 @@ function askAnchor(editor: Editor, button: HTMLButtonElement) {
     else hint.hidden = false;
   }
   const height = button.offsetHeight;
-  let x = text.right + gap, y;
+  let x = text.right + gap, y, hidden = false;
   if (width <= room) {
     y = (first.top + first.bottom - height) / 2;
     if (last.bottom > masthead && first.top < innerHeight) y = Math.max(top, Math.min(y, innerHeight - height - gap));
+  } else if (emptyLine(view.state)) {
+    const blank = view.nodeDOM(from - 1) as HTMLElement, line = blank.getBoundingClientRect();
+    x = Math.min(text.right, sheet.right, page) - width - gap;
+    const above = first.top - gap - height, below = first.bottom + gap;
+    const level = (line.top + line.bottom - height) / 2;
+    const firstFree = Math.max(top, (blank.previousElementSibling?.getBoundingClientRect().bottom ?? -Infinity) + gap);
+    const lastFree = Math.min(innerHeight, blank.nextElementSibling?.getBoundingClientRect().top ?? Infinity) - height - gap;
+    // Keep the ring clear too. A block fills the measure even if its words leave room for the button.
+    const clear = (at: number, next: "previousElementSibling" | "nextElementSibling", padding = gap) => {
+      const range = document.createRange(), side = Math.max(0, padding);
+      for (let block = blank[next]; block; block = block[next]) {
+        const box = block.getBoundingClientRect();
+        if (next === "previousElementSibling" ? box.bottom <= at - padding : box.top >= at + height + padding) break;
+        range.selectNodeContents(block);
+        if (Array.from(range.getClientRects()).some(rect => rect.left < x + width + side && rect.right > x - side &&
+          rect.top < at + height + padding && rect.bottom > at - padding)) return false;
+      }
+      return true;
+    };
+    const ringRoom = 6, edge = Math.max(masthead + ringRoom, Math.min(level, innerHeight - height - ringRoom));
+    const fits = (at: number, padding = gap) => at >= masthead + padding && at + height + padding <= innerHeight;
+    if (first.bottom <= masthead || first.top >= innerHeight) { y = level; hidden = true; }
+    else if (fits(above) && clear(above, "previousElementSibling")) y = above;
+    else if (firstFree <= lastFree) y = Math.max(firstFree, Math.min(level, lastFree));
+    else if (fits(below) && clear(below, "nextElementSibling")) y = below;
+    // At the window edge borrow two pixels of line leading while leaving room for the ring.
+    else if (fits(edge, ringRoom) && clear(edge, "previousElementSibling", -2) && clear(edge, "nextElementSibling", -2)) y = edge;
+    else { y = level; hidden = true; }
+    if (hidden && document.activeElement === button) view.focus();
   } else {
     const above = first.top - gap - height, below = last.bottom + gap;
     x = Math.max(gap, Math.min(first.left, page - button.offsetWidth - gap));
     y = above >= top ? above : below + height <= innerHeight ? below : top;
   }
+  button.style.visibility = hidden ? "hidden" : "";
   return { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) };
 }
 
@@ -137,10 +167,13 @@ export function SuggestionControls({ editor, flow, session, blocked }: { editor:
     const tabToAsk = (event: KeyboardEvent) => {
       if (event.key !== "Tab" || !plainKey(event) || event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
           !canRest() || !sameSpot(rested.current, view.state) || !wrapper.isConnected) return;
-      // Tiptap otherwise moves a blank paragraph following a list into its last item.
-      event.preventDefault();
+      const button = wrapper.querySelector("button");
+      if (!button) return;
+      // Even when there isn't room for Ask, don't let Tab move a blank paragraph into the list before it.
       event.stopPropagation();
-      wrapper.querySelector("button")?.focus({ preventScroll: true });
+      if (button.style.visibility === "hidden") return;
+      event.preventDefault();
+      button.focus({ preventScroll: true });
     };
     editor.on("transaction", consider).on("blur", blur);
     view.dom.addEventListener("keydown", tabToAsk, true);
