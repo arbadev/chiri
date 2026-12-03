@@ -119,11 +119,21 @@ test("a dropped connection says reconnecting, then offline, apart from the save 
     const b = await second.newPage(); await b.goto(url); await connected(b);
     const other = await name(b);
     await selectWords(b, 2);
-    const caret = editor(a).locator(".writer-caret");
+    const caret = editor(a).locator(".writer-caret"), tint = editor(a).locator(".writer-selection");
     await expect(caret).toBeVisible();
+    await expect(tint).toHaveText("We");
+    const selectAllAtFullContrast = async () => {
+      await a.keyboard.press("ControlOrMeta+a");
+      expect(await a.evaluate(() => getSelection()?.toString())).toContain("We are able to make use of the shelf");
+      const [overlap, nearby] = await tint.evaluate(mark => [mark, mark.parentElement!]
+        .map(el => getComputedStyle(el, "::selection").backgroundColor));
+      expect(overlap).toBe(nearby);
+    };
 
+    await editor(a).getByRole("paragraph").first().click();
     await drop(first, a);
     await expect(editor(a)).toHaveAttribute("data-collab", "reconnecting");
+    await selectAllAtFullContrast();
     await expect(line(a)).toHaveText(copy["collab.reconnecting"]);
     await expect(line(a)).toHaveAttribute("data-connection", "reconnecting");
     await expect(caret).toHaveCount(1);
@@ -137,6 +147,7 @@ test("a dropped connection says reconnecting, then offline, apart from the save 
     await expect(save).toHaveText(copy["save.saved"]);
     await expect(line(a)).not.toContainText(copy["save.saved"]);
     await expect(editor(a)).toHaveAttribute("data-collab", "offline", { timeout: 10_000 });
+    await selectAllAtFullContrast();
     await expect(line(a)).toHaveText(copy["collab.offline"]);
     await expect(line(a)).toHaveAttribute("data-connection", "offline");
 

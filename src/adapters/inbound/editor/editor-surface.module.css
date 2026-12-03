@@ -130,7 +130,7 @@ main.sheet {
 /* Where the others are is shown only while the connection holds; a dropped one would leave a stale caret. Their name hangs
    in the right margin of the positioned block that holds their caret (base.css). */
 .writing:not([data-collab="connected"], [data-collab="separate"]) :global(.writer-caret) { display: none; }
-.writing:not([data-collab="connected"], [data-collab="separate"]) :global(.writer-selection) { background: none; border-block-end-color: transparent; }
+.writing:not([data-collab="connected"], [data-collab="separate"]) :global(.writer-selection) { --proof-wash: inherit; background: none; border-block-end-color: transparent; }
 /* A block with a rule of its own keeps the pen line on the same axis: a quotation, a fence or a proof mark (2px), an insertion (4px). */
 .writing > :is(blockquote, pre, del, mark)::before { left: calc(-1 * var(--space-4) - 2px); }
 .writing > ins::before { left: calc(-1 * var(--space-4) - 4px); }
