@@ -25,12 +25,13 @@ export function makeSseTransport(mergeUpdates: (updates: Uint8Array[]) => Uint8A
     connect: (id, clientId) => Effect.gen(function* () {
       const queue = yield* Queue.unbounded<Incoming>();
       const url = `/api/collaboration/${encodeURIComponent(id)}?client=${clientId}`;
-      const abort = new AbortController();
+      let abort = new AbortController();
       let source: EventSource | undefined, retry: ReturnType<typeof setTimeout> | undefined;
       let closed = false, connected = false, backoff = 250;
       const emit = (event: Incoming) => Queue.offerUnsafe(queue, event);
       function disconnect() {
         source?.close(); source = undefined;
+        abort.abort(); // An obsolete POST must not hold the next stream's full-state send behind its ACK.
         clearTimeout(retry); retry = undefined;
         if (!closed && connected) emit({ _tag: "reconnecting" });
         connected = false;
@@ -45,6 +46,7 @@ export function makeSseTransport(mergeUpdates: (updates: Uint8Array[]) => Uint8A
       }
       function open() {
         if (closed || document.hidden || source || retry !== undefined) return;
+        if (abort.signal.aborted) abort = new AbortController();
         try {
           const stream = new EventSource(url);
           source = stream;
@@ -68,6 +70,7 @@ export function makeSseTransport(mergeUpdates: (updates: Uint8Array[]) => Uint8A
       }
       const unconfirmed = new Set<Exclude<Outgoing, { _tag: "presence" }>>();
       async function post(message: Outgoing, keepalive = false) {
+        const { signal } = abort;
         const body = JSON.stringify({ type: message._tag === "start" ? "seed" : message._tag,
           ...(message._tag !== "presence" && { lineage: message.lineage }),
           update: base64(message._tag === "start" ? message.state : message.update) });
@@ -77,10 +80,10 @@ export function makeSseTransport(mergeUpdates: (updates: Uint8Array[]) => Uint8A
         if (!keepalive && message._tag !== "presence") unconfirmed.add(message);
         try {
           const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive,
-            ...(!keepalive && { signal: abort.signal }) });
+            ...(!keepalive && { signal }) });
           if (response.status === 409) {
             if (mismatch(await response.json()).error === "NotStarted") throw new LineageMismatch({ held: null });
-            const snapshot = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store", signal: abort.signal });
+            const snapshot = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store", signal });
             if (!snapshot.ok) throw unavailable();
             const { held } = joined(await snapshot.json());
             if (!held || message._tag === "presence" || held.lineage === message.lineage) throw unavailable();
@@ -126,7 +129,7 @@ export function makeSseTransport(mergeUpdates: (updates: Uint8Array[]) => Uint8A
         document.removeEventListener("visibilitychange", visibility);
         window.removeEventListener("pagehide", hide);
         window.removeEventListener("pageshow", open);
-        hide(); abort.abort(); Queue.shutdownUnsafe(queue);
+        hide(); Queue.shutdownUnsafe(queue);
       }));
       return {
         events: Stream.fromQueue(queue),

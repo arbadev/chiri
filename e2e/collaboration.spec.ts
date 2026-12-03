@@ -497,6 +497,27 @@ test("twenty real keys behind a slow edit acknowledgement send just one followin
   } finally { release.resolve(); await a.unrouteAll({ behavior: "wait" }); await guest.close(); }
 });
 
+test("the same writer rejoins and exchanges new keys before an old edit acknowledgement arrives", async ({ page: a, browser, baseURL }) => {
+  const guest = await browser.newContext(), release = Promise.withResolvers<void>();
+  try {
+    const { b } = await pair(a, guest, baseURL);
+    let held = false;
+    await a.route("**/api/collaboration/**", async route => {
+      if (held || route.request().method() !== "POST" || route.request().postDataJSON().type !== "update") return route.continue();
+      held = true;
+      const response = await route.fetch(); await release.promise; await route.fulfill({ response });
+    });
+    await a.keyboard.type("X"); await expect.poll(() => text(b)).toBe("Xwe utilize maps.other words.");
+    await a.evaluate(() => { Object.defineProperty(document, "hidden", { value: true, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
+    await expect(editor(a)).toHaveAttribute("data-collab", "reconnecting"); await a.keyboard.type("Y");
+    await a.evaluate(() => { Reflect.deleteProperty(document, "hidden"); document.dispatchEvent(new Event("visibilitychange")); });
+    await connected(a); await a.keyboard.type("Z");
+    await expect.poll(() => text(b)).toBe("XYZwe utilize maps.other words.");
+    await b.keyboard.press("Meta+ArrowDown"); await b.keyboard.type("!");
+    await expect.poll(() => text(a)).toBe("XYZwe utilize maps.other words.!");
+  } finally { release.resolve(); await a.unrouteAll({ behavior: "wait" }); await guest.close(); }
+});
+
 test("a rejoining writer no longer sees a peer who left in their absence", async ({ page: a, browser, baseURL }) => {
   const guest = await browser.newContext();
   try {
