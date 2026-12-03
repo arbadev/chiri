@@ -233,11 +233,14 @@ for (const choice of ["type", "reject", "replace a selection", "reject then repl
       let notes = "Notes.", passage = original;
       if (choice.startsWith("reject")) await a.keyboard.press("Escape");
       if (choice.endsWith("replace a selection")) {
-        await editor(a).locator("p").first().click(); await a.keyboard.press("Home");
-        for (let i = 0; i < 5; i++) await a.keyboard.press("ArrowRight");
-        await a.keyboard.press("Shift+ArrowRight"); await a.keyboard.type("X");
-        passage = original.slice(0, 5) + "X" + original.slice(6);
-        await expect(editor(a).locator("p").first()).toContainText(passage);
+        const { left, top, bottom } = await editor(a).evaluate(el => {
+          const { view, state } = (el as TiptapEditorHTMLElement).editor!;
+          return view.coordsAtPos(state.doc.firstChild!.nodeSize + 1 + 5);
+        });
+        await a.mouse.click(left, (top + bottom) / 2); await a.keyboard.press("Shift+ArrowRight");
+        await expect.poll(() => a.evaluate(() => getSelection()?.toString())).toBe(original[5]);
+        await a.keyboard.type("X"); passage = original.slice(0, 5) + "X" + original.slice(6);
+        await expect.poll(() => text(a)).toBe(`Proposal${passage}Notes.`);
       } else if (choice === "type") {
         await editor(a).locator(":scope > p").last().click(); await a.keyboard.press("End");
         await a.keyboard.type(" A typed."); notes += " A typed.";

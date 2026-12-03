@@ -434,13 +434,14 @@ function DocumentView({
             accepting = valid;
             if (!memory) setSaveState("saving");
             let decided = false, withdrawn = false;
-            const confirm = () => {
+            const confirm = (landed = true) => {
               if (decided || exited || retiring) return;
+              if (!landed) { decided = true; submitted?.stop(); return; }
               // A changed refinement field is a newer decision too. An automatic close from a peer isn't a Reject.
               if (shared && !valid() && holdsSuggestion(sessionNow.current)) submitted?.withdraw();
               decided = true;
               submitted?.stop();
-              if (withdrawn) binding.copy.publishRetraction();
+              if (withdrawn) { binding.copy.publishRetraction(); stashDraft(); }
               else if (!shared || valid()) show(transaction => binding.confirm(editor, staged.update, transaction));
             };
             const operation = sync.store.save(saved, {
