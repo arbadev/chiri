@@ -381,10 +381,15 @@ for (const width of [360, 1280]) {
     await expect(writers).toBeVisible(); // Saving can finish before the room has connected.
     await page.keyboard.press("Tab");
     await expect(writers).toBeFocused(); await expect(paper).toBeHidden();
+    const invite = page.getByRole("button", { name: "Copy link", exact: true });
+    await page.keyboard.press("Tab");
+    await expect(invite).toBeFocused();
     await page.keyboard.press("Tab");
     await expect.poll(() => page.evaluate(() => ({ focused: document.hasFocus(), left: document.body.dataset.leftPage })))
       .toEqual({ focused: false, left: "true" });
     await expect(paper).toBeHidden();
+    await page.keyboard.press("Shift+Tab");
+    await expect(invite).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(writers).toBeFocused();
     await page.keyboard.press("Shift+Tab");

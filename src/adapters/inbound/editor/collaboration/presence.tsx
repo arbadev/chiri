@@ -105,7 +105,7 @@ function Invitation({ address, shared, returnFocus }: { address: string; shared:
   };
   return <div className={styles.invite}>
     <button ref={button} type="button" aria-describedby={id} onClick={() => void copyLink()}>{copy["collab.copyLink"]}</button>
-    <span><span id={id}>{copy[shared ? "collab.connected.inviteShared" : "collab.connected.invite"]}</span> <span role="status">{result}</span></span>
+    <span><span id={id}>{copy[shared ? "collab.connected.inviteShared" : "collab.connected.invite"]}</span> <span aria-live="polite" aria-atomic="true">{result}</span></span>
   </div>;
 }
 

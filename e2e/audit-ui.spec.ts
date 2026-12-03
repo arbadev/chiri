@@ -193,7 +193,7 @@ for (const width of [1280, 360]) test.describe(`UI audit at ${width}px`, () => {
       await expect(link).toBeFocused();
       await page.keyboard.press("Enter");
     }
-    await expect(page.getByRole("status").filter({ hasText: "Link copied." })).toBeVisible();
+    await expect(page.locator('[aria-live="polite"][aria-atomic="true"]').filter({ hasText: "Link copied." })).toBeVisible();
     await expect(title).toHaveAttribute("aria-expanded", "false");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
   });

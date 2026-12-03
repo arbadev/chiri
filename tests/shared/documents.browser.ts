@@ -677,7 +677,7 @@ for (const width of [1280, 360]) test.describe(`shared invitation at ${width}px`
     for (let i = 0; i < 12 && !await link.evaluate(el => el === document.activeElement); i++) await page.keyboard.press("Tab");
     await expect(link).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("status").filter({ hasText: "Link copied." })).toBeVisible();
+    await expect(page.locator('[aria-live="polite"][aria-atomic="true"]').filter({ hasText: "Link copied." })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
   });
 });

@@ -30,6 +30,8 @@
   color: var(--text-muted); font: var(--text-size-small)/var(--line-height-ui) var(--font-ui);
 }
 .connection[data-connection="offline"] { color: var(--warning); font-weight: 550; }
+/* A hidden folio has no invitation. */
+.connection:has(> [data-connection][hidden]) { display: none; }
 .invite { display: flex; align-items: center; gap: var(--space-2); }
 .invite button { flex: none; min-block-size: var(--control-height); border-color: var(--control-border); font-size: inherit; }
 .folio {
@@ -237,11 +239,13 @@ p.notice { margin-block-end: var(--space-4); color: var(--warning); }
   .save > button::after { content: ""; position: absolute; inset: min(0px, calc((100% - var(--control-height)) / 2)) 0; }
   .save:is([data-state="conflict"], [data-state="unavailable"]) { grid-column: 1 / -1; grid-row: auto; justify-self: start; }
   /* Keep the invitation below both touch areas without spending the manuscript's space on extra padding. */
-  .header:has(> .connection) { padding-block-end: var(--space-2); }
-  .connection { display: block; grid-row: 3; margin-block-start: 0; min-block-size: calc(2 * var(--control-height)); }
-  .header[data-shared] > .connection {
-    min-block-size: calc(var(--control-height) + max(var(--control-height), 3 * var(--text-size-small) * var(--line-height-ui)));
+  .connection {
+    --scope-lines: 2;
+    display: block; grid-row: 3; margin-block-start: 0;
+    margin-block-end: calc(var(--space-2) - var(--space-3));
+    min-block-size: calc(var(--control-height) + max(var(--control-height), var(--scope-lines) * var(--text-size-small) * var(--line-height-ui)));
   }
+  .header[data-shared] > .connection { --scope-lines: 3; }
   .connection:has(.invite) > [data-connection="connected"] { min-block-size: var(--control-height); }
   .header:has(> .save:is([data-state="conflict"], [data-state="unavailable"])) > .connection { display: none; }
   .tools { grid-column: 3; grid-row: 1; justify-self: end; }

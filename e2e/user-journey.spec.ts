@@ -1878,6 +1878,7 @@ test("Stage 14: writing together", async ({ page, context, browser }) => {
   const invite = "Anyone with this link can edit this document.";
   const editor = await open(page), header = page.getByRole("banner"), line = header.locator("[data-connection]"), heard = page.getByTestId("presence");
   const link = header.getByRole("button", { name: "Copy link", exact: true });
+  const linkFeedback = header.locator('[aria-live="polite"][aria-atomic="true"]');
   let address = "";
   await step("J14.1", async () => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -1889,7 +1890,7 @@ test("Stage 14: writing together", async ({ page, context, browser }) => {
     for (let i = 0; i < 12 && !await link.evaluate(el => el === document.activeElement); i++) await page.keyboard.press("Tab");
     await expect(link).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(header.getByRole("status").filter({ hasText: "Link copied." })).toBeVisible();
+    await expect(linkFeedback.filter({ hasText: "Link copied." })).toBeVisible();
     await expect(header.getByRole("button", { name: /^Document, / })).toHaveAttribute("aria-expanded", "false");
     address = await page.evaluate(() => navigator.clipboard.readText());
     expect(address).toBe(page.url());
@@ -1901,7 +1902,7 @@ test("Stage 14: writing together", async ({ page, context, browser }) => {
       };
     });
     await page.keyboard.press("Enter");
-    await expect(header.getByRole("status").filter({ hasText: "Couldn't copy the link. Copy it from the address bar." })).toBeVisible();
+    await expect(linkFeedback.filter({ hasText: "Couldn't copy the link. Copy it from the address bar." })).toBeVisible();
   });
   const guest = await browser.newContext();
   try {
