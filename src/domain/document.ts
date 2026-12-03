@@ -29,9 +29,7 @@ export function applySuggestion(document: Document, suggestion: Suggestion): Eff
   if (document.id !== suggestion.documentId) return Effect.fail(new DocumentMismatch());
   if (isStale(suggestion, document)) return Effect.fail(new StaleSuggestion());
   const { from, to } = suggestion.target;
-  return Effect.succeed({
-    ...document,
-    markdown: document.markdown.slice(0, from) + suggestion.replacement + document.markdown.slice(to),
-    revision: Revision.make(document.revision + 1),
-  });
+  const markdown = document.markdown.slice(0, from) + suggestion.replacement + document.markdown.slice(to);
+  if (markdown.length > MAX_MARKDOWN_LENGTH) return Effect.fail(new StaleSuggestion());
+  return Effect.succeed({ ...document, markdown, revision: Revision.make(document.revision + 1) });
 }

@@ -76,6 +76,16 @@ test("an empty line carries through a neighbour's marker change, not a filled li
   }
 });
 
+test("an ordinary Accept fits exactly at the document limit, but not after another character is stored elsewhere", () => {
+  const wider = { ...suggestion, replacement: original + "🪴" };
+  const base = { ...document, markdown: document.markdown.padEnd(99_998, "x") };
+  expect(Effect.runSync(applySuggestion(base, wider)).markdown.length).toBe(100_000);
+  const latest = editDocument(base, base.markdown + "!");
+  const carried = Effect.runSync(carrySuggestion(wider, latest, wider.target)); // Same passage; the final splice no longer fits.
+  expect(Effect.runSync(Effect.flip(applySuggestion(latest, carried)))._tag).toBe("StaleSuggestion");
+  expect(editDocument(base, base.markdown + "!!!").markdown.length).toBe(100_001); // Manual local writing is not capped.
+});
+
 test("apply never splices a target whose span is not exactly its original", () => {
   const inverted = { ...suggestion, original: "", target: { from: 9, to: 2 } };
   expect(isStale(inverted, document)).toBe(true);

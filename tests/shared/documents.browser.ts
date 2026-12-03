@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { TiptapEditorHTMLElement } from "@tiptap/react";
 import { copy } from "../../src/adapters/inbound/editor/copy";
 import { storedHistory } from "./history";
+import { original as storedPassage, storedPassageWins } from "../../e2e/collaboration-helpers";
 
 const editor = (page: Page) => page.getByTestId("editor");
 const saved = (page: Page) => expect(editor(page)).toHaveAttribute("data-save-state", "saved");
@@ -74,6 +75,17 @@ async function propose(page: Page) {
 async function pending(page: Page, id: string) {
   await page.goto(`/d/${id}`); await saved(page); await propose(page);
 }
+
+test("Accept checks the other browser's stored passage before their live edit arrives", async ({ page, browser, request, baseURL }) => {
+  const id = randomUUID(), address = `/api/documents/${id}`;
+  expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: storedPassage } })).status()).toBe(201);
+  const isolated = await browser.newContext({ baseURL: baseURL! });
+  try {
+    await storedPassageWins(page, await isolated.newPage(), `/d/${id}`, async () => {
+      const { markdown, revision, sync } = await (await request.get(`${address}?history`)).json(); return { markdown, revision, sync };
+    });
+  } finally { await isolated.close(); }
+});
 
 test("a clean shared Accept meets another browser's write and merges with it", async ({ page: a, browser, request, baseURL }) => {
   const id = randomUUID(), address = `/api/documents/${id}`;

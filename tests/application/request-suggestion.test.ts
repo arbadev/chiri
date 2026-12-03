@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { FakeSuggestionGenerator } from "../../src/adapters/outbound/suggestion/fake";
 import { SuggestionGenerator, unreportedUsage } from "../../src/application/ports/suggestion-generator";
 import { requestSuggestion } from "../../src/application/request-suggestion";
+import { applySuggestion } from "../../src/domain/document";
 import { Suggestion } from "../../src/domain/model";
 import { original, request } from "../fixtures/eng-2";
 
@@ -28,6 +29,25 @@ test.each([
     Effect.provideService(SuggestionGenerator, { generate: () => Effect.succeed({ draft: Result.succeed({ replacement, rationale }), usage }) })));
   expect(reported).toEqual(usage);
   expect(Result.isSuccess(outcome) ? "success" : outcome.failure._tag).toBe(expected);
+});
+
+test("an ordinary rewrite may reach the document limit exactly and the next Ask still works", () => {
+  const passage = "Seed shelf by the kitchen door. We utilize maps.", markdown = `${passage}\n\n`.padEnd(99_991, "x".repeat(998) + "\n\n");
+  const input = { ...request, markdown, target: { from: 0, to: passage.length }, instruction: "More formal" };
+  const first = Effect.runSync(generate(input));
+  const saved = Effect.runSync(applySuggestion({ id: request.documentId, revision: request.baseRevision, markdown }, first));
+  expect(saved.markdown.length).toBe(100_000);
+  const next = Effect.runSync(generate({ ...input, baseRevision: saved.revision, markdown: saved.markdown,
+    target: { from: 0, to: first.replacement.length }, instruction: "Improve" }));
+  expect(next.replacement).toBe("Seed shelf adjacent to the kitchen door. We use maps.");
+});
+
+test("ordinary generation leaves list-seam accounting to the serialized editor but still bounds the provider draft", () => {
+  const markdown = "A\n\n1. R\n\n".padEnd(99_998, "x");
+  const reply = (replacement: string) => Effect.runSync(requestSuggestion({ ...request, markdown, target: { from: 0, to: 1 } }).pipe(
+    Effect.provideService(SuggestionGenerator, { generate: () => Effect.succeed({ draft: Result.succeed({ replacement, rationale: "List." }), usage: unreportedUsage }) })));
+  expect(reply("1. B").outcome._tag).toBe("Success"); // Raw splice 100,001; joining the next list removes one newline.
+  expect(reply("x".repeat(100_001)).outcome).toMatchObject({ _tag: "Failure", failure: { _tag: "InvalidGeneratorOutput" } });
 });
 
 test("invalid bounds fail validation before a scripted generator failure", () => {

@@ -4,7 +4,7 @@ import { Effect } from "effect";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { Manuscript } from "../../../src/adapters/inbound/editor/collaboration/manuscript";
-import { saveSharedAccept } from "../../../src/adapters/inbound/editor/collaboration/shared-accept";
+import { saveSharedAccept as persistAccept } from "../../../src/adapters/inbound/editor/collaboration/shared-accept";
 import { manuscriptSchema } from "../../../src/adapters/inbound/editor/markdown/extensions";
 import { makeInMemoryRepository } from "../../../src/adapters/outbound/document/in-memory";
 import { DocumentRepository } from "../../../src/application/ports/document-repository";
@@ -13,6 +13,10 @@ import { Revision } from "../../../src/domain/model";
 import { document as fixture } from "../../fixtures/eng-2";
 
 const words = "My old words.", base = { ...fixture, markdown: words }, accepted = Symbol("confirmed local accept");
+// The confirmation fixtures test a particular delta's acknowledgement/attribution, not selection mapping.
+const saveSharedAccept = (doc: typeof base, live: Manuscript, delta: ReturnType<Manuscript["stage"]>,
+  current: () => boolean, active: () => boolean, confirmed: (own: boolean) => void, checking: () => void) =>
+  persistAccept(doc, live, () => delta, current, active, confirmed, checking);
 const letters = (m: Manuscript) => (m.doc.getXmlFragment("default").get(0) as Y.XmlElement).get(0) as Y.XmlText;
 function editor(m: Manuscript) {
   const fragment = m.doc.getXmlFragment("default");
@@ -145,6 +149,27 @@ test.each(["same revision", "advanced", "advanced foreign history"])("a damaged 
   expect(result).toMatchObject({ _tag: "Failure", failure: { _tag: order === "advanced foreign history" ? "RevisionConflict" : "RepositoryError" } });
   expect(shown).toBe(false);
   expect(Effect.runSync(repo.getEntry(base.id)).document.markdown).toBe(words); a.destroy(); foreign.destroy(); staged.copy.destroy();
+});
+
+test.each(["before the first read", "on revision retry"] as const)("a fresh shared Accept cannot claim a peer's deletion %s", async order => {
+  const a = Manuscript.seed(words), peer = Manuscript.fromBytes(a.held.state), repo = makeInMemoryRepository();
+  letters(peer).delete(4, 1);
+  const winner = peer.snapshot(), seen: string[] = [];
+  const storeWinner = repo.saveEntry({ ...base, markdown: winner.markdown, revision: Revision.make(base.revision + 1) }, winner.sync, base.revision);
+  Effect.runSync(repo.create(base)); Effect.runSync(repo.saveEntry(base, a.snapshot().sync, base.revision));
+  if (order === "before the first read") Effect.runSync(storeWinner);
+  let fork: ReturnType<Manuscript["stage"]> | undefined, writes = 0;
+  const save = persistAccept(base, a, () => {
+    seen.push(a.snapshot().markdown);
+    return seen.at(-1) === words ? fork = a.stage(editor(a).tr.delete(5, 6)) : null;
+  }, () => true, () => true, () => { throw Error("unexpected confirmation"); }, () => {});
+  const refused = await Effect.runPromise(Effect.flip(save.pipe(Effect.provideService(DocumentRepository, { ...repo,
+    saveEntry: (doc, sync, at) => { writes++; return storeWinner.pipe(Effect.flatMap(() => repo.saveEntry(doc, sync, at))); },
+  }))));
+  expect(refused._tag).toBe("StaleSuggestion"); expect(writes).toBe(order === "on revision retry" ? 1 : 0);
+  expect(seen).toEqual(order === "on revision retry" ? [words, "My od words."] : ["My od words."]);
+  expect(Effect.runSync(repo.getEntry(base.id)).sync).toBe(winner.sync);
+  a.destroy(); peer.destroy(); fork?.copy.destroy();
 });
 
 test("a committed insertion behind a damaged advanced read is confirmed once by the next healthy read", async () => {

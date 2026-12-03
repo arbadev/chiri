@@ -2,10 +2,10 @@ import { Effect, Layer } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { expect, test } from "vitest";
 import { InMemoryDocumentRepository, makeInMemoryRepository } from "../../src/adapters/outbound/document/in-memory";
-import { acceptSuggestion, loadOrCreateDocument, recordEdit } from "../../src/application/documents";
+import { acceptSuggestion, loadOrCreateDocument, recordEdit, saveMerged } from "../../src/application/documents";
 import { DocumentRepository } from "../../src/application/ports/document-repository";
 import { carrySuggestion, editDocument } from "../../src/domain/document";
-import { RepositoryError } from "../../src/domain/errors";
+import { RepositoryError, RevisionConflict } from "../../src/domain/errors";
 import { document, original, otherId, suggestion } from "../fixtures/eng-2";
 
 test("create at revision zero, reload by id, recover from a dangling id without overwriting an existing document", () => {
@@ -62,6 +62,27 @@ test("accept applies a carried suggestion on top of an edit elsewhere, and never
     expect(accepted).toEqual({ ...edited, revision: edited.revision + 1, markdown: `Intro.\n\n${document.markdown.replace(original, suggestion.replacement)}` });
     expect(yield* repo.get(document.id)).toEqual(accepted);
   }).pipe(Effect.provide(InMemoryDocumentRepository)));
+});
+
+test("an Accept retries from the stored words without the failed proposal", () => {
+  const winner = editDocument(document, document.markdown.replace(original, "Another writer's words."));
+  let stored = document, merged = document, writes = 0;
+  const reads: string[] = [];
+  const save = saveMerged(document, {
+    mergeRecord(text) { merged = { ...stored, markdown: text }; return true; },
+    snapshot: () => ({ markdown: merged.markdown, sync: merged.markdown }),
+    proposal() {
+      reads.push(merged.markdown);
+      const carried = Effect.runSync(Effect.result(carrySuggestion(suggestion, merged, suggestion.target)));
+      if (carried._tag === "Failure") return null;
+      const markdown = merged.markdown.replace(original, carried.success.replacement);
+      return { markdown, sync: markdown };
+    },
+  }, Effect.sync(() => ({ document: stored, sync: stored.markdown })), () => {
+    writes++; stored = winner; return Effect.fail(new RevisionConflict());
+  });
+  expect(Effect.runSync(Effect.flip(save))._tag).toBe("StaleSuggestion");
+  expect(reads).toEqual([document.markdown, winner.markdown]); expect(writes).toBe(1); expect(stored).toBe(winner);
 });
 
 test.each(["superseded", "conflict", "confirmed"] as const)("a waiting Accept rechecks at the write: %s", async outcome => {

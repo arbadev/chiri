@@ -9,7 +9,7 @@ import { Effect, Result } from "effect";
 import { type KeyboardEvent as ReactKeyboardEvent, useState } from "react";
 import { applySuggestion, carrySuggestion } from "../../../../domain/document";
 import { InvalidGeneratorOutput, NoChangeSuggested } from "../../../../domain/errors";
-import { insertionLimit, MAX_MARKDOWN_LENGTH } from "../../../../domain/limits";
+import { replacementLimit, MAX_MARKDOWN_LENGTH } from "../../../../domain/limits";
 import type { Document, Suggestion, TextRange } from "../../../../domain/model";
 import type { Session } from "../../../../domain/session";
 import { remoteTransaction } from "../collaboration/binding";
@@ -22,12 +22,13 @@ import { transactionMapping } from "./mapping";
 import { wireSession } from "./session";
 
 export const acceptedEdit = "chiri-accept";
+type Acceptance = { suggestion: Suggestion; tr: Transaction; show(dispatch?: (tr: Transaction) => void): void };
 type Documents = {
   current(): Document;
   flush(): Promise<Document | null>;
   dismissed(): void;
   localEdits?: () => number;
-  accept(suggestion: Suggestion, stillCurrent: () => boolean, show: (dispatch?: (tr: Transaction) => void) => void, tr: Transaction): void;
+  accept(prepare: () => Acceptance | null, stillCurrent: () => boolean): void;
 };
 
 // A top-level block's Markdown reads only the type of the block before it, whether that one is empty and, back through
@@ -98,8 +99,15 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   // The ordered lists a drawn preview would join, and how far they number: Accept numbers the proposal from them.
   let drawnSeams = "";
   const parse = (markdown: string) => editor.schema.nodeFromJSON(editor.markdown!.parse(markdown));
-  const insertionFits = ({ from, to }: TextRange, preview: Fragment) =>
-    canonicalMarkdown(new Transform(editor.state.doc).replaceWith(from, to, preview).doc, editor.markdown!).length <= MAX_MARKDOWN_LENGTH;
+  function replace<T extends Transform>(tr: T, range: TextRange, preview: Fragment): T {
+    const joins = listJoins(tr.doc, range, preview);
+    tr.replaceWith(range.from, range.to, preview);
+    if (joins.right) tr.join(tr.mapping.map(range.to));
+    if (joins.left && preview.size) tr.join(tr.mapping.map(range.from));
+    return tr;
+  }
+  const fits = (doc: Node, range: TextRange, preview: Fragment) =>
+    canonicalMarkdown(replace(new Transform(doc), range, preview).doc, editor.markdown!).length <= MAX_MARKDOWN_LENGTH;
   const around = ({ from, to }: TextRange) => {
     const { doc } = editor.state, first = doc.resolve(from).index();
     return [...precedingKey(doc, first), ...doc.content.content.slice(first, doc.resolve(to).index())];
@@ -154,7 +162,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     try {
       const parsed = parse(raw.replacement);
       const replacement = canonicalMarkdown(parsed, editor.markdown!);
-      if (raw.target.emptyLine && replacement.length > insertionLimit(base.markdown.length, raw.original.length)) {
+      if (replacement.length > replacementLimit(base.markdown.length, raw.original.length, raw.target.emptyLine) || !fits(source, range, parsed.content)) {
         return session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
       }
       if (replacement === raw.original || (raw.target.emptyLine && !replacement) || parsed.content.eq(source.slice(range.from, range.to).content)) {
@@ -164,10 +172,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       if (!liveRange) return targetGone();
       const made = { ...raw, replacement };
       let carried = carry(made, current, liveRange);
-      if (carried && target.emptyLine && !insertionFits(liveRange, parsed.content)) {
-        if (current.markdown === base.markdown) return session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
-        carried = null; // Unsaved edits can consume room without changing the revision.
-      }
+      if (carried && editor.state.doc !== source && !fits(editor.state.doc, liveRange, parsed.content)) carried = null;
       const diff = carried
         ? diffDecorations(editor.state.doc, liveRange, parsed.content)
         : diffDecorations(source, range, parsed.content).map(sinceRequest, editor.state.doc);
@@ -268,34 +273,32 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const stillCurrent = () => !editor.isDestroyed && !editor.view.composing && session.current() === before && decision === intent &&
       (documents.localEdits ? documents.localEdits() === edits : editor.state.doc === source);
     // A sync save includes unsaved text. It needn't wait for the other writer to stop typing.
-    const ready = documents.localEdits ? atPassage(documents.current()) : await flushed(before);
-    if (!ready || !stillCurrent()) return;
-    const { base, range } = ready, carried = Effect.runSync(Effect.result(carrySuggestion(before.suggestion, base, ready.target)));
-    if (Result.isFailure(carried)) return session.dispatch({ _tag: "documentChanged" });
-    const tr = closeHistory(editor.state.tr).setMeta("preventAutolink", true);
-    const replacement = previews.get(before.suggestion)!;
-    const joins = listJoins(tr.doc, range, replacement);
-    tr.replaceWith(range.from, range.to, replacement);
-    if (joins.right) tr.join(tr.mapping.map(range.to));
-    if (joins.left && replacement.size) tr.join(tr.mapping.map(range.from));
-    const markdown = canonicalMarkdown(tr.doc, editor.markdown!);
-    // Context-sensitive storage markers can change bytes across a seam, never the neighbouring editor blocks.
-    if (ready.target.emptyLine && (markdown.length > MAX_MARKDOWN_LENGTH ||
-        !tr.doc.content.cut(0, range.from).eq(tr.before.content.cut(0, range.from)) ||
-        !tr.doc.content.cut(range.from + replacement.size).eq(tr.before.content.cut(range.to)))) {
-      return session.dispatch({ _tag: "documentChanged" });
-    }
-    const suggestion = suggestionToSave(carried.success, base.markdown, markdown);
-    const applied = Effect.runSync(Effect.result(applySuggestion(base, suggestion)));
-    if (Result.isFailure(applied) || applied.success.markdown !== markdown) return session.dispatch({ _tag: "documentChanged" });
-    documents.accept(suggestion, stillCurrent, (dispatch = tr => editor.view.dispatch(tr)) => {
-      const selection = editor.state.selection, refocus = document.activeElement === focus || editor.view.dom.contains(document.activeElement);
-      if (editor.state.doc === source) tr.setSelection(selection.from >= range.from && selection.to <= range.to
-        ? Selection.near(tr.doc.resolve(tr.mapping.map(range.to)), -1) : selection.map(tr.doc, tr.mapping));
-      dispatch(tr.setMeta(acceptedEdit, true));
-      session.dispatch({ _tag: session.current()._tag === "stale" ? "dismiss" : "accept" });
-      if (refocus) editor.view.focus();
-    }, tr);
+    if ((!documents.localEdits && !await flushed(before)) || !stillCurrent()) return;
+    const stale = () => { session.dispatch({ _tag: "documentChanged" }); return null; };
+    documents.accept(() => {
+      if (!stillCurrent()) return null;
+      const ready = atPassage(documents.current());
+      if (!ready) return null;
+      const { base, range } = ready, carried = Effect.runSync(Effect.result(carrySuggestion(before.suggestion, base, ready.target)));
+      if (Result.isFailure(carried)) return stale();
+      const replacement = previews.get(before.suggestion)!;
+      const tr = replace(closeHistory(editor.state.tr).setMeta("preventAutolink", true), range, replacement);
+      const markdown = canonicalMarkdown(tr.doc, editor.markdown!);
+      // Context-sensitive storage markers can change bytes across a seam, never the neighbouring editor blocks.
+      if (ready.target.emptyLine && (!tr.doc.content.cut(0, range.from).eq(tr.before.content.cut(0, range.from)) ||
+          !tr.doc.content.cut(range.from + replacement.size).eq(tr.before.content.cut(range.to)))) return stale();
+      const suggestion = suggestionToSave(carried.success, base.markdown, markdown);
+      const applied = Effect.runSync(Effect.result(applySuggestion(base, suggestion)));
+      if (Result.isFailure(applied) || applied.success.markdown !== markdown) return stale();
+      return { suggestion, tr, show(dispatch = tr => editor.view.dispatch(tr)) {
+        const selection = editor.state.selection, refocus = document.activeElement === focus || editor.view.dom.contains(document.activeElement);
+        if (editor.state.doc === tr.before) tr.setSelection(selection.from >= range.from && selection.to <= range.to
+          ? Selection.near(tr.doc.resolve(tr.mapping.map(range.to)), -1) : selection.map(tr.doc, tr.mapping));
+        dispatch(tr.setMeta(acceptedEdit, true));
+        session.dispatch({ _tag: session.current()._tag === "stale" ? "dismiss" : "accept" });
+        if (refocus) editor.view.focus();
+      } };
+    }, stillCurrent);
   }
   editor.on("transaction", ({ transaction, appendedTransactions }) => {
     if (!mapping) return;
@@ -323,7 +326,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const unchanged = blocks.length === carriedBlocks.length && blocks.every((block, i) => block === carriedBlocks[i]);
     if ((!unchanged || shown.suggestion.target.emptyLine) && !carry(shown.suggestion, documents.current(), range)) return session.dispatch({ _tag: "documentChanged" });
     const preview = previews.get(shown.suggestion)!;
-    if (shown.suggestion.target.emptyLine && !insertionFits(range, preview)) return session.dispatch({ _tag: "documentChanged" });
+    if (shown.suggestion.target.emptyLine && !fits(editor.state.doc, range, preview)) return session.dispatch({ _tag: "documentChanged" });
     const seam = seams(range, preview);
     if (seam === drawnSeams) return;
     drawnSeams = seam;

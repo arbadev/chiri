@@ -5,10 +5,69 @@ import { expect, test, type Page } from "@playwright/test";
 import type { TiptapEditorHTMLElement } from "@tiptap/react";
 import { copy } from "../src/adapters/inbound/editor/copy";
 import { seedRecord } from "../src/adapters/inbound/editor/collaboration/seed";
-import { ask, asked, connected, editor, enter, marks, original, pair, seed, steadily } from "./collaboration-helpers";
+import { ask, asked, connected, editor, enter, marks, original, pair, seed, steadily, storedPassageWins } from "./collaboration-helpers";
 
 test.use({ channel: "chromium", launchOptions: { args: ["--remote-debugging-port=0", "--enable-automation"] } });
 const text = (page: Page) => editor(page).evaluate(el => (el as TiptapEditorHTMLElement).editor!.state.doc.textContent);
+
+test("Accept checks a same-browser writer's stored passage before their live edit arrives", async ({ page, context, baseURL }) => {
+  const id = randomUUID(); await seed(context, id);
+  const b = await context.newPage();
+  await storedPassageWins(page, b, `${baseURL}/d/${id}`, () => page.evaluate(id => {
+    const { markdown, revision, sync } = JSON.parse(localStorage.getItem(`chiri:document:${id}`)!);
+    return { markdown, revision, sync };
+  }, id));
+});
+
+test("an ordinary rewrite cannot offer a document past the Markdown limit", async ({ page, context, baseURL }) => {
+  const id = randomUUID(), first = "Seed shelf by the kitchen door.", source = `${first}\n\n`.padEnd(100_000, "x".repeat(998) + "\n\n");
+  await seed(context, id, source); await page.goto(`${baseURL}/d/${id}`); await connected(page);
+  await enter(page); await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Control+k"); await page.keyboard.type("More formal"); await page.keyboard.press("Enter");
+  await expect(editor(page)).toHaveAttribute("data-session-state", "failed");
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByTestId("accept")).toHaveCount(0);
+  expect(await page.evaluate(id => JSON.parse(localStorage.getItem(`chiri:document:${id}`)!).markdown.length, id)).toBe(100_000);
+});
+
+test("Accept rechecks the serialized ordinary list when a stored edit spends its last unit of room", async ({ page: a, context, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, b = await context.newPage();
+  const first = "we utilize maps.";
+  let replacement = "9999. ABCDEFGHIJ";
+  // The raw splice is the same size. Joining the next list renumbers 1 and 2 to 10000 and 10001 (+8), and removes a newline (-1).
+  const source = `${first}\n\n1. R\n2. S\n\n`.padEnd(99_993, "x");
+  await seed(context, id, source);
+  await a.route("**/api/suggestions", route => {
+    const { documentId, baseRevision, target, instruction, history } = route.request().postDataJSON();
+    return route.fulfill({ json: { suggestion: { id: "ordered-proposal", documentId, baseRevision, target,
+      original: first, replacement, instruction, history, rationale: "Continue the list." } } });
+  });
+  await a.goto(url); await connected(a); await enter(a); await ask(a);
+  await b.goto(url); await connected(b); await enter(b);
+  await b.route("**/api/collaboration/**", route => route.request().method() === "POST" && route.request().postDataJSON().type === "update"
+    ? route.fulfill({ json: { ok: true } }) : route.continue());
+  await b.keyboard.press("Meta+ArrowDown"); await b.keyboard.type("!");
+  const stored = () => a.evaluate(id => JSON.parse(localStorage.getItem(`chiri:document:${id}`)!).markdown as string, id);
+  await expect.poll(stored).toBe(source + "!");
+  await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
+  await a.keyboard.press("Control+Enter");
+  await expect(editor(a)).toHaveAttribute("data-session-state", "stale");
+  await a.keyboard.press("Control+Enter");
+  expect(await stored()).toBe(source + "!");
+  await a.getByTestId("regenerate").click();
+  await expect(editor(a)).toHaveAttribute("data-session-state", "failed");
+  await a.keyboard.press("Home");
+  expect(await stored()).toBe(source + "!");
+  // Conversely the raw splice is 100,001, but joining on the right removes one newline. This rewrite fits exactly.
+  replacement = `1. ${"B".repeat(20)}`;
+  await a.getByTestId("retry").click();
+  await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
+  await a.keyboard.press("Control+Enter");
+  await expect(editor(a)).toHaveAttribute("data-session-state", "idle");
+  await a.keyboard.press("Home");
+  const expected = (source + "!").replace(`${first}\n\n1. R\n2. S`, `${replacement}\n2. R\n3. S`);
+  expect(expected.length).toBe(100_000); await expect.poll(stored).toBe(expected);
+});
 
 test("a waiting guest joins from the link; concurrent keys at opposite ends and the same position converge exactly once", async ({ page: a, context, browser, baseURL }) => {
   const id = randomUUID(), url = `${baseURL}/d/${id}`, guest = await browser.newContext();

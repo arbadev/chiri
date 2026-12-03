@@ -1,6 +1,6 @@
 import { Effect, Result } from "effect";
 import { GeneratorMisconfigured, InvalidGeneratorOutput, InvalidRequest, NoChangeSuggested } from "../domain/errors";
-import { insertionLimit } from "../domain/limits";
+import { replacementLimit } from "../domain/limits";
 import { SuggestionId, type Suggestion } from "../domain/model";
 import { decodeSuggestionRequest, type SuggestionRequest } from "../domain/request";
 import { SuggestionGenerator } from "./ports/suggestion-generator";
@@ -23,7 +23,7 @@ export function requestSuggestion(input: unknown) {
     const generator = yield* SuggestionGenerator;
     const { draft, usage } = yield* generator.generate({ ...request, original });
     const outcome = Result.flatMap(draft, ({ replacement, rationale }): Result.Result<Suggestion, NoChangeSuggested | InvalidGeneratorOutput> => {
-      if (target.emptyLine && replacement.length > insertionLimit(markdown.length, original.length)) return Result.fail(new InvalidGeneratorOutput());
+      if (replacement.length > replacementLimit(markdown.length, original.length, target.emptyLine)) return Result.fail(new InvalidGeneratorOutput());
       if (replacement === original || (target.emptyLine && /^(?:\s|&nbsp;)*$/.test(replacement))) return Result.fail(new NoChangeSuggested({ rationale }));
       return Result.succeed({ id, documentId, baseRevision, target, original, replacement, rationale, model: usage.model, instruction, history });
     });

@@ -14,7 +14,7 @@ import type { Session } from "../../../domain/session";
 import { documentOpening, documentTitle } from "../../../domain/title";
 import { bindManuscript, bindingTransaction, remoteTransaction, type Binding } from "./collaboration/binding";
 import { usePresence, WritersMenu } from "./collaboration/presence";
-import { saveSharedAccept } from "./collaboration/shared-accept";
+import { mergeStored, saveSharedAccept } from "./collaboration/shared-accept";
 import { overlayKey } from "./suggestion/decorations";
 import { fromDisk, Manuscript } from "./collaboration/manuscript";
 import { joinRoom, type Connection } from "./collaboration/room";
@@ -438,39 +438,50 @@ function DocumentView({
     editor.on("update", changed);
     suggestions.connect(editor, { current, flush, ...(binding && { localEdits: () => localEdits }),
       dismissed() {},
-      accept(suggestion, stillCurrent, show, tr) {
+      accept(prepare, stillCurrent) {
         if (conflict || exited || retiring || accepting || preparing) return;
         if (binding && sync) {
-          const staged = binding.copy.stage(tr), valid = () => !exited && !retiring && stillCurrent();
+          const valid = () => !exited && !retiring && stillCurrent();
           clearTimeout(timer);
           preparing = true;
           if (shared) lock(true);
-          const abandon = () => { preparing = false; if (shared) lock(false); staged.copy.destroy(); };
+          const abandon = () => { preparing = false; if (shared) lock(false); };
           const persist = () => {
             preparing = false;
             if (accepting || !valid()) { abandon(); if (dirty) void flush(); return; }
             accepting = valid;
             if (!memory) setSaveState("saving");
-            const releaseEcho = shared && binding.copy.deferEcho(staged.update);
+            let staged: ReturnType<Manuscript["stage"]> | undefined, releaseEcho: (() => void) | undefined;
+            let plan: ReturnType<typeof prepare>;
+            const stage = () => {
+              releaseEcho?.(); staged?.copy.destroy();
+              releaseEcho = undefined; staged = undefined;
+              plan = prepare(); // The binding has integrated this read without a single byte of the proposal.
+              if (!plan) return null;
+              staged = binding.copy.stage(plan.tr);
+              if (shared) releaseEcho = binding.copy.deferEcho(staged.update);
+              return staged;
+            };
             if (shared) unknown = Promise.withResolvers<null>();
             // Back can move the address while Stay still owns this view and its unanswered write.
             const mounted = () => !exited && !retiring && !editor.isDestroyed;
             const confirmed = (own = true) => {
-              if (!mounted()) return;
-              show(transaction => { if (own) binding.confirm(editor, staged.update, transaction); });
-              binding.copy.merge(staged.copy.held, fromDisk);
+              if (!mounted() || !plan || !staged) return;
+              const { update, copy } = staged;
+              plan.show(transaction => { if (own) binding.confirm(editor, update, transaction); });
+              binding.copy.merge(copy.held, fromDisk);
             };
-            const operation = shared ? saveSharedAccept(saved, binding.copy, staged, valid, mounted, confirmed,
+            const operation = shared ? saveSharedAccept(saved, binding.copy, stage, valid, mounted, confirmed,
               () => { unknown?.resolve(null); if (dirty) stashDraft(); }).pipe(
                 Effect.tapErrorTag("RevisionConflict", () => sync.store.backup(binding.copy.snapshot())),
               ) : sync.store.save(saved, {
-                mergeRecord: record => staged.copy.mergeRecord(record) && staged.copy.merge(binding.copy.held),
-                snapshot: () => staged.copy.snapshot(), confirmed,
+                mergeRecord: record => mergeStored(binding.copy, record), snapshot: () => binding.copy.snapshot(),
+                proposal: () => stage()?.copy.snapshot() ?? null, confirmed,
               }, valid, false);
             commit(operation);
             void writing!.finally(() => {
-              if (releaseEcho) { releaseEcho(); unknown = undefined; lock(false); }
-              staged.copy.destroy();
+              releaseEcho?.(); staged?.copy.destroy();
+              if (shared) { unknown = undefined; lock(false); }
             });
             void flush();
           };
@@ -483,6 +494,9 @@ function DocumentView({
           return;
         }
         if (dirty || writing) return;
+        const plan = prepare();
+        if (!plan) return;
+        const { suggestion, show } = plan;
         if (!memory) setSaveState("saving");
         const valid = accepting = () => !exited && stillCurrent();
         commit(acceptSuggestion(saved, suggestion, valid), () => {

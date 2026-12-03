@@ -8,7 +8,7 @@ import { DocumentRepository } from "./ports/document-repository";
 // Sync bytes stay outside Document: ordinary domain edits must never copy an obsolete sync record onto new text.
 export type SyncEntry = { readonly document: Document; readonly sync: string | null };
 export type SyncSnapshot = { readonly markdown: string; readonly sync: string };
-export type SyncHistory = { snapshot(): SyncSnapshot; mergeRecord(record: string): boolean; confirmed?(): void };
+export type SyncHistory = { snapshot(): SyncSnapshot; mergeRecord(record: string): boolean; proposal?(): SyncSnapshot | null; confirmed?(): void };
 
 export interface SyncStore {
   backup(draft?: { markdown: string; sync?: string }): Effect.Effect<void, RepositoryError>;
@@ -23,9 +23,12 @@ export function saveMerged(base: Document, history: SyncHistory, read: Effect.Ef
   const attempt = Effect.gen(function*() {
     if (!current()) return yield* Effect.fail(new StaleSuggestion());
     const prior = yield* read;
-    if (prior.document.id !== base.id || !prior.sync || !history.mergeRecord(prior.sync)) return yield* Effect.fail(new RevisionConflict());
-    const { markdown, sync } = history.snapshot();
     if (!current()) return yield* Effect.fail(new StaleSuggestion());
+    if (prior.document.id !== base.id || !prior.sync || !history.mergeRecord(prior.sync)) return yield* Effect.fail(new RevisionConflict());
+    // Rebuild a proposal only after this attempt's stored history (and any closing tabs) has been merged.
+    const candidate = history.proposal ? history.proposal() : history.snapshot();
+    if (!candidate || !current()) return yield* Effect.fail(new StaleSuggestion());
+    const { markdown, sync } = candidate;
     if (sync === prior.sync) { history.confirmed?.(); return prior.document; }
     const next = editDocument(prior.document, markdown);
     yield* write(next, sync, prior);

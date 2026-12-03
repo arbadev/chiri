@@ -4,30 +4,43 @@ import { saveMerged } from "../../../../application/documents";
 import { DocumentRepository } from "../../../../application/ports/document-repository";
 import { RepositoryError, RevisionConflict, StaleSuggestion } from "../../../../domain/errors";
 import { Revision, type Document } from "../../../../domain/model";
-import { Manuscript } from "./manuscript";
+import { fromDisk, Manuscript } from "./manuscript";
+
+type Staged = ReturnType<Manuscript["stage"]>;
 
 const unanswered = () => new RepositoryError();
 const deadline = <A, E>(operation: Effect.Effect<A, E>) => operation.pipe(
   Effect.timeout(8000), Effect.catchTag("TimeoutError", () => Effect.fail(unanswered())),
 );
 
+// Apply only the stored history through the normal binding so the proposal's block range follows this read.
+export function mergeStored(live: Manuscript, record: string) {
+  let prior: Manuscript;
+  try { prior = Manuscript.read(record); } catch { return false; }
+  try { return live.merge(prior.held, fromDisk); } finally { prior.destroy(); }
+}
+
 // Never resend an unanswered Accept. Read the row; if its revision hasn't moved, a CAS of its *unchanged bytes*
 // fences the missing PUT. Only one of the two can win. A refused fence or read means we still don't know.
-export function saveSharedAccept(base: Document, live: Manuscript, staged: ReturnType<Manuscript["stage"]>,
+export function saveSharedAccept(base: Document, live: Manuscript, stage: () => Staged | null,
   current: () => boolean, active: () => boolean, confirmed: (own: boolean) => void, checking: () => void) {
   return Effect.gen(function*() {
     const repo = yield* DocumentRepository;
     const read = deadline(repo.getEntry(base.id));
     let written: Document | undefined, verify: Effect.Effect<Document, RevisionConflict | RepositoryError> | undefined;
     // Only this private fork could have created its inserted characters. A deletion alone has no author in the history.
-    let own = parseUpdateMeta(staged.update).to.size !== 0, alreadyThere = false;
+    let staged: Staged, own = false, alreadyThere = false;
     const saved = yield* saveMerged(base, {
-      mergeRecord(record) {
-        let prior: Manuscript;
-        try { prior = Manuscript.read(record); } catch { return false; }
-        try { alreadyThere = prior.contains(staged.update); return staged.copy.merge(prior.held) && staged.copy.merge(live.held); }
-        finally { prior.destroy(); }
-      }, snapshot: () => staged.copy.snapshot(),
+      mergeRecord: record => mergeStored(live, record),
+      snapshot: () => live.snapshot(),
+      proposal() {
+        const next = stage();
+        if (!next) return null;
+        staged = next;
+        alreadyThere = live.contains(staged.update);
+        own = parseUpdateMeta(staged.update).to.size !== 0;
+        return staged.copy.snapshot();
+      },
     }, read.pipe(Effect.mapError(unanswered)), (next, sync, prior) => Effect.gen(function*() {
       const put = (doc: Document, bytes: string) => deadline(repo.saveEntry({ ...doc, revision: Revision.make(prior.document.revision + 1) }, bytes, prior.document.revision));
       const reply = yield* Effect.result(put(next, sync));
