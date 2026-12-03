@@ -152,6 +152,7 @@ test("a memory-only note is listed as unsaved and found by name without creating
   const found = page.getByRole("option", { name: /My temporary notes.*Not saved/i });
   await expect(found).toHaveCount(1); await expect(found).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Enter"); await expect(page).toHaveURL(note); await expect(editor(page)).toContainText("My precious words.");
+  await expect(editor(page)).toHaveAttribute("data-save-state", "unavailable"); // Restored, not the read-only opening sheet.
   await page.keyboard.type(" Still here."); await expect(editor(page)).toContainText("My precious words. Still here.");
   await page.goBack(); await saved(page);
   await page.evaluate(() => { Storage.prototype.key = () => { throw new DOMException("Denied", "SecurityError"); }; });
