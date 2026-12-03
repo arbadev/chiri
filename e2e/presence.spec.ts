@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import type { TiptapEditorHTMLElement } from "@tiptap/react";
 import { copy } from "../src/adapters/inbound/editor/copy";
 
 // DSN-4: what a writer sees of another writer and of the connection, from two isolated browsers on one address.
@@ -11,11 +12,11 @@ const joined = (name: string) => copy["collab.connected"].replace("{writers}", n
 const invited = (status: string) => `${status} ${copy["collab.connected.invite"]}`;
 const markdown = "# Seed swap\n\nWe are able to make use of the shelf by the door.\n\nBring envelopes and a pencil.";
 
-async function seed(context: BrowserContext, id: string) {
+async function seed(context: BrowserContext, id: string, text = markdown) {
   await context.addInitScript(({ id, markdown }) => {
     const key = `chiri:document:${id}`;
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ id, markdown, revision: 0 }));
-  }, { id, markdown });
+  }, { id, markdown: text });
 }
 // Each change of the connection status, as a screen reader's polite region would hear it.
 async function listen(context: BrowserContext) {
@@ -54,7 +55,8 @@ async function selectWords(page: Page, count: number) {
 }
 
 test("the header names the other writer, their caret and name stay out of copy and assistive technology, and each change is heard once", async ({ browser, baseURL }) => {
-  const id = randomUUID(), url = `${baseURL}/d/${id}`, first = await browser.newContext(), second = await browser.newContext();
+  const id = randomUUID(), url = `${baseURL}/d/${id}`;
+  const first = await browser.newContext({ permissions: ["clipboard-read"] }), second = await browser.newContext();
   try {
     await seed(first, id); await listen(first);
     const a = await first.newPage(); await a.goto(url); await connected(a);
@@ -90,13 +92,15 @@ test("the header names the other writer, their caret and name stay out of copy a
     // Selecting everything and copying carries the words only, as plain text, as HTML and as the browser's own selection.
     await editor(a).getByRole("heading").click();
     await a.keyboard.press("ControlOrMeta+a");
-    const copied = await editor(a).evaluate(el => {
-      const data = new DataTransfer();
-      el.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
-      return [data.getData("text/plain"), data.getData("text/html"), getSelection()!.toString()];
+    await a.keyboard.press("ControlOrMeta+c");
+    const copied = await editor(a).evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      return [...await Promise.all(["text/plain", "text/html"].map(async type => (await item!.getType(type)).text())), getSelection()!.toString()];
     });
-    expect(copied[0]).toContain("We are able to make use of the shelf by the door.");
-    for (const text of copied) expect(text).not.toContain(other);
+    for (const text of copied) {
+      expect(text).toContain("We are able to make use of the shelf by the door.");
+      expect(text).not.toContain(other);
+    }
     // Assistive technology meets the writing and its words, not the other writer's caret or name.
     expect(await editor(a).ariaSnapshot()).not.toContain(other);
 
@@ -223,6 +227,116 @@ test("on a phone the narrow margin holds the other writer's initial, level with 
     // Inside the window, and on the caret's line.
     expect(label.end).toBeLessThanOrEqual(360);
     expect(Math.abs(label.top - label.line)).toBeLessThan(16);
+  } finally { await first.close(); await second.close(); }
+});
+
+for (const width of [1280, 360]) {
+  test(`Ask AI stays uncovered and in place beside another writer at ${width}px`, async ({ browser, baseURL }) => {
+    const id = randomUUID(), url = `${baseURL}/d/${id}`, phone = width === 360;
+    const options = { viewport: { width, height: 740 }, isMobile: phone, hasTouch: phone };
+    const first = await browser.newContext(options), second = await browser.newContext(options);
+    try {
+      await seed(first, id);
+      const a = await first.newPage(); await a.goto(url); await connected(a);
+      const ask = a.getByTestId("ask");
+      await selectWords(a, 5);
+      await expect(ask).toBeVisible();
+      const before = phone ? null : await ask.screenshot(), box = await ask.boundingBox();
+      const b = await second.newPage(); await b.goto(url); await connected(b);
+      await selectWords(b, 10);
+      await expect(editor(a).locator("span.writer-selection")).toHaveText("We are abl");
+      await selectWords(a, 5);
+      await expect(ask).toBeVisible();
+      await expect(line(a)).toHaveText(joined(await name(b)));
+      const sameLine = await editor(a).evaluate(root => {
+        const caret = root.querySelector("p .writer-caret")!, label = getComputedStyle(caret, "::after");
+        const block = caret.closest("p")!.getBoundingClientRect(), button = document.querySelector('[data-testid="ask"]')!.getBoundingClientRect();
+        const x = block.left + parseFloat(label.left), y = block.top + parseFloat(label.top) + parseFloat(label.marginTop);
+        return { margin: x > block.right, overlaps: x < button.right && x + parseFloat(label.width) > button.left &&
+          y < button.bottom && y + parseFloat(label.height) > button.top };
+      });
+      // At desk width the opaque control paints last; on a phone this selection's Ask is above the words.
+      expect(sameLine).toEqual({ margin: true, overlaps: !phone });
+      expect(await ask.boundingBox()).toEqual(box);
+      if (before) expect((await ask.screenshot()).equals(before)).toBe(true);
+      await ask.click();
+      await expect(editor(a)).toHaveAttribute("data-session-state", "prompting");
+      await a.keyboard.press("Escape");
+      await expect(editor(a)).toHaveAttribute("data-session-state", "idle");
+    } finally { await first.close(); await second.close(); }
+  });
+}
+
+test("a remote caret at either end of a passage leaves the pending proof and its reveal where they were", async ({ browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, viewport = { width: 1280, height: 800 };
+  const first = await browser.newContext({ viewport, reducedMotion: "reduce" }), second = await browser.newContext({ viewport });
+  const passage = "We utilize very clear words.";
+  try {
+    await seed(first, id, ["# Field report", ...Array(28).fill("An unchanged entry from the day before."), passage].join("\n\n"));
+    const a = await first.newPage(); await a.goto(url); await connected(a);
+    const target = (page: Page) => editor(page).getByText(passage, { exact: true });
+    await expect(editor(a).locator(".writer-caret")).toHaveCount(0);
+    const pending = async () => {
+      let release!: () => void;
+      const held = new Promise<void>(resolve => { release = resolve; });
+      await a.route("**/api/suggestions", async route => { await held; await route.continue(); }, { times: 1 });
+      try {
+        await target(a).click();
+        await a.keyboard.press("ControlOrMeta+k");
+        await a.getByTestId("quick-improve").click();
+        await expect(editor(a)).toHaveAttribute("data-session-state", "generating");
+        await a.mouse.move(32, 200);
+        await a.mouse.wheel(0, -4000);
+        await a.waitForFunction(() => scrollY === 0);
+      } finally { release(); }
+      await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
+      await expect.poll(() => a.evaluate(() => scrollY)).toBeGreaterThan(0);
+      return editor(a).evaluate(root => {
+        const rects = (el: Element) => Array.from(el.getClientRects(), r => ({ x: r.x, y: r.y, width: r.width, height: r.height }));
+        return { y: scrollY, marks: Array.from(root.querySelectorAll("del, ins, mark"), el => el.textContent),
+          boxes: [root.querySelector(".action-bar")!, ...root.querySelectorAll("del, ins, mark")].map(rects) };
+      });
+    };
+    const baseline = await pending();
+    expect(baseline.marks).toEqual(["utilize very", "use"]);
+    const b = await second.newPage(); await b.goto(url); await connected(b);
+    await expect(line(a)).toHaveText(joined(await name(b)));
+    const localHead = () => editor(b).evaluate(root => (root as TiptapEditorHTMLElement).editor!.state.selection.head);
+    const remoteHead = () => editor(a).evaluate(root => {
+      const mark = root.querySelector(".writer-caret");
+      return mark && (root as TiptapEditorHTMLElement).editor!.view.posAtDOM(mark, 0);
+    });
+    for (const end of [true, false]) {
+      await a.getByTestId("reject").click();
+      await expect(editor(a)).toHaveAttribute("data-session-state", "idle");
+      await target(b).click();
+      const position = await target(b).evaluate((block, end) => {
+        const { view } = (block.closest(".ProseMirror") as TiptapEditorHTMLElement).editor!;
+        return view.posAtDOM(block, end ? block.childNodes.length : 0);
+      }, end);
+      if (end) await b.keyboard.press("End");
+      else {
+        // Home can scroll on a Mac. Wait for the editor to receive each native move before the next key.
+        await expect.poll(localHead).toBeGreaterThan(position);
+        for (let next = await localHead() - 1; next >= position; next--) {
+          await b.keyboard.press("ArrowLeft");
+          await expect.poll(localHead).toBe(next);
+        }
+      }
+      await expect.poll(localHead).toBe(position);
+      await expect.poll(remoteHead).toBe(position);
+      const withCaret = await pending();
+      await expect.poll(remoteHead).toBe(position);
+      expect(withCaret.y).toBe(baseline.y);
+      expect(withCaret.marks).toEqual(baseline.marks);
+      expect(withCaret.boxes.map(box => box.length)).toEqual(baseline.boxes.map(box => box.length));
+      for (const [i, box] of withCaret.boxes.entries()) for (const [j, rect] of box.entries()) {
+        const before = baseline.boxes[i]![j]!;
+        expect([rect.y, rect.height]).toEqual([before.y, before.height]);
+        expect(Math.abs(rect.x - before.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(rect.width - before.width)).toBeLessThanOrEqual(1);
+      }
+    }
   } finally { await first.close(); await second.close(); }
 });
 

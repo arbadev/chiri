@@ -572,7 +572,7 @@ function DocumentView({
         focusWriting={() => editor?.view.focus()} />
       {/* Apart from the save state. The invitation while no one else is here (two writers is the promise), and only where a
           link finds the document: its own address, not the root. */}
-      {live && !missing && <p className={styles.connection} data-connection={shown ?? undefined}>
+      {live && !missing && <p className={styles.connection} data-connection={shown ?? ""}>
         {shown === "connected" && others.length ? <>{joinedBefore}{writersHere(others)}{joinedAfter}</> : said}
         {shown === "connected" && !others.length && at !== null && <> {copy["collab.connected.invite"]}</>}
       </p>}
