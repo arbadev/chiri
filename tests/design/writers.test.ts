@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { themes } from "../../src/design/themes";
+import { tones } from "../../src/adapters/inbound/editor/collaboration/writers";
 
 // Another writer's caret, name, selection tint and the hairline under it, measured from the tokens of every theme (SPEC 3.8, 3.9).
 const css = readFileSync(new URL("../../src/design/tokens.css", import.meta.url), "utf8");
@@ -40,11 +41,12 @@ for (const theme of themes.filter(theme => theme !== "system")) {
       return hex;
     };
     const paper = token("surface"), selection = token("selection-wash", 8), rows = [];
-    for (const writer of ["blue", "green"]) {
+    for (const writer of tones) {
       const ink = token(`writer-${writer}`), wash = token(`writer-${writer}-wash`, 8), tinted = over(paper, wash);
       rows.push(
-        // The name in the margin and in the masthead is text; the caret is a line in the same ink.
         { writer, pair: "name and caret on the paper", minimum: 4.5, ratio: ratio(ink, paper) },
+        { writer, pair: "flag text on writer ink", minimum: 4.5, ratio: ratio(paper, ink) },
+        { writer, pair: "roster name on the raised paper", minimum: 4.5, ratio: ratio(ink, token("surface-raised")) },
         { writer, pair: "caret on a marked passage", minimum: 3, ratio: ratio(ink, token("diff-target-bg")) },
         { writer, pair: "caret on an insertion", minimum: 3, ratio: ratio(ink, token("diff-insert-bg")) },
         { writer, pair: "caret on a deletion", minimum: 3, ratio: ratio(ink, token("diff-delete-bg")) },
@@ -61,7 +63,6 @@ for (const theme of themes.filter(theme => theme !== "system")) {
     }
     console.table(rows.map(row => ({ ...row, ratio: row.ratio.toFixed(2) })));
     for (const row of rows) expect(row.ratio, `${row.writer}: ${row.pair}`).toBeGreaterThanOrEqual(row.minimum);
-    // Two writers never share an ink.
-    expect(token("writer-blue")).not.toBe(token("writer-green"));
+    expect(new Set(tones.map(tone => token(`writer-${tone}`))).size).toBeGreaterThanOrEqual(6);
   });
 }

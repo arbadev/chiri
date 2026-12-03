@@ -1821,9 +1821,9 @@ test("Stage 14: writing together", async ({ page, context, browser }) => {
       for (let i = 0; i < 6; i++) await other.keyboard.press("Shift+ArrowRight");
       await expect(editor.locator(".writer-selection")).toHaveText("We are");
       await expect(mark).toHaveAttribute("data-writer", "Green");
-      const label = await mark.evaluate(el => ({ text: getComputedStyle(el, "::after").content, start: parseFloat(getComputedStyle(el, "::after").left), end: el.closest("p")!.getBoundingClientRect().width }));
-      expect(label.text).toBe('"Green"');
-      expect(label.start).toBeCloseTo(label.end + 8, 1);
+      const label = mark.locator(".writer-flag");
+      await expect(label).toBeVisible();
+      expect(await label.evaluate(el => [getComputedStyle(el, "::after").content, el.getBoundingClientRect().bottom - el.parentElement!.getBoundingClientRect().top])).toEqual(['"Green"', 0]);
       await other.keyboard.press("ArrowRight");
       for (const key of " too") {
         await other.keyboard.type(key);
@@ -1833,6 +1833,10 @@ test("Stage 14: writing together", async ({ page, context, browser }) => {
         }).length)).toBe(0);
       }
       await expect(seed(editor)).toHaveText(seedShelf.replace("We are", "We are too"));
+      await expect(label).toBeHidden();
+      const pen = (await mark.boundingBox())!;
+      await page.mouse.move(pen.x + 1, pen.y + pen.height / 2);
+      await expect(label).toBeVisible();
     });
     await step("J14.4", async () => {
       await caret(editor.getByRole("heading"));
@@ -1841,11 +1845,22 @@ test("Stage 14: writing together", async ({ page, context, browser }) => {
       expect(words).toContain("We are too able to make use of the seed shelf");
       expect(words).not.toContain("Green");
       expect(await editor.ariaSnapshot()).not.toContain("Green");
+      await other.getByRole("button", { name: "Editing with Blue." }).click();
+      const roster = other.getByRole("dialog", { name: "Writers here" });
+      await roster.getByLabel("Your name in this browser").click(); await other.keyboard.type("Mina");
+      await roster.getByRole("button", { name: "Set name" }).click(); await other.keyboard.press("ArrowRight");
+      await expect(line).toHaveText("Editing with Mina.");
+      const selection = () => editor.evaluate(el => { const { from, to } = (el as TiptapEditorHTMLElement).editor!.state.selection; return [from, to]; });
+      const own = await selection();
+      await line.getByRole("button").click();
+      await page.getByRole("button", { name: "Go to Mina" }).click();
+      await expect(mark).toBeInViewport(); expect(await selection()).toEqual(own);
+      await page.keyboard.press("ArrowLeft"); await expect(editor).toBeFocused();
     });
     await step("J14.5", async () => {
       await guest.close();
       await expect(line).toHaveText(`Only you here. ${invite}`);
-      await expect(heard).toHaveText("Only you here.");
+      await expect(heard).toHaveText("Mina left. Only you here.");
       await expect(mark).toHaveCount(0);
       await expect(editor.locator(".writer-selection")).toHaveCount(0);
     });

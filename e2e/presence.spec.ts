@@ -10,6 +10,13 @@ const presence = (page: Page) => page.getByTestId("presence");
 const line = (page: Page) => page.getByRole("banner").locator("[data-connection]");
 const joined = (name: string) => copy["collab.connected"].replace("{writers}", name);
 const invited = (status: string) => `${status} ${copy["collab.connected.invite"]}`;
+const left = (name: string) => `${name} left. ${copy["collab.connected.alone"]}`;
+const slip = (page: Page) => page.getByRole("dialog", { name: copy["collab.writers"] });
+const flag = (page: Page) => editor(page).locator(".writer-flag");
+const attachment = (page: Page) => flag(page).evaluate(el => {
+  const box = el.getBoundingClientRect(), pen = el.parentElement!.getBoundingClientRect();
+  return { text: getComputedStyle(el, "::after").content, above: box.bottom - pen.top, attached: Math.min(Math.abs(box.left - pen.left), Math.abs(box.right - pen.right)), inside: box.left >= 0 && box.right <= innerWidth };
+});
 const markdown = "# Seed swap\n\nWe are able to make use of the shelf by the door.\n\nBring envelopes and a pencil.";
 
 async function seed(context: BrowserContext, id: string, text = markdown) {
@@ -80,14 +87,16 @@ test("the header names the other writer, their caret and name stay out of copy a
     await expect(caret).toHaveAttribute("aria-hidden", "true");
     // An element of its own, never merged onto another decoration's.
     await expect(editor(a).locator("span.writer-selection")).toHaveText("We are");
-    // The label is drawn in the margin past the end of the paragraph that holds the caret, never over its words.
-    const label = await caret.evaluate(mark => {
-      const after = getComputedStyle(mark, "::after"), block = mark.closest("p")!.getBoundingClientRect();
-      return { text: after.content, start: parseFloat(after.left), width: block.width, display: getComputedStyle(mark).display };
-    });
-    expect(label.text).toBe(`"${other}"`);
-    expect(label.display).toBe("inline");
-    expect(label.start).toBeCloseTo(label.width + 8, 1);
+    await expect(caret).toHaveCSS("display", "inline");
+    await expect(flag(a)).toBeVisible();
+    expect(await attachment(a)).toEqual({ text: `"${other}"`, above: 0, attached: 0, inside: true });
+    await expect(flag(a)).toBeHidden();
+    await expect(caret).toBeVisible();
+    const pen = (await caret.boundingBox())!;
+    await a.mouse.move(pen.x + pen.width / 2, pen.y + pen.height / 2);
+    await expect(flag(a)).toBeVisible();
+    await a.mouse.move(8, 8);
+    await expect(flag(a)).toBeHidden();
 
     // Selecting everything and copying carries the words only, as plain text, as HTML and as the browser's own selection.
     await editor(a).getByRole("heading").click();
@@ -105,9 +114,9 @@ test("the header names the other writer, their caret and name stay out of copy a
     expect(await editor(a).ariaSnapshot()).not.toContain(other);
 
     await second.close();
-    await expect(presence(a)).toHaveText(copy["collab.connected.alone"]);
+    await expect(presence(a)).toHaveText(left(other));
     await expect(caret).toHaveCount(0);
-    expect(await heard(a)).toEqual([copy["collab.connected.alone"], joined(other), copy["collab.connected.alone"]]);
+    expect(await heard(a)).toEqual([copy["collab.connected.alone"], joined(other), left(other)]);
   } finally { await first.close(); await second.close().catch(() => {}); }
 });
 
@@ -261,28 +270,39 @@ test("Forward does not invite sharing the next document's address while this one
   await expect(line(page)).toHaveText(invited(alone));
 });
 
-test("on a phone the narrow margin holds the other writer's initial, level with their line", async ({ browser, baseURL }) => {
+test("on a phone the full name meets the top of the other writer's caret without leaving the viewport", async ({ browser, baseURL }) => {
   const id = randomUUID(), url = `${baseURL}/d/${id}`, phone = { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true };
   const first = await browser.newContext(phone), second = await browser.newContext(phone);
   try {
     await seed(first, id);
-    const a = await first.newPage(); await a.goto(url); await connected(a);
+    const a = await first.newPage();
+    await a.route("**/api/models", route => route.fulfill({ json: { provider: "Demo mode", default: "demo/first", models: [{ id: "demo/first", name: "First model" }, { id: "demo/second", name: "Second model" }] } }));
+    await a.goto(url); await connected(a);
+    await expect(a.getByRole("button", { name: "First model", exact: true })).toBeVisible();
+    const masthead = () => a.getByRole("banner").evaluate(el => [el.clientHeight, document.documentElement.scrollWidth]);
+    const solo = await masthead();
     const b = await second.newPage(); await b.goto(url); await connected(b);
     const other = await name(b);
     await expect(line(a)).toHaveText(joined(other));
+    expect(await masthead()).toEqual(solo); expect(solo[1]).toBe(360);
     await editor(b).getByRole("paragraph").first().tap({ position: { x: 2, y: 8 } });
     await b.keyboard.press("Shift+ArrowRight");
     // The caret is rebuilt at each of their moves: once their selection has arrived, read the one in the page in one go.
     await expect(editor(a).locator("span.writer-selection")).toHaveText(markdown.split("\n\n")[1]!.slice(0, 1));
-    const label = await editor(a).evaluate(root => {
-      const mark = root.querySelector(".writer-caret")!, after = getComputedStyle(mark, "::after"), block = mark.closest("p")!.getBoundingClientRect(), at = mark.getBoundingClientRect();
-      return { text: after.content, start: parseFloat(after.left), width: block.width, end: block.right + parseFloat(after.left) - block.width + parseFloat(after.width), top: block.top + parseFloat(after.top), line: at.top };
-    });
-    expect(label.text).toBe(`"${other.slice(0, 1)}"`);
-    expect(label.start).toBeCloseTo(label.width + 4, 1);
-    // Inside the window, and on the caret's line.
-    expect(label.end).toBeLessThanOrEqual(360);
-    expect(Math.abs(label.top - label.line)).toBeLessThan(16);
+    await expect(flag(a)).toBeVisible();
+    expect(await attachment(a)).toEqual({ text: `"${other}"`, above: 0, attached: 0, inside: true });
+    await expect(flag(a)).toBeHidden();
+    await expect(editor(a).locator(".writer-caret")).toBeVisible();
+    const trigger = line(b).getByRole("button"), hit = (await trigger.boundingBox())!;
+    // The final pixel of the full coarse target opens the field, not the title or the page underneath.
+    await b.touchscreen.tap(hit.x + 5, hit.y + 43); await b.keyboard.type("W".repeat(16)); await b.keyboard.press("Enter");
+    await editor(b).getByRole("paragraph").first().tap({ position: { x: 152, y: 8 } }); await b.keyboard.press("ArrowRight");
+    await expect(flag(a)).toHaveAttribute("data-writer", "W".repeat(16));
+    await expect(flag(a)).toBeVisible();
+    expect(await flag(a).evaluate(el => {
+      const box = el.getBoundingClientRect(), pen = el.parentElement!.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth && box.bottom === pen.top && box.left <= pen.left && box.right >= pen.right && el.scrollWidth <= el.clientWidth;
+    })).toBe(true);
   } finally { await first.close(); await second.close(); }
 });
 
@@ -305,14 +325,12 @@ for (const width of [1280, 360]) {
       await expect(ask).toBeVisible();
       await expect(line(a)).toHaveText(joined(await name(b)));
       const sameLine = await editor(a).evaluate(root => {
-        const caret = root.querySelector("p .writer-caret")!, label = getComputedStyle(caret, "::after");
-        const block = caret.closest("p")!.getBoundingClientRect(), button = document.querySelector('[data-testid="ask"]')!.getBoundingClientRect();
-        const x = block.left + parseFloat(label.left), y = block.top + parseFloat(label.top) + parseFloat(label.marginTop);
-        return { margin: x > block.right, overlaps: x < button.right && x + parseFloat(label.width) > button.left &&
-          y < button.bottom && y + parseFloat(label.height) > button.top };
+        const caret = root.querySelector("p .writer-caret")!, label = caret.firstElementChild!.getBoundingClientRect();
+        const ask = document.querySelector('[data-testid="ask"]')!, button = ask.getBoundingClientRect();
+        return { attached: label.bottom === caret.getBoundingClientRect().top,
+          reachable: ask.contains(document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2)) };
       });
-      // At desk width the opaque control paints last; on a phone this selection's Ask is above the words.
-      expect(sameLine).toEqual({ margin: true, overlaps: !phone });
+      expect(sameLine).toEqual({ attached: true, reachable: true });
       expect(await ask.boundingBox()).toEqual(box);
       if (before) expect((await ask.screenshot()).equals(before)).toBe(true);
       await ask.click();
@@ -396,6 +414,145 @@ test("a remote caret at either end of a passage leaves the pending proof and its
   } finally { await first.close(); await second.close(); }
 });
 
+test("a writer sets a browser-only name, hears each rename once and clears it back to the automatic name", async ({ browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, first = await browser.newContext(), second = await browser.newContext();
+  try {
+    await seed(first, id); await listen(first);
+    const a = await first.newPage(); await a.goto(url); await connected(a);
+    const b = await second.newPage(); await b.goto(url); await connected(b);
+    const original = await name(b), old = joined(original);
+    await expect(presence(a)).toHaveText(old);
+    await editor(b).getByRole("paragraph").first().click(); await b.keyboard.press("End");
+    const setName = async (value: string) => {
+      await line(b).getByRole("button").click();
+      const field = slip(b).getByLabel(copy["collab.name"]);
+      await expect(field).toBeFocused();
+      await b.keyboard.press("ControlOrMeta+a"); await b.keyboard.press("Backspace");
+      if (value) await b.keyboard.type(value);
+      await b.keyboard.press("Enter");
+      await b.keyboard.press("ArrowLeft");
+      await expect(editor(b)).toBeFocused();
+    };
+    const typed = "<b>Moss</b> very long name", kept = typed.slice(0, 16);
+    await setName(typed);
+    await expect(line(a).locator(".writer-name")).toHaveText(kept);
+    await expect(editor(a).locator(".writer-caret")).toHaveAttribute("data-writer", kept);
+    await expect(line(a).locator("b")).toHaveCount(0);
+    const renamed = `${original} is now ${kept}. ${joined(kept)}`;
+    await expect(presence(a)).toHaveText(renamed);
+    expect(await heard(a)).toEqual([copy["collab.connected.alone"], old, renamed]);
+    expect(await a.evaluate(() => localStorage.getItem("chiri:writer-name"))).toBeNull();
+    await b.reload(); await connected(b);
+    await editor(b).getByRole("paragraph").last().click(); await b.keyboard.press("End");
+    await expect(editor(a).locator(".writer-caret")).toHaveAttribute("data-writer", kept);
+    await setName("  ");
+    await expect(line(a)).toHaveText(joined(await name(b)));
+    await expect(editor(a).locator(".writer-caret")).toHaveAttribute("data-writer", await name(b));
+    expect(await b.evaluate(() => localStorage.getItem("chiri:writer-name"))).toBeNull();
+    const folio = line(b).getByRole("button"), hit = (await folio.boundingBox())!;
+    await b.mouse.click(hit.x + 5, hit.y + 33); await b.keyboard.press("Tab");
+    await expect(slip(b).getByRole("button", { name: copy["collab.keepName"] })).toBeFocused();
+    await b.keyboard.press("Tab"); await expect(slip(b)).toBeHidden();
+    expect(await b.evaluate(() => document.hasFocus())).toBe(false);
+    await b.keyboard.press("Shift+Tab"); await expect(folio).toBeFocused();
+  } finally { await first.close(); await second.close(); }
+});
+
+test("go to a writer by pointer and keyboard without moving the local insertion point; no caret means no jump", async ({ browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, aContext = await browser.newContext(), bContext = await browser.newContext();
+  try {
+    await seed(aContext, id, ["# Seed swap", "My place.", ...Array(32).fill("An earlier entry."), "The other end."].join("\n\n"));
+    const a = await aContext.newPage(); await a.goto(url); await connected(a);
+    const b = await bContext.newPage(); await b.goto(url); await connected(b);
+    const other = await name(b), trigger = line(a).getByRole("button"), mine = editor(a).getByRole("paragraph").first();
+    await editor(b).getByRole("paragraph").last().click(); await b.keyboard.press("End");
+    await mine.click(); await a.keyboard.press("End");
+    const local = () => editor(a).evaluate(el => { const { anchor, head } = (el as TiptapEditorHTMLElement).editor!.state.selection; return [anchor, head]; });
+    for (const by of ["pointer", "keyboard"]) {
+      const position = await local();
+      await expect(flag(a)).not.toBeInViewport();
+      if (by === "pointer") await trigger.click();
+      else {
+        for (let i = 0; i < 10 && !(await trigger.evaluate(el => el === document.activeElement)); i++) await a.keyboard.press("Tab");
+        await expect(trigger).toBeFocused(); await a.keyboard.press("Enter");
+      }
+      const go = slip(a).getByRole("button", { name: `Go to ${other}` });
+      await expect(go).toBeFocused();
+      if (by === "pointer") await go.click(); else await a.keyboard.press("Enter");
+      await expect(flag(a)).toBeInViewport(); await expect(flag(a)).toBeVisible();
+      expect(await local()).toEqual(position); await expect(editor(a)).toBeFocused();
+      await a.keyboard.type("!"); // No click or focus call: the next key still goes to my original passage.
+      await expect(mine).toHaveText(by === "pointer" ? "My place.!" : "My place.!!");
+    }
+    await a.keyboard.press("ControlOrMeta+k"); await a.keyboard.type("My question");
+    const instruction = a.getByTestId("prompt");
+    await expect(instruction).toHaveValue("My question");
+    for (let i = 0; i < 16 && !(await trigger.evaluate(el => el === document.activeElement)); i++) await a.keyboard.press("Tab");
+    await expect(trigger).toBeFocused(); await a.keyboard.press("Enter");
+    await expect(slip(a).getByRole("button", { name: `Go to ${other}` })).toBeFocused(); await a.keyboard.press("Enter");
+    await a.keyboard.type("?"); await expect(instruction).toHaveValue("My question?");
+    await expect(mine).toHaveText("My place.!!"); await a.keyboard.press("Escape");
+    const theme = a.getByRole("button", { name: "Theme" });
+    await theme.click(); await a.keyboard.press("Escape"); await expect(theme).toBeFocused();
+    await trigger.click(); await a.keyboard.press("Enter"); await a.keyboard.type("!");
+    await expect(mine).toHaveText("My place.!!!");
+    await a.keyboard.press("ControlOrMeta+k"); await a.keyboard.type("Keep this"); await expect(instruction).toHaveValue("Keep this");
+    await a.keyboard.press("Tab"); await mine.click({ position: { x: 2, y: 8 } }); await a.keyboard.press("Home");
+    const insertion = await local(); expect(insertion[0]).toBe(insertion[1]);
+    await theme.click(); await expect(a.getByRole("radio", { checked: true })).toBeFocused();
+    await a.keyboard.press("Tab"); await expect(trigger).toBeFocused(); await a.keyboard.press("Enter");
+    await expect(slip(a).getByRole("button", { name: `Go to ${other}` })).toBeFocused(); await a.keyboard.press("Enter");
+    expect(await local()).toEqual(insertion); await a.keyboard.type("+"); await expect(mine).toHaveText("+My place.!!!"); await expect(instruction).toHaveValue("Keep this");
+    await a.keyboard.press("Escape");
+    await b.getByRole("button", { name: "Theme" }).click(); await b.keyboard.press("Escape");
+    await expect(editor(a).locator(".writer-caret")).toHaveCount(0);
+    await trigger.click();
+    const absent = slip(a).getByRole("button", { name: `${other} — no caret in the text` });
+    await expect(absent).toBeDisabled();
+    const pos = await local(), y = await a.evaluate(() => scrollY), box = (await absent.boundingBox())!;
+    await a.mouse.click(box.x + 10, box.y + box.height / 2); await a.keyboard.press("Escape");
+    expect(await local()).toEqual(pos); expect(await a.evaluate(() => scrollY)).toBe(y);
+  } finally { await aContext.close(); await bContext.close(); }
+});
+
+test("three browsers keep two identical names distinct and clean text advertised by a different client", async ({ browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, contexts = await Promise.all([0, 1, 2].map(() => browser.newContext({ viewport: { width: 360, height: 740 } })));
+  try {
+    const [one, two, three] = contexts as [BrowserContext, BrowserContext, BrowserContext];
+    await seed(one, id);
+    for (const ctx of [two, three]) await ctx.addInitScript(() => localStorage.setItem("chiri:writer-name", "Robin"));
+    const [a, b, c] = await Promise.all([one.newPage(), two.newPage(), three.newPage()]);
+    for (const p of [a, b, c]) { await p.goto(url); await connected(p); }
+    for (const p of [a, b, c]) { await editor(p).getByRole("paragraph").nth(p === c ? 1 : 0).click(); await p.keyboard.press("End"); }
+    const names = line(a).locator(".writer-name");
+    await expect(names).toHaveText(["Robin (1)", "Robin (2)"]);
+    await expect.poll(() => editor(a).locator(".writer-caret").evaluateAll(m => m.map(el => el.getAttribute("data-writer")).sort())).toEqual(["Robin (1)", "Robin (2)"]);
+    const colors = await Promise.all([a, b, c].map(name));
+    expect(new Set(colors).size).toBe(3);
+    for (const page of [a, b, c]) await expect(line(page).locator(".writer-name")).toHaveCount(2);
+    const height = await line(a).evaluate(el => el.closest("header")!.clientHeight);
+    // A foreign client need not use our form: exercise the receiving boundary and a stationary keyed widget.
+    const advertise = (value: string | number) => editor(c).evaluate((el, name) => {
+      const extension = (el as TiptapEditorHTMLElement).editor!.extensionManager.extensions.find(e => e.name === "collaborationCaret")!;
+      const awareness = extension.options.provider.awareness;
+      awareness.setLocalStateField("user", { ...awareness.getLocalState().user, name });
+    }, value);
+    await advertise(" \u202e<b>Fern</b>\u0001abcdefghijklmnop ");
+    const safe = "<b>Fern</b>abcde";
+    await expect(names.filter({ hasText: safe })).toHaveText(safe);
+    await expect(editor(a).locator(".writer-caret").last()).toHaveAttribute("data-writer", safe);
+    await expect(line(a).locator("b")).toHaveCount(0);
+    expect(await line(a).evaluate(el => el.closest("header")!.clientHeight)).toBe(height);
+    await advertise(" \u0002 "); await expect(names.filter({ hasText: colors[2]! })).toHaveText(colors[2]!);
+    await expect(editor(a).locator(".writer-caret").last()).toHaveAttribute("data-writer", colors[2]!);
+    // This client still advertises a position, but the extension cannot paint an ill-typed user.
+    await advertise(42); await expect(editor(a).locator(".writer-caret")).toHaveCount(1);
+    await line(a).getByRole("button").click();
+    await expect(slip(a).getByRole("button", { name: `${colors[2]} — no caret in the text` })).toBeDisabled();
+    await a.keyboard.press("Escape");
+  } finally { await Promise.all(contexts.map(ctx => ctx.close())); }
+});
+
 test("nothing of the other writer blinks or slides while they type", async ({ browser, baseURL }) => {
   const id = randomUUID(), url = `${baseURL}/d/${id}`, first = await browser.newContext({ reducedMotion: "no-preference" }), second = await browser.newContext();
   try {
@@ -415,8 +572,8 @@ test("nothing of the other writer blinks or slides while they type", async ({ br
           const target = (animation.effect as KeyframeEffect).target;
           return target?.matches(".writer-caret, .writer-selection") || target === document.querySelector("header [data-connection]");
         }).length,
-        label: [getComputedStyle(mark, "::after").top, getComputedStyle(mark, "::after").left],
-        moving: [getComputedStyle(mark).transitionDuration, getComputedStyle(mark, "::after").transitionDuration, getComputedStyle(mark, "::after").animationName],
+        label: (() => { const flag = mark.firstElementChild!.getBoundingClientRect(), pen = mark.getBoundingClientRect(); return [flag.bottom - pen.top, Math.min(Math.abs(flag.left - pen.left), Math.abs(flag.right - pen.right))]; })(),
+        moving: [getComputedStyle(mark).transitionDuration, getComputedStyle(mark.firstElementChild!).transitionDuration, getComputedStyle(mark.firstElementChild!).animationName],
       };
     });
     const sample = async () => {
@@ -434,7 +591,7 @@ test("nothing of the other writer blinks or slides while they type", async ({ br
       const now = await sample();
       expect(now.animated).toBe(0);
       expect(now.moving).toEqual(["0s", "0s", "none"]);
-      // The name stays put on its line while the caret moves along it.
+      // The name follows the caret's very next position; it never lags or slides after a key.
       expect(now.label).toEqual(before.label);
     }
   } finally { await first.close(); await second.close(); }

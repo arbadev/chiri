@@ -6,15 +6,15 @@ import type { EditorView } from "@tiptap/pm/view";
 import { getRelativeSelection, yCursorPluginKey, ySyncPluginKey, yUndoPluginKey } from "@tiptap/y-tiptap";
 import { Awareness } from "y-protocols/awareness";
 import * as Y from "yjs";
-import { copy as words } from "../copy";
 import { Manuscript, received } from "./manuscript";
+import { automatic, cleanName, inks, nameKey, toneOf, tones } from "./writers";
 
-export const writers = [
-  [words["collab.writer.blue"], "#28669d"], [words["collab.writer.green"], "#386b49"],
-] as const;
-const identity = (index: number) => ({ name: writers[index]![0], color: writers[index]![1] });
-// Which token a writer wears (--writer-blue, --writer-green): the hex colours above travel to the other browser, CSS never paints them.
-export const tone = (name: unknown) => (["blue", "green"] as const).find(key => words[`collab.writer.${key}`] === name) ?? "";
+const flagTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+export function showFlag(caret: HTMLElement) {
+  clearTimeout(flagTimers.get(caret));
+  caret.dataset.active = "";
+  flagTimers.set(caret, setTimeout(() => { delete caret.dataset.active; }, 1600));
+}
 const accepted = Symbol("confirmed local accept");
 export const remoteTransaction = (tr: Transaction) => isChangeOrigin(tr) && !tr.getMeta(ySyncPluginKey)?.isUndoRedoOperation;
 // Every transaction the binding applies: other writers' updates and this writer's own undo and redo.
@@ -34,48 +34,61 @@ function pendingSelection(view: EditorView) {
 
 export function bindManuscript(copy: Manuscript, remember = true) {
   const awareness = new Awareness(copy.doc);
-  let index = copy.doc.clientID % writers.length;
-  try { const saved = localStorage.getItem("chiri:writer"); const i = writers.findIndex(([name]) => name === saved); if (i >= 0) index = i; } catch { /* Storage may be denied. */ }
+  let tone = tones[copy.doc.clientID % 2]!, preferred = "";
+  try {
+    const saved = localStorage.getItem("chiri:writer");
+    tone = tones.find(key => automatic(key) === saved) ?? tone;
+    preferred = cleanName(localStorage.getItem(nameKey));
+  } catch { /* Storage may be denied. */ }
   let confirming = false, peerPresence = false;
   awareness.on("change", (_change: unknown, origin: unknown) => { if (origin !== "local") peerPresence = true; });
-  const user = identity(index);
-  const rememberName = () => {
-    try { if (remember && localStorage.getItem("chiri:writer") !== user.name) localStorage.setItem("chiri:writer", user.name); } catch { /* Memory-only browser. */ }
+  const identity = () => ({ name: preferred || automatic(tone), color: inks[tone] });
+  const user = identity();
+  const publish = () => {
+    const next = identity(), current = awareness.getLocalState()?.user;
+    if (current?.name !== next.name || current?.color !== next.color) awareness.setLocalStateField("user", next);
+    Object.assign(user, next);
   };
-  rememberName();
+  const rememberTone = () => {
+    try { if (remember && localStorage.getItem("chiri:writer") !== automatic(tone)) localStorage.setItem("chiri:writer", automatic(tone)); } catch { /* Memory-only browser. */ }
+  };
+  rememberTone();
   return {
     copy, awareness,
+    get preferredName() { return preferred; },
+    get automaticName() { return automatic(tone); },
+    rename(value: string) {
+      preferred = cleanName(value);
+      try { if (preferred) localStorage.setItem(nameKey, preferred); else localStorage.removeItem(nameKey); } catch { /* This visit only. */ }
+      publish();
+    },
     chooseName(joining: boolean) {
       const used = new Set<string>();
       for (const [id, state] of awareness.getStates()) {
-        if (id !== awareness.clientID && (joining || id < awareness.clientID)) used.add(state.user?.name);
+        if (id !== awareness.clientID && (joining || id < awareness.clientID)) used.add(state.user?.color);
       }
-      if (used.has(writers[index]![0])) {
-        const next = writers.findIndex(([name]) => !used.has(name));
-        if (next >= 0) index = next;
-      }
-      const current = identity(index);
-      if (awareness.getLocalState()?.user?.name !== current.name) awareness.setLocalStateField("user", current);
-      Object.assign(user, current);
-      rememberName();
+      if (used.has(inks[tone])) tone = tones.find(key => !used.has(inks[key])) ?? tone;
+      publish();
+      rememberTone();
     },
     extensions: [
       Collaboration.configure({ document: copy.doc, yUndoOptions: { trackedOrigins: [accepted] } }),
       CollaborationCaret.configure({ provider: { awareness }, user,
         render(writer) {
-          const caret = document.createElement("span"), label = writers.find(([name]) => name === writer.name)?.[0] ?? "";
+          const caret = document.createElement("span"), flag = document.createElement("span"), tone = toneOf(writer.color);
           caret.className = "writer-caret";
           caret.setAttribute("aria-hidden", "true");
           caret.contentEditable = "false";
-          // The label is not a text node in the manuscript: selection and clipboard contain only the writer's words.
-          // CSS draws it from these attributes in the writer's token colour (base.css); a narrow sheet's margin holds the initial.
-          caret.dataset.writer = label;
-          caret.dataset.initial = label.slice(0, 1);
-          caret.dataset.tone = tone(label);
+          caret.dataset.tone = tone;
+          // Generated text, not manuscript DOM text: no flag in selection, copied HTML or the accessibility tree.
+          flag.className = "writer-flag";
+          flag.dataset.writer = caret.dataset.writer = cleanName(writer.name) || automatic(tone);
+          caret.append(flag);
+          showFlag(caret);
           return caret;
         },
         // An element of its own: merged onto a suggestion's del or mark, its tint would replace their wash.
-        selectionRender: writer => ({ nodeName: "span", class: "writer-selection", "data-writer": writers.find(([name]) => name === writer.name)?.[0] ?? "", "data-tone": tone(writer.name) }),
+        selectionRender: writer => ({ nodeName: "span", class: "writer-selection", "data-writer": cleanName(writer.name) || automatic(toneOf(writer.color)), "data-tone": toneOf(writer.color) }),
       }),
       Extension.create({ name: "peerSelection",
         addProseMirrorPlugins() {

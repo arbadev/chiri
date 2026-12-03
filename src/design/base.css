@@ -64,14 +64,21 @@ mark { --proof-ink: var(--text); background: var(--diff-target-bg); color: var(-
    selection with a hairline under it, so its extent never rests on colour alone. Nothing here moves or blinks. */
 :is(.writer-caret, .writer-selection, .writer-name)[data-tone="blue"] { --writer: var(--writer-blue); --writer-wash: var(--writer-blue-wash); }
 :is(.writer-caret, .writer-selection, .writer-name)[data-tone="green"] { --writer: var(--writer-green); --writer-wash: var(--writer-green-wash); }
-.writer-caret { margin-inline: -1px; border-inline: 1px solid var(--writer); pointer-events: none; user-select: none; }
-/* Their name is a note in the margin, level with the caret's line and never over the words: it hangs past the end of the
-   block that holds it (the editor positions its blocks). A narrow sheet's margin has room for the initial only. */
-.writer-caret::after {
-  content: attr(data-writer); position: absolute; inset-inline-start: calc(100% + var(--space-2)); margin-block-start: 0.5em;
-  color: var(--writer); font: 600 var(--text-size-small)/var(--line-height-ui) var(--font-ui); white-space: nowrap;
+:is(.writer-caret, .writer-selection, .writer-name)[data-tone="plum"] { --writer: var(--writer-plum); --writer-wash: var(--writer-plum-wash); }
+:is(.writer-caret, .writer-selection, .writer-name)[data-tone="ochre"] { --writer: var(--writer-ochre); --writer-wash: var(--writer-ochre-wash); }
+:is(.writer-caret, .writer-selection, .writer-name)[data-tone="teal"] { --writer: var(--writer-teal); --writer-wash: var(--writer-teal-wash); }
+:is(.writer-caret, .writer-selection, .writer-name)[data-tone="rose"] { --writer: var(--writer-rose); --writer-wash: var(--writer-rose-wash); }
+.writer-caret {
+  position: relative; margin-inline: -1px; border-inline: 1px solid var(--writer); pointer-events: none; user-select: none;
 }
-@media (max-width: 48rem) { .writer-caret::after { content: attr(data-initial); inset-inline-start: calc(100% + var(--space-1)); } }
+.writer-flag {
+  position: absolute; inset: auto auto 100% -1px; visibility: hidden; inline-size: max-content; max-inline-size: 100vw; overflow: hidden; text-overflow: ellipsis;
+  border-radius: var(--radius-s); padding: 0 var(--space-1); background: var(--writer); color: var(--surface);
+  font: 600 var(--text-size-small)/var(--line-height-ui) var(--font-ui); letter-spacing: normal; white-space: nowrap; unicode-bidi: isolate;
+}
+.writer-flag::after { content: attr(data-writer); }
+.writer-caret:is([data-active], [data-pointed]) > .writer-flag { visibility: visible; }
+@media (forced-colors: active) { .writer-flag { outline: 1px solid CanvasText; } }
 /* Within their selection this writer's own selection is three fifths of its wash: the tint shows through, the words stay legible. */
 .writer-selection {
   --proof-wash: color-mix(in srgb, var(--selection-wash) 60%, transparent);

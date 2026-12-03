@@ -10,7 +10,7 @@ Companion to [SPEC.md](SPEC.md). Cards run in the order below. Cards 3 and 4 wer
 | 2 Before submission — OpenRouter | — | — | — | AI-3, AI-5 | QA-2 |
 | Submission gate | PRD-2 | — | — | — | QA-3 |
 | 3 Later — multiple documents | PRD-3 | DSN-3 | ENG-6, ENG-7 | — | QA-4 |
-| 4 Later — real-time co-editing | PRD-4 | DSN-4 | ENG-8, ENG-9a to ENG-9c, ENG-10 | AI-4 | QA-5 |
+| 4 Later — real-time co-editing | PRD-4 | DSN-4, DSN-5 | ENG-8, ENG-9a to ENG-9c, ENG-10 | AI-4 | QA-5 |
 
 Each ticket carries its own Status line: To do, In progress, In review or Done.
 
@@ -950,6 +950,14 @@ Final verification, run by the project lead:
 - Area: Design · Depends on: PRD-4, ENG-9c · Estimate: 60 m
 - Owns: `src/design/**`, `src/adapters/inbound/editor/copy.ts` and presentation-only edits in `src/adapters/inbound/editor/**`, outside `suggestion/`. Add the new copy to the copy list in `docs/user-journey.md`.
 - Acceptance: style the five states in SPEC §§3.7 and 3.9 from tokens in light and dark, and meet the contrast floors in every theme. Keep save and connection separate. Show names as well as colours. The remote caret and its label stay out of assistive technology, selection and copy. The journey copy check stays green.
+
+### DSN-5 · See and find the other writer, with a name you can set
+
+- Status: Done
+- Area: Design · Depends on: DSN-4, ENG-H14 · Shared-storage enablement: ENG-10
+- Definition: replace the margin name with one small flag at the other writer's caret. The existing folio opens a writers list and this browser's name preference. No accounts, permanent toolbar or second label.
+- Acceptance: (1) full flag attached at both widths in System light/dark, Paper, Slate, Newsprint and Lamplight; state its temporary/pointing rule, with no blink or motion; (2) selection stays readable over proof; (3) coloured, printed names in the same bounded masthead and accessible summary; (4) pointer and keyboard go to the peer without taking the local insertion point, with an unavailable action if no caret; (5) automatic names by default, browser-only override and empty reset, colour still automatic; (6) plain, trimmed, control-stripped, length-limited names, including markup-like, long, empty and equal names; (7) six measured inks and a legible seventh, proof with three browsers; (8) no peer marks in selection, copied text or the accessibility tree; announce arrivals, named departures and renames once, politely; (9) one presentation wherever a live binding exists; (10) all three ENG-H14 tests unchanged and no extra peer-caret redraws over ten keystrokes; (11) isolated-context flag, folio and name-field captures in all six looks at 1280 and 360px; real-key/pointer presence cases, each new one repeated 20 times alone; (12) SPEC §§3.7, 3.9 and 9, design.md, Stage 14 and walk agree; (13) loaded-host gate and secret scan pass, counts before and after.
+- Owns: `src/design/**`, editor presence presentation, browser name preference, `collab.*` copy, presence and design tests, journey lines and this entry. Do not change sync handling, join/save logic, relay/protocol, provider controls, storage, suggestion flow, README or gate configuration. No new dependency. Council: experience and skeptic, two passes.
 
 ### AI-4 · Suggestions under remote edits
 

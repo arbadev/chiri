@@ -31,6 +31,26 @@
   color: var(--text-muted); font: var(--text-size-small)/var(--line-height-ui) var(--font-ui);
 }
 .connection[data-connection="offline"] { color: var(--warning); font-weight: 550; }
+.folio {
+  position: relative; display: inline-flex; max-inline-size: 100%; vertical-align: top; white-space: pre;
+  min-height: 0; min-width: 0; padding: 0; border: 0; color: inherit; font: inherit;
+  text-decoration: underline; text-decoration-color: var(--control-border); text-underline-offset: 0.2em;
+}
+/* Extend down into the folio's reserved space, not up into the title's hit area. */
+.folio::before { content: ""; position: absolute; inset: 0 0 auto; block-size: var(--control-height); }
+.folio::after { content: ""; flex: none; align-self: center; width: 0.4em; height: 0.4em; margin: -0.2em var(--space-1) 0; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.folio bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.writers { position-area: block-end span-inline-end; inline-size: min(20rem, calc(100vw - 2 * var(--space-4))); padding: var(--space-3); }
+.writersTitle { margin: 0 0 var(--space-1); color: var(--text-muted); font: 600 var(--text-size-small)/var(--line-height-ui) var(--font-ui); }
+.writers > button { width: 100%; justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.writers > button:not(:disabled) { color: var(--writer); }
+.writers form { padding-block-start: var(--space-2); }
+.writers > button + form { margin-block-start: var(--space-2); border-block-start: 1px solid var(--border); }
+.writers form > label { display: block; min-height: 0; padding: 0; margin-block-end: var(--space-1); font-size: var(--text-size-small); }
+.writers form > label:hover { background: transparent; }
+.writers form > div { display: flex; gap: var(--space-2); }
+.writers form input { flex: 1; }
+.writers form button { flex: none; border-color: var(--control-border); }
 /* Masthead menus sit together at the end, their marks and words on the page margin. They speak at the masthead's
    size and never set the row's height: compact to the eye, a full target to the hand. */
 .tools { display: flex; gap: var(--space-1); margin-inline-end: calc(-1 * var(--space-2)); }
@@ -129,8 +149,7 @@ main.sheet {
     & + :is(ins, del, mark, :has(mark, ins, del), :has(+ :global(.ProseMirror-widget) :global(.action-bar)))::before { top: calc(-1 * var(--block-gap, 0px)); }
   }
 }
-/* Where the others are is shown only while the connection holds; a dropped one would leave a stale caret. Their name hangs
-   in the right margin of the positioned block that holds their caret (base.css). */
+/* A dropped connection must not leave a stale pen or tint. */
 .writing:not([data-collab="connected"], [data-collab="separate"]) :global(.writer-caret) { display: none; }
 .writing:not([data-collab="connected"], [data-collab="separate"]) :global(.writer-selection) { --proof-wash: inherit; background: none; border-block-end-color: transparent; }
 /* A block with a rule of its own keeps the pen line on the same axis: a quotation, a fence or a proof mark (2px), an insertion (4px). */

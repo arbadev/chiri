@@ -12,7 +12,8 @@ import type { DocumentRepository, DocumentSummary } from "../../../application/p
 import type { Document } from "../../../domain/model";
 import type { Session } from "../../../domain/session";
 import { documentOpening, documentTitle } from "../../../domain/title";
-import { bindManuscript, remoteTransaction, tone, type Binding } from "./collaboration/binding";
+import { bindManuscript, remoteTransaction, type Binding } from "./collaboration/binding";
+import { usePresence, WritersMenu } from "./collaboration/presence";
 import { fromDisk, Manuscript } from "./collaboration/manuscript";
 import { joinRoom, type Connection } from "./collaboration/room";
 import { copy } from "./copy";
@@ -58,11 +59,6 @@ const holdsSuggestion = (session: Session) => "suggestion" in session || ("attem
 // Where the writer was in each document this tab has left; back there on return, for as long as the page lives.
 const places = new Map<string, { readonly anchor: number; readonly head: number; readonly scroll: number }>();
 const tabTitle = (title: string) => copy["tab.title"].replace("{title}", () => title);
-// "Editing with Blue and Green.": in the masthead each name is in its writer's ink, as their caret and label are.
-const [joinedBefore, joinedAfter] = copy["collab.connected"].split("{writers}");
-const writersList = new Intl.ListFormat("en", { type: "conjunction" });
-const writersHere = (names: readonly string[]) => writersList.formatToParts(names).map((part, index) =>
-  part.type === "element" ? <span key={index} className="writer-name" data-tone={tone(part.value)}>{part.value}</span> : part.value);
 // The tab's place in its history, or null in a browser without the Navigation API.
 const historyIndex = () => window.navigation?.currentEntry?.index ?? null;
 // From the root, or from the document this browser had open last, the wordmark leads nowhere.
@@ -106,9 +102,6 @@ function DocumentView({
   const [blank] = useState(serial > 0 || at !== null);
   const [binding, setBinding] = useState<Binding | null>(null), opened = useRef<LoadedDocument | null>(null);
   const [connection, setConnection] = useState<Connection>("connecting"), [separate, setSeparate] = useState(false);
-  // Who else is here: the names the other writers' browsers advertise (what editor.storage.collaborationCaret.users lists).
-  const [presence, setPresence] = useState<{ readonly of: Binding | null; readonly names: readonly string[] }>({ of: null, names: [] });
-  const others = presence.of === binding ? presence.names : [];
   const focusAfterJoin = useRef<boolean | null>(null);
   const editor = useEditor({
     immediatelyRender: false, editable: false, extensions: binding ? collaborationExtensions(binding.extensions) : extensions,
@@ -145,18 +138,7 @@ function DocumentView({
     return () => document.removeEventListener("keydown", keydown, true);
   }, [flow, blocked, claimedEnter]);
 
-  useEffect(() => {
-    if (!binding) return;
-    const { awareness } = binding;
-    const read = () => {
-      // Only the names this app gives: another browser could advertise any text, and this is the app's own header.
-      const names = [...new Set([...awareness.getStates()].flatMap(([client, state]) =>
-        client !== awareness.clientID && tone(state.user?.name) ? [state.user.name as string] : []))].sort();
-      setPresence(now => now.of === binding && now.names.join("\n") === names.join("\n") ? now : { of: binding, names });
-    };
-    awareness.on("change", read);
-    return () => awareness.off("change", read);
-  }, [binding]);
+  const presence = usePresence(binding, editor, connection);
 
   // After a switch, focus goes to the sheet's words, not to New document, so a key meant for the text makes no document.
   useEffect(() => { if (missing && serial > 0) sheetHeading.current?.focus(); }, [missing, serial]);
@@ -536,7 +518,7 @@ function DocumentView({
   // the writer cannot (a waiting or refused sheet), and shared storage has no connection to speak of.
   const live = !shared && binding !== null;
   const shown = live && !missing && (connection === "connected" || connection === "reconnecting" || connection === "offline") ? connection : null;
-  const said = shown === "connected" ? others.length ? copy["collab.connected"].replace("{writers}", () => writersList.format(others)) : copy["collab.connected.alone"]
+  const said = shown === "connected" ? presence.notice
     : shown ? copy[`collab.${shown}`] : "";
 
   // What the documents slip knows of this document: as it stands now, the way list() names it.
@@ -573,11 +555,6 @@ function DocumentView({
       <DocumentsMenu shared={shared} className={styles.title} name={title} untitled={title === copy["document.untitled"]} documents={documents}
         describe={describe} titled={name => titledMarkdown(name, editor!.schema, editor!.markdown!)} drops={holdsSuggestion(session)} asking={guard !== null}
         focusWriting={() => editor?.view.focus()} />
-      {/* Back or Forward can change the URL while this manuscript stays to finish saving. Never invite with that next URL. */}
-      {live && !missing && <p className={styles.connection} data-connection={shown ?? ""}>
-        {shown === "connected" && others.length ? <>{joinedBefore}{writersHere(others)}{joinedAfter}</> : said}
-        {shown === "connected" && !others.length && at !== null && at === urlAddress && <> {copy["collab.connected.invite"]}</>}
-      </p>}
       <ModelMenu label={provider === "fake" ? copy["demo.badge"]
         : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`] : copy["provider.unconfigured"]} />
       {/* Only a save that fails is announced: "Saving…" and "Saved" after each pause in typing would bury it.
@@ -591,6 +568,9 @@ function DocumentView({
         {refused && !blocked && copy["save.saved"]}
       </span>
       <div className={styles.tools}><ThemeMenu /></div>
+      {/* Back or Forward can change the URL while this manuscript stays to finish saving. Never invite with that next URL. */}
+      {live && !missing && (shown === "connected" && binding && editor ? <WritersMenu binding={binding} editor={editor} peers={presence.peers} invite={at !== null && at === urlAddress} />
+        : <p className={styles.connection} data-connection={shown ?? ""}>{said}</p>)}
       {suggestions.notice === "ask.nothingToEdit" &&
         <span className="caption" style={{ gridColumn: "1 / -1", contain: "inline-size" }} role="status">
           {copy["ask.nothingToEdit"]}
