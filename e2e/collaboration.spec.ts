@@ -447,6 +447,31 @@ test("an edit to the passage makes it out of date; the half-typed Refine keeps i
   } finally { await guest.close(); }
 });
 
+test("surrounding the passage on rejoin leaves the half-typed Refine focused and the diff on the surviving words", async ({ page, browser, baseURL }) => {
+  const guest = await browser.newContext();
+  try {
+    const { a, b } = await pair(page, guest, baseURL), sent = asked(a);
+    await ask(a); await a.keyboard.type("shor");
+    await a.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+    await b.keyboard.press("Meta+ArrowUp"); await b.keyboard.type("(");
+    await b.keyboard.press("Meta+ArrowRight"); await b.keyboard.type(")");
+    await expect(editor(b)).toHaveAttribute("data-save-state", "saved");
+    await a.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await expect(editor(a)).toHaveAttribute("data-session-state", "stale");
+    await a.keyboard.type("ter");
+    await expect(a.getByTestId("refine")).toBeFocused();
+    await expect(a.getByTestId("refine")).toHaveValue("shorter");
+    await expect(a.getByTestId("accept")).toBeDisabled();
+    await expect(editor(a).locator("del")).toHaveText("utilize");
+    await expect(editor(a).locator("ins")).toHaveText("use");
+    await a.keyboard.press("Enter"); await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
+    const request = sent.at(-1)!;
+    expect(request.instruction).toBe("shorter");
+    expect(request.markdown.slice(request.target.from, request.target.to)).toBe("(we utilize maps.)");
+    expect(await text(b)).toBe("(we utilize maps.)other words.");
+  } finally { await guest.close(); }
+});
+
 test("out of date with a blank field, Enter does nothing; Regenerate asks the original once and discards spaces", async ({ page, browser, baseURL }) => {
   const guest = await browser.newContext();
   try {
@@ -601,6 +626,27 @@ test("a rejoin that deletes the passage and edits its neighbour parks the keyboa
     await expect.poll(() => text(a)).toContain("Z");
     await expect(gone).toHaveCount(0);
     await expect.poll(() => text(b)).toBe(await text(a));
+  } finally { await guest.close(); }
+});
+
+test("removing the passage and trimming a different paragraph to its exact words cannot leave Accept on that paragraph", async ({ page, browser, baseURL }) => {
+  const guest = await browser.newContext();
+  try {
+    const { a, b } = await pair(page, guest, baseURL, "we utilize maps.\n\nCosts\n\nwe utilize maps. plan");
+    await ask(a); await a.keyboard.type("stay here");
+    await a.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+    await b.keyboard.press("Meta+ArrowUp"); await b.keyboard.press("Shift+ArrowDown"); await b.keyboard.press("Backspace");
+    await b.keyboard.press("Meta+ArrowRight"); await b.keyboard.type("!");
+    await b.keyboard.press("Meta+ArrowDown");
+    for (let i = 0; i < " plan".length; i++) await b.keyboard.press("Backspace");
+    await expect.poll(() => text(b)).toBe("Costs!we utilize maps.");
+    await expect(editor(b)).toHaveAttribute("data-save-state", "saved");
+    await a.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await expect(editor(a)).toHaveAttribute("data-session-state", "idle");
+    await a.keyboard.press("Control+Enter");
+    await expect(a.getByTestId("stale-notice")).toHaveText(copy["stale.gone"]);
+    expect(await text(a)).toBe("Costs!we utilize maps.");
+    expect(await text(b)).toBe("Costs!we utilize maps.");
   } finally { await guest.close(); }
 });
 

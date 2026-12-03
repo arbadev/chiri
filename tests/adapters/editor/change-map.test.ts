@@ -81,6 +81,35 @@ test.each([
   if (carried) expect(tr.doc.slice(carried.from, carried.to).content.childCount).toBe(rebuilt!.split("|").length);
 });
 
+test("deleting the passage and trimming another paragraph to its words cannot move Accept to that paragraph", () => {
+  const { a, b, sync } = pair("Draft\n\nCosts\n\nDraft plan"), passage = blockAt(a.doc, "Draft");
+  b.edit(tr => tr.delete(passage.from, passage.to));
+  b.edit(tr => tr.insertText("!", inside(tr.doc, "Costs", 5)));
+  b.edit(tr => tr.delete(inside(tr.doc, "Draft plan", 5), inside(tr.doc, "Draft plan", 10)));
+  const tr = sync();
+  expect(tr.doc.content.content.map(n => n.textContent)).toEqual(["Costs!", "Draft"]);
+  expect(mapTarget(passage, transactionMapping(tr), tr.doc)).toBeNull();
+});
+
+test.each([false, true])("a peer surrounding the passage with punctuation preserves the words' positions (unwrap: %s)", unwrap => {
+  const words = "we utilize maps.", wrapped = `(${words})`;
+  const { a, b, sync } = pair(`${unwrap ? wrapped : words}\n\nAnchor`), range = blockAt(a.doc, unwrap ? wrapped : words);
+  if (unwrap) {
+    b.edit(tr => tr.delete(range.to - 2, range.to - 1));
+    b.edit(tr => tr.delete(range.from + 1, range.from + 2));
+  } else {
+    b.edit(tr => tr.insertText(")", range.to - 1));
+    b.edit(tr => tr.insertText("(", range.from + 1));
+  }
+  const tr = sync(), map = transactionMapping(tr);
+  expect(mapTarget(range, map, tr.doc)).toEqual(blockAt(tr.doc, unwrap ? words : wrapped));
+  for (let i = 1; i < words.length; i++) {
+    const result = map.mapResult(range.from + 1 + Number(unwrap) + i);
+    expect(result.deleted).toBe(false);
+    expect(result.pos).toBe(range.from + 1 + Number(!unwrap) + i);
+  }
+});
+
 test("typing the same words as an unchanged neighbour keeps the edited passage on its own block", () => {
   const { a, b, sync } = pair("Draft\n\nDraft.");
   const range = blockAt(a.doc, "Draft"), neighbour = a.doc.lastChild;

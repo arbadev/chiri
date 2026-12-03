@@ -15,14 +15,14 @@ export function changeMap(before: Node, after: Node): StepMap {
     if (at >= 0 && ranges[at]! + ranges[at + 1]! === from) ranges.splice(at + 1, 2, ranges[at + 1]! + oldSize, ranges[at + 2]! + newSize);
     else ranges.push(from, oldSize, newSize);
   };
+  function once(list: readonly Node[], key: (node: Node) => unknown) {
+    const seen = new Map<unknown, number>();
+    list.forEach((node, index) => { const k = key(node); seen.set(k, seen.has(k) ? -1 : index); });
+    return seen;
+  }
   // Pair the blocks whose key is found once on each side, in order.
   function anchors(a: readonly Node[], b: readonly Node[], key: (node: Node) => unknown) {
-    const once = (list: readonly Node[]) => {
-      const seen = new Map<unknown, number>();
-      list.forEach((node, index) => { const k = key(node); seen.set(k, seen.has(k) ? -1 : index); });
-      return seen;
-    };
-    const inA = once(a), inB = once(b);
+    const inA = once(a, key), inB = once(b, key);
     const pairs = new Map<number, number>();
     let last = -1;
     for (const [k, i] of inA) {
@@ -42,6 +42,15 @@ export function changeMap(before: Node, after: Node): StepMap {
   const a = before.content.content, b = after.content.content, unchanged = anchors(a, b, node => node);
   // Only blocks the binding didn't keep can be the source of a rebuilt twin, including one from another gap.
   const priorText = new Set(a.filter((_, i) => !unchanged.has(i)).map(node => node.textContent));
+  let incomingText: Map<unknown, number> | undefined;
+  // A single replacement diff would erase the marks when both ends change around the intact inline content.
+  function enclosed(inner: Node, outer: Node) {
+    if (!inner.isTextblock || !inner.sameMarkup(outer) || !inner.content.size || inner.content.size + 1 >= outer.content.size) return -1;
+    const text = inner.textContent, around = outer.textContent;
+    if (text.length !== inner.content.size || around.length !== outer.content.size) return -1;
+    const at = around.indexOf(text), end = at + text.length;
+    return at > 0 && end < around.length && at === around.lastIndexOf(text) && outer.content.cut(at, end).eq(inner.content) ? at : -1;
+  }
   function paired(a: Node, b: Node, adjacent = false) {
     if (a.eq(b)) return false; // Unpaired equal blocks are ambiguous twins.
     const x = a.textContent, y = b.textContent;
@@ -52,7 +61,7 @@ export function changeMap(before: Node, after: Node): StepMap {
     while (head < n && x[head] === y[head]) head++;
     while (tail < n - head && x[x.length - tail - 1] === y[y.length - tail - 1]) tail++;
     // One insertion or deletion, or some surviving writing; matching wrappers and punctuation alone prove nothing.
-    if (adjacent) return x.length > 0 && head + tail === x.length;
+    if (adjacent) return x.length > 0 && (head + tail === x.length || enclosed(a, b) >= 0);
     return head + tail === n || /[\p{L}\p{N}]/u.test(x.slice(0, head) + x.slice(x.length - tail));
   }
   function diff(a: readonly Node[], b: readonly Node[]) {
@@ -65,6 +74,18 @@ export function changeMap(before: Node, after: Node): StepMap {
     }
     const old = Fragment.from(a), next = Fragment.from(b);
     const lone = a.length === 1 && b.length === 1;
+    if (lone && !priorText.has(b[0]!.textContent)) {
+      const unwrap = old.size > next.size;
+      const inside = unwrap ? b[0]! : a[0]!, outside = unwrap ? a[0]! : b[0]!;
+      const prefix = enclosed(inside, outside);
+      // A common substring of another newly copied paragraph is not evidence that the passage survived there.
+      if (prefix >= 0 && (incomingText ??= once(after.content.content, n => n.textContent)).get(b[0]!.textContent)! >= 0) {
+        const suffix = outside.content.size - prefix - inside.content.size;
+        push(pos + 1, unwrap ? prefix : 0, unwrap ? 0 : prefix);
+        push(pos + 1 + inside.content.size + (unwrap ? prefix : 0), unwrap ? suffix : 0, unwrap ? 0 : suffix);
+        pos += old.size; return;
+      }
+    }
     const splitOrJoin = !lone && a.length > 0 && b.length > 0 && (a.length === 1 || b.length === 1) &&
       [...a, ...b].every(node => node.isTextblock && node.sameMarkup(a[0]!)) &&
       a.map(node => node.textContent).join("") === b.map(node => node.textContent).join("");
@@ -80,10 +101,10 @@ export function changeMap(before: Node, after: Node): StepMap {
     }
     pos += old.size;
   }
-  // Blocks the change did not touch are the same objects on both sides. Only an object found once on each side anchors:
-  // code or a copying drag can put one object in twice. Between those, a rebuilt block anchors by content found once there.
+  // With multiple old blocks in a gap, even a unique exact match can be another paragraph trimmed to these words.
   align(a, b, unchanged, (left, right) => {
-    if (left.length || right.length) align(left, right, anchors(left, right, node => JSON.stringify(node.toJSON())), diff);
+    if (left.length === 1) align(left, right, anchors(left, right, node => JSON.stringify(node.toJSON())), diff);
+    else diff(left, right);
   });
   return new StepMap(ranges);
 }
