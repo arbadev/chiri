@@ -24,7 +24,7 @@ export const emptyParagraph = (markdown: string) => markdown === "" || markdown 
 export function coversEmptyLine(markdown: string, { from, to }: TextRange) {
   if (to > markdown.length || !emptyParagraph(markdown.slice(from, to)) ||
       (from !== 0 && !markdown.endsWith("\n\n", from)) || (to !== markdown.length && !markdown.startsWith("\n\n", to))) return false;
-  // A top-level fence in canonical Markdown starts in column one. Its blank lines are code, not paragraphs.
+  // shortcut: noncanonical indented fences aren't recognized; parse them if a non-editor client is introduced.
   let fence = "";
   for (const [, run, info] of markdown.slice(0, from).matchAll(/^(`{3,}|~{3,})([^\n]*)$/gm)) {
     if (fence) { if (run!.startsWith(fence) && !info!.trim()) fence = ""; }

@@ -95,6 +95,8 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   // The ordered lists a drawn preview would join, and how far they number: Accept numbers the proposal from them.
   let drawnSeams = "";
   const parse = (markdown: string) => editor.schema.nodeFromJSON(editor.markdown!.parse(markdown));
+  const insertionFits = ({ from, to }: TextRange, preview: Fragment) =>
+    canonicalMarkdown(new Transform(editor.state.doc).replaceWith(from, to, preview).doc, editor.markdown!).length <= MAX_MARKDOWN_LENGTH;
   const around = ({ from, to }: TextRange) => {
     const { doc } = editor.state, first = doc.resolve(from).index();
     return [...precedingKey(doc, first), ...doc.content.content.slice(first, doc.resolve(to).index())];
@@ -145,18 +147,20 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     try {
       const parsed = parse(raw.replacement);
       const replacement = canonicalMarkdown(parsed, editor.markdown!);
-      if (raw.target.emptyLine) {
-        const inserted = new Transform(source).replaceWith(range.from, range.to, parsed.content);
-        if (replacement.length > insertionLimit(base.markdown.length, raw.original.length) || canonicalMarkdown(inserted.doc, editor.markdown!).length > MAX_MARKDOWN_LENGTH) {
-          return session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
-        }
+      if (raw.target.emptyLine && replacement.length > insertionLimit(base.markdown.length, raw.original.length)) {
+        return session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
       }
       if (replacement === raw.original || (raw.target.emptyLine && !replacement) || parsed.content.eq(source.slice(range.from, range.to).content)) {
         return session.dispatch({ _tag: "failure", requestId, error: new NoChangeSuggested({ rationale: raw.rationale }) });
       }
       const current = documents.current(), liveRange = overlay().range;
       if (!liveRange) return targetGone();
-      const made = { ...raw, replacement }, carried = carry(made, current, liveRange);
+      const made = { ...raw, replacement };
+      let carried = carry(made, current, liveRange);
+      if (carried && target.emptyLine && !insertionFits(liveRange, parsed.content)) {
+        if (current.revision === base.revision) return session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
+        carried = null; // Changes since asking consumed the room. Keep the original revision so this reply arrives stale.
+      }
       const diff = carried
         ? diffDecorations(editor.state.doc, liveRange, parsed.content)
         : diffDecorations(source, range, parsed.content).map(sinceRequest, editor.state.doc);
@@ -286,7 +290,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const blocks = around(range);
     const unchanged = blocks.length === carriedBlocks.length && blocks.every((block, i) => block === carriedBlocks[i]);
     if (!unchanged && !carry(shown.suggestion, documents.current(), range)) return session.dispatch({ _tag: "documentChanged" });
-    const preview = previews.get(shown.suggestion)!, seam = seams(range, preview);
+    const preview = previews.get(shown.suggestion)!;
+    if (shown.suggestion.target.emptyLine && !insertionFits(range, preview)) return session.dispatch({ _tag: "documentChanged" });
+    const seam = seams(range, preview);
     if (seam === drawnSeams) return;
     drawnSeams = seam;
     editor.view.dispatch(editor.state.tr.setMeta(overlayKey, { ...overlay(), diff: diffDecorations(editor.state.doc, range, preview) }));

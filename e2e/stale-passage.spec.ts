@@ -190,6 +190,35 @@ test("retrying a failed refinement of an empty line retains its draft after a ne
   await expect(editor.locator("ins")).toHaveText("Demo: Label the");
 });
 
+for (const inFlight of [true, false]) {
+  test(`typing elsewhere that consumes the last unit of insertion room makes a ${inFlight ? "generating" : "pending"} draft out of date`, async ({ page }) => {
+    const suffix = "\n\nNote.\n\n1. Intro\n\n", replacement = "1. " + "x".repeat(19_997);
+    const source = "p".repeat(100_000 - replacement.length - "[//]: #\n\n".length - suffix.length) + suffix;
+    const editor = await setup(page, source);
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/api/suggestions", async route => {
+      const { suggestion } = await (await route.fetch()).json();
+      await held;
+      await route.fulfill({ json: { suggestion: { ...suggestion, replacement } } });
+    }, { times: 1 });
+    try {
+      await editor.locator(":scope > p").last().click();
+      await editor.press("ControlOrMeta+k");
+      await page.getByTestId("prompt").fill("An ordered list");
+      await page.getByTestId("prompt").press("Enter");
+      await state(editor, "generating");
+      if (!inFlight) { release(); await state(editor, "pending"); }
+      await editor.getByText("Note.", { exact: true }).click();
+      await page.keyboard.press("End");
+      await page.keyboard.insertText("X");
+      release();
+      await outOfDate(page, editor);
+      await expect.poll(async () => (await stored(page)).markdown).toBe(source.replace("Note.", "Note.X"));
+    } finally { release(); }
+  });
+}
+
 test("typing in another block while the co-author works still lands the reply as pending", async ({ page }) => {
   const editor = await setup(page);
   const release = await hold(page), sent = improve(page, editor);

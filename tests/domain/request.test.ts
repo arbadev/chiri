@@ -23,6 +23,12 @@ test.each([
   expect(Effect.runSync(decodeSuggestionRequest({ ...request, markdown, target })).target).toEqual(target);
 });
 
+test("noncanonical indented fences are outside the editor route's blank-block guarantee", () => {
+  const markdown = "  ```txt\na\n\n\n\nb\n  ```", from = markdown.indexOf("\n\n\n\n") + 2;
+  const target = { from, to: from, emptyLine: true };
+  expect(Effect.runSync(decodeSuggestionRequest({ ...request, markdown, target })).target).toEqual(target);
+});
+
 test.each([
   ["```txt\na\n\n\n\nb\n```", 10, 10], ["~~~~\n~~~\n\n\n\n~~~~", 10, 10],
   ["ABC", 1, 1], ["ABC", 0, 3], ["X\n\nY", 2, 2], ["A\n", 2, 2], ["", 1, 1], ["\n\n&nbsp;X", 2, 8], ["\n\n ", 2, 3],

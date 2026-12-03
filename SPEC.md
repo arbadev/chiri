@@ -486,7 +486,7 @@ Switching provider is a change to `SUGGESTION_PROVIDER` and the matching key, th
 Packages: `@tiptap/react`, `@tiptap/starter-kit`, `@tiptap/markdown`, `@tiptap/pm`. All MIT. It is a client component and sets `immediatelyRender: false` so server rendering stays safe.
 
 - **The domain never sees rich text.** The adapter owns the mapping. Canonical Markdown is each top-level block serialised on its own, joined by one blank line. `TextRange` offsets are computed from those block strings, so a target always covers whole blocks and `markdown.slice(target)` is exactly their serialisation.
-- **Target.** The top-level blocks touched by the selection; with no selection, the block holding the cursor.
+- **Target.** The top-level blocks touched by the selection; with no selection, the block holding the cursor. The suggestion route validates writing targets against the editor's canonical Markdown, not arbitrary Markdown dialects or noncanonical indentation.
 - **What is shown is what is accepted.** Replacement Markdown is normalised through the editor's own parser and serialiser before it is displayed.
 - **Pending suggestion.** Decorations only; the document is not modified. Primary technique: build the would-be change as a ProseMirror transform on a copy of the document, derive insertions and deletions with the change-set utilities (`@tiptap/pm/changeset`), and draw them as inline decorations and widgets, with the action bar as a React widget decoration. Sanctioned fallback if that exceeds its time box: a suggestion card directly under the target with a word-level text diff.
 - **Accept** is one transaction that replaces the target blocks with the parsed replacement.
