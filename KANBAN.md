@@ -10,7 +10,7 @@ Companion to [SPEC.md](SPEC.md). Cards run in the order below. Cards 3 and 4 wer
 | 2 Before submission — OpenRouter | — | — | — | AI-3 | QA-2 |
 | Submission gate | PRD-2 | — | — | — | QA-3 |
 | 3 Later — multiple documents | PRD-3 | DSN-3 | ENG-6, ENG-7 | — | QA-4 |
-| 4 Later — real-time co-editing | PRD-4 | DSN-4 | ENG-8, ENG-9 | AI-4 | QA-5 |
+| 4 Later — real-time co-editing | PRD-4 | DSN-4 | ENG-8, ENG-9a to ENG-9c, ENG-10 | AI-4 | QA-5 |
 
 Each ticket carries its own Status line: To do, In progress, In review or Done.
 
@@ -121,7 +121,8 @@ Changes outside owned paths: none, or the list with reasons
 | Inbound | HTTP document routes | Ships, card 3 | ENG-7 |
 | `DocumentRepository` | HTTP (browser), PostgreSQL (server) | Ships, card 3 | ENG-7 |
 | `DocumentRepository` | Supabase API | Not planned unless its API or Realtime is used | — |
-| `CollaborationTransport` | Port, in-memory fake, chosen network transport | Planned, card 4 | ENG-9 |
+| `CollaborationTransport` | Port and in-memory fake | Done; not wired into the app | ENG-9a |
+| `CollaborationTransport` | Event-stream transport | Planned, card 4 | ENG-9b |
 
 ---
 
@@ -816,29 +817,84 @@ Final verification, run by the project lead:
 - Acceptance: (1) the shared contract passes on real PostgreSQL through `DATABASE_URL` and on HTTP through the real handler; summaries include `opening` and one guarded statement rejects stale writes. (2) Two isolated browsers can create/open, reload another writer's save and keep a losing draft. (3) With no database, dev, production and the gate keep browser storage. (4) Missing/read-refused copy matches the mode. (5) Compose starts a pinned healthy private database with a named volume and the server initializes its table. (6) Schema and size checks, validated UUIDs, bound queries and redacted failures. (7) One exact-version client. (8) README, SPEC §§3.7, 4 and 8 and journey limits match. (9) Gate and secret scan pass without a lost test.
 - Guardrails: only the two composition roots select adapters, only the PostgreSQL adapter contains SQL; no suggestion, Markdown or visual changes. Check `npm run test:postgres` and `npm run e2e:shared` separately from the setup-free gate. No auth, data migration or merge of simultaneous edits.
 
-## Card 4 — Later: real-time co-editing (waits for card 3 and the owner's sync choices)
+## Card 4 — Later: real-time co-editing (planned)
 
-- **Depends on:** card 3.
-- **Estimate:** 8 h 15, rough; re-estimate at the start.
-- **Acceptance check:** the two-browser test of SPEC §9.4 passes: neither writer's edits are silently lost, and a pending suggestion is blocked by the other writer's edit to its passage until regenerated.
+- **Depends on:** card 3's document route and menu, which have shipped. Keep ENG-S1's stale rule and ENG-S2's write-before-view rule, both on main.
+- **Estimate:** 10 h 50 of agent effort after the ENG-8 decision, including PRD-4 and ENG-10.
+- **Acceptance check:** the two-browser test of SPEC §9.4 passes: neither writer's edits in the test are silently lost, and a pending suggestion is blocked by the other writer's edit to its passage until regenerated, and left pending by an edit elsewhere.
+- **Order:** PRD-4 from the start. ENG-9a first, then ENG-9b and ENG-9c together (ENG-9c builds against the fake and connects the real transport when ENG-9b is ready). Then AI-4, DSN-4 and ENG-10 together, then QA-5. ENG-9c owns the editor shell before DSN-4's presentation pass; AI-4 alone edits the suggestion code. DSN-4 adds the copy list to the journey before ENG-10 updates its shared-storage limits.
+- **Shared storage:** ENG-7 shipped PostgreSQL, so ENG-10 is required. Co-editing stays off in shared-storage mode until ENG-10 lands (SPEC §9.1).
 
-| ID | Ticket | Area | Depends on | Est. | Acceptance check |
-|---|---|---|---|---|---|
-| PRD-4 | Co-editing scope | Product | Card 3 | 30 m | Written scope: how a second writer joins without auth, what each sees, what is out |
-| ENG-8 | Sync approach decision, before any code | Tech | PRD-4 | 60 m | A decision record in SPEC §9: the library route chosen, the convergence argument, transport, hosting, revision mapping, and what was rejected |
-| ENG-9 | `CollaborationTransport` port, adapter, editor sync | Tech | ENG-8 | 240 m | Two browsers on one document converge to identical text; the transport swaps for an in-memory fake in tests |
-| DSN-4 | Presence, remote edits, connection states | Design | PRD-4 | 45 m | States specified and styled |
-| AI-4 | Pending suggestion under concurrent edits | AI | ENG-9 | 30 m | A remote edit to the passage blocks Apply; Regenerate re-requests against current text; nothing is applied automatically |
-| QA-5 | Two-browser acceptance test | QA | ENG-9, AI-4 | 90 m | The four steps of SPEC §9.4 pass in two isolated browser contexts |
+### PRD-4 · Co-editing scope and wording
+
+- Status: Done
+- Area: Product · Council: experience, skeptic (two passes) · Estimate: 30 m
+- Owns: SPEC §§2.4, 3.7, 3.9 and 9, and the card 4 rows and entries here.
+- Definition: record how a second writer joins, what each writer sees and what is out of scope.
+- Acceptance: (1) Record the owner's four answers and merge ENG-8 appendix G into SPEC §9; offline editing is in scope. (2) Name the five presence and connection states, their `copy.ts` keys and the fixed writer names and colours in SPEC §§3.7 and 3.9. (3) Split ENG-9, update the downstream tickets and order, require ENG-10 with its current paths and explain what shared-storage writers see until then. (4) Leave the README as shipped today; QA-5 writes the co-editing section and limits. (5) Gate, including the journey drift check, and secret scan pass.
+- Guardrails: documentation only; no source, test or README changes.
+
+### ENG-8 · Decide the sync approach before any code
+
+- Status: Done
+- Area: Tech · Estimate: 60 m
+- Definition and acceptance: compare library routes, prove convergence, settle transport, hosting, storage and revision mapping, and name the rejected options. The decision record is summarized in SPEC §9; the spike is not shipped code.
 
 ### ENG-9a · Co-editing transport contract
 
 - Status: Done
+- Area: Tech · Depends on: ENG-8 · Estimate: 50 m
 - Definition: the opaque-byte port, domain types and in-memory transport from ENG-8 §6 and appendix E. No running app behaviour changes.
 - Owns: `src/domain/collaboration.ts`, `src/application/ports/collaboration-transport.ts`, `src/adapters/outbound/collaboration/in-memory.ts`, `tests/contract/collaboration-transport.ts`, `tests/adapters/collaboration-in-memory.test.ts`, the five exact Yjs dependencies in `package.json` and `package-lock.json`, and this entry.
 - Acceptance: (1) Effect-only inner layers and no sync-library use in the port; (2) a reusable suite proves join, start and same-lineage merge, refusal of a different lineage, update/presence fan-out, leave, forget/rejoin and reordered delivery; (3) four Yjs tests prove late/reversed/repeated delivery, refusal of a separately started copy, recovery after forget and two starts of one history; (4) the exact dependency pins and unchanged architecture checks; (5) gate and secret scan pass without dropped tests.
+- Exact pins (ENG-8 §3.1): `@tiptap/extension-collaboration` and `@tiptap/extension-collaboration-caret` 3.35.1, `@tiptap/y-tiptap` 3.3.1, `yjs` 13.6.33 and `y-protocols` 1.0.7.
 - Guardrails: no relay or SSE, editor/storage wiring, suggestions or SPEC changes. ENG-9b runs the shared suite against the real transport.
 
-ENG-H2b terminology note: “Apply” in ENG-5, QA-1 and AI-4 refers to the **Accept** button; “Apply is disabled” means **Accept** is disabled.
+### ENG-9b · Relay and event-stream transport
+
+- Status: To do
+- Area: Tech · Depends on: ENG-9a · Estimate: 90 m
+- Owns: `src/adapters/inbound/http/collaboration.ts`, `src/adapters/outbound/collaboration/sse.ts`, `src/app/api/collaboration/[documentId]/route.ts`, one line each in `src/composition/server.ts` and `next.config.ts`, and the relay and transport tests.
+- Acceptance: the same contract passes on the network adapter against the handler. Bound the body and decode messages with a Schema. Cap retained rooms; test that reaching the cap leaves active rooms working. Test all six points of ENG-8 §4.4: `next start` exits within one second with a stream open; one Yjs instance runs on the server; room state survives dev module reload; updates are batched and a final send is tried when the page hides; hidden tabs give up or share the stream so the front tab can still sync and get a suggestion (eight-tab browser proof in ENG-9c); a second start of the same history merges. The adapter reconnects with a backoff when the stream gives up.
+
+### ENG-9c · Editor sync and browser storage
+
+- Status: To do
+- Area: Tech · Depends on: PRD-4, ENG-9a and card 3's document route and menu · Estimate: 180 m
+- Owns: `src/adapters/inbound/editor/collaboration/**`, `src/adapters/inbound/editor/editor-surface.tsx`, `src/adapters/inbound/editor/markdown/extensions.ts`, `src/adapters/outbound/document/local-storage.ts`, `src/application/documents.ts` and `src/composition/browser.ts`. Owns the affected tab and address tests in `e2e/save-states.spec.ts`, `e2e/documents.spec.ts` and `e2e/document-menu.spec.ts`, the eight-tab browser proof, and the affected steps in `docs/user-journey.md` and `e2e/user-journey.spec.ts` together.
+- Acceptance: on the fake transport, prove the join rule (ENG-8 §5.3). A valid guest link with no copy waits read-only and creates nothing. A malformed address, a read failure and a missing document in shared-storage mode keep their own notices. Opening older Markdown with a newer sync record loses nothing. Back up an unreadable record; reopen a separately started editor on the shared copy only if the backup succeeds. Test the backup failure with local text still copyable. Prove that same-history tab saves merge, including the exit save, and that Accept can save on top of unsaved text. Rewrite the two tab-conflict cases from ENG-8 §7.3 for the new rule; keep the rest of the suite green and retain conflict coverage when merging is impossible. Assign distinct names as in SPEC §3.9 and expose connection state with `data-collab`.
+- Handoff: once ENG-9b's transport is ready, select it in `src/composition/browser.ts` for browser mode. With the real transport and the fake suggestion provider, open eight app tabs in one browser. Check that the front tab syncs and gets a suggestion.
+- Guardrails: no replay of saved Markdown over sync data and no sync field on the domain `Document`. Keep ENG-S2's save guard when merging or retrying and keep the existing typing, Accept and Undo checks green. AI-4 owns how suggestions follow remote edits; DSN-4 owns copy and presentation. Do not enable co-editing with shared storage.
+
+### DSN-4 · Presence and connection states
+
+- Status: To do
+- Area: Design · Depends on: PRD-4, ENG-9c · Estimate: 60 m
+- Owns: `src/design/**`, `src/adapters/inbound/editor/copy.ts` and presentation-only edits in `src/adapters/inbound/editor/**`, outside `suggestion/`. Add the new copy to the copy list in `docs/user-journey.md`.
+- Acceptance: style the five states in SPEC §§3.7 and 3.9 from tokens in light and dark, and meet the contrast floors in every theme. Keep save and connection separate. Show names as well as colours. The remote caret and its label stay out of assistive technology, selection and copy. The journey copy check stays green.
+
+### AI-4 · Suggestions under remote edits
+
+- Status: To do
+- Area: AI · Depends on: ENG-S1, ENG-9c · Estimate: 90 m
+- Owns: `src/adapters/inbound/editor/suggestion/**` and its tests.
+- Acceptance: a remote edit to the passage blocks Accept; a remote edit elsewhere does not, and Accept works while the other writer types. Regenerate re-requests against current text; nothing is applied automatically. Test the six cases of ENG-8 §8.2 and the checks of appendix F for `changeMap`, computed once per transaction and used for decoration, focus and in-flight mapping. Deleting the passage closes the suggestion with its notice. Test the identical-neighbour case in appendix F: never let Accept act on a twin when the original was deleted. On the fake, Accept and Regenerate each finish within one second while the other writer keeps typing elsewhere. A half-typed Refine survives an edit to its passage. Keep ENG-S2's write-before-view rule: a refused Accept sends no replacement, and a late save reply does not reverse newer edits or dismissal. One undo reverses only the accepted change even when Accept follows typing.
+
+### ENG-10 · Server storage keeps the sync record
+
+- Status: To do
+- Area: Tech · Depends on: ENG-7, ENG-9b, ENG-9c · Estimate: 60 m
+- Owns: `src/adapters/outbound/document/postgres.ts` and the relay (`src/adapters/inbound/http/collaboration.ts`, from ENG-9b) or the repository port (`src/application/ports/document-repository.ts`), and their tests. Enable co-editing for shared storage in `src/composition/browser.ts` once that proof passes. After DSN-4's copy edit, update the limits for shared storage in `docs/user-journey.md`; pair any changed step with `e2e/user-journey.spec.ts`.
+- Acceptance: co-editing works with shared PostgreSQL storage. Store the sync record with the document under the same revision check and prove both are restored after a server restart. Use the real PostgreSQL contract at `tests/postgres/documents.integration.ts` and shared browser suite at `tests/shared/documents.browser.ts` for this proof, outside the database-free gate.
+- Guardrails: no SQL outside the PostgreSQL adapter. Do not turn a server failure into a private copy or weaken the revision check.
+
+### QA-5 · Two-browser acceptance
+
+- Status: To do
+- Area: QA · Depends on: ENG-9b, ENG-9c, AI-4, DSN-4, ENG-10 · Estimate: 90 m
+- Owns: `e2e/co-editing.spec.ts` and its helpers, and the README's co-editing section and limits.
+- Acceptance: run the four steps of SPEC §9.4 in two isolated browser contexts on the fake provider, one with no copy. Compare canonical Markdown; every token remains exactly once, and a pending suggestion stays private. Show three green runs under 90 seconds with the rest of the suite and one run on the production build. Check restart recovery against `next start` outside the gate (ENG-8 §10.2) and verify the shared-storage proof from ENG-10. Only then document the shipped modes and limits in the README. A concurrent removal or kind change can lose words in that block, as can a whole-block Accept before the remote edit arrives (SPEC §§9.1, 9.3).
+
+ENG-H2b terminology note: “Apply” in ENG-5 and QA-1 refers to the **Accept** button; “Apply is disabled” means **Accept** is disabled.
 
 AI-E1 command note: `npm run ai:check` in AI-1, AI-2, AI-3 and AI-Q1 is now `npm run eval`; `--live --contract` runs their sixteen contract fixtures.

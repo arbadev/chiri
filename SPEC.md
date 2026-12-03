@@ -84,7 +84,7 @@ The target is always the selected blocks, or the block holding the cursor. A par
 | 1 MVP | One document; the flow above; Claude direct and a deterministic fake; local persistence | Accounts, sharing, more than one document |
 | 2 Before submission | OpenRouter adapter behind the same contract; one verified real flow with Chiri's key; provider switch by configuration | New features |
 | 3 Later | Create, list and open documents; PostgreSQL adapter | Co-editing |
-| 4 Later | Two people editing the same document at once | Offline editing, guarantees beyond two writers, shared pending suggestions |
+| 4 Later | Two people editing the same document at once; keep writing while disconnected | Guarantees beyond two writers, shared pending suggestions |
 
 ### 2.5 Left out on purpose
 
@@ -199,7 +199,7 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 
 ### 3.7 Microcopy
 
-Plain and short, no hype. One module holds the editor's interface copy. The document and suggestion rationales are content, including the demo generator's reasons for a change or for leaving the text alone.
+Plain and short, no hype. One module (`src/adapters/inbound/editor/copy.ts`) holds the editor's interface copy. The `collab.*` rows are planned for card 4, not shipped copy. The document and suggestion rationales are content, including the demo generator's reasons for a change or for leaving the text alone.
 
 | Key | Text |
 |---|---|
@@ -289,6 +289,15 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
 | `announce.opened` | Opened “{title}”. |
 | `announce.leftUnsaved` | Left “{title}” without saving. |
 | `announce.suggestionClosed` | Closed the suggestion in “{title}”. |
+| `collab.connected` | Editing with {writers}. |
+| `collab.connected.alone` | Only you here. |
+| `collab.connected.invite` | Share this link to invite a writer. Anyone with it can edit. |
+| `collab.reconnecting` | Reconnecting. Keep writing. We'll try to send your saved edits. |
+| `collab.offline` | Offline. Keep writing. We'll try to send your saved edits when you reconnect. |
+| `collab.waiting` | Waiting for the document. You can edit when a writer with a copy opens it. |
+| `collab.startedSeparately` | You can edit the shared copy. Your copy was kept as a backup. |
+| `collab.writer.blue` | Blue |
+| `collab.writer.green` | Green |
 
 `missing.why` shows only on the sheet for an address with no document, whose header and tab read `missing.short`. When this browser refuses its storage, the sheet, the header and the tab read `documents.unreadable` instead. In shared mode those states use `missing.shared` and `documents.sharedUnreadable`, respectively; a failed read is never reported as a missing document. `documents.control` names the document's title in the header for assistive technology, and `documents.loading` is heard, not shown; a save time in the slip reads `documents.justNow` within a minute, the time today, `documents.yesterday`, the weekday within a week, then the day and month, in the reader's locale, and `documents.undated` for a document saved before save times were kept.
 
@@ -307,7 +316,14 @@ Target: WCAG 2.2 AA.
 ### 3.9 Later cards
 
 - **Card 3:** the document's name in the header opens a slip of this browser's documents (DSN-X1's direction A, the title menu): one field that finds a document or names a new one, the open document named but not offered, then the others, the one the writer came from first. Empty, loading and unreadable lists are drawn. Switching never carries a pending suggestion into another document (§8).
-- **Card 4:** presence (who else is here, the remote cursor), a clear stale notice when someone else's edit invalidates a pending suggestion, and connection states (connected, reconnecting, offline).
+- **Card 4, planned:** the header names who else is here. Each other writer has a coloured caret, a label and a selection tint. The caret and label stay out of assistive technology, selection and copy. Use a fixed list: **Blue** (blue, `collab.writer.blue`) and **Green** (green, `collab.writer.green`). The two writers get different pairs, even in two tabs of one browser. Pick the pair automatically and remember it in this browser; if it is taken next time, use the other one. No name field. A remote edit to a suggestion's passage uses the existing stale notice (§9.3).
+  - **Connected:** the stream is open and the first merge is done. Show `collab.connected` with the other writers' labels, or `collab.connected.alone` when no one else is here. Invite with `collab.connected.invite` only when there is a document link (`/d/<id>`), never the app's root address.
+  - **Reconnecting:** the stream dropped. Show `collab.reconnecting`; the writer can keep editing a copy they have.
+  - **Offline:** the stream has not come back after a set time. Show `collab.offline` more visibly; try to send saved edits on reconnect.
+  - **Waiting for the document:** the link opened but no copy is available. Show `collab.waiting` on a read-only sheet, even if the connection drops. Do not tell the writer to keep writing.
+  - **Started separately:** the relay has a different edit history. Back up this writer's copy before opening the shared one and showing `collab.startedSeparately`. If the backup fails, leave the local text on screen to copy and show `save.unavailable` instead.
+
+  Keep the connection and save indicators separate. If saving fails, keep the save warning; connection copy never promises that unsaved text was kept.
 
 ## 4. Architecture
 
@@ -642,40 +658,47 @@ Regression rule: no test is removed, skipped or loosened, the gate's configurati
 
 ## 9. Later: real-time co-editing (card 4)
 
-Meaning: two people editing the same document at the same time.
+Card 4 is planned, not shipped. It lets two people edit the same document at the same time.
 
 ### 9.1 Sync approach: decided before any code
 
-No CRDT is built from scratch. Two library routes exist on Tiptap's ProseMirror base:
+No CRDT is built from scratch. ENG-8 compared two library routes on Tiptap's ProseMirror base:
 
 | | Yjs through Tiptap's collaboration extension | ProseMirror collab with a central authority |
 |---|---|---|
 | How the editor syncs | Each client holds a Yjs document; local edits become updates relayed to the other client and applied by the binding | Clients send unconfirmed steps tagged with the version they are based on; the authority accepts only steps based on its current version and broadcasts them |
 | How conflicting edits converge | The CRDT merge is commutative and idempotent, so both clients reach the same text whatever the delivery order; concurrent inserts at one position are ordered deterministically | The authority fixes one total order; a client with stale steps rebases them over the accepted ones and resends |
-| Revision | No single counter in the CRDT; the document revision is a counter advanced on every applied update, local or remote, and persisted with each snapshot | The authority's version is the document revision |
-| What must be hosted | A relay for updates (self-hosted Hocuspocus or a WebSocket relay) | An authority holding the ordered step log |
+| Revision | The revision is each browser's own count of saved text states. It advances once per committed change of the text, whoever made the change, and is never shared. | The authority's version is the document revision |
+| What must be hosted | A relay in the app's one Node process | An authority holding the ordered step log |
 | Presence and cursors | Built in | Custom |
 
-Current lean: Yjs, because Tiptap supports it first-class, including cursors. The decision ticket records the choice, the convergence argument, the transport, the hosting and the revision mapping, and names what was rejected and why.
+Decided (ENG-8): Yjs through Tiptap's Collaboration extension. Updates carry named characters, so they merge in any order and may arrive twice. The relay is one route handler: updates are POSTed and a server-sent event stream brings the other writers' back. No new process or custom server. Rejected: ProseMirror collab with a central authority (ordering, recovery and cursors would be ours), a custom-server WebSocket and a separate relay process (both change how the project is run). This settles the sync choice in D10 and §11. ENG-9a pinned five direct MIT dependencies, and they bring two more. The library does the merging.
+
+- **Joining:** the link is the invitation. Anyone with the document's address who can reach the same app can read and edit it. The address holds a long random ID. There are no accounts, no switch to turn sharing on and no way to take back a link. A browser that opens a valid document address with no local copy waits read-only until the relay has the document. It never makes a new document in its place. A bad address or a storage read failure is not a wait for another writer. Writers get a name and colour automatically (§3.9).
+- **Saving in browser mode:** each browser keeps the text and its sync record in one saved entry; the relay keeps a working copy in memory. With storage working, edits made offline or just before closing the tab survive reopening or a restart of the app. While disconnected, keep writing in an open editor. If the app loads without the relay, a writer can open and edit a saved copy. This does not promise a fresh page load while the app's host is down. Copies of the same edit history merge when they meet again, whoever comes back first. A first-time guest may have to wait after a restart for a writer with a copy to return. If the browser cannot save (including on plain HTTP on another device), don't count on local recovery; follow the save warning and copy the text before leaving.
+- **Opening a saved copy:** open from the sync record, not from an editable replay of the Markdown. For a new or older entry without a sync record, build and save it once before releasing the document's save lock. Merge a saved tab checkpoint as sync data too. If the sync record is unreadable, back it up and open read-only. Ask the relay for its copy. Only if the relay has none and the backup succeeded, start a new history from the saved text and say so. When histories differ, reopen the editor on the relay's copy only after the local backup succeeds. Never merge the two histories or replace the only copy of local text (§3.9).
+- **Two tabs:** two tabs of one browser on the same document are two writers. A save that finds a newer revision merges the stored sync record and tries again, with a limit on retries. Saving on close merges too. If the histories differ or the stored sync record cannot be read, keep a backup and warn instead of merging.
+- **Shared-storage mode (§8):** co-editing is off here until ENG-10 lands. There is no presence or connection indicator, only the usual save state. Reload to see another writer's saved changes. If their save won, this tab keeps its own unsaved text and shows `save.conflict`, asking the writer to copy it before closing. ENG-10 will store the sync record with the PostgreSQL document under the same save check and restore it after a restart. The server's save revision is separate from a browser's suggestion revision. There is no automatic move between browser and shared storage, and anyone who can reach the shared server can still list its library.
+- **Limits:** two writers, not a guarantee for more. Concurrent typing in the same paragraph converges, but deleting that block or changing it to a heading, list or quote while the other writer types in it can lose those words. QA-5 records that limit when the feature ships.
 
 ### 9.2 `CollaborationTransport`
 
-The port carries updates and presence between clients for one document. Adapters: an in-memory fake for tests, and the chosen network transport. A Supabase Realtime transport is added only if Supabase is actually in use.
+The port opens one document's channel and carries opaque updates and presence. This is the contract for the sketch in §4.4. `connect(documentId, clientId)` gives `events` (`joined`, `update`, `presence`, `left`, `reconnecting`) and `send` (`start`, `update`, `presence`). A copy with another lineage (a separately started edit history) is refused. Adapters: an in-memory fake, and the event-stream transport.
 
 ### 9.3 An incoming edit and a pending suggestion
 
-Any applied update, local or remote, advances the document revision. A pending or in-flight suggestion follows its passage through the update and is carried onto the new revision while the Markdown of that passage, wherever it now sits, is byte for byte the suggestion's `original` (`carrySuggestion` in the domain). When that text changes, including when the passage is joined to a neighbour or split, the suggestion becomes stale: its diff dims, Accept is blocked, and the writer regenerates against the current text or dismisses. When the passage is deleted, the suggestion closes with a notice. An edit beside the passage can also change how the passage itself is written in Markdown, for example when a new list right above a list passage changes its marker or separator; that counts as a change to the passage. The rule does not ask who made the edit, so a remote update falls under it unchanged, as long as the editor still receives it as mapped steps. The editor follows the passage through each step's position mapping, so a binding that replaces the whole document on every remote update would lose the passage and close the suggestion; ENG-8 settles how remote updates arrive. Nothing is rebased, merged or applied automatically. Pending suggestions are local view state and are not shared with the other writer.
+Each saved change of the text, local or remote, advances the document revision by one; updates that arrive within one save interval make one revision. A pending or in-flight suggestion follows its passage through the update and is carried onto the new revision while the Markdown of that passage, wherever it now sits, is byte for byte the suggestion's `original` (`carrySuggestion` in the domain). When that text changes, including when the passage is joined to a neighbour or split, the suggestion becomes stale: its diff dims, Accept is blocked, and the writer regenerates against the current text or dismisses. When the passage is deleted or the editor can no longer tell which passage it was, the suggestion closes with a notice. Identical text in a neighbouring passage is not a match. An edit beside the passage can also change how the passage itself is written in Markdown, for example when a new list right above a list passage changes its marker or separator; that counts as a change to the passage. The rule does not ask who made the edit. The Yjs binding applies a remote update, and this writer's own undo and redo, as one step that replaces the changed blocks. The editor maps such a transaction with a map rebuilt from the documents before and after it (`changeMap`, ENG-8), so the passage survives remote updates as it survives local edits. Nothing is rebased onto changed text or applied automatically. Keep the write-before-view rule (§4.2): if the save refuses an Accept, the replacement stays out of both editors. A late reply to that save must not overwrite newer text or reopen a dismissed suggestion. A remote edit can only block Accept once it arrives. If Accept replaces a whole block before the other edit arrives, words typed in the replaced block can be lost. Pending suggestions are local view state; the other writer sees only an accepted suggestion, as an ordinary edit.
 
 This narrows rule v1, under which any update made a pending suggestion stale (D12).
 
 ### 9.4 Two-browser acceptance test
 
-Two isolated browser contexts open the same document.
+Two isolated browser contexts open the same document on the fake provider. Writer B follows the document's address with no saved copy.
 
 1. Writer A types a run of unique tokens (`A1 A2 A3 …`) at the start of a paragraph while writer B types another run (`B1 B2 B3 …`) at its end.
 2. Both then type at the same position at the same time.
 3. After sync, both documents are identical and contain every token from both writers exactly once.
-4. A has a pending suggestion; B edits A's passage. A's Accept is disabled with the stale notice. A regenerates and accepts; B sees the accepted change; still no token is lost.
+4. A has a pending suggestion. B types in another paragraph: A's suggestion stays pending, its marks stay on its passage, and A's Accept works while B is still typing. A asks for another suggestion. B then edits that passage: A's Accept is disabled with the stale notice. A regenerates and accepts; B sees the accepted change; still no token is lost.
 
 ## 10. How the work is run
 
