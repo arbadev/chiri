@@ -213,7 +213,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   async function accept() {
     const before = session.current();
     if (before._tag !== "pending") return;
-    const source = editor.state.doc, intent = decision;
+    const source = editor.state.doc, intent = decision, focus = document.activeElement;
     const stillCurrent = () => !editor.isDestroyed && !editor.view.composing && editor.state.doc === source && session.current() === before && decision === intent;
     // Typing elsewhere may still be saving; Accept applies on top of that stored revision.
     const ready = await flushed(before);
@@ -230,12 +230,12 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const applied = Effect.runSync(Effect.result(applySuggestion(base, suggestion)));
     if (Result.isFailure(applied) || applied.success.markdown !== markdown) return session.dispatch({ _tag: "documentChanged" });
     documents.accept(suggestion, stillCurrent, () => {
-      const selection = editor.state.selection;
+      const selection = editor.state.selection, refocus = document.activeElement === focus || editor.view.dom.contains(document.activeElement);
       tr.setSelection(selection.from >= range.from && selection.to <= range.to
         ? Selection.near(tr.doc.resolve(tr.mapping.map(range.to)), -1) : selection.map(tr.doc, tr.mapping));
       editor.view.dispatch(tr.setMeta(acceptedEdit, true));
       session.dispatch({ _tag: "accept" });
-      editor.view.focus();
+      if (refocus) editor.view.focus();
     });
   }
   editor.on("transaction", ({ transaction, appendedTransactions }) => {

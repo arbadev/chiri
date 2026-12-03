@@ -253,7 +253,7 @@ test("a conflict found by Accept's own save keeps the suggestion, applies nothin
 });
 
 // A is clean: the write queued behind B's lock is the proposed replacement itself, not an earlier autosave.
-for (const action of ["conflict", "quota", "unavailable", "type", "refine", "reject"] as const) {
+for (const action of ["conflict", "quota", "unavailable", "type", "refine", "reject", "documents slip"] as const) {
   test(`clean Accept waits for its own write: ${action}`, async ({ page: a, context }) => {
     const first = await open(a), b = await context.newPage(), second = await open(b);
     const words = () => first.evaluate(el => (el as TiptapEditorHTMLElement).editor!.getJSON());
@@ -268,12 +268,15 @@ for (const action of ["conflict", "quota", "unavailable", "type", "refine", "rej
       await expect(second).toHaveAttribute("data-save-state", "saved");
     }
     const before = await stored();
-    await b.evaluate(() => {
-      void navigator.locks.request(`chiri:document:${localStorage.getItem("chiri:current-document")}`, () =>
-        new Promise<void>(resolve => addEventListener("release-accept", () => resolve(), { once: true })));
-    });
+    const key = await b.evaluate(() => new Promise<string>(held => {
+      const key = `chiri:document:${localStorage.getItem("chiri:current-document")}`;
+      void navigator.locks.request(key, () => new Promise<void>(release => {
+        addEventListener("release-accept", () => release(), { once: true });
+        held(key);
+      }));
+    }));
     await a.getByTestId("accept").click();
-    await expect.poll(() => b.evaluate(async () => (await navigator.locks.query()).pending?.length)).toBe(1);
+    await expect.poll(() => b.evaluate(async key => (await navigator.locks.query()).pending?.some(lock => lock.name === key), key)).toBe(true);
     await expect(first).toHaveAttribute("data-session-state", "pending");
     expect(await words()).toEqual(original);
     if (action === "quota") await refuseSaves(a, true);
@@ -281,6 +284,10 @@ for (const action of ["conflict", "quota", "unavailable", "type", "refine", "rej
     if (action === "refine") await a.getByTestId("refine").fill("Keep my instruction");
     if (action === "type") await typeAtEnd(a, "Try the draft below", " Still writing.");
     if (action === "reject") await a.getByTestId("reject").click();
+    if (action === "documents slip") {
+      await a.keyboard.press("ControlOrMeta+o");
+      await expect(a.getByRole("combobox")).toBeFocused();
+    }
     await b.evaluate(() => dispatchEvent(new Event("release-accept")));
     if (action === "quota" || action === "unavailable" || action === "conflict") {
       await expect(first).toHaveAttribute("data-save-state", action === "conflict" ? "conflict" : "unavailable");
@@ -292,13 +299,19 @@ for (const action of ["conflict", "quota", "unavailable", "type", "refine", "rej
       await expect(first).toContainText(" Kept after refusal.");
     } else {
       await expect(first).toHaveAttribute("data-save-state", "saved");
-      await expect(first).toHaveAttribute("data-session-state", action === "reject" ? "idle" : "pending");
+      await expect(first).toHaveAttribute("data-session-state", action === "reject" || action === "documents slip" ? "idle" : "pending");
       if (action === "refine") await expect(a.getByTestId("refine")).toHaveValue("Keep my instruction");
     }
     if (action === "type") {
       const { revision, markdown } = JSON.parse(before);
       expect(JSON.parse(await stored())).toMatchObject({ revision: revision + 1,
         markdown: (markdown as string).replace("whole paragraph.", "whole paragraph. Still writing.") });
+    } else if (action === "documents slip") {
+      await expect(a.getByRole("combobox")).toBeFocused();
+      await a.keyboard.insertText("search, not an edit");
+      await expect(a.getByRole("combobox")).toHaveValue("search, not an edit");
+      expect(await words()).not.toEqual(original);
+      expect(JSON.parse(await stored()).revision).toBe(JSON.parse(before).revision + 1);
     } else expect(await stored()).toBe(before);
   });
 }

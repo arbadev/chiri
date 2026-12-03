@@ -216,7 +216,7 @@ function DocumentView({
     if (draft && !unsaved) stash(null);
 
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let writing: Promise<boolean> | null = null, exited = false, writeRefused = false;
+    let writing: Promise<boolean> | null = null, accepting: (() => boolean) | null = null, exited = false, acceptRefused = false;
     function commit(operation: ReturnType<typeof recordEdit> | ReturnType<typeof acceptSuggestion>, onSaved?: () => void) {
       protect();
       writing = Effect.runPromise(operation.pipe(Effect.provide(repository), Effect.result)).then(result => {
@@ -224,32 +224,35 @@ function DocumentView({
         if (Result.isSuccess(result)) {
           saved = result.success;
           setRevision(saved.revision);
-          writeRefused = false;
+          acceptRefused = false;
           onSaved?.();
         } else if (result.failure._tag !== "StaleSuggestion") {
           conflict = result.failure._tag === "RevisionConflict";
-          writeRefused = dirty = true;
+          acceptRefused = accepting !== null;
+          // A rejected clean Accept isn't a draft. A lost PUT acknowledgement after a dismissal might be.
+          dirty = !accepting || current() !== saved || (shared && result.failure._tag === "RepositoryError" && !accepting());
           if (!conflict) setRefused(true);
           setSaveState(conflict ? "conflict" : "unavailable");
-          stashDraft();
+          if (dirty) stashDraft();
+          else { if (!memory) release(); if (checkpointed) stash(null); }
           return false;
         }
         if (!dirty) {
           if (!memory) { release(); setSaveState("saved"); }
           if (checkpointed) stash(null);
-        } else if (checkpointed) stashDraft();
+        } else if (checkpointed || accepting) stashDraft();
         return true;
-      }).finally(() => { writing = null; });
+      }).finally(() => { writing = null; accepting = null; });
     }
     async function flush(): Promise<Document | null> {
       clearTimeout(timer);
       for (;;) {
         if (writing) { if (!await writing) return null; continue; }
         if (conflict) return null;
-        if (!dirty) return saved;
+        if (!dirty) return acceptRefused ? null : saved;
         const markdown = canonicalMarkdown(editor.state.doc, manager);
         // A no-op after a refused Accept isn't proof storage works again.
-        if (writeRefused && markdown === saved.markdown) return null;
+        if (acceptRefused && markdown === saved.markdown) return null;
         dirty = false;
         commit(recordEdit(saved, markdown));
       }
@@ -269,7 +272,7 @@ function DocumentView({
     function finish() {
       if (conflict || !saveOnLeave) return false;
       const next = current();
-      if (writeRefused && next === saved) return false;
+      if (next === saved && (acceptRefused || writing)) return false;
       stash({ ...saved, markdown: next.markdown });
       if (next !== saved) {
         // A closing page cannot wait for a Web Lock. Never replace a different committed revision.
@@ -279,7 +282,7 @@ function DocumentView({
           setSaveState(conflict ? "conflict" : "unavailable");
           return false;
         }
-      } else if (writing) return false; // No confirmed write superseded the queued one.
+      }
       saved = next; dirty = false; release();
       setRevision(saved.revision); setSaveState("saved");
       stash(null); // These bytes were committed even if an obsolete lock request is still queued.
@@ -289,7 +292,8 @@ function DocumentView({
     const leaving = (event?: PageTransitionEvent) => {
       if (exited || (!dirty && !writing)) return;
       if (event?.persisted === false && finish()) { exited = true; return; }
-      stashDraft();
+      // The visible baseline of a still-wanted Accept must not obscure the stored result on reload.
+      if (!accepting?.()) stashDraft();
       void flush();
     };
     if (dirty && !conflict) void flush();
@@ -298,20 +302,18 @@ function DocumentView({
     suggestions.connect(editor, { current, flush, accept(suggestion, stillCurrent, show) {
       if (dirty || writing || conflict || exited) return;
       if (!memory) setSaveState("saving");
-      const valid = () => !exited && stillCurrent();
+      const valid = accepting = () => !exited && stillCurrent();
       commit(acceptSuggestion(saved, suggestion, valid), () => {
         if (valid()) show();
-        else {
-          // A submitted PUT can commit after a dismissal or an edit. Save the live draft against our acknowledged revision.
-          dirty = true;
-          stashDraft();
-        }
+        // A PUT committed after an edit or dismissal: save the live draft against our acknowledged revision.
+        else dirty = true;
       });
       void flush();
     } });
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", leaving);
     editor.on("destroy", () => {
+      if (accepting?.()) exited = true;
       leaving();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", leaving);

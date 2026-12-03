@@ -88,6 +88,10 @@ test("a clean shared Accept meets another browser's write without changing the m
     await expect(editor(a).locator("p").first()).toHaveText(original);
     await expect(editor(a).locator("p").last()).toHaveText("Notes.");
     expect(await (await request.get(address)).json()).toEqual(winner);
+    await a.reload();
+    await saved(a);
+    await expect(editor(a)).toHaveAttribute("data-revision", "1");
+    await expect(editor(a).locator("p").last()).toHaveText("Notes. Another browser saved this.");
   } finally { await isolated.close(); }
 });
 
@@ -128,6 +132,40 @@ for (const change of ["type", "reject", "later writer", "offline", "offline type
     await expect(editor(page).locator("p").last()).toHaveText(`Notes.${typed}`);
     expect(await (await request.get(address)).json()).toEqual({ id,
       markdown: change === "later writer" ? "# Later writer" : proposalDocument + (offline ? "" : typed), revision: offline ? 0 : 2 });
+  });
+}
+
+for (const action of ["reload before acknowledgement", "lost acknowledgement", "reject then lose acknowledgement"] as const) {
+  test(`a committed shared Accept: ${action}`, async ({ page, request }) => {
+    const id = randomUUID(), address = `/api/documents/${id}`;
+    expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
+    await pending(page, id);
+    const committed = Promise.withResolvers<void>(), drop = Promise.withResolvers<void>();
+    await page.route(`**${address}`, async route => {
+      await route.fetch();
+      committed.resolve();
+      await drop.promise;
+      await route.abort();
+    }, { times: 1 });
+    await page.getByTestId("accept").click();
+    try {
+      await committed.promise;
+      const stored = await (await request.get(address)).json();
+      expect(stored.revision).toBe(1);
+      expect(stored.markdown).not.toBe(proposalDocument);
+      const rejected = action === "reject then lose acknowledgement";
+      if (rejected) await page.getByTestId("reject").click();
+      if (action !== "reload before acknowledgement") {
+        drop.resolve();
+        await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.sharedUnavailable"]);
+      }
+      page.once("dialog", dialog => dialog.accept());
+      await page.reload();
+      await expect(editor(page)).toHaveAttribute("data-save-state", rejected ? "conflict" : "saved");
+      await expect(editor(page)).toHaveAttribute("data-revision", rejected ? "0" : "1");
+      await expect(editor(page).locator("p").first()).toHaveText(rejected ? original : stored.markdown.split("\n\n")[1]);
+      expect(await (await request.get(address)).json()).toEqual(stored);
+    } finally { drop.resolve(); }
   });
 }
 
