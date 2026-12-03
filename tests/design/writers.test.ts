@@ -52,7 +52,8 @@ for (const theme of themes.filter(theme => theme !== "system")) {
         { writer, pair: "body text on the tint", minimum: 7, ratio: ratio(token("text"), tinted) },
         { writer, pair: "body text on the tint over a marked passage", minimum: 7, ratio: ratio(token("text"), over(token("diff-target-bg"), wash)) },
         { writer, pair: "text under this writer's own selection on the tint", minimum: 4.5, ratio: ratio(token("text"), over(tinted, selection, Number(share) / 100)) },
-        { writer, pair: "this writer's own selection against the tint", minimum: 1.2, ratio: ratio(over(tinted, selection, Number(share) / 100), tinted) },
+        // design.md's Pen row: three fifths of the selection wash, at least 1.8:1 against the tint.
+        { writer, pair: "this writer's own selection against the tint", minimum: 1.8, ratio: ratio(over(tinted, selection, Number(share) / 100), tinted) },
         // A wash, like a proof mark's; the hairline under it carries the selection's extent without colour. Struck and inserted
         // words keep their own wash under it (base.css; tests/design/writer-marks.test.ts), so their floors stay contrast.test.ts's.
         { writer, pair: "tint against the paper", minimum: 1.2, ratio: ratio(tinted, paper) },

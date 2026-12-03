@@ -64,7 +64,7 @@ mark { --proof-ink: var(--text); background: var(--diff-target-bg); color: var(-
    selection with a hairline under it, so its extent never rests on colour alone. Nothing here moves or blinks. */
 :is(.writer-caret, .writer-selection, .writer-name)[data-tone="blue"] { --writer: var(--writer-blue); --writer-wash: var(--writer-blue-wash); }
 :is(.writer-caret, .writer-selection, .writer-name)[data-tone="green"] { --writer: var(--writer-green); --writer-wash: var(--writer-green-wash); }
-.writer-caret { margin-inline: -1px; border-inline: 1px solid var(--writer); pointer-events: none; user-select: none; word-break: normal; }
+.writer-caret { margin-inline: -1px; border-inline: 1px solid var(--writer); pointer-events: none; user-select: none; }
 /* Their name is a note in the margin, level with the caret's line and never over the words: it hangs past the end of the
    block that holds it (the editor positions its blocks). A narrow sheet's margin has room for the initial only. */
 .writer-caret::after {

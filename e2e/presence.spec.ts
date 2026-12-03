@@ -65,7 +65,8 @@ test("the header names the other writer, their caret and name stay out of copy a
     const other = await name(b);
     expect([copy["collab.writer.blue"], copy["collab.writer.green"]]).toContain(other);
     await expect(presence(a)).toHaveText(joined(other));
-    await expect(line(a)).toHaveText(invited(joined(other)));
+    // With another writer here the invitation steps aside: two writers is what co-editing promises.
+    await expect(line(a)).toHaveText(joined(other));
     await expect(presence(b)).toHaveText(joined(await name(a)));
     // The name is printed, not only coloured.
     await expect(line(a).locator(".writer-name")).toHaveText(other);
@@ -75,7 +76,8 @@ test("the header names the other writer, their caret and name stay out of copy a
     await expect(caret).toHaveCount(1);
     await expect(caret).toHaveAttribute("data-writer", other);
     await expect(caret).toHaveAttribute("aria-hidden", "true");
-    await expect(editor(a).locator(".writer-selection")).toHaveText("We are");
+    // An element of its own, never merged onto another decoration's.
+    await expect(editor(a).locator("span.writer-selection")).toHaveText("We are");
     // The label is drawn in the margin past the end of the paragraph that holds the caret, never over its words.
     const label = await caret.evaluate(mark => {
       const after = getComputedStyle(mark, "::after"), block = mark.closest("p")!.getBoundingClientRect();
@@ -83,7 +85,7 @@ test("the header names the other writer, their caret and name stay out of copy a
     });
     expect(label.text).toBe(`"${other}"`);
     expect(label.display).toBe("inline");
-    expect(label.start).toBeGreaterThanOrEqual(label.width);
+    expect(label.start).toBeCloseTo(label.width + 8, 1);
 
     // Selecting everything and copying carries the words only, as plain text, as HTML and as the browser's own selection.
     await editor(a).getByRole("heading").click();
@@ -197,6 +199,31 @@ test("at the app's root address, where no link finds the document, there is no i
     await expect(line(page)).toHaveText(copy["collab.connected.alone"]);
     expect(new URL(page.url()).pathname).toBe("/");
   } finally { await context.close(); }
+});
+
+test("on a phone the narrow margin holds the other writer's initial, level with their line", async ({ browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, phone = { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true };
+  const first = await browser.newContext(phone), second = await browser.newContext(phone);
+  try {
+    await seed(first, id);
+    const a = await first.newPage(); await a.goto(url); await connected(a);
+    const b = await second.newPage(); await b.goto(url); await connected(b);
+    const other = await name(b);
+    await expect(line(a)).toHaveText(joined(other));
+    await editor(b).getByRole("paragraph").first().tap({ position: { x: 2, y: 8 } });
+    await b.keyboard.press("Shift+ArrowRight");
+    // The caret is rebuilt at each of their moves: once their selection has arrived, read the one in the page in one go.
+    await expect(editor(a).locator("span.writer-selection")).toHaveText(markdown.split("\n\n")[1]!.slice(0, 1));
+    const label = await editor(a).evaluate(root => {
+      const mark = root.querySelector(".writer-caret")!, after = getComputedStyle(mark, "::after"), block = mark.closest("p")!.getBoundingClientRect(), at = mark.getBoundingClientRect();
+      return { text: after.content, start: parseFloat(after.left), width: block.width, end: block.right + parseFloat(after.left) - block.width + parseFloat(after.width), top: block.top + parseFloat(after.top), line: at.top };
+    });
+    expect(label.text).toBe(`"${other.slice(0, 1)}"`);
+    expect(label.start).toBeCloseTo(label.width + 4, 1);
+    // Inside the window, and on the caret's line.
+    expect(label.end).toBeLessThanOrEqual(360);
+    expect(Math.abs(label.top - label.line)).toBeLessThan(16);
+  } finally { await first.close(); await second.close(); }
 });
 
 test("nothing of the other writer blinks or slides while they type", async ({ browser, baseURL }) => {

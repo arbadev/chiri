@@ -1811,8 +1811,8 @@ test("Stage 14: writing together", async ({ page, context, browser }) => {
       await other.goto(page.url());
       await expect(theirs).toHaveAttribute("data-collab", "connected");
       await expect(seed(theirs)).toHaveText(seedShelf);
-      await expect(line).toHaveText(`Editing with Green. ${invite}`);
-      await expect(other.getByRole("banner").locator("[data-connection]")).toHaveText(`Editing with Blue. ${invite}`);
+      await expect(line).toHaveText("Editing with Green.");
+      await expect(other.getByRole("banner").locator("[data-connection]")).toHaveText("Editing with Blue.");
       await expect(heard).toHaveText("Editing with Green.");
     });
     const mark = editor.locator(".writer-caret");
@@ -1823,7 +1823,7 @@ test("Stage 14: writing together", async ({ page, context, browser }) => {
       await expect(mark).toHaveAttribute("data-writer", "Green");
       const label = await mark.evaluate(el => ({ text: getComputedStyle(el, "::after").content, start: parseFloat(getComputedStyle(el, "::after").left), end: el.closest("p")!.getBoundingClientRect().width }));
       expect(label.text).toBe('"Green"');
-      expect(label.start).toBeGreaterThan(label.end);
+      expect(label.start).toBeCloseTo(label.end + 8, 1);
       await other.keyboard.press("ArrowRight");
       for (const key of " too") {
         await other.keyboard.type(key);

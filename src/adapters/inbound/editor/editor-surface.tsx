@@ -146,8 +146,9 @@ function DocumentView({
     if (!binding) return;
     const { awareness } = binding;
     const read = () => {
+      // Only the names this app gives: another browser could advertise any text, and this is the app's own header.
       const names = [...new Set([...awareness.getStates()].flatMap(([client, state]) =>
-        client !== awareness.clientID && typeof state.user?.name === "string" ? [state.user.name as string] : []))].sort();
+        client !== awareness.clientID && tone(state.user?.name) ? [state.user.name as string] : []))].sort();
       setPresence(now => now.of === binding && now.names.join("\n") === names.join("\n") ? now : { of: binding, names });
     };
     awareness.on("change", read);
@@ -569,10 +570,11 @@ function DocumentView({
       <DocumentsMenu shared={shared} className={styles.title} name={title} untitled={title === copy["document.untitled"]} documents={documents}
         describe={describe} titled={name => titledMarkdown(name, editor!.schema, editor!.markdown!)} drops={holdsSuggestion(session)} asking={guard !== null}
         focusWriting={() => editor?.view.focus()} />
-      {/* Apart from the save state. The invitation only where a link finds the document: its own address, not the root. */}
+      {/* Apart from the save state. The invitation while no one else is here (two writers is the promise), and only where a
+          link finds the document: its own address, not the root. */}
       {live && !missing && <p className={styles.connection} data-connection={shown ?? undefined}>
         {shown === "connected" && others.length ? <>{joinedBefore}{writersHere(others)}{joinedAfter}</> : said}
-        {shown === "connected" && at !== null && <> {copy["collab.connected.invite"]}</>}
+        {shown === "connected" && !others.length && at !== null && <> {copy["collab.connected.invite"]}</>}
       </p>}
       <span className={`caption ${styles.provider}`}>
         {provider === "fake" ? copy["demo.badge"]

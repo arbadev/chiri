@@ -60,7 +60,8 @@ export function bindManuscript(copy: Manuscript, remember = true) {
           caret.dataset.tone = tone(label);
           return caret;
         },
-        selectionRender: writer => ({ class: "writer-selection", "data-writer": writers.find(([name]) => name === writer.name)?.[0] ?? "", "data-tone": tone(writer.name) }),
+        // An element of its own: merged onto a suggestion's del or mark, its tint would replace their wash.
+        selectionRender: writer => ({ nodeName: "span", class: "writer-selection", "data-writer": writers.find(([name]) => name === writer.name)?.[0] ?? "", "data-tone": tone(writer.name) }),
       }),
       Extension.create({ name: "confirmedEdit", dispatchTransaction({ transaction, next }) {
         if (confirming) transaction.setMeta("chiri-accept", true).setMeta("preventAutolink", true);

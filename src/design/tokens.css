@@ -70,7 +70,7 @@
 [data-theme="paper"] { color-scheme: light; }
 [data-theme="slate"] { color-scheme: dark; }
 
-/* Newsprint: grey stock and black ink. Colour is kept for the proof marks and the warnings. */
+/* Newsprint: grey stock and black ink. Colour is kept for the proof marks, the warnings and the other writers. */
 [data-theme="newsprint"] {
   color-scheme: light;
   --desk: #dfded9;
