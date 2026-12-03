@@ -139,7 +139,7 @@ function changeInView(bar: HTMLElement) {
 
 type ShowRequest = { suggestion: Suggestion; deadline: number };
 
-export function SuggestionControls({ editor, flow, session, blocked }: { editor: Editor; flow: SuggestionFlow; session: Session; blocked: boolean }) {
+export function SuggestionControls({ editor, flow, session, blocked, saving }: { editor: Editor; flow: SuggestionFlow; session: Session; blocked: boolean; saving: boolean }) {
   const { _tag: tag } = session;
   const idle = tag === "idle", prompting = tag === "prompting";
   const suggestion = "suggestion" in session ? session.suggestion : null;
@@ -236,20 +236,20 @@ export function SuggestionControls({ editor, flow, session, blocked }: { editor:
       }}
       onKeyDown={e => { if (e.key === " " && e.target instanceof HTMLElement && e.target.tabIndex === -1) e.preventDefault(); }}>
       {/* Going out of date keeps the same controls, so the Refine field keeps its words, caret and focus. */}
-      <Actions key={tag === "stale" ? "pending" : tag} session={session} flow={flow} blocked={blocked} lastSeen={lastSeen}
+      <Actions key={tag === "stale" ? "pending" : tag} session={session} flow={flow} blocked={blocked} saving={saving} lastSeen={lastSeen}
         scrolling={scrolling} pendingShow={pendingShow} />
     </div>, flow.bar)}
   </>;
 }
 
-function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow }: {
-  session: Exclude<Session, { _tag: "idle" }>; flow: SuggestionFlow; blocked: boolean;
+function Actions({ session, flow, blocked, saving, lastSeen, scrolling, pendingShow }: {
+  session: Exclude<Session, { _tag: "idle" }>; flow: SuggestionFlow; blocked: boolean; saving: boolean;
   lastSeen: RefObject<Suggestion | null>; scrolling: RefObject<boolean>; pendingShow: RefObject<ShowRequest | null>;
 }) {
   const { _tag: tag } = session;
   const [value, setValue] = useState(tag === "failed" ? session.attempt.instruction : "");
   // What saves or sends would fail while saving is blocked: it waits here. A prompt keeps closing as before.
-  const waits = blocked && tag !== "prompting";
+  const waits = saving || (blocked && tag !== "prompting");
   const line = useRef<HTMLParagraphElement>(null);
   // Chrome leaves focus on a control that becomes disabled: hand it to the line that says why.
   useLayoutEffect(() => {
@@ -356,7 +356,7 @@ function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow }: {
   const field = (id: string, label: string) => <input name="instruction" enterKeyHint="send" maxLength={MAX_INSTRUCTION_LENGTH} data-testid={id} aria-label={label}
     aria-describedby={described(tag === "pending" && "suggestion-reason", tag === "stale" && "suggestion-stale", tag === "failed" && "suggestion-message", waits && "suggestion-blocked")}
     placeholder={label} value={value} onChange={e => setValue(e.target.value)} autoFocus={tag === "prompting"} disabled={waits} />;
-  const why = waits && <p ref={line} id="suggestion-blocked" className={styles.rationale} data-testid="save-blocked" tabIndex={-1}>{copy["save.blocked"]}</p>;
+  const why = waits && <p ref={line} id="suggestion-blocked" className={styles.rationale} data-testid="save-blocked" tabIndex={-1} role={saving ? "status" : undefined}>{copy[saving ? "save.accepting" : "save.blocked"]}</p>;
   // A change that came into view without a scroll is not scrolled to either: judge again once Show change has done its work.
   const show = away && <button ref={showButton} type="button" data-testid="show"
     onClick={() => requestShow.current()}>{copy["pending.show"]}</button>;
@@ -386,10 +386,10 @@ function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow }: {
       {why}
       {field("refine", copy["pending.refine.placeholder"])}
       <div className={styles.decisions}>
-        {show}{tag === "pending" ? <>{button("accept", copy["pending.accept"], flow.accept, true, waits)}{button("reject", copy["pending.reject"], flow.close)}</> : <>
+        {show}{tag === "pending" ? <>{button("accept", copy["pending.accept"], flow.accept, true, waits)}{button("reject", copy["pending.reject"], flow.close, false, saving)}</> : <>
           <button data-testid="accept" type="button" disabled>{copy["pending.accept"]}<kbd aria-hidden="true">{copy["key.accept"]}</kbd></button>
           {button("regenerate", copy["stale.regenerate"], ask, true, waits)}
-          {button("dismiss", copy["stale.dismiss"], flow.close)}
+          {button("dismiss", copy["stale.dismiss"], flow.close, false, saving)}
         </>}
       </div>
     </form>; break;

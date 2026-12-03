@@ -1,6 +1,6 @@
 "use client";
 
-import { Selection, TextSelection } from "@tiptap/pm/state";
+import { Plugin, Selection, TextSelection } from "@tiptap/pm/state";
 import { type Editor, type EditorEvents, EditorContent, useEditor } from "@tiptap/react";
 import { Effect, type Layer, Result } from "effect";
 import Link from "next/link";
@@ -12,8 +12,10 @@ import type { DocumentRepository, DocumentSummary } from "../../../application/p
 import type { Document } from "../../../domain/model";
 import type { Session } from "../../../domain/session";
 import { documentOpening, documentTitle } from "../../../domain/title";
-import { bindManuscript, remoteTransaction, type Binding } from "./collaboration/binding";
+import { bindManuscript, bindingTransaction, remoteTransaction, type Binding } from "./collaboration/binding";
 import { usePresence, WritersMenu } from "./collaboration/presence";
+import { saveSharedAccept } from "./collaboration/shared-accept";
+import { overlayKey } from "./suggestion/decorations";
 import { fromDisk, Manuscript } from "./collaboration/manuscript";
 import { joinRoom, type Connection } from "./collaboration/room";
 import { copy } from "./copy";
@@ -77,10 +79,11 @@ function DocumentView({
   const suggestions = useSuggestionSession();
   const { session } = suggestions;
   const [saveState, setSaveState] = useState<SaveState>("opening");
+  const [savingAccept, setSavingAccept] = useState(false), locked = useRef(false);
   const [conflictHasDraft, setConflictHasDraft] = useState(true);
   const displaySaveState = saveState === "memory" ? "unavailable" : saveState;
   const blocked = saveState === "conflict" || saveState === "unavailable";
-  const flow = session._tag === "idle" && blocked ? null : suggestions.flow;
+  const flow = session._tag === "idle" && (blocked || savingAccept) ? null : suggestions.flow;
   const [revision, setRevision] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [recovered, setRecovered] = useState(false);
@@ -130,6 +133,9 @@ function DocumentView({
         claimedEnter.current = event.defaultPrevented || !!(plainKey(event) && control) || (commandKey(event) && !!flow && flow.current()._tag !== "idle");
       }
       if (event.defaultPrevented) return;
+      if (locked.current && (event.key === "Escape" || (commandKey(event) && ["enter", "z", "y"].includes(event.key.toLowerCase())))) {
+        event.preventDefault(); event.stopPropagation(); return;
+      }
       if (flow) shortcut(event, flow);
       // Keep the blocked sheet's Ask shortcut inert (Mac Control K cuts text). Missing sheets have no shortcut.
       else if (blocked && commandKey(event) && event.key.toLowerCase() === "k") event.preventDefault();
@@ -316,9 +322,19 @@ function DocumentView({
     let localEdits = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let writing: Promise<boolean> | null = null, accepting: (() => boolean) | null = null, exited = false;
-    let preparing = false, acceptRefusal: "refused" | "unconfirmed" | undefined;
-    // Kept through a lost HTTP reply: either a peer confirms this Accept, or the writer withdraws it.
-    let submitted: { withdraw(): void; stop(): void } | undefined;
+    let preparing = false, acceptRefusal: "refused" | undefined, unknown: ReturnType<typeof Promise.withResolvers<null>> | undefined;
+    const lock = (value: boolean) => { locked.current = value; setSavingAccept(value); };
+    if (shared) editor.registerPlugin(new Plugin({
+      filterTransaction(tr, state) {
+        const range = locked.current && overlayKey.getState(state)?.range;
+        if (!range || !tr.docChanged || bindingTransaction(tr) || tr.getMeta(acceptedEdit)) return true;
+        const from = tr.mapping.map(range.from, 1), to = tr.mapping.map(range.to, -1);
+        return from < to && tr.before.slice(range.from, range.to).eq(tr.doc.slice(from, to));
+      },
+      props: { handleDOMEvents: { beforeinput(_view, e) {
+        if (locked.current && (e.inputType === "historyUndo" || e.inputType === "historyRedo")) { e.preventDefault(); return true; }
+      } } },
+    }));
     const current = () => editDocument(saved, canonicalMarkdown(editor.state.doc, manager));
     // A stale recovery uses the draft as its save baseline, but the notice compares against the committed words.
     let recoveredCommitted: string | undefined;
@@ -329,9 +345,9 @@ function DocumentView({
     }
     const updateConflictCopy = () => setConflictHasDraft(current().markdown !== (recoveredCommitted ?? saved.markdown));
     if (conflict) updateConflictCopy();
-    // Only real edits need recovery for a queued local Accept; a dismissed, unconfirmed PUT may have committed.
-    function needsDraft(unconfirmed: boolean) {
-      if (accepting) return current() !== saved || (unconfirmed && !accepting());
+    // Only the writer's live words belong in a checkpoint. The submitted change is private until confirmed.
+    function needsDraft() {
+      if (accepting) return current() !== saved;
       return writing !== null || acceptRefusal !== "refused" || current() !== saved;
     }
     function commit(operation: ReturnType<typeof recordEdit> | ReturnType<typeof acceptSuggestion> | ReturnType<SyncStore["save"]>, onSaved?: () => void) {
@@ -345,11 +361,8 @@ function DocumentView({
           onSaved?.();
         } else if (result.failure._tag !== "StaleSuggestion") {
           conflict = result.failure._tag === "RevisionConflict";
-          if (accepting) {
-            acceptRefusal = shared && result.failure._tag === "RepositoryError" ? "unconfirmed" : "refused";
-            if (acceptRefusal === "refused") submitted?.stop();
-          }
-          dirty = needsDraft(acceptRefusal === "unconfirmed");
+          if (accepting) acceptRefusal = "refused";
+          dirty = needsDraft();
           if (conflict) updateConflictCopy();
           else setRefused(true);
           setSaveState(conflict ? "conflict" : "unavailable");
@@ -380,9 +393,10 @@ function DocumentView({
     const changed = ({ transaction }: EditorEvents["update"]) => {
       updateTitle();
       if (transaction.getMeta(acceptedEdit) || retiring) return;
-      if (!remoteTransaction(transaction)) { localEdits++; submitted?.withdraw(); }
+      if (!remoteTransaction(transaction) && !locked.current) localEdits++;
       protect();
       dirty = true;
+      if (locked.current && unknown) stashDraft();
       if (conflict) { updateConflictCopy(); return; }
       // A refused save stays refused until one succeeds, so typing on does not flash the blocked bar back.
       if (!memory) setSaveState(state => state === "unavailable" ? state : "saving");
@@ -415,7 +429,7 @@ function DocumentView({
     const leaving = (event?: PageTransitionEvent) => {
       if (exited || retiring || (!dirty && !writing)) return;
       if (event?.persisted === false && finish()) { exited = true; return; }
-      if (needsDraft(shared)) stashDraft();
+      if (needsDraft()) stashDraft();
       else if (checkpointed) stash(null);
       void flush();
     };
@@ -423,49 +437,39 @@ function DocumentView({
     const onVisibility = () => { if (document.visibilityState === "hidden") leaving(); };
     editor.on("update", changed);
     suggestions.connect(editor, { current, flush, ...(binding && { localEdits: () => localEdits }),
-      dismissed(reason) { if (reason === "writer") submitted?.withdraw(); },
+      dismissed() {},
       accept(suggestion, stillCurrent, show, tr) {
         if (conflict || exited || retiring || accepting || preparing) return;
         if (binding && sync) {
           const staged = binding.copy.stage(tr), valid = () => !exited && !retiring && stillCurrent();
           clearTimeout(timer);
           preparing = true;
+          if (shared) lock(true);
+          const abandon = () => { preparing = false; if (shared) lock(false); staged.copy.destroy(); };
           const persist = () => {
             preparing = false;
-            if (accepting || !valid()) { staged.copy.doc.destroy(); if (dirty) void flush(); return; }
+            if (accepting || !valid()) { abandon(); if (dirty) void flush(); return; }
             accepting = valid;
             if (!memory) setSaveState("saving");
-            let decided = false, withdrawn = false;
-            const confirm = (landed = true) => {
-              if (decided || exited || retiring) return;
-              if (!landed) { decided = true; submitted?.stop(); return; }
-              // A changed refinement field is a newer decision too. An automatic close from a peer isn't a Reject.
-              if (shared && !valid() && holdsSuggestion(sessionNow.current)) submitted?.withdraw();
-              decided = true;
-              submitted?.stop();
-              if (withdrawn) { binding.copy.publishRetraction(); stashDraft(); }
-              else if (!shared || valid()) show(transaction => binding.confirm(editor, staged.update, transaction));
+            const releaseEcho = shared && binding.copy.deferEcho(staged.update);
+            if (shared) unknown = Promise.withResolvers<null>();
+            const confirmed = () => {
+              if (exited || !active()) return;
+              show(transaction => binding.confirm(editor, staged.update, transaction));
+              binding.copy.merge(staged.copy.held, fromDisk);
             };
-            const operation = sync.store.save(saved, {
-              mergeRecord: record => staged.copy.mergeRecord(record) && staged.copy.merge(binding.copy.held),
-              snapshot() {
-                if (shared && !submitted && !decided) {
-                  const unwatch = binding.copy.watchFor(staged.update, confirm);
-                  const stop = () => { unwatch(); submitted = undefined; };
-                  submitted = { stop, withdraw() {
-                    if (withdrawn) return;
-                    withdrawn = true; binding.copy.withdraw(staged.update);
-                    // The closing tab must already carry the correction, even if the reply never arrives.
-                    dirty = true; protect(); stashDraft();
-                    clearTimeout(timer); timer = setTimeout(flush, saveDelay);
-                  } };
-                }
-                return staged.copy.snapshot();
-              },
-              confirmed() { confirm(); binding.copy.merge(staged.copy.held, fromDisk); },
-            }, valid, false);
-            commit(shared ? operation.pipe(Effect.tapErrorTag("RevisionConflict", () => sync.store.backup(binding.copy.snapshot()))) : operation);
-            void writing!.finally(() => staged.copy.doc.destroy());
+            const operation = shared ? saveSharedAccept(saved, binding.copy, staged, valid, () => !exited && active(), confirmed,
+              () => { unknown?.resolve(null); if (dirty) stashDraft(); }).pipe(
+                Effect.tapErrorTag("RevisionConflict", () => sync.store.backup(binding.copy.snapshot())),
+              ) : sync.store.save(saved, {
+                mergeRecord: record => staged.copy.mergeRecord(record) && staged.copy.merge(binding.copy.held),
+                snapshot: () => staged.copy.snapshot(), confirmed,
+              }, valid, false);
+            commit(operation);
+            void writing!.finally(() => {
+              if (releaseEcho) { releaseEcho(); unknown = undefined; lock(false); }
+              staged.copy.destroy();
+            });
             void flush();
           };
           // Save prior typing once, as its own revision. Do not loop waiting for remote edits to stop.
@@ -473,7 +477,7 @@ function DocumentView({
             dirty = false;
             commit(binding.copy.save(sync.store, saved, active, false));
           }
-          if (writing) void writing.then(ok => { if (ok) persist(); else { preparing = false; staged.copy.doc.destroy(); } }); else persist();
+          if (writing) void writing.then(ok => { if (ok) persist(); else abandon(); }); else persist();
           return;
         }
         if (dirty || writing) return;
@@ -490,9 +494,9 @@ function DocumentView({
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", leaving);
     editor.on("destroy", () => {
-      if (accepting?.()) exited = true;
+      if (shared && locked.current) { if (needsDraft()) stashDraft(); exited = true; }
+      else if (accepting?.()) exited = true;
       leaving();
-      submitted?.stop();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", leaving);
       if (binding) binding.destroy();
@@ -511,7 +515,7 @@ function DocumentView({
           const snapshot = editor.state.doc;
           return { title: titleNow(), unsaved, saved: !unsaved && !memory, suggestion: suggestionOpen(), changed: () => editor.state.doc !== snapshot };
         };
-        const kept = await flush();
+        const kept = await (unknown ? Promise.race([flush(), unknown.promise]) : flush());
         // The location came back here while saving: the writer stays, whether or not the save went through.
         if (cancelled) return null;
         if (kept) return left(false);
@@ -576,7 +580,8 @@ function DocumentView({
         <button type="button" className="primary" onClick={() => documents.create()}>{copy["documents.new"]}</button>
       </div> : <>{copyable !== null && <label>{copy["save.copyDraft"]}<textarea readOnly value={copyable} /></label>}
         <EditorContent editor={editor} /></>}
-      {!missing && editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} blocked={blocked} />}
+      {!missing && editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} blocked={blocked} saving={savingAccept} />}
+      {savingAccept && session._tag === "idle" && <p role="status">{copy["save.accepting"]}</p>}
     </main>
     <header className={styles.header}>
       {/* The root opens the document this browser had open last; leaving this one comes first. Where the mark leads

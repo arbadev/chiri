@@ -177,7 +177,7 @@ for (const change of ["type", "reject", "offline", "offline type", "offline reje
       sent.resolve();
       await release.promise;
       if (response) await route.fulfill({ response }); else await route.abort();
-    }, offline ? {} : { times: 1 });
+    }, { times: 1 });
     await page.getByTestId("accept").click();
     await sent.promise;
     try {
@@ -187,24 +187,26 @@ for (const change of ["type", "reject", "offline", "offline type", "offline reje
         await editor(page).locator(":scope > p").last().click();
         await page.keyboard.press("End");
         await page.keyboard.insertText(typed);
-      } else if (rejected) await page.getByTestId("reject").click();
+      } else if (rejected) {
+        await expect(page.getByTestId("reject")).toBeDisabled();
+        await page.keyboard.press("Escape");
+        await expect(editor(page)).toHaveAttribute("data-session-state", "pending");
+      }
+      await expect(page.getByTestId("save-blocked")).toHaveText(copy["save.accepting"]);
     } finally { release.resolve(); }
     if (offline) {
+      // A successful compare-and-save of the unchanged row rules out the lost PUT: the pending suggestion stays.
       await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.sharedUnavailable"]);
-      if (!rejected) await expect(page.getByTestId("accept")).toBeDisabled();
+      await expect(editor(page)).toHaveAttribute("data-session-state", "pending");
+      await expect(page.getByTestId("accept")).toBeDisabled();
+      await page.getByTestId("reject").click();
     } else await saved(page);
-    // The mapped passage survives the server's replacement and its withdrawal, but the old proposal is out of date.
-    const retracted = !offline && typed !== "";
-    await expect(editor(page)).toHaveAttribute("data-session-state", rejected ? "idle" : retracted ? "stale" : "pending");
-    if (retracted) {
-      await page.keyboard.press("ControlOrMeta+k");
-      await expect(page.getByTestId("regenerate")).toBeFocused();
-      await page.keyboard.press("Escape");
-      await expect(editor(page)).toHaveAttribute("data-session-state", "idle");
-    } else if (!rejected) await page.getByTestId("reject").click();
-    await expect(editor(page).locator("p").first()).toHaveText(original);
+    await expect(editor(page)).toHaveAttribute("data-session-state", "idle");
+    const stored = await storedHistory(request, id), passage = stored.markdown.split("\n\n")[1]!;
+    if (offline) expect(passage).toBe(original); else expect(passage).not.toBe(original);
+    await expect(editor(page).locator("p").first()).toHaveText(passage);
     await expect(editor(page).locator("p").last()).toHaveText(`Notes.${typed}`);
-    expect(await (await request.get(address)).json()).toEqual({ id, markdown: proposalDocument + (offline ? "" : typed), revision: offline ? 0 : 2 });
+    expect(stored).toMatchObject({ markdown: `# Proposal\n\n${passage}\n\nNotes.${offline ? "" : typed}`, revision: !offline && typed ? 2 : 1 });
   });
 }
 
@@ -234,8 +236,14 @@ for (const choice of ["type", "reject", "replace a selection", "reject then repl
       await committed.promise;
       const accepted = (await storedHistory(request, id)).markdown.split("\n\n")[1]!;
       expect(accepted).not.toBe(original);
-      let notes = "Notes.", passage = original;
-      if (choice.startsWith("reject")) await a.keyboard.press("Escape");
+      let notes = "Notes.";
+      if (choice.startsWith("reject")) {
+        await a.keyboard.press("Escape");
+        const reject = a.getByTestId("reject");
+        await expect(reject).toBeDisabled(); await expect(reject).toHaveAccessibleDescription(copy["save.accepting"]);
+        const box = (await reject.boundingBox())!; await a.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await a.keyboard.press("Escape"); await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
+      }
       if (choice.endsWith("replace a selection")) {
         const { left, top, bottom } = await editor(a).evaluate(el => {
           const { view, state } = (el as TiptapEditorHTMLElement).editor!;
@@ -243,22 +251,22 @@ for (const choice of ["type", "reject", "replace a selection", "reject then repl
         });
         await a.mouse.click(left, (top + bottom) / 2); await a.keyboard.press("Shift+ArrowRight");
         await expect.poll(() => a.evaluate(() => getSelection()?.toString())).toBe(original[5]);
-        await a.keyboard.type("X"); passage = original.slice(0, 5) + "X" + original.slice(6);
-        await expect.poll(() => text(a)).toBe(`Proposal${passage}Notes.`);
+        await a.keyboard.type("X");
+        await expect.poll(() => text(a)).toBe(`Proposal${original}Notes.`);
       } else if (choice === "type") {
         await editor(a).locator(":scope > p").last().click(); await a.keyboard.press("End");
         await a.keyboard.type(" A typed."); notes += " A typed.";
-      } else if (choice === "keep after lost reply") {
-        reply.resolve();
-        await expect(a.getByRole("banner").getByRole("alert")).toHaveText(copy["save.sharedUnavailable"]);
       }
+      await expect(a.getByTestId("refine")).toBeDisabled();
+      await expect(a.getByTestId("save-blocked")).toHaveText(copy["save.accepting"]);
       expect((await request.put(address, { data: { document: { id, markdown: "# Later writer", revision: 2 }, expectedRevision: 1 } })).status()).toBe(409);
       await editor(b).locator("h1").click(); await b.keyboard.press("End"); await b.keyboard.type(" B typed.");
       await expect(editor(b).locator("p").first()).toHaveText(accepted);
-      await expect(editor(a).locator("h1")).toHaveText("Proposal B typed.");
-      const wanted = choice === "keep after lost reply" ? accepted : passage;
-      await expect.poll(() => text(a)).toBe(`Proposal B typed.${wanted}${notes}`);
+      // Even B echoing the stored edit does not apply it as an unowned edit in A's view.
+      await expect.poll(() => text(a)).toContain(original); await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
       letAThrough.resolve(); reply.resolve();
+      const wanted = accepted;
+      await expect.poll(() => text(a)).toBe(`Proposal B typed.${wanted}${notes}`);
       await expect.poll(() => text(b)).toBe(`Proposal B typed.${wanted}${notes}`);
       await Promise.all([saved(a), saved(b)]);
       await expect.poll(() => storedHistory(request, id)).toMatchObject({ lineage, markdown: `# Proposal B typed.\n\n${wanted}\n\n${notes}` });
@@ -297,38 +305,84 @@ for (const action of ["reload before acknowledgement", "reject then reload befor
       const rejected = action.includes("reject");
       if (action === "reject then lose acknowledgement" || action === "reject then reload before acknowledgement") await page.keyboard.press("Escape");
       if (!action.endsWith("reload before acknowledgement")) {
-        drop.resolve();
-        await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.sharedUnavailable"]);
-        if (rejected && action !== "reject then lose acknowledgement") await page.getByTestId("reject").click();
+        // No answer yet: the write isn't treated as a refusal and Escape still cannot withdraw it.
+        const read = Promise.withResolvers<void>();
+        await page.route(`**${address}?history`, route => { read.resolve(); return route.abort(); });
+        drop.resolve(); await read.promise;
+        await expect(page.getByTestId("save-blocked")).toHaveText(copy["save.accepting"]);
+        if (rejected) { await page.keyboard.press("Escape"); await expect(page.getByTestId("reject")).toBeDisabled(); }
         if (action === "reject and retry offline") {
-          await page.route(`**${address}`, route => route.abort());
           await editor(page).locator("p").last().click();
           await page.keyboard.press("End");
           await page.keyboard.insertText("!");
           await expect.poll(() => page.evaluate(id => sessionStorage.getItem(`chiri:shared-pending:${id}`), id)).toContain("Notes.!");
-          // A refused ordinary save, then returning to the old text, cannot confirm the earlier PUT.
+          // Changing the surrounding draft and returning to its old text cannot decide the earlier PUT.
           await page.keyboard.press("Backspace");
           await page.keyboard.press("ControlOrMeta+o");
           await page.getByRole("option", { name: copy["documents.new"], exact: true }).click();
           await page.getByRole("button", { name: copy["leave.stay"] }).click();
-          await page.unroute(`**${address}`);
         }
+        await page.unroute(`**${address}?history`);
+        await expect(editor(page)).toHaveAttribute("data-session-state", "idle");
+        await saved(page);
       }
       page.once("dialog", dialog => dialog.accept());
       await page.reload();
-      // ENG-10: the tab's history merges instead of conflicting, and a rejected Accept leaves its steps out of the text.
-      await expect(editor(page)).toHaveAttribute("data-save-state", "saved");
-      await expect(editor(page).locator("p").first()).toHaveText(rejected ? original : stored.markdown.split("\n\n")[1]);
-      if (!rejected) {
-        await expect(editor(page)).toHaveAttribute("data-revision", "1");
-        expect(await (await request.get(address)).json()).toEqual(stored);
-      } else {
-        await expect.poll(async () => (await (await request.get(address)).json()).markdown).toBe(proposalDocument);
-        const now = await (await request.get(address)).json();
-        expect(now.revision).toBeGreaterThan(stored.revision);
-        await expect(editor(page)).toHaveAttribute("data-revision", String(now.revision));
-      }
+      // ENG-10: only stored steps survive; Escape while a sent Accept waits makes no history in either direction.
+      await saved(page);
+      const now = await storedHistory(request, id);
+      await expect(editor(page).locator("p").first()).toHaveText(stored.markdown.split("\n\n")[1]);
+      expect(now.markdown).toBe(stored.markdown);
+      if (action !== "reject and retry offline") expect(now.revision).toBe(1); else expect(now.revision).toBeGreaterThan(1);
+      await expect(editor(page)).toHaveAttribute("data-revision", String(now.revision));
     } finally { drop.resolve(); }
+  });
+}
+
+for (const order of ["peer delete before answer", "peer delete after refusal", "peer delete after reopen"] as const) {
+  test(`a never-stored shared Accept sends no inverse: ${order}`, async ({ page: a, browser, request, baseURL }) => {
+    const id = randomUUID(), address = `/api/documents/${id}`, index = original.indexOf("l"), after = original.slice(0, index) + original.slice(index + 1);
+    const reopen = order === "peer delete after reopen";
+    expect((await request.post("/api/documents", { data: { id, markdown: proposalDocument, revision: 0 } })).status()).toBe(201);
+    if (!reopen) await a.route("**/api/suggestions", async route => {
+      const { suggestion } = await (await route.fetch()).json();
+      await route.fulfill({ json: { suggestion: { ...suggestion, replacement: after } } }); // Pure deletion of this one letter.
+    });
+    await pending(a, id);
+    const isolated = await browser.newContext({ baseURL: baseURL! }), dropped = Promise.withResolvers<void>(), read = Promise.withResolvers<void>();
+    try {
+      const b = await isolated.newPage(); await b.goto(`/d/${id}`); await Promise.all([connected(a), connected(b)]);
+      const { lineage } = await storedHistory(request, id);
+      let unknown = false;
+      if (order !== "peer delete after refusal") await a.route(`**${address}?history`, async route => {
+        if (unknown) { read.resolve(); await route.abort(); } else await route.continue();
+      });
+      await a.route(`**${address}`, async route => { unknown = true; await route.abort(); dropped.resolve(); }, { times: 1 });
+      await a.keyboard.press("ControlOrMeta+Enter"); await dropped.promise;
+      if (order === "peer delete after refusal") await expect(a.getByRole("banner").getByRole("alert")).toHaveText(copy["save.sharedUnavailable"]);
+      else await read.promise;
+      if (reopen) {
+        // The tab must checkpoint A's own typing, never the unconfirmed replacement or a speculative Undo of it.
+        await editor(a).locator(":scope > p").last().click(); await a.keyboard.press("End"); await a.keyboard.type(" A kept.");
+        await expect(a.getByTestId("save-blocked")).toHaveText(copy["save.accepting"]);
+        // Only the re-opened page's document GET restores connectivity, never the unanswered old view.
+        await a.route(`**${address}`, route => { unknown = false; return route.continue(); }, { times: 1 });
+        a.once("dialog", d => d.accept()); await a.reload(); await connected(a); await saved(a);
+        await expect(editor(a).locator("p").first()).toHaveText(original);
+      }
+      const at = await editor(b).evaluate((el, index) => {
+        const { view, state } = (el as TiptapEditorHTMLElement).editor!;
+        return view.coordsAtPos(state.doc.firstChild!.nodeSize + 1 + index);
+      }, index);
+      await b.mouse.click(at.left, (at.top + at.bottom) / 2); await b.keyboard.press("Shift+ArrowRight");
+      await expect.poll(() => b.evaluate(() => getSelection()?.toString())).toBe("l"); await b.keyboard.press("Backspace");
+      const notes = reopen ? "Notes. A kept." : "Notes.";
+      await expect.poll(() => storedHistory(request, id)).toMatchObject({ lineage, markdown: `# Proposal\n\n${after}\n\n${notes}` });
+      unknown = false;
+      for (const p of [a, b]) await expect.poll(() => text(p)).toBe(`Proposal${after}${notes}`);
+      await a.reload(); await connected(a); await expect.poll(() => text(a)).toBe(`Proposal${after}${notes}`);
+      expect(await storedHistory(request, id)).toMatchObject({ lineage, markdown: `# Proposal\n\n${after}\n\n${notes}` });
+    } finally { await isolated.close(); }
   });
 }
 

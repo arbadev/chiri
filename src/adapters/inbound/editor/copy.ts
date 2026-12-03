@@ -49,6 +49,7 @@ export const copy = {
   "model.note.mistral": "Struggled on our test edits",
   "save.saved": "Saved",
   "save.saving": "Saving…",
+  "save.accepting": "Saving this change. You can keep writing outside the passage. Once it’s saved, use Undo to take it back.",
   "save.blocked": "Saving is blocked; see the notice at the top.",
   "announce.ready": "Suggestion ready: {rationale}",
 
