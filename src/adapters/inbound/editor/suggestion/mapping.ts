@@ -1,7 +1,7 @@
-import { isChangeOrigin } from "@tiptap/extension-collaboration";
 import { Fragment, type Node } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import { Mapping, StepMap } from "@tiptap/pm/transform";
+import { bindingTransaction } from "../collaboration/binding";
 
 // The Yjs binding applies another writer's update, and this writer's own undo and redo, as one step that replaces every
 // changed top-level block and every block between them (ENG-8 §8.2). Mapped through that step, a passage inside it is lost.
@@ -62,7 +62,7 @@ export function changeMap(before: Node, after: Node): StepMap {
 const rebuilt = new WeakMap<Transaction, Mapping>();
 // The map that a passage, its marks and an in-flight request follow through one transaction, computed once for all three.
 export function transactionMapping(tr: Transaction): Mapping {
-  if (!tr.docChanged || !isChangeOrigin(tr)) return tr.mapping;
+  if (!tr.docChanged || !bindingTransaction(tr)) return tr.mapping;
   let mapping = rebuilt.get(tr);
   if (!mapping) rebuilt.set(tr, mapping = new Mapping([changeMap(tr.before, tr.doc)]));
   return mapping;

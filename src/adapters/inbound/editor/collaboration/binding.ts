@@ -14,6 +14,8 @@ export const writers = [
 const identity = (index: number) => ({ name: writers[index]![0], color: writers[index]![1] });
 const accepted = Symbol("confirmed local accept");
 export const remoteTransaction = (tr: Transaction) => isChangeOrigin(tr) && !tr.getMeta(ySyncPluginKey)?.isUndoRedoOperation;
+// Every transaction the binding applies: other writers' updates and this writer's own undo and redo.
+export const bindingTransaction = isChangeOrigin;
 
 export function bindManuscript(copy: Manuscript, remember = true) {
   const awareness = new Awareness(copy.doc);

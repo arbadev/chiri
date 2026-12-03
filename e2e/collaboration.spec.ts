@@ -459,6 +459,37 @@ test("out of date with an empty field, Regenerate asks the original instruction 
   } finally { await guest.close(); }
 });
 
+// The binding also applies this writer's own undo and redo as whole-block steps: they must move the passage, not lose it.
+for (const where of ["elsewhere", "across the passage"] as const) {
+  test(`this writer's own undo and redo ${where} keep a pending suggestion ${where === "elsewhere" ? "pending on its words" : "as out of date, never gone"}`, async ({ page: a, baseURL }) => {
+    const id = randomUUID();
+    await seed(a.context(), id, "we utilize maps.\n\nmiddle words.\n\nother words.");
+    await a.goto(`${baseURL}/d/${id}`); await connected(a); await enter(a);
+    // Something to take back before asking: words in the last paragraph, or in the passage itself.
+    if (where === "elsewhere") { await a.keyboard.press("Meta+ArrowDown"); await a.keyboard.type("Y"); await a.keyboard.press("Meta+ArrowUp"); }
+    else await a.keyboard.type("X");
+    await ask(a);
+    const shown = await marks(a), typed = await text(a);
+    expect(shown.length).toBeGreaterThan(0);
+    await a.keyboard.press("Shift+Tab");
+    await expect(editor(a)).toBeFocused();
+    await a.keyboard.press("Control+z");
+    await expect.poll(() => text(a)).toBe("we utilize maps.middle words.other words.");
+    if (where === "elsewhere") {
+      await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
+      expect(await marks(a)).toEqual(shown);
+    } else {
+      await expect(editor(a)).toHaveAttribute("data-session-state", "stale");
+      await expect(a.getByTestId("stale-notice")).toHaveText(copy["stale.notice"]);
+    }
+    await a.keyboard.press("Control+Shift+z");
+    await expect.poll(() => text(a)).toBe(typed);
+    await expect(editor(a)).toHaveAttribute("data-session-state", where === "elsewhere" ? "pending" : "stale");
+    if (where === "elsewhere") expect(await marks(a)).toEqual(shown);
+    else await expect(a.getByTestId("stale-notice")).toHaveText(copy["stale.notice"]);
+  });
+}
+
 test("one undo reverses exactly an Accept made right after typing, while the other writer types", async ({ page, browser, baseURL }) => {
   const guest = await browser.newContext();
   try {
