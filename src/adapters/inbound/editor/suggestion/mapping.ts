@@ -32,16 +32,36 @@ export function changeMap(before: Node, after: Node): StepMap {
     });
     between(a.slice(i), b.slice(j));
   }
+  let priorText: Set<string> | undefined;
+  function paired(a: Node, b: Node, adjacent = false) {
+    if (a.eq(b)) return false; // Unpaired equal blocks are ambiguous twins.
+    const x = a.textContent, y = b.textContent;
+    // A rebuilt twin from elsewhere is not evidence that this paragraph was edited into it.
+    if (x !== y && (priorText ??= new Set(before.content.content.map(node => node.textContent))).has(y)) return false;
+    const n = Math.min(x.length, y.length);
+    let head = 0, tail = 0;
+    while (head < n && x[head] === y[head]) head++;
+    while (tail < n - head && x[x.length - tail - 1] === y[y.length - tail - 1]) tail++;
+    // One insertion or deletion, or some surviving writing; matching wrappers and punctuation alone prove nothing.
+    if (adjacent) return x.length > 0 && head + tail === x.length;
+    return head + tail === n || /[\p{L}\p{N}]/u.test(x.slice(0, head) + x.slice(x.length - tail));
+  }
   function diff(a: readonly Node[], b: readonly Node[]) {
-    // Equal blocks still unpaired here are repeated or moved, so which one became which is unknown: replace them whole.
-    // Otherwise a deleted passage could land on an identical neighbour (ENG-8 appendix F) and Accept act on it.
-    let p = 0, q = 0;
-    while (p < a.length && p < b.length && a[p]!.eq(b[p]!)) p++;
-    while (q < a.length - p && q < b.length - p && a[a.length - 1 - q]!.eq(b[b.length - 1 - q]!)) q++;
-    const size = (nodes: readonly Node[]) => Fragment.from(nodes).size;
-    if (p) push(pos, size(a.slice(0, p)), size(b.slice(0, p)));
-    pos += size(a.slice(0, p));
-    const old = Fragment.from(a.slice(p, a.length - q)), next = Fragment.from(b.slice(p, b.length - q));
+    if (!a.length && !b.length) return;
+    // Pair blocks before comparing characters: even unrelated paragraphs share their wrapper and often a full stop.
+    if (a.length > 1 && a.length === b.length && new Set(a.map(n => n.textContent)).size === a.length &&
+        new Set(b.map(n => n.textContent)).size === b.length && a.every((node, i) => paired(node, b[i]!, true))) {
+      a.forEach((node, i) => diff([node], [b[i]!]));
+      return;
+    }
+    const old = Fragment.from(a), next = Fragment.from(b);
+    const lone = a.length === 1 && b.length === 1;
+    const splitOrJoin = !lone && a.length > 0 && b.length > 0 && (a.length === 1 || b.length === 1) &&
+      [...a, ...b].every(node => node.isTextblock && node.sameMarkup(a[0]!)) &&
+      a.map(node => node.textContent).join("") === b.map(node => node.textContent).join("");
+    if (!splitOrJoin && !(lone && paired(a[0]!, b[0]!))) {
+      push(pos, old.size, next.size); pos += old.size; return;
+    }
     const start = old.findDiffStart(next);
     if (start !== null) {
       let { a: endA, b: endB } = old.findDiffEnd(next)!;
@@ -50,8 +70,6 @@ export function changeMap(before: Node, after: Node): StepMap {
       push(pos + start, endA - start, endB - start);
     }
     pos += old.size;
-    if (q) push(pos, size(a.slice(a.length - q)), size(b.slice(b.length - q)));
-    pos += size(a.slice(a.length - q));
   }
   // Blocks the change did not touch are the same objects on both sides. Only an object found once on each side anchors:
   // code or a copying drag can put one object in twice. Between those, a rebuilt block anchors by content found once there.

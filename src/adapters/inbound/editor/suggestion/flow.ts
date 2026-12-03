@@ -6,7 +6,7 @@ import { Mapping, Transform } from "@tiptap/pm/transform";
 import { DecorationSet } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
 import { Effect, Result } from "effect";
-import { useState } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, useState } from "react";
 import { applySuggestion, carrySuggestion } from "../../../../domain/document";
 import { InvalidGeneratorOutput, NoChangeSuggested } from "../../../../domain/errors";
 import { insertionLimit, MAX_MARKDOWN_LENGTH } from "../../../../domain/limits";
@@ -63,7 +63,7 @@ function suggestionToSave(suggestion: Suggestion, markdown: string, accepted: st
   return { ...suggestion, target, original: markdown.slice(start, oldEnd), replacement: accepted.slice(start, end) };
 }
 
-type Notice = "stale.gone" | "ask.nothingToEdit" | null;
+type Notice = "stale.gone" | "goneFromBar" | "ask.nothingToEdit" | null;
 
 // In order: ask() opens the prompt on the target blocks; request() lets pending saves finish, keeps its starting point in
 // `submitted` and moves the session to generating; the session's generate callback below posts the stored document and
@@ -163,8 +163,8 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       const made = { ...raw, replacement };
       let carried = carry(made, current, liveRange);
       if (carried && target.emptyLine && !insertionFits(liveRange, parsed.content)) {
-        if (current.revision === base.revision) return session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
-        carried = null; // Changes since asking consumed the room. Keep the original revision so this reply arrives stale.
+        if (current.markdown === base.markdown) return session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
+        carried = null; // Unsaved edits can consume room without changing the revision.
       }
       const diff = carried
         ? diffDecorations(editor.state.doc, liveRange, parsed.content)
@@ -174,6 +174,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       previews.set(suggestion, parsed.content);
       if (outsideEdits > sentAfter) quiet.add(suggestion);
       session.dispatch({ _tag: "received", requestId, suggestion, document: current }, { diff });
+      if (!carried && session.current()._tag === "pending") session.dispatch({ _tag: "documentChanged" });
     } catch {
       session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
     }
@@ -188,21 +189,26 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     notice(null);
     session.dispatch({ _tag: "ask", target: selection.target, focus }, { range: selection.range });
   }
-  function close() {
+  function close(refocus = true) {
     const state = session.current(), tag = state._tag;
     // A suggestion this brings back after the writer typed elsewhere must not pull them to it either.
     if (outsideEdits > sentAfter && "attempt" in state && state.attempt.previous) quiet.add(state.attempt.previous.suggestion);
     if (tag === "pending" || tag === "stale") documents.dismissed();
     session.dispatch({ _tag: tag === "pending" ? "reject" : tag === "stale" || tag === "failed" ? "dismiss" : "cancel" });
-    editor.view.focus();
+    if (refocus) editor.view.focus();
   }
-  function closeAll() {
+  function closeAll(refocus = true) {
     // Closing a failed refinement restores its old diff; dismiss that too.
-    while (session.current()._tag !== "idle") close();
+    while (session.current()._tag !== "idle") close(refocus);
   }
-  function targetGone() {
-    closeAll();
-    notice("stale.gone");
+  // The binding can remove the whole bar during the redraw, before the update event sees focus.
+  const remoteWithBarFocus = new WeakSet<Transaction>();
+  editor.on("beforeTransaction", ({ transaction }) => {
+    if (transaction.docChanged && remoteTransaction(transaction) && bar.contains(document.activeElement)) remoteWithBarFocus.add(transaction);
+  });
+  function targetGone(remote?: Transaction) {
+    closeAll(!remote);
+    notice(remote && remoteWithBarFocus.has(remote) ? "goneFromBar" : "stale.gone");
   }
   // Another writer may never stop typing: wait for this writer's save, or for their next edit, then take the live text.
   const savedOrLive = () => new Promise<Document | null>(resolve => {
@@ -292,7 +298,8 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     for (const tr of [transaction, ...appendedTransactions]) mapping.appendMapping(transactionMapping(tr));
   });
   editor.on("update", ({ transaction }) => {
-    notice(null);
+    const remote = remoteTransaction(transaction);
+    if (!remote) notice(null);
     const state = session.current();
     if (transaction.getMeta(acceptedEdit) || state._tag === "idle") return;
     const { range } = overlay();
@@ -300,9 +307,10 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const target = "target" in state ? state.target : "attempt" in state ? state.attempt.target : state.suggestion.target;
     // An empty writing line still exists; an edit whose last block has been emptied no longer does.
     if (!range || !first || (range.to - range.from === first.nodeSize && !(target.emptyLine && first.type.name === "paragraph") &&
-        !editor.markdown!.serialize(first.toJSON()))) return targetGone();
+        !editor.markdown!.serialize(first.toJSON()))) return targetGone(remote ? transaction : undefined);
     // If the writer starts filling the line themselves, don't silently turn an unsent idea into a passage edit.
-    if (state._tag === "prompting" && target.emptyLine && (first.content.size || first.nodeSize !== range.to - range.from)) return closeAll();
+    if (state._tag === "prompting" && target.emptyLine && (first.content.size || first.nodeSize !== range.to - range.from))
+      return remote ? targetGone(transaction) : closeAll();
     if (editor.state.selection.from < range.from || editor.state.selection.to > range.to) outsideEdits++;
     const shown = state._tag === "pending" ? state : "attempt" in state && state.attempt.previous?._tag === "pending" ? state.attempt.previous : null;
     if (!shown) return;
@@ -378,7 +386,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     settled.observe(editor.view.dom, { attributeFilter: ["data-session-state"] });
   }
   return {
-    bar, ask, close, request, accept: () => void accept(), reveal, current: session.current,
+    bar, ask, close: () => close(), request, accept: () => void accept(), reveal, current: session.current,
     focusText: () => editor.view.focus(),
     show: () => reveal(false, true), arrivedQuietly: (suggestion: Suggestion) => quiet.has(suggestion),
   };
@@ -386,14 +394,27 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
 
 export type SuggestionFlow = ReturnType<typeof connectSuggestion>;
 
+const focusGoneNotice = (el: HTMLParagraphElement | null) => { el?.focus(); };
+
 export function useSuggestionSession() {
   const [session, setSession] = useState<Session>({ _tag: "idle" });
   const [flow, setFlow] = useState<SuggestionFlow | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   function connect(editor: Editor, documents: Documents) {
+    const manuscriptKey = (event: KeyboardEvent) => {
+      if (event.target === editor.view.dom) setNotice(message => message === "goneFromBar" ? null : message);
+    };
+    editor.view.dom.addEventListener("keydown", manuscriptKey, true);
+    editor.on("destroy", () => editor.view.dom.removeEventListener("keydown", manuscriptKey, true));
     editor.on("selectionUpdate", () => setNotice(message => message === "ask.nothingToEdit" ? null : message));
     setSession({ _tag: "idle" }); setNotice(null);
     setFlow(connectSuggestion(editor, documents, setSession, setNotice));
   }
-  return { session, flow, notice, connect };
+  // A focused notice speaks for itself; don't announce the same words again through a live region.
+  const goneProps = notice === "goneFromBar" ? { tabIndex: -1, ref: focusGoneNotice, onKeyDown(event: ReactKeyboardEvent) {
+    if ((event.key === "Escape" || event.key === "Tab") && plainKey(event.nativeEvent)) {
+      event.preventDefault(); flow?.focusText();
+    }
+  } } : { role: "status" };
+  return { session, flow, notice: notice === "goneFromBar" ? "stale.gone" : notice, goneProps, connect };
 }

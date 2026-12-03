@@ -60,6 +60,13 @@ test.each([
   ["adds a block just after", (tr: Transaction) => tr.insert(blockAt(tr.doc, "LeftRight").to, schema.node("paragraph", null, schema.text("New."))), "kept", "LeftRight", "LeftRight"],
   ["splits the passage's paragraph", (tr: Transaction) => tr.split(inside(tr.doc, "LeftRight", 4)), null, "Left|Right", null],
   ["deletes the passage", (tr: Transaction) => tr.delete(blockAt(tr.doc, "LeftRight").from, blockAt(tr.doc, "LeftRight").to), null, null, null],
+  ["deletes the passage and edits the next block", (tr: Transaction) => {
+    tr.delete(blockAt(tr.doc, "LeftRight").from, blockAt(tr.doc, "LeftRight").to);
+    return tr.insertText(" more", inside(tr.doc, "Last.", 4));
+  }, null, null, null],
+  ["joins the passage to its neighbour", (tr: Transaction) => tr.join(blockAt(tr.doc, "LeftRight").to), null, "LeftRightLast.", null],
+  ["edits both the passage and its neighbour in one delivery", (tr: Transaction) =>
+    tr.insertText(" more", inside(tr.doc, "Last.", 4)).insertText("X", inside(tr.doc, "LeftRight", 4)), null, "LeftXRight", null],
   ["edits before and after it, arriving together", (tr: Transaction) =>
     tr.insertText(" more", inside(tr.doc, "First.", 5)).insertText(" end", inside(tr.doc, "Last.", 5)), null, "LeftRight", null],
 ] as const)("the other writer %s", (_, change, today, rebuilt, todayText) => {
@@ -114,11 +121,17 @@ test.each([
   const tail = rest(twin), before = doc(title, passage, twin, ...(tail.length > 1 ? [para("Edited.")] : []), end), after = doc(title, ...tail, end);
   const range = { from: title.nodeSize, to: title.nodeSize + passage.nodeSize };
   const mapped = mapTarget(range, new Mapping([changeMap(before, after)]), after);
-  expect(mapped === null || textOf(after, mapped) !== "Same words.").toBe(true);
+  expect(mapped).toBeNull();
   for (let pos = range.from + 1; pos < range.to - 1; pos++) {
     const result = changeMap(before, after).mapResult(pos);
     expect(result.deleted || after.resolve(result.pos).parent.textContent !== "Same words.").toBe(true);
   }
+});
+
+// Before/after alone cannot distinguish a rebuilt original from a unique exact copy made while editing the original.
+test("an edited passage and a copy of its old text arriving together anchor on the copy", () => {
+  const before = doc(para("Old words.")), after = doc(para("Edited words."), para("Old words."));
+  expect(mapTarget(blockAt(before, "Old words."), new Mapping([changeMap(before, after)]), after)).toEqual(blockAt(after, "Old words."));
 });
 
 // Appendix F's random check, on documents built the way the binding builds them: unchanged blocks are the same objects,
@@ -164,8 +177,8 @@ test("random edits: unchanged blocks keep every position; elsewhere a position i
 });
 
 // The same through the real binding: random edits by B, delivered to A in batches. A passage in a block B did not touch
-// keeps its exact range; a passage B deleted never stays readable on an identical neighbour.
-test("random edits through the binding never lose an untouched passage or keep a deleted one on its twin", () => {
+// keeps its exact range; a deleted passage must never widen onto the other writer's different words.
+test("random binding batches keep untouched passages and never put a deleted passage on other words", () => {
   let seed = 11;
   const random = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
   const vocabulary = ["Same.", "Other.", "Third words."];
@@ -196,7 +209,8 @@ test("random edits through the binding never lose an untouched passage or keep a
         offset += node.nodeSize;
         // B's own steps are the truth: a block it did not change stays put.
         if (real && textOf(tr.doc, real) === node.textContent && tr.doc.nodeAt(real.from) === node) { expect(mapped).toEqual(real); untouched++; }
-        if (!real && mapped && textOf(tr.doc, mapped) === node.textContent) {
+        if (!real && mapped) {
+          expect(textOf(tr.doc, mapped), `history ${round}, batch ${batch}, offset ${at}`).toBe(node.textContent);
           // Deleted, yet readable at the mapped place: only when that text was nowhere else among the rebuilt blocks.
           let twins = 0;
           start.forEach((other, i) => { if (i !== at && other.eq(node) && !tr.doc.content.content.includes(other)) twins++; });

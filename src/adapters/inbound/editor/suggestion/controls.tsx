@@ -29,7 +29,8 @@ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
     if (!event.repeat) {
       if (tag === "idle") flow.ask();
       // Out of date, Regenerate comes first; it asks with the words in the field too.
-      else focusBar(flow, tag === "stale" ? "button:not(:disabled)" : "input, button:not(:disabled)");
+      else if (!(tag === "stale" && document.activeElement === flow.bar.querySelector("input")))
+        focusBar(flow, tag === "stale" ? '[data-testid="regenerate"]' : "input, button:not(:disabled)");
     }
   }
   // While a bar is open Ctrl/⌘ Enter is Accept or nothing, never Tiptap's line break over the selection.
@@ -39,8 +40,10 @@ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
     const fromBar = flow.bar.contains(event.target), show = flow.bar.querySelector<HTMLButtonElement>("[data-floating-show]");
     if (!event.shiftKey && !fromBar && event.target.closest("[contenteditable=true]")) {
       if (show) show.focus({ preventScroll: true });
-      else focusBar(flow, tag === "pending" || tag === "prompting" ? "input" : "button:not(:disabled)");
-    } else if (event.shiftKey && fromBar && (event.target.tabIndex === -1 || event.target === show ||
+      else focusBar(flow, tag === "stale" ? '[data-testid="regenerate"]' : tag === "pending" || tag === "prompting" ? "input" : "button:not(:disabled)");
+    } else if (!event.shiftKey && tag === "stale" && event.target.matches(".action-bar")) focusBar(flow, '[data-testid="regenerate"]');
+    else if (event.shiftKey && tag === "stale" && event.target.matches('[data-testid="regenerate"]')) focusBar(flow, "input");
+    else if (event.shiftKey && fromBar && (event.target.tabIndex === -1 || event.target === show ||
         event.target === flow.bar.querySelector("input:not(:disabled), button:not(:disabled)"))) flow.focusText();
     else return;
   } else return;
@@ -154,9 +157,6 @@ export function SuggestionControls({ editor, flow, session, blocked }: { editor:
     };
   }, []);
   const rested = useRef<Editor["state"] | null>(null);
-  // Words too short to send stay in the field when Regenerate asks without them, and come back with the next suggestion.
-  const draft = useRef("");
-  useEffect(() => { if (idle) draft.current = ""; }, [idle]);
   useLayoutEffect(() => {
     // Keep one plugin: a remount's delayed Strict Mode cleanup can remove the new menu.
     if (!idle || blocked) { editor.commands.setMeta(askMenu, "hide"); return; }
@@ -236,17 +236,17 @@ export function SuggestionControls({ editor, flow, session, blocked }: { editor:
       onKeyDown={e => { if (e.key === " " && e.target instanceof HTMLElement && e.target.tabIndex === -1) e.preventDefault(); }}>
       {/* Going out of date keeps the same controls, so the Refine field keeps its words, caret and focus. */}
       <Actions key={tag === "stale" ? "pending" : tag} session={session} flow={flow} blocked={blocked} lastSeen={lastSeen}
-        scrolling={scrolling} pendingShow={pendingShow} draft={draft} />
+        scrolling={scrolling} pendingShow={pendingShow} />
     </div>, flow.bar)}
   </>;
 }
 
-function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow, draft }: {
+function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow }: {
   session: Exclude<Session, { _tag: "idle" }>; flow: SuggestionFlow; blocked: boolean;
-  lastSeen: RefObject<Suggestion | null>; scrolling: RefObject<boolean>; pendingShow: RefObject<ShowRequest | null>; draft: RefObject<string>;
+  lastSeen: RefObject<Suggestion | null>; scrolling: RefObject<boolean>; pendingShow: RefObject<ShowRequest | null>;
 }) {
   const { _tag: tag } = session;
-  const [value, setValue] = useState(tag === "failed" ? session.attempt.instruction : draft.current);
+  const [value, setValue] = useState(tag === "failed" ? session.attempt.instruction : "");
   // What saves or sends would fail while saving is blocked: it waits here. A prompt keeps closing as before.
   const waits = blocked && tag !== "prompting";
   const line = useRef<HTMLParagraphElement>(null);
@@ -275,7 +275,7 @@ function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow, dra
       }
       const held = document.activeElement;
       if (seen && held instanceof HTMLElement && held.matches('[data-testid="show"]')) {
-        if (held.matches(":focus-visible")) focusBar(flow, 'input, button:not(:disabled):not([data-testid="show"])', { preventScroll: true });
+        if (held.matches(":focus-visible")) focusBar(flow, tag === "stale" ? '[data-testid="regenerate"]' : 'input, button:not(:disabled):not([data-testid="show"])', { preventScroll: true });
         else flow.bar.querySelector<HTMLElement>('[role="group"]')?.focus({ preventScroll: true });
       }
       setAway(!seen);
@@ -337,14 +337,10 @@ function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow, dra
   const retryable = tag !== "failed" || (session.error._tag !== "GeneratorMisconfigured" && session.error._tag !== "InvalidRequest");
   const instruction = value.trim();
   const canSubmit = !waits && !!instruction && (retryable || (tag === "failed" && instruction !== session.attempt.instruction));
-  // Out of date, Enter in the field and Regenerate ask the same way: with the field's words, else the original instruction.
-  const ask = (words: string) => {
-    draft.current = words ? "" : value;
-    void flow.request(tag === "failed" ? "retry" : tag === "prompting" ? "submit" : tag === "stale" ? "regenerate" : "refine", words);
-  };
+  const ask = () => void flow.request(tag === "failed" ? "retry" : tag === "prompting" ? "submit" : tag === "stale" ? "regenerate" : "refine", instruction);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (canSubmit) ask(instruction);
+    if (canSubmit) ask();
   };
   // A control that waits says why, also to a screen reader that comes across it disabled.
   const described = (...ids: (string | false)[]) => ids.filter(Boolean).join(" ") || undefined;
@@ -357,7 +353,7 @@ function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow, dra
     </button>;
   };
   const field = (id: string, label: string) => <input name="instruction" enterKeyHint="send" maxLength={MAX_INSTRUCTION_LENGTH} data-testid={id} aria-label={label}
-    aria-describedby={described(tag === "pending" && "suggestion-reason", tag === "failed" && "suggestion-message", waits && "suggestion-blocked")}
+    aria-describedby={described(tag === "pending" && "suggestion-reason", tag === "stale" && "suggestion-stale", tag === "failed" && "suggestion-message", waits && "suggestion-blocked")}
     placeholder={label} value={value} onChange={e => setValue(e.target.value)} autoFocus={tag === "prompting"} disabled={waits} />;
   const why = waits && <p ref={line} id="suggestion-blocked" className={styles.rationale} data-testid="save-blocked" tabIndex={-1}>{copy["save.blocked"]}</p>;
   // A change that came into view without a scroll is not scrolled to either: judge again once Show change has done its work.
@@ -381,13 +377,13 @@ function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow, dra
     case "pending": case "stale": controls = <form className="action-bar" data-quiet={quiet ? "" : undefined}
       tabIndex={tag === "stale" ? -1 : undefined} onSubmit={submit}>
       {tag === "pending" ? <span id="suggestion-reason" className={styles.rationale}>{session.suggestion.rationale}</span>
-        : <p data-testid="stale-notice" className={styles.rationale}>{copy["stale.notice"]}</p>}
+        : <p id="suggestion-stale" data-testid="stale-notice" className={styles.rationale}>{copy["stale.notice"]}</p>}
       {why}
       {field("refine", copy["pending.refine.placeholder"])}
       <div className={styles.decisions}>
         {show}{tag === "pending" ? <>{button("accept", copy["pending.accept"], flow.accept, true, waits)}{button("reject", copy["pending.reject"], flow.close)}</> : <>
           <button data-testid="accept" type="button" disabled>{copy["pending.accept"]}<kbd aria-hidden="true">{copy["key.accept"]}</kbd></button>
-          {button("regenerate", copy["stale.regenerate"], () => ask(instruction), true, waits)}
+          {button("regenerate", copy["stale.regenerate"], ask, true, waits)}
           {button("dismiss", copy["stale.dismiss"], flow.close)}
         </>}
       </div>

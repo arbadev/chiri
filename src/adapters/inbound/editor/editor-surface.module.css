@@ -165,8 +165,9 @@ p.notice { margin-block-end: var(--space-4); color: var(--warning); }
   .writing[data-session-state="pending"] :global(.action-bar) {
     flex-flow: row-reverse wrap-reverse;
     & > span { order: 2; flex: 1 1 auto; min-width: 0; }
-    & > input { order: 3; flex-basis: 100%; }
   }
+  .writing:is([data-session-state="pending"], [data-session-state="stale"]) :global(.action-bar) > input { flex-basis: 100%; }
+  .writing[data-session-state="pending"] :global(.action-bar) > input { order: 3; }
   /* Out of date, the decisions stay where they were: at the right, under the notice. */
   .writing[data-session-state="stale"] :global(.action-bar) { justify-content: flex-end; }
 }

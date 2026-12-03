@@ -571,6 +571,15 @@ test("Stage 5: decide", async ({ page }) => {
     await expect(editor).toBeFocused();
     await expect.poll(() => selected(page)).toBe("");
     expect(await draft(page)).toEqual({ ...start, revision: start.revision + 4 });
+    await caretAtEnd(seed(editor)); await page.keyboard.type(" Edited.");
+    await state(editor, "stale");
+    await page.keyboard.press("ControlOrMeta+k"); await page.keyboard.press("Shift+Tab");
+    const end = await hold(page);
+    try {
+      await page.keyboard.type("shorter"); await page.keyboard.press("Enter");
+      await state(editor, "generating"); await page.keyboard.press("Escape");
+      await state(editor, "idle"); await expect(editor).toBeFocused();
+    } finally { end(false); }
   });
 });
 
@@ -610,6 +619,7 @@ test("Stage 6: keep writing", async ({ page }) => {
     await expect(removed.first()).toHaveCSS("text-decoration-style", "solid");
     await typeInPassage(0, "Today ");
     await isOutOfDate();
+    await expect(bar.getByTestId("refine")).toHaveAccessibleDescription(outOfDate);
     await expect(removed.first()).toHaveCSS("text-decoration-style", "dashed");
     await expect(added.first()).toHaveCSS("text-decoration-style", "dashed");
     await expect.poll(async () => (await draft(page)).markdown).toContain("Today We are able to make use of");
@@ -1328,6 +1338,7 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
     await caretAtEnd(seed(editor));
     await page.keyboard.type(" Edited.");
     await state(editor, "stale");
+    await expect(page.getByTestId("refine")).toBeEnabled();
     await frames(page);
     expect(await layout()).toMatchObject({ firstChangeInView: false });
     await expect(show).toHaveCount(0);

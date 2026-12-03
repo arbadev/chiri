@@ -422,6 +422,10 @@ test("an edit to the passage makes it out of date; the half-typed Refine keeps i
     await b.keyboard.press("Meta+ArrowDown");
     const other = steadily(b, " and then some more words");
     await expect.poll(() => text(a)).toContain("other words. and");
+    // A peer save can't finish under this lock. Reinstating the old flush loop takes at least 1.5 s here.
+    await a.evaluate(() => new Promise<void>(held => { void navigator.locks.request(`chiri:document:${location.pathname.split("/").pop()}`, () => new Promise<void>(free => {
+      addEventListener("keydown", () => setTimeout(free, 1500), { capture: true, once: true }); held();
+    })); }));
     const regenerated = await timed(a, "Enter", "pending");
     await a.keyboard.press("Enter");
     expect(await regenerated()).toBeLessThan(1000);
@@ -439,7 +443,7 @@ test("an edit to the passage makes it out of date; the half-typed Refine keeps i
   } finally { await guest.close(); }
 });
 
-test("out of date with an empty field, Regenerate asks the original instruction once; words too short to send stay for the next suggestion", async ({ page, browser, baseURL }) => {
+test("out of date with a blank field, Enter does nothing; Regenerate asks the original once and discards spaces", async ({ page, browser, baseURL }) => {
   const guest = await browser.newContext();
   try {
     const { a, b } = await pair(page, guest, baseURL), sent = asked(a), refine = a.getByTestId("refine");
@@ -455,8 +459,77 @@ test("out of date with an empty field, Regenerate asks the original instruction 
     await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
     expect(sent.map(({ instruction }) => instruction)).toEqual(["Improve", "Improve"]);
     expect(sent[1]!.markdown.slice(sent[1]!.target.from, sent[1]!.target.to)).toBe("Xwe utilize maps.");
-    await expect(refine).toHaveValue("  ");
+    await expect(refine).toHaveValue("");
   } finally { await guest.close(); }
+});
+
+test("a peer caret at either edge leaves the pending passage and its marks unchanged", async ({ page, browser, baseURL }) => {
+  const guest = await browser.newContext();
+  try {
+    const { a, b } = await pair(page, guest, baseURL);
+    await ask(a);
+    const shown = await marks(a), caret = editor(a).locator(".writer-caret");
+    for (const [key, offset] of [["Meta+ArrowRight", original.indexOf("\n")], ["Meta+ArrowLeft", 0]] as const) {
+      await b.keyboard.press(key);
+      await expect.poll(() => caret.evaluate(el => (el.closest(".ProseMirror") as TiptapEditorHTMLElement).editor!.view.posAtDOM(el.parentNode!, Array.from(el.parentNode!.childNodes).indexOf(el)))).toBe(offset + 1);
+      await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
+      expect(await marks(a)).toEqual(shown);
+    }
+    await a.keyboard.press("Control+Enter");
+    await expect.poll(() => text(b)).toBe("we use maps.other words.");
+  } finally { await guest.close(); }
+});
+
+test("a selected request in flight keeps its underline and stale diff; the Regenerate button sends the field's words", async ({ page, browser, baseURL }) => {
+  const guest = await browser.newContext(), reply = Promise.withResolvers<void>();
+  try {
+    const { a, b } = await pair(page, guest, baseURL), sent = asked(a);
+    await a.route("**/api/suggestions", async route => { await reply.promise; await route.continue(); }, { times: 1 });
+    for (let i = 0; i < "we ".length; i++) await a.keyboard.press("ArrowRight");
+    for (let i = 0; i < "utilize".length; i++) await a.keyboard.press("Shift+ArrowRight");
+    await a.keyboard.press("Control+k");
+    await a.keyboard.type("Improve"); await a.keyboard.press("Enter");
+    await expect(editor(a)).toHaveAttribute("data-session-state", "generating");
+    await a.keyboard.press("Enter");
+    await b.keyboard.press("Meta+ArrowUp"); await b.keyboard.type("X");
+    await expect.poll(() => text(a)).toContain("Xwe utilize");
+    await expect(editor(a).locator("[data-selection-focus]")).toHaveText("utilize");
+    reply.resolve();
+    await expect(editor(a)).toHaveAttribute("data-session-state", "stale");
+    await a.keyboard.press("Tab");
+    const regen = a.getByTestId("regenerate"), field = a.getByTestId("refine");
+    await expect(regen).toBeFocused();
+    await expect(editor(a).locator("del")).toHaveText("utilize");
+    await expect(editor(a).locator("ins")).toHaveText("use");
+    await a.keyboard.press("Shift+Tab"); await expect(field).toBeFocused();
+    await expect(field).toHaveAccessibleDescription(copy["stale.notice"]);
+    await a.keyboard.press("Shift+Tab"); await expect(editor(a)).toBeFocused();
+    await a.keyboard.press("Tab"); await expect(regen).toBeFocused();
+    await a.keyboard.press("Shift+Tab"); await a.keyboard.type("shorter");
+    await a.keyboard.press("Tab"); await expect(regen).toBeFocused(); await a.keyboard.press("Enter");
+    await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
+    expect(sent.at(-1)).toMatchObject({ instruction: "shorter", focus: "utilize", history: [] });
+    expect(await text(b)).toBe("Xwe utilize maps.other words.");
+  } finally { reply.resolve(); await guest.close(); }
+});
+
+test("revealing a quiet out-of-date change from the keyboard returns to Regenerate", async ({ page, browser, baseURL }) => {
+  const guest = await browser.newContext(), reply = Promise.withResolvers<void>();
+  try {
+    const { a, b } = await pair(page, guest, baseURL, ["we utilize maps.", ...Array.from({ length: 40 }, (_, i) => `Line ${i}.`)].join("\n\n"));
+    await a.route("**/api/suggestions", async route => { await reply.promise; await route.continue(); }, { times: 1 });
+    await a.keyboard.press("Control+k"); await a.keyboard.type("Improve"); await a.keyboard.press("Enter");
+    await expect(editor(a)).toHaveAttribute("data-session-state", "generating");
+    await a.keyboard.press("Shift+Tab"); await a.keyboard.press("Meta+ArrowDown"); await a.keyboard.type("A");
+    await b.keyboard.press("Meta+ArrowUp"); await b.keyboard.type("X"); await expect.poll(() => text(a)).toContain("Xwe utilize");
+    reply.resolve();
+    await expect(editor(a)).toHaveAttribute("data-session-state", "stale");
+    const show = a.getByTestId("show");
+    await expect(show).toHaveAttribute("data-floating-show", "");
+    await a.keyboard.press("Tab"); await expect(show).toBeFocused();
+    await a.keyboard.press("Enter"); await expect(a.getByTestId("regenerate")).toBeFocused();
+    await a.keyboard.press("Shift+Tab"); await expect(a.getByTestId("refine")).toBeFocused();
+  } finally { reply.resolve(); await guest.close(); }
 });
 
 // The binding also applies this writer's own undo and redo as whole-block steps: they must move the passage, not lose it.
@@ -490,18 +563,36 @@ for (const where of ["elsewhere", "across the passage"] as const) {
   });
 }
 
-test("the other writer deleting the passage closes the suggestion with the gone notice, and the keyboard is back in the text", async ({ page, browser, baseURL }) => {
+test("a rejoin that deletes the passage and edits its neighbour parks the keyboard on the gone notice through both writers' next keys", async ({ page, browser, baseURL }) => {
   const guest = await browser.newContext();
   try {
     const { a, b } = await pair(page, guest, baseURL);
     await ask(a);
+    await a.keyboard.type("a half-typed thought");
+    // Disconnect A's stream without unmounting the bar. Rejoining gets one snapshot containing both of B's edits.
+    await a.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
     await b.keyboard.press("Meta+ArrowUp");
     await b.keyboard.press("Shift+ArrowDown");
     await b.keyboard.press("Backspace");
-    await expect.poll(() => text(a)).toBe("other words.");
+    await b.keyboard.press("Meta+ArrowDown");
+    await b.keyboard.type("Y");
+    await expect.poll(() => text(b)).toBe("other words.Y");
+    await expect(editor(b)).toHaveAttribute("data-save-state", "saved");
+    expect(await text(a)).toBe("we utilize maps.other words.");
+    await a.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await expect.poll(() => text(a)).toBe("other words.Y");
     await expect(editor(a)).toHaveAttribute("data-session-state", "idle");
     const gone = a.getByRole("main").getByTestId("stale-notice");
     await expect(gone).toHaveText(copy["stale.gone"]);
+    await a.keyboard.type("nothing"); await a.keyboard.press("Enter");
+    await expect(gone).toBeFocused();
+    await b.keyboard.type("B");
+    await expect.poll(() => text(a)).toBe("other words.YB");
+    await expect(gone).toBeFocused();
+    expect(await text(b)).toBe("other words.YB");
+    await a.keyboard.press("Escape");
+    await expect(editor(a)).toBeFocused();
+    await expect(gone).toBeVisible();
     await a.keyboard.type("Z");
     await expect.poll(() => text(a)).toContain("Z");
     await expect(gone).toHaveCount(0);

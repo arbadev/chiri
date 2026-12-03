@@ -521,7 +521,7 @@ function DocumentView({
       {createFailed && <p className={`caption ${styles.notice}`} role="alert">{copy["documents.createFailed"]}</p>}
       {separate && <p className={`caption ${styles.notice}`} role="status">{copy["collab.startedSeparately"]}</p>}
       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
-      {suggestions.notice === "stale.gone" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.gone"]}</p>}
+      {suggestions.notice === "stale.gone" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" {...suggestions.goneProps}>{copy["stale.gone"]}</p>}
       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
         {session._tag === "stale" ? copy["stale.notice"] : session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => session.suggestion.rationale)}
       </span>
