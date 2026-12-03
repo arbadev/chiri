@@ -439,7 +439,7 @@ Ports are Effect services (`Context.Service`) provided by `Layer`s. `save` takes
 | Inbound | HTTP document routes (§4.6) | Ships, card 3 |
 | `DocumentRepository` | HTTP client (browser); PostgreSQL (server, via connection string) | Ships, card 3 |
 | `DocumentRepository` | Supabase API | Not planned unless Supabase's API or Realtime is actually used |
-| `CollaborationTransport` | The port, an in-memory fake, the chosen network transport | Planned, card 4 |
+| `CollaborationTransport` | In-memory fake; browser EventSource + fetch to the Next.js relay | Ships, card 4; editor wiring separate |
 
 ### 4.6 HTTP contract
 
@@ -683,7 +683,9 @@ Decided (ENG-8): Yjs through Tiptap's Collaboration extension. Updates carry nam
 
 ### 9.2 `CollaborationTransport`
 
-The port opens one document's channel and carries opaque updates and presence. This is the contract for the sketch in §4.4. `connect(documentId, clientId)` gives `events` (`joined`, `update`, `presence`, `left`, `reconnecting`) and `send` (`start`, `update`, `presence`). A copy with another lineage (a separately started edit history) is refused. Adapters: an in-memory fake, and the event-stream transport.
+The port opens one document's channel and carries opaque updates and presence. This is the contract for the sketch in §4.4. `connect(documentId, clientId)` gives `events` (`joined`, `update`, `presence`, `left`, `reconnecting`) and `send` (`start`, `update`, `presence`). A copy with another lineage (a separately started edit history) is refused. The in-memory fake and browser event-stream adapter implement the same contract. At `/api/collaboration/[documentId]` the browser POSTs Yjs updates in 30 ms batches; the stream delivers the held state, other writers’ updates and presence. A hidden tab releases its stream and flushes its last batch within Fetch’s 64 KiB keepalive budget. On return or reconnection it receives a fresh snapshot.
+
+One Next.js process holds up to 128 rooms across dev reloads, with at most 32 connected writers and 2 MiB of history per room. A full relay refuses new rooms rather than evicting someone’s history. Rooms are not durable across process restarts; a second start of the same history merges. The relay and adapter ship independently of editor wiring and durable storage.
 
 ### 9.3 An incoming edit and a pending suggestion
 

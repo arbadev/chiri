@@ -1,0 +1,131 @@
+import { Effect, Queue, Schema, Stream } from "effect";
+import { mergeUpdates } from "yjs";
+import type { CollaborationTransport } from "../../../application/ports/collaboration-transport";
+import { ClientId, Lineage, LineageMismatch, TransportUnavailable, type Incoming, type Outgoing } from "../../../domain/collaboration";
+
+const bytes = Schema.Uint8ArrayFromBase64, base64 = Schema.encodeSync(bytes);
+const presence = Schema.Array(bytes);
+const decodeHello = Schema.decodeUnknownSync(Schema.Union([
+  Schema.Struct({ lineage: Schema.Null, update: Schema.Null, presence }),
+  Schema.Struct({ lineage: Lineage, update: bytes, presence }),
+]));
+function joined(data: unknown): Extract<Incoming, { _tag: "joined" }> {
+  const hello = decodeHello(data);
+  return { _tag: "joined", held: hello.lineage === null ? null : { lineage: hello.lineage, state: hello.update }, presence: hello.presence };
+}
+const delta = Schema.decodeUnknownSync(Schema.Struct({ update: bytes }));
+const left = Schema.decodeUnknownSync(Schema.Struct({ clientId: ClientId }));
+const ok = Schema.decodeUnknownSync(Schema.Struct({ ok: Schema.Literal(true) }));
+const mismatch = Schema.decodeUnknownSync(Schema.Struct({ error: Schema.Literal("LineageMismatch") }));
+const unavailable = () => new TransportUnavailable();
+// Fetch's 64 KiB keepalive body budget is shared across in-flight requests, not per channel.
+let keepingAlive = 0;
+
+export function makeSseTransport(): typeof CollaborationTransport.Service {
+  return {
+    connect: (id, clientId) => Effect.gen(function* () {
+      const queue = yield* Queue.unbounded<Incoming>();
+      const url = `/api/collaboration/${encodeURIComponent(id)}?client=${clientId}`;
+      const abort = new AbortController();
+      let source: EventSource | undefined, retry: ReturnType<typeof setTimeout> | undefined;
+      let closed = false, reconnecting = false, backoff = 250;
+      const emit = (event: Incoming) => Queue.offerUnsafe(queue, event);
+      function disconnect() {
+        source?.close(); source = undefined;
+        clearTimeout(retry); retry = undefined;
+        if (!closed && !reconnecting) { reconnecting = true; emit({ _tag: "reconnecting" }); }
+      }
+      function reconnect() {
+        if (closed || retry !== undefined) return;
+        disconnect();
+        if (!document.hidden) {
+          retry = setTimeout(() => { retry = undefined; open(); }, backoff);
+          backoff = Math.min(backoff * 2, 8_000);
+        }
+      }
+      function open() {
+        if (closed || document.hidden || source) return;
+        try {
+          const stream = new EventSource(url);
+          source = stream;
+          const listen = (name: string, decode: (data: unknown) => Incoming) => stream.addEventListener(name, (event: MessageEvent<string>) => {
+            if (source !== stream) return;
+            try { emit(decode(JSON.parse(event.data))); } catch { reconnect(); }
+          });
+          listen("hello", data => {
+            const event = joined(data);
+            backoff = 250; reconnecting = false;
+            return event;
+          });
+          listen("presence", data => ({ _tag: "presence", ...delta(data) }));
+          listen("update", data => ({ _tag: "update", ...delta(data) }));
+          listen("left", data => ({ _tag: "left", ...left(data) }));
+          stream.onerror = () => { if (source === stream) reconnect(); };
+        } catch { reconnect(); }
+      }
+      async function post(message: Outgoing, keepalive = false) {
+        const body = JSON.stringify({ type: message._tag === "start" ? "seed" : message._tag,
+          ...(message._tag !== "presence" && { lineage: message.lineage }),
+          update: base64(message._tag === "start" ? message.state : message.update) });
+        const size = keepalive ? new Blob([body]).size : 0;
+        if (size + keepingAlive > 65_536) throw unavailable();
+        keepingAlive += size;
+        try {
+          const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive,
+            ...(!keepalive && { signal: abort.signal }) });
+          if (response.status === 409) {
+            mismatch(await response.json());
+            const snapshot = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store", signal: abort.signal });
+            if (!snapshot.ok) throw unavailable();
+            throw new LineageMismatch({ held: joined(await snapshot.json()).held });
+          }
+          if (!response.ok) throw unavailable();
+          ok(await response.json());
+        } finally { keepingAlive -= size; }
+      }
+      let batch: { lineage: Lineage; updates: Uint8Array[]; result: PromiseWithResolvers<void> } | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      function flush(keepalive: boolean) {
+        clearTimeout(timer);
+        const pending = batch;
+        if (!pending) return;
+        batch = undefined;
+        try {
+          const update = mergeUpdates(pending.updates);
+          void post({ _tag: "update", lineage: pending.lineage, update }, keepalive).then(pending.result.resolve, pending.result.reject);
+        } catch { pending.result.reject(unavailable()); }
+      }
+      const hide = () => { flush(true); disconnect(); };
+      const visibility = () => document.hidden ? hide() : open();
+      yield* Effect.acquireRelease(Effect.sync(() => {
+        document.addEventListener("visibilitychange", visibility);
+        window.addEventListener("pagehide", hide);
+        window.addEventListener("pageshow", open);
+        open();
+      }), () => Effect.sync(() => {
+        closed = true;
+        document.removeEventListener("visibilitychange", visibility);
+        window.removeEventListener("pagehide", hide);
+        window.removeEventListener("pageshow", open);
+        flush(true); disconnect(); abort.abort(); Queue.shutdownUnsafe(queue);
+      }));
+      return {
+        events: Stream.fromQueue(queue),
+        send: message => Effect.tryPromise({
+          try: async () => {
+            if (closed) throw unavailable();
+            if (message._tag !== "update") return post(message);
+            if (batch && batch.lineage !== message.lineage) flush(false);
+            if (!batch) {
+              batch = { lineage: message.lineage, updates: [], result: Promise.withResolvers<void>() };
+              timer = setTimeout(() => flush(false), 30);
+            }
+            batch.updates.push(message.update);
+            return batch.result.promise;
+          },
+          catch: error => error instanceof LineageMismatch ? error : unavailable(),
+        }),
+      };
+    }),
+  };
+}

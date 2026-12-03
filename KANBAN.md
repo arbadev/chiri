@@ -122,7 +122,7 @@ Changes outside owned paths: none, or the list with reasons
 | `DocumentRepository` | HTTP (browser), PostgreSQL (server) | Ships, card 3 | ENG-7 |
 | `DocumentRepository` | Supabase API | Not planned unless its API or Realtime is used | — |
 | `CollaborationTransport` | Port and in-memory fake | Done; not wired into the app | ENG-9a |
-| `CollaborationTransport` | Event-stream transport | Planned, card 4 | ENG-9b |
+| `CollaborationTransport` | Browser EventSource + fetch to the Next.js relay | Done; editor wiring separate | ENG-9b |
 
 ---
 
@@ -852,7 +852,7 @@ Final verification, run by the project lead:
 
 ### ENG-9b · Relay and event-stream transport
 
-- Status: To do
+- Status: Done
 - Area: Tech · Depends on: ENG-9a · Estimate: 90 m
 - Owns: `src/adapters/inbound/http/collaboration.ts`, `src/adapters/outbound/collaboration/sse.ts`, `src/app/api/collaboration/[documentId]/route.ts`, one line each in `src/composition/server.ts` and `next.config.ts`, and the relay and transport tests.
 - Acceptance: the same contract passes on the network adapter against the handler. Bound the body and decode messages with a Schema. Cap retained rooms; test that reaching the cap leaves active rooms working. Test all six points of ENG-8 §4.4: `next start` exits within one second with a stream open; one Yjs instance runs on the server; room state survives dev module reload; updates are batched and a final send is tried when the page hides; hidden tabs give up or share the stream so the front tab can still sync and get a suggestion (eight-tab browser proof in ENG-9c); a second start of the same history merges. The adapter reconnects with a backoff when the stream gives up.

@@ -1,5 +1,6 @@
 import "server-only";
 import { Effect, Struct } from "effect";
+import { serverCollaborationRelay } from "../adapters/inbound/http/collaboration";
 import { makeDocumentHandlers } from "../adapters/inbound/http/documents";
 import { connectDocuments } from "../adapters/outbound/document/postgres";
 import type { DocumentRepository } from "../application/ports/document-repository";
@@ -9,6 +10,7 @@ import { ClaudeSuggestionGenerator } from "../adapters/outbound/suggestion/claud
 import { FakeSuggestionGenerator } from "../adapters/outbound/suggestion/fake";
 import { OpenRouterSuggestionGenerator } from "../adapters/outbound/suggestion/openrouter";
 
+export const { get: getCollaboration, post: postCollaboration } = serverCollaborationRelay();
 export const usesSharedDocuments = () => Boolean(process.env.DATABASE_URL);
 
 // Instrumentation and route bundles share one pool per server process, including during dev hot reloads.
