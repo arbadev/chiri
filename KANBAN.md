@@ -913,7 +913,7 @@ Final verification, run by the project lead:
 
 ### DSN-4 · Presence and connection states
 
-- Status: To do
+- Status: Done
 - Area: Design · Depends on: PRD-4, ENG-9c · Estimate: 60 m
 - Owns: `src/design/**`, `src/adapters/inbound/editor/copy.ts` and presentation-only edits in `src/adapters/inbound/editor/**`, outside `suggestion/`. Add the new copy to the copy list in `docs/user-journey.md`.
 - Acceptance: style the five states in SPEC §§3.7 and 3.9 from tokens in light and dark, and meet the contrast floors in every theme. Keep save and connection separate. Show names as well as colours. The remote caret and its label stay out of assistive technology, selection and copy. The journey copy check stays green.

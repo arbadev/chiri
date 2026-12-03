@@ -32,8 +32,8 @@ it("another writer's caret takes no room, nothing of theirs moves, and struck wo
         })(),
         caret: { colour: style.borderInlineStartColor, select: style.userSelect, pointer: style.pointerEvents },
         label: { content: label.content, colour: label.color },
-        tint: { background: getComputedStyle(tint).backgroundColor, hairline: getComputedStyle(tint).boxShadow },
-        struck: { background: getComputedStyle(struck).backgroundColor, hairline: getComputedStyle(struck).boxShadow },
+        tint: { background: getComputedStyle(tint).backgroundColor, hairline: getComputedStyle(tint).borderBlockEnd },
+        struck: { background: getComputedStyle(struck).backgroundColor, hairline: getComputedStyle(struck).borderBlockEnd },
         name: getComputedStyle(document.getElementById("name")!).color,
         // The struck words' own arrival (ink-in) is the proof mark's, not the other writer's.
         animations: document.getAnimations().filter(animation => (animation.effect as KeyframeEffect).target?.matches(".writer-caret, .writer-selection, .writer-name")).length,
@@ -50,12 +50,16 @@ it("another writer's caret takes no room, nothing of theirs moves, and struck wo
       expect(marks.caret).toEqual({ colour: "rgb(39, 106, 64)", select: "none", pointer: "none" }); // Paper's --writer-green
       expect(marks.label).toEqual({ content: '"Green"', colour: "rgb(39, 106, 64)" });
       expect(marks.tint.background).toBe("rgba(47, 99, 184, 0.18)"); // Paper's --writer-blue-wash, #2f63b82e
-      expect(marks.tint.hairline).toBe("rgb(36, 86, 163) 0px -1px 0px 0px inset"); // and its ink
-      expect(marks.struck).toEqual({ background: "rgba(0, 0, 0, 0)", hairline: "rgb(36, 86, 163) 0px -1px 0px 0px inset" });
+      expect(marks.tint.hairline).toBe("1px solid rgb(36, 86, 163)"); // and its ink
+      expect(marks.struck).toEqual({ background: "rgba(0, 0, 0, 0)", hairline: "1px solid rgb(36, 86, 163)" });
       expect(marks.name).toBe("rgb(36, 86, 163)");
       expect(marks.animations, motion).toBe(0);
       expect(marks.moving.every(value => value === "none" || value === "0s"), `${motion}: ${marks.moving.join()}`).toBe(true);
     }
+    // Forced colours drop backgrounds and shadows: the caret's line and the hairline under the selection stay, in system ink.
+    await page.emulateMedia({ forcedColors: "active" });
+    expect(await page.evaluate(() => [getComputedStyle(document.querySelector(".writer-caret")!).borderInlineStartStyle,
+      getComputedStyle(document.getElementById("tint")!).borderBlockEndStyle, getComputedStyle(document.getElementById("tint")!).borderBlockEndWidth])).toEqual(["solid", "solid", "1px"]);
   } finally {
     await browser.close();
   }

@@ -75,7 +75,8 @@ mark { --proof-ink: var(--text); background: var(--diff-target-bg); color: var(-
 /* Within their selection this writer's own selection is three fifths of its wash: the tint shows through, the words stay legible. */
 .writer-selection {
   --proof-wash: color-mix(in srgb, var(--selection-wash) 60%, transparent);
-  background: var(--writer-wash); box-shadow: inset 0 -1px var(--writer); box-decoration-break: clone;
+  /* A border, not a shadow: forced colours keep it. */
+  background: var(--writer-wash); border-block-end: 1px solid var(--writer); box-decoration-break: clone;
 }
 /* Proof marks keep their own wash and selection: on struck words the hairline alone marks the other writer's selection. */
 :is(ins, del) .writer-selection { --proof-wash: inherit; background: none; }

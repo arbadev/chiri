@@ -570,7 +570,7 @@ function DocumentView({
         describe={describe} titled={name => titledMarkdown(name, editor!.schema, editor!.markdown!)} drops={holdsSuggestion(session)} asking={guard !== null}
         focusWriting={() => editor?.view.focus()} />
       {/* Apart from the save state. The invitation only where a link finds the document: its own address, not the root. */}
-      {shown && <p className={styles.connection} data-connection={shown}>
+      {live && !missing && <p className={styles.connection} data-connection={shown ?? undefined}>
         {shown === "connected" && others.length ? <>{joinedBefore}{writersHere(others)}{joinedAfter}</> : said}
         {shown === "connected" && at !== null && <> {copy["collab.connected.invite"]}</>}
       </p>}

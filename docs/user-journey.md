@@ -168,7 +168,7 @@ The title in the header is also the way to every other document this browser kee
 
 In browser mode a note's address lets another browser write in it with you, at the same time. Each browser is named Blue or Green automatically, and two never share a name.
 
-- **J14.1** Open the page. The header, apart from “Saved”, says “Only you here.” and “Share this link to invite a writer. Anyone with it can edit.”; on a phone this takes a line of its own under the title.
+- **J14.1** Open the page. Under the header's first row, apart from “Saved”, a line says “Only you here.” and “Share this link to invite a writer. Anyone with it can edit.”; on a phone it takes two lines under the title.
 - **J14.2** Open the note's address in a private window, which keeps no copy. The same note opens there, and each header names the other writer, for example “Editing with Green.” in this window and “Editing with Blue.” in the private one. A screen reader hears it once.
 - **J14.3** In the private window, click at the start of the seed-shelf paragraph and select a few words with Shift and the arrow keys. In this window those words take a light tint with a fine line under them, a thin caret in the same colour stands where the other writer is, and the name “Green” sits in the right margin on that line, clear of the words (on a phone, just its first letter). Type there: the caret follows, and nothing blinks or slides.
 - **J14.4** In this window, select everything with Ctrl/⌘ A and copy. What you copy holds the words only, without the other writer's name, and a screen reader reading the text does not meet it either.

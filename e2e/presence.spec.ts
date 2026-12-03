@@ -163,6 +163,29 @@ test("a guest waiting for the document is never told to keep writing, even when 
   } finally { await guest.close(); }
 });
 
+test("a refused sheet with the writer's words to copy is never told to keep writing, while the room reports the drop", async ({ browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, holder = await browser.newContext(), apart = await browser.newContext();
+  try {
+    await seed(holder, id);
+    const a = await holder.newPage(); await a.goto(url); await connected(a);
+    // This browser started the same address on its own, and cannot keep a backup of it: it may not switch to the shared copy.
+    await apart.addInitScript(({ id }) => {
+      localStorage.setItem(`chiri:document:${id}`, JSON.stringify({ id, markdown: "Private words.", revision: 0 }));
+      const put = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(key, value) { if (key.includes(":backup:")) throw new DOMException("Full", "QuotaExceededError"); put.call(this, key, value); };
+    }, { id });
+    const page = await apart.newPage(); await page.goto(url);
+    await expect(page.getByRole("heading", { name: copy["save.unavailable"] })).toBeVisible();
+    // The room has taken the refusal as a lost connection, the state that would otherwise say "Keep writing".
+    await expect(page.locator("[data-collab]")).toHaveAttribute("data-collab", /reconnecting|offline/);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("textbox")).toHaveValue("Private words.");
+    await expect(line(page)).toHaveCount(0);
+    await expect(presence(page)).toHaveText("");
+    await expect(page.getByText(/Keep writing/)).toHaveCount(0);
+  } finally { await holder.close(); await apart.close(); }
+});
+
 test("at the app's root address, where no link finds the document, there is no invitation", async ({ browser, baseURL }) => {
   const context = await browser.newContext();
   try {
@@ -185,14 +208,25 @@ test("nothing of the other writer blinks or slides while they type", async ({ br
     await editor(b).getByRole("paragraph").last().click();
     await b.keyboard.press("ArrowDown");
     const caret = editor(a).locator(".writer-caret");
-    const sample = () => caret.evaluate(mark => ({
-      animated: document.getAnimations().filter(animation => {
-        const target = (animation.effect as KeyframeEffect).target;
-        return target?.matches(".writer-caret, .writer-selection") || target === document.querySelector("header p");
-      }).length,
-      label: [getComputedStyle(mark, "::after").top, getComputedStyle(mark, "::after").left],
-      moving: [getComputedStyle(mark).transitionDuration, getComputedStyle(mark, "::after").transitionDuration, getComputedStyle(mark, "::after").animationName],
-    }));
+    // The caret is rebuilt at each remote key and can be missing for a moment between the edit and the other writer's
+    // new position: read the one in the page, in one synchronous evaluation, once there is one.
+    const read = () => editor(a).evaluate(root => {
+      const mark = root.querySelector(".writer-caret");
+      if (!mark) return null;
+      return {
+        animated: document.getAnimations().filter(animation => {
+          const target = (animation.effect as KeyframeEffect).target;
+          return target?.matches(".writer-caret, .writer-selection") || target === document.querySelector("header [data-connection]");
+        }).length,
+        label: [getComputedStyle(mark, "::after").top, getComputedStyle(mark, "::after").left],
+        moving: [getComputedStyle(mark).transitionDuration, getComputedStyle(mark, "::after").transitionDuration, getComputedStyle(mark, "::after").animationName],
+      };
+    });
+    const sample = async () => {
+      let now: Awaited<ReturnType<typeof read>> = null;
+      await expect.poll(async () => (now = await read()) !== null).toBe(true);
+      return now!;
+    };
     await expect(caret).toHaveCount(1);
     const before = await sample();
     let typed = "";

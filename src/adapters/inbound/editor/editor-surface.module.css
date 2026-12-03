@@ -22,9 +22,14 @@
   border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: rotate(-45deg);
 }
 .save:is([data-save="conflict"], [data-save="unavailable"]) { color: var(--danger); }
-/* Who is here and whether the connection holds: a cell of its own before the badge, apart from the save state. Offline
-   says so in warning ink and weight; the other states in muted ink. */
-.connection { justify-self: end; max-inline-size: 72ch; color: var(--text-muted); font: var(--text-size-small)/var(--line-height-ui) var(--font-ui); }
+/* Who is here and whether the connection holds: a folio line under the masthead's first row, apart from the save state.
+   Its line is held from the moment the shared manuscript opens, so connecting never moves the page. Offline says so in
+   warning ink and weight; the other states in muted ink. */
+.connection {
+  grid-column: 1 / -1; grid-row: 2; margin-block-start: calc(var(--space-2) - var(--space-4));
+  min-block-size: calc(var(--text-size-small) * var(--line-height-ui));
+  color: var(--text-muted); font: var(--text-size-small)/var(--line-height-ui) var(--font-ui);
+}
 .connection[data-connection="offline"] { color: var(--warning); font-weight: 550; }
 /* Masthead menus sit together at the end, their marks and words on the page margin. They speak at the masthead's
    size and never set the row's height: compact to the eye, a full target to the hand. */
@@ -125,7 +130,7 @@ main.sheet {
 /* Where the others are is shown only while the connection holds; a dropped one would leave a stale caret. Their name hangs
    in the right margin of the positioned block that holds their caret (base.css). */
 .writing:not([data-collab="connected"], [data-collab="separate"]) :global(.writer-caret) { display: none; }
-.writing:not([data-collab="connected"], [data-collab="separate"]) :global(.writer-selection) { background: none; box-shadow: none; }
+.writing:not([data-collab="connected"], [data-collab="separate"]) :global(.writer-selection) { background: none; border-block-end-color: transparent; }
 /* A block with a rule of its own keeps the pen line on the same axis: a quotation, a fence or a proof mark (2px), an insertion (4px). */
 .writing > :is(blockquote, pre, del, mark)::before { left: calc(-1 * var(--space-4) - 2px); }
 .writing > ins::before { left: calc(-1 * var(--space-4) - 4px); }
@@ -158,8 +163,6 @@ p.notice { margin-block-end: var(--space-4); color: var(--warning); }
 }
 
 @media (width > 40rem) {
-  /* With the connection cell, the title keeps its own width and the free space sits before the status cells. */
-  .header:has(> .connection) { grid-template-columns: auto minmax(0, max-content) minmax(20ch, 1fr) fit-content(36ch) fit-content(46ch) auto; }
   .writing > :global(.ProseMirror-widget):has(:global(.action-bar)) { position: sticky; bottom: var(--space-4); }
   /* The same line carries on from the passage, across the gap, to the foot of the slip. */
   .writing :global(.action-bar) { position: relative; }
@@ -198,8 +201,10 @@ p.notice { margin-block-end: var(--space-4); color: var(--warning); }
   .title { grid-column: 1 / 3; grid-row: 2; }
   .save { grid-column: 3; grid-row: 2; justify-self: end; }
   .save:is([data-save="conflict"], [data-save="unavailable"]) { grid-column: 1 / -1; grid-row: auto; justify-self: start; }
-  /* The connection takes the line under the title, whole: its sentences wrap there rather than crowd the title. */
-  .connection { grid-column: 1 / -1; grid-row: 3; justify-self: start; }
+  /* The connection takes two held lines under the title; a save warning, the more urgent, takes its place until saving
+     works, so the masthead keeps its height. */
+  .connection { grid-row: 3; margin-block-start: 0; min-block-size: calc(2 * var(--text-size-small) * var(--line-height-ui)); }
+  .header:has(> .save:is([data-save="conflict"], [data-save="unavailable"])) > .connection { display: none; }
   .tools { grid-column: 3; grid-row: 1; justify-self: end; }
   /* The two choices stay together, under the sentence. */
   .guard p { flex-basis: 100%; }
