@@ -541,6 +541,48 @@ test("a server read failure never opens an editable starter or claims a document
   await expect(page.getByRole("dialog")).toContainText(copy["documents.sharedUnreadable"]);
 });
 
+test("a damaged shared checkpoint can be copied only from its document, not a replacement starter", async ({ page, request, context }) => {
+  const old = randomUUID(), words = "Only the missing document owned these words.";
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const key = `chiri:shared-pending:${old}`, raw = JSON.stringify({ id: old, revision: -1, markdown: words });
+  await page.addInitScript(({ old, key, raw }) => {
+    localStorage.setItem("chiri:shared-current", old); sessionStorage.setItem(key, raw);
+  }, { old, key, raw });
+  await page.goto("/"); await saved(page); await expect(page).toHaveURL(/\/d\//); expect(page.url()).not.toContain(old);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Copy my previous draft" })).toHaveCount(0);
+  await expect(page.getByRole("main")).not.toContainText(words);
+  expect(await page.evaluate(({ key, raw }) => Object.keys(sessionStorage).some(k => k.startsWith(key + ":backup:") && sessionStorage.getItem(k) === raw), { key, raw })).toBe(true);
+  expect((await request.post("/api/documents", { data: { id: old, revision: 0, markdown: "This document's current words." } })).status()).toBe(201);
+  await page.goto(`/d/${old}`); await saved(page);
+  const copyPrevious = page.getByRole("button", { name: "Copy my previous draft" });
+  await expect(copyPrevious).toBeVisible(); await page.keyboard.press("Tab"); await expect(copyPrevious).toBeFocused();
+  await page.keyboard.press("Enter"); await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(words);
+  await expect(editor(page)).toHaveText("This document's current words.");
+});
+
+test("a failed shared creation resumes the outstanding save for the writer who stayed", async ({ page, request }) => {
+  const id = randomUUID(), path = `/api/documents/${id}`, words = "Source words. Still mine.";
+  expect((await request.post("/api/documents", { data: { id, markdown: "Source words.", revision: 0 } })).status()).toBe(201);
+  await page.goto(`/d/${id}`); await connected(page); await saved(page);
+  let full = true;
+  await page.route(`**${path}`, route => full && route.request().method() === "PUT" ? route.abort() : route.continue());
+  await page.route("**/api/documents", route => route.request().method() === "POST" ? route.abort() : route.continue());
+  await page.keyboard.press("Tab"); await expect(editor(page)).toBeFocused(); await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.type(words);
+  await expect(editor(page)).toHaveAttribute("data-save-state", "unavailable");
+  const name = `No new note ${randomUUID()}`;
+  await page.keyboard.press("ControlOrMeta+o"); await page.keyboard.type(name);
+  const option = page.getByRole("option", { name: copy["documents.newNamed"].replace("{title}", name) });
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(copy["documents.none"]);
+  await page.keyboard.press("ArrowDown"); await expect(option).toHaveAttribute("aria-selected", "true"); await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: copy["leave.stay"] })).toBeFocused();
+  await page.keyboard.press("Tab"); await expect(page.getByRole("button", { name: copy["leave.leave"] })).toBeFocused();
+  await page.keyboard.press("Enter"); await expect(page.getByRole("main").getByRole("alert")).toHaveText(copy["documents.createFailed"]);
+  full = false; // No key or focus change after the failed create. The old draft is still open.
+  await saved(page); await expect(page).toHaveURL(`/d/${id}`);
+  expect((await storedHistory(request, id)).markdown).toBe(words);
+});
+
 test("failed shared creation leaves the current document with a visible notice", async ({ page }) => {
   await page.goto("/");
   await saved(page);

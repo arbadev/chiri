@@ -47,7 +47,7 @@ type OpenDocument = (starter: string, at: string | null, current: () => boolean)
 type SaveState = "opening" | "saved" | "saving" | "memory" | "unavailable" | "conflict";
 // A document that was left: its title, whether the writer left it without saving (drop then lets its edits go), and
 // whether a suggestion closed with it.
-type Left = { readonly title: string; readonly unsaved: boolean; readonly saved: boolean; readonly suggestion: boolean; readonly changed?: () => boolean; readonly drop?: () => void };
+type Left = { readonly title: string; readonly unsaved: boolean; readonly saved: boolean; readonly suggestion: boolean; readonly changed?: () => boolean; readonly drop?: () => void; readonly resume?: () => void };
 type Leave = () => Promise<Left | null>;
 // id is null for an address with no document, and title is then what its sheet says; serial tells the document on screen
 // from one already left.
@@ -567,7 +567,7 @@ function DocumentView({
           leave: () => {
             asking = null;
             setGuard(null);
-            resolve({ ...left(true), drop() {
+            resolve({ ...left(true), resume: retry, drop() {
               // The writer chose to let these edits go: this tab's copy goes too, so coming back opens the saved draft.
               clearTimeout(timer);
               if (shared && locked.current) exited = true;
@@ -835,7 +835,7 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, l
       if (making.current?.mine === mine) making.current = null;
       if (!checked || !to || !still()) return;
       if (Result.isSuccess(to)) move.current(to.success, checked);
-      else if (view.shared) setCreateFailed(true);
+      else if (view.shared) { setCreateFailed(true); checked.resume?.(); }
     });
   };
   const documents: Documents = { list: listDocuments, open, create, cameFrom: () => came.current };
