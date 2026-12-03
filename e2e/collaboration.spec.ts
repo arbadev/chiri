@@ -49,6 +49,8 @@ test("a waiting guest joins from the link; concurrent keys at opposite ends and 
     await Promise.all([a.keyboard.type("ABCDEF", { delay: 15 }), b.keyboard.type("GHIJKL", { delay: 15 })]);
     await expect.poll(() => text(a)).toBe("ABCDEFwe utilize maps.GHIJKLother words.");
     await expect.poll(() => text(b)).toBe(await text(a));
+    // Two pages in one process trade focus unlike two writers on separate machines. Move past the library's focus-reset window.
+    await Promise.all([a, b].map(p => p.clock.setSystemTime(Date.now() + 201)));
     await Promise.all([a.keyboard.press("Meta+ArrowUp"), b.keyboard.press("Meta+ArrowUp")]);
     await expect.poll(() => Promise.all([head(a), head(b)])).toEqual([1, 1]);
     await Promise.all([a.keyboard.type("MNOPQR", { delay: 15 }), b.keyboard.type("STUVWX", { delay: 15 })]);
@@ -352,6 +354,57 @@ async function pair(a: Page, guest: BrowserContext, baseURL: string | undefined,
   const b = await guest.newPage(); await b.goto(url); await connected(b); await expect(editor(b)).toBeFocused();
   return { a, b };
 }
+
+test("the editor library treats a jump to document start just after focus as a browser focus reset", async ({ page, context, baseURL }) => {
+  // shortcut: ProseMirror ignores a jump to the document start within 200 ms of focus; if an upgrade changes this, delete this test and the SPEC sentence
+  await page.clock.setFixedTime(Date.now());
+  const id = randomUUID(); await seed(context, id); await page.goto(`${baseURL}/d/${id}`); await connected(page);
+  const second = editor(page).getByRole("paragraph").last();
+  await second.click({ position: { x: 1, y: 8 } });
+  await page.keyboard.press("Meta+ArrowUp");
+  await expect.poll(() => second.evaluate(el => el.contains(document.getSelection()?.focusNode ?? null))).toBe(true);
+  await page.keyboard.type("!");
+  expect(await text(page)).toBe("we utilize maps.!other words.");
+});
+
+for (const presence of [true, false]) test(`an incoming prefix maps a pending native caret ${presence ? "with a peer caret" : "without any peer presence redraw"}`, async ({ page: a, browser, baseURL }) => {
+  const guest = await browser.newContext();
+  try {
+    // With presence muted, only the document update can hand off the pending selection.
+    if (!presence) await guest.route("**/api/collaboration/**", route => route.request().method() === "POST" && route.request().postDataJSON().type === "presence"
+      ? route.fulfill({ json: { ok: true } }) : route.continue());
+    const { b } = await pair(a, guest, baseURL);
+    const pending = await a.evaluateHandle(() => {
+      const hold = new AbortController();
+      document.addEventListener("selectionchange", event => event.stopImmediatePropagation(), { capture: true, signal: hold.signal });
+      return hold;
+    });
+    await a.keyboard.press("Meta+ArrowRight");
+    await b.keyboard.type("Before ");
+    await expect.poll(() => text(a)).toBe("Before we utilize maps.other words.");
+    await pending.evaluate(hold => hold.abort());
+    await a.keyboard.type("!");
+    const expected = "Before we utilize maps.!other words.";
+    await expect.poll(() => Promise.all([text(a), text(b)])).toEqual([expected, expected]);
+  } finally { await guest.close(); }
+});
+
+test("a word typed immediately after a click in another paragraph lands at the click in both copies", async ({ page: a, browser, baseURL }) => {
+  const guest = await browser.newContext();
+  try {
+    const { b } = await pair(a, guest, baseURL);
+    await Promise.all([
+      (async () => {
+        await editor(a).getByRole("paragraph").last().click({ position: { x: 1, y: 8 } });
+        await a.keyboard.type("Here ");
+      })(),
+      b.keyboard.type("Before ", { delay: 20 }),
+    ]);
+    const expected = "Before we utilize maps.Here other words.";
+    await expect.poll(() => Promise.all([text(a), text(b)])).toEqual([expected, expected]);
+  } finally { await guest.close(); }
+});
+
 // The time from the next press of `key` to the session state `state`, measured in the page.
 async function timed(page: Page, key: string, state: string) {
   await page.evaluate(({ key, state }) => {

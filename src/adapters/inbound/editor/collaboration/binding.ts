@@ -1,12 +1,13 @@
 import { Extension, type Editor } from "@tiptap/core";
 import { Collaboration, isChangeOrigin } from "@tiptap/extension-collaboration";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
-import type { Transaction } from "@tiptap/pm/state";
-import { getRelativeSelection, ySyncPluginKey, yUndoPluginKey } from "@tiptap/y-tiptap";
+import { Plugin, TextSelection, type Transaction } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
+import { getRelativeSelection, yCursorPluginKey, ySyncPluginKey, yUndoPluginKey } from "@tiptap/y-tiptap";
 import { Awareness } from "y-protocols/awareness";
 import * as Y from "yjs";
 import { copy as words } from "../copy";
-import { Manuscript } from "./manuscript";
+import { fromDisk, Manuscript, received } from "./manuscript";
 
 export const writers = [
   [words["collab.writer.blue"], "#28669d"], [words["collab.writer.green"], "#386b49"],
@@ -19,11 +20,24 @@ export const remoteTransaction = (tr: Transaction) => isChangeOrigin(tr) && !tr.
 // Every transaction the binding applies: other writers' updates and this writer's own undo and redo.
 export const bindingTransaction = isChangeOrigin;
 
+// A native move can precede selectionchange; only read text endpoints owned by the focused writer.
+function pendingSelection(view: EditorView) {
+  if (!view.hasFocus() || view.composing) return;
+  const native = view.dom.ownerDocument.getSelection();
+  if (!native?.anchorNode || !native.focusNode || !view.dom.contains(native.anchorNode) || !view.dom.contains(native.focusNode)) return;
+  const { doc, selection } = view.state;
+  const anchor = view.posAtDOM(native.anchorNode, native.anchorOffset), head = view.posAtDOM(native.focusNode, native.focusOffset);
+  if (anchor === selection.anchor && head === selection.head) return;
+  const $anchor = doc.resolve(anchor), $head = doc.resolve(head);
+  if ($anchor.parent.inlineContent && $head.parent.inlineContent) return new TextSelection($anchor, $head);
+}
+
 export function bindManuscript(copy: Manuscript, remember = true) {
   const awareness = new Awareness(copy.doc);
   let index = copy.doc.clientID % writers.length;
   try { const saved = localStorage.getItem("chiri:writer"); const i = writers.findIndex(([name]) => name === saved); if (i >= 0) index = i; } catch { /* Storage may be denied. */ }
-  let confirming = false;
+  let confirming = false, peerPresence = false;
+  awareness.on("change", (_change: unknown, origin: unknown) => { if (origin !== "local") peerPresence = true; });
   const user = identity(index);
   const rememberName = () => {
     try { if (remember && localStorage.getItem("chiri:writer") !== user.name) localStorage.setItem("chiri:writer", user.name); } catch { /* Memory-only browser. */ }
@@ -62,6 +76,27 @@ export function bindManuscript(copy: Manuscript, remember = true) {
         },
         // An element of its own: merged onto a suggestion's del or mark, its tint would replace their wash.
         selectionRender: writer => ({ nodeName: "span", class: "writer-selection", "data-writer": writers.find(([name]) => name === writer.name)?.[0] ?? "", "data-tone": tone(writer.name) }),
+      }),
+      Extension.create({ name: "peerSelection",
+        addProseMirrorPlugins() {
+          return [new Plugin({ view(view) {
+            const before = ({ origin }: Y.Transaction) => {
+              if (origin !== received && origin !== fromDisk) return;
+              const selection = pendingSelection(view);
+              if (selection) view.dispatch(view.state.tr.setSelection(selection));
+            };
+            copy.doc.on("beforeTransaction", before);
+            return { destroy: () => copy.doc.off("beforeTransaction", before) };
+          } })];
+        },
+        dispatchTransaction({ transaction, next }) {
+          if (peerPresence && transaction.getMeta(yCursorPluginKey)?.awarenessUpdated) {
+            peerPresence = false;
+            const selection = pendingSelection(this.editor.view);
+            if (selection) transaction.setSelection(selection);
+          }
+          next(transaction);
+        },
       }),
       Extension.create({ name: "confirmedEdit", dispatchTransaction({ transaction, next }) {
         if (confirming) transaction.setMeta("chiri-accept", true).setMeta("preventAutolink", true);
