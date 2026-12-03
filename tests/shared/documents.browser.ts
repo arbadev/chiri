@@ -1,9 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import type { TiptapEditorHTMLElement } from "@tiptap/react";
 import { copy } from "../../src/adapters/inbound/editor/copy";
 
 const editor = (page: Page) => page.getByTestId("editor");
 const saved = (page: Page) => expect(editor(page)).toHaveAttribute("data-save-state", "saved");
+const connected = (page: Page) => expect(editor(page)).toHaveAttribute("data-collab", "connected");
+const text = (page: Page) => editor(page).evaluate(el => (el as TiptapEditorHTMLElement).editor!.state.doc.textContent);
+const backups = (page: Page, id: string) => page.evaluate(id => Object.keys(localStorage).filter(key => key.startsWith(`chiri:shared-backup:${id}:`))
+  .map(key => JSON.parse(localStorage.getItem(key)!)), id);
 
 test("isolated browsers share a document; reload sees saves; their edits merge, and a refused draft stays in its own tab", async ({ page: a, browser, baseURL }) => {
   await a.goto(`/d/${randomUUID()}`);
@@ -332,4 +337,82 @@ test("a late response for an abandoned address cannot reset the last-opened poin
   await page.goto("/");
   await expect(editor(page)).toHaveText(b);
   await expect(page).toHaveURL(new RegExp(`/d/${b}$`));
+});
+
+// ENG-10: co-editing with shared storage, against the same relay as browser storage.
+test("two isolated browsers on one shared address type at opposite ends and at one position; every key lands once", async ({ page: a, browser, request, baseURL }) => {
+  const id = randomUUID(), address = `/api/documents/${id}`;
+  expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: "we utilize maps.\n\nother words." } })).status()).toBe(201);
+  const isolated = await browser.newContext({ baseURL: baseURL! });
+  try {
+    const b = await isolated.newPage();
+    // B has no tab checkpoint and no other copy: it joins from the link alone.
+    for (const page of [a, b]) {
+      await page.goto(`/d/${id}`);
+      await saved(page);
+      await connected(page);
+      if (!await editor(page).evaluate(el => el === document.activeElement)) await page.keyboard.press("Tab");
+      await expect(editor(page)).toBeFocused();
+    }
+    await b.keyboard.press("Meta+ArrowRight");
+    await a.keyboard.press("Meta+ArrowLeft");
+    const head = (p: Page) => editor(p).evaluate(el => (el as TiptapEditorHTMLElement).editor!.state.selection.head);
+    await expect.poll(() => Promise.all([head(a), head(b)])).toEqual([1, "we utilize maps.".length + 1]);
+    await Promise.all([a.keyboard.type("ABCDEF", { delay: 15 }), b.keyboard.type("GHIJKL", { delay: 15 })]);
+    await expect.poll(() => text(a)).toBe("ABCDEFwe utilize maps.GHIJKLother words.");
+    await expect.poll(() => text(b)).toBe(await text(a));
+    await Promise.all([a.keyboard.press("Meta+ArrowUp"), b.keyboard.press("Meta+ArrowUp")]);
+    await expect.poll(() => Promise.all([head(a), head(b)])).toEqual([1, 1]);
+    await Promise.all([a.keyboard.type("MNOPQR", { delay: 15 }), b.keyboard.type("STUVWX", { delay: 15 })]);
+    const tokens = "ABCDEFGHIJKLMNOPQRSTUVWX";
+    const once = (x: string) => [...tokens].every(token => x.split(token).length === 2);
+    await expect.poll(async () => { const x = await text(a); return x === await text(b) && once(x); }).toBe(true);
+    await Promise.all([saved(a), saved(b)]);
+    const final = await text(a);
+    await new Promise(resolve => setTimeout(resolve, 400)); // Stable past the relay batch and the save debounce.
+    expect(await Promise.all([text(a), text(b)])).toEqual([final, final]);
+    const stored = await (await request.get(`${address}?history`)).json();
+    expect(once(stored.markdown) && stored.markdown.replace(/[A-X]/g, "")).toBe("we utilize maps.\n\nother words.");
+    // Presence is exposed as in browser storage: each sees the other's caret, named apart.
+    const labels = await Promise.all([a, b].map(p => p.locator(".writer-caret").first().getAttribute("data-writer")));
+    expect(labels.sort()).toEqual(["Blue", "Green"]);
+    await b.reload();
+    await connected(b);
+    expect(await text(b)).toBe(final);
+  } finally { await isolated.close(); }
+});
+
+test("an unreadable stored history is kept as a backup in the browser and refused; the text reopens from its Markdown", async ({ page, request }) => {
+  const id = randomUUID(), address = `/api/documents/${id}`;
+  expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
+  // Valid base64, but no history the editor can read.
+  expect((await request.put(address, { data: { document: { id, revision: 0, markdown: proposalDocument }, expectedRevision: 0, sync: "AAAA" } })).status()).toBe(200);
+  await page.goto(`/d/${id}`);
+  await expect(page.getByRole("status").filter({ hasText: copy["save.recovered"] })).toBeVisible();
+  await saved(page);
+  await connected(page);
+  await expect(editor(page).locator("p").first()).toHaveText(original);
+  const entry = await (await request.get(`${address}?history`)).json();
+  expect(entry).toMatchObject({ id, markdown: proposalDocument, revision: 1 });
+  expect(entry.sync).not.toBe("AAAA");
+  expect(await backups(page, id)).toEqual([{ id, markdown: proposalDocument, sync: "AAAA" }]);
+});
+
+test("another document's history stored over this one is not merged: the writer's words are backed up and the conflict shown", async ({ page, request }) => {
+  const id = randomUUID(), other = randomUUID(), address = `/api/documents/${id}`;
+  for (const each of [id, other]) expect((await request.post("/api/documents", { data: { id: each, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
+  await page.goto(`/d/${other}`);
+  await saved(page);
+  const foreign = (await (await request.get(`/api/documents/${other}?history`)).json()).sync;
+  await page.goto(`/d/${id}`);
+  await saved(page);
+  await connected(page);
+  // As a separately started copy would, another history replaces this one on the server.
+  expect((await request.put(address, { data: { document: { id, revision: 1, markdown: proposalDocument }, expectedRevision: 0, sync: foreign } })).status()).toBe(200);
+  await editor(page).locator("p").last().click();
+  await page.keyboard.insertText(" Mine.");
+  await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.conflict"]);
+  await expect(editor(page).locator("p").last()).toHaveText("Notes. Mine.");
+  expect(await (await request.get(`${address}?history`)).json()).toEqual({ id, markdown: proposalDocument, revision: 1, sync: foreign });
+  expect((await backups(page, id)).map(kept => kept.markdown)).toContain(`${proposalDocument} Mine.`);
 });

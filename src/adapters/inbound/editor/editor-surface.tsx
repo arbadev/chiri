@@ -438,7 +438,7 @@ function DocumentView({
               snapshot: () => staged.copy.snapshot(),
               confirmed() {
                 // Only a server write can land after the writer moved on; its steps then stay in the history, not the text.
-                if (valid()) show(transaction => binding.confirm(editor, staged.update, transaction));
+                if (!shared || valid()) show(transaction => binding.confirm(editor, staged.update, transaction));
                 else binding.copy.retract(staged.update);
                 binding.copy.merge(staged.copy.held, fromDisk);
               },
