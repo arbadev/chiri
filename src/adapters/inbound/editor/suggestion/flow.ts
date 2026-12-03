@@ -22,6 +22,7 @@ export const acceptedEdit = "chiri-accept";
 type Documents = {
   current(): Document;
   flush(): Promise<Document | null>;
+  dismissed(): void;
   accept(suggestion: Suggestion, stillCurrent: () => boolean, show: () => void): void;
 };
 
@@ -169,6 +170,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     const state = session.current(), tag = state._tag;
     // A suggestion this brings back after the writer typed elsewhere must not pull them to it either.
     if (outsideEdits > sentAfter && "attempt" in state && state.attempt.previous) quiet.add(state.attempt.previous.suggestion);
+    if (tag === "pending" || tag === "stale") documents.dismissed();
     session.dispatch({ _tag: tag === "pending" ? "reject" : tag === "stale" || tag === "failed" ? "dismiss" : "cancel" });
     editor.view.focus();
   }

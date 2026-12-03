@@ -135,7 +135,7 @@ for (const change of ["type", "reject", "later writer", "offline", "offline type
   });
 }
 
-for (const action of ["reload before acknowledgement", "lost acknowledgement", "reject then lose acknowledgement"] as const) {
+for (const action of ["reload before acknowledgement", "lost acknowledgement", "reject then lose acknowledgement", "lose acknowledgement then reject", "reject and retry offline"] as const) {
   test(`a committed shared Accept: ${action}`, async ({ page, request }) => {
     const id = randomUUID(), address = `/api/documents/${id}`;
     expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
@@ -153,11 +153,24 @@ for (const action of ["reload before acknowledgement", "lost acknowledgement", "
       const stored = await (await request.get(address)).json();
       expect(stored.revision).toBe(1);
       expect(stored.markdown).not.toBe(proposalDocument);
-      const rejected = action === "reject then lose acknowledgement";
-      if (rejected) await page.getByTestId("reject").click();
+      const rejected = action.includes("reject");
+      if (action === "reject then lose acknowledgement") await page.getByTestId("reject").click();
       if (action !== "reload before acknowledgement") {
         drop.resolve();
         await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.sharedUnavailable"]);
+        if (rejected && action !== "reject then lose acknowledgement") await page.getByTestId("reject").click();
+        if (action === "reject and retry offline") {
+          await page.route(`**${address}`, route => route.abort(), { times: 1 });
+          await editor(page).locator("p").last().click();
+          await page.keyboard.press("End");
+          await page.keyboard.insertText("!");
+          await expect.poll(() => page.evaluate(id => sessionStorage.getItem(`chiri:shared-pending:${id}`), id)).toContain("Notes.!");
+          // A refused ordinary save, then returning to the old text, cannot confirm the earlier PUT.
+          await page.keyboard.press("Backspace");
+          await page.keyboard.press("ControlOrMeta+o");
+          await page.getByRole("option", { name: copy["documents.new"], exact: true }).click();
+          await page.getByRole("button", { name: copy["leave.stay"] }).click();
+        }
       }
       page.once("dialog", dialog => dialog.accept());
       await page.reload();
