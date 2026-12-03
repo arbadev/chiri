@@ -1,33 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import type { TiptapEditorHTMLElement } from "@tiptap/react";
 import { copy } from "../src/adapters/inbound/editor/copy";
 import { seedRecord } from "../src/adapters/inbound/editor/collaboration/seed";
+import { ask, asked, connected, editor, enter, marks, original, pair, seed, steadily } from "./collaboration-helpers";
 
 test.use({ channel: "chromium", launchOptions: { args: ["--remote-debugging-port=0", "--enable-automation"] } });
-const editor = (page: Page) => page.getByTestId("editor");
-const connected = (page: Page) => expect(editor(page)).toHaveAttribute("data-collab", "connected");
 const text = (page: Page) => editor(page).evaluate(el => (el as TiptapEditorHTMLElement).editor!.state.doc.textContent);
-const original = "we utilize maps.\n\nother words.";
-async function seed(context: Pick<BrowserContext, "addInitScript">, id: string, markdown = original) {
-  await context.addInitScript(({ id, markdown }) => {
-    const key = `chiri:document:${id}`;
-    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ id, markdown, revision: 0 }));
-  }, { id, markdown });
-}
-async function enter(page: Page) {
-  if (!await editor(page).evaluate(el => el === document.activeElement)) await page.keyboard.press("Tab");
-  await expect(editor(page)).toBeFocused();
-}
-async function ask(page: Page) {
-  await page.keyboard.press("Control+k");
-  await expect(page.getByTestId("prompt")).toBeFocused();
-  await page.keyboard.type("Improve");
-  await page.keyboard.press("Enter");
-  await expect(editor(page)).toHaveAttribute("data-session-state", "pending");
-}
 
 test("a waiting guest joins from the link; concurrent keys at opposite ends and the same position converge exactly once", async ({ page: a, context, browser, baseURL }) => {
   const id = randomUUID(), url = `${baseURL}/d/${id}`, guest = await browser.newContext();
@@ -347,14 +328,6 @@ test("two offline tabs close together before their queued writes; reopening fold
 
 // AI-4: a pending suggestion under the other writer's edits. Writer A asks about the first paragraph; writer B, in its own
 // browser context, types elsewhere or in that passage. Real keys follow each state change, with no click, fill or focus.
-async function pair(a: Page, guest: BrowserContext, baseURL: string | undefined, markdown = original) {
-  const id = randomUUID(), url = `${baseURL}/d/${id}`;
-  await seed(a.context(), id, markdown);
-  await a.goto(url); await connected(a); await enter(a);
-  const b = await guest.newPage(); await b.goto(url); await connected(b); await expect(editor(b)).toBeFocused();
-  return { a, b };
-}
-
 test("the editor library treats a jump to document start just after focus as a browser focus reset", async ({ page, context, baseURL }) => {
   // shortcut: ProseMirror ignores a jump to the document start within 200 ms of focus; if an upgrade changes this, delete this test and the SPEC sentence
   await page.clock.setFixedTime(Date.now());
@@ -446,20 +419,6 @@ async function timed(page: Page, key: string, state: string) {
   }, { key, state });
   return () => page.evaluate(() => (window as unknown as { settled: Promise<number> }).settled);
 }
-// B types steadily; `typing` tells whether it is still at it.
-function steadily(b: Page, words: string) {
-  let typing = true;
-  const done = b.keyboard.type(words, { delay: 80 }).finally(() => { typing = false; });
-  return { done, typing: () => typing };
-}
-const marks = (page: Page) => editor(page).locator("del, ins").evaluateAll(nodes => nodes.map(node =>
-  [node.tagName, node.textContent, node.closest("[data-testid=editor] > *")?.textContent]));
-const asked = (page: Page) => {
-  const sent: { instruction: string; markdown: string; target: { from: number; to: number }; history: unknown[] }[] = [];
-  page.on("request", request => { if (request.url().endsWith("/api/suggestions")) sent.push(request.postDataJSON()); });
-  return sent;
-};
-
 test("typing in another paragraph leaves the suggestion pending on its words, and Accept lands within a second while it goes on", async ({ page, browser, baseURL }) => {
   const guest = await browser.newContext();
   try {

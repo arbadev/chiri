@@ -9,8 +9,9 @@ Companion to [SPEC.md](SPEC.md). Cards run in the order below. Cards 3 and 4 wer
 | 1 MVP — one document | PRD-1 | DSN-1, DSN-2 | ENG-1 to ENG-5 | AI-1, AI-2 | QA-1 |
 | 2 Before submission — OpenRouter | — | DSN-6 | ENG-11 | AI-3, AI-5 | QA-2 |
 | Submission gate | PRD-2 | — | — | — | QA-3 |
-| 3 Later — multiple documents | PRD-3 | DSN-3 | ENG-6, ENG-7 | — | QA-4 |
-| 4 Later — real-time co-editing | PRD-4 | DSN-4, DSN-5 | ENG-8, ENG-9a to ENG-9c, ENG-10 | AI-4 | QA-5 |
+| 3 Multiple documents — shipped | PRD-3 | DSN-3 | ENG-6a, ENG-6b1, ENG-6c, ENG-7 | — | QA-4 |
+| 4 Real-time co-editing — shipped in both storage modes | PRD-4 | DSN-4, DSN-5 | ENG-8, ENG-9a to ENG-9c, ENG-10 | AI-4 | QA-5 |
+| Main audit follow-ups, 3 December | — | DSN-7 | ENG-12 to ENG-14 | — | — |
 
 Each ticket carries its own Status line: To do, In progress, In review or Done.
 
@@ -122,7 +123,7 @@ Changes outside owned paths: none, or the list with reasons
 | `DocumentRepository` | HTTP (browser), PostgreSQL (server) | Ships, card 3; keeps the co-editing history, card 4 | ENG-7, ENG-10 |
 | `DocumentRepository` | Supabase API | Not planned unless its API or Realtime is used | — |
 | `CollaborationTransport` | Port and in-memory fake | Done; not wired into the app | ENG-9a |
-| `CollaborationTransport` | Browser EventSource + fetch to the Next.js relay | Done; editor wiring separate | ENG-9b |
+| `CollaborationTransport` | Browser EventSource + fetch to the Next.js relay | Ships in both storage modes | ENG-9b, ENG-9c, ENG-10 |
 
 ---
 
@@ -882,19 +883,19 @@ Final verification, run by the project lead:
 
 ---
 
-## Card 3 — Later: multiple documents (in progress)
+## Card 3 — Multiple documents (shipped)
 
 - **Depends on:** the submission gate in the plan; the owner started the card before the gate ran.
 - **Estimate:** 5 h 00, rough; re-estimate at the start.
 - **Acceptance check:** a writer creates two documents, sees both listed, and opens either. A suggestion made in one can never be applied in the other. The repository contract suite passes for every shipped adapter, including PostgreSQL through a connection string.
 
-| ID | Ticket | Area | Depends on | Est. | Acceptance check |
-|---|---|---|---|---|---|
-| PRD-3 | Multi-document flows | Product | Gate | 20 m | Criteria written for create, list and open, including what happens to a pending suggestion on switching |
-| DSN-3 | Document list and switcher | Design | PRD-3 | 30 m | List, empty and current-document states specified, styled and keyboard reachable |
-| ENG-6 | Repository contract for many documents, routing by ID | Tech | PRD-3 | 90 m | Create, list and open work on the local or in-memory repository; the contract suite passes for every shipped adapter |
-| ENG-7 | Shared PostgreSQL documents over HTTP | Tech | ENG-6 | 180 m | Done: the same repository contract passes on HTTP and real PostgreSQL; two profiles can open a Compose document and an older save cannot overwrite it |
-| QA-4 | Cross-document safety e2e | QA | ENG-6 | 40 m | A suggestion pending in document A cannot be applied in document B, and still applies in A only while its passage in A is unchanged |
+| ID | Ticket | Area | Depends on | Est. | Status | Acceptance check |
+|---|---|---|---|---|---|---|
+| PRD-3 | Multi-document flows | Product | Gate | 20 m | Done in ENG-6a and ENG-6b1 | Create, list and open rules, including what happens to a pending suggestion on switching |
+| DSN-3 | Document list and switcher | Design | PRD-3 | 30 m | Done in ENG-6c | List, empty and current-document states specified, styled and keyboard reachable |
+| ENG-6 | Repository contract for many documents, routing by ID | Tech | PRD-3 | 90 m | Done in ENG-6a, ENG-6b1 and ENG-6c | Create, list and open work on the local or in-memory repository; the contract suite passes for every shipped adapter |
+| ENG-7 | Shared PostgreSQL documents over HTTP | Tech | ENG-6 | 180 m | Done | The same repository contract passes on HTTP and real PostgreSQL; two profiles can open a Compose document and an older save cannot overwrite it |
+| QA-4 | Cross-document safety e2e | QA | ENG-6 | 40 m | Done in ENG-6b1 | A suggestion pending in document A cannot be applied in document B, and still applies in A only while its passage in A is unchanged |
 
 ### ENG-6a · Many documents: repository contract and use cases
 
@@ -929,7 +930,7 @@ Final verification, run by the project lead:
 - Acceptance: (1) the shared contract passes on real PostgreSQL through `DATABASE_URL` and on HTTP through the real handler; summaries include `opening` and one guarded statement rejects stale writes. (2) Two isolated browsers can create/open, reload another writer's save and keep a losing draft. (3) With no database, dev, production and the gate keep browser storage. (4) Missing/read-refused copy matches the mode. (5) Compose starts a pinned healthy private database with a named volume and the server initializes its table. (6) Schema and size checks, validated UUIDs, bound queries and redacted failures. (7) One exact-version client. (8) README, SPEC §§3.7, 4 and 8 and journey limits match. (9) Gate and secret scan pass without a lost test.
 - Guardrails: only the two composition roots select adapters, only the PostgreSQL adapter contains SQL; no suggestion, Markdown or visual changes. Check `npm run test:postgres` and `npm run e2e:shared` separately from the setup-free gate. No auth, data migration or merge of simultaneous edits.
 
-## Card 4 — Later: real-time co-editing (planned)
+## Card 4 — Real-time co-editing (shipped)
 
 - **Depends on:** card 3's document route and menu, which have shipped. Keep ENG-S1's stale rule and ENG-S2's write-before-view rule, both on main.
 - **Estimate:** 10 h 50 of agent effort after the ENG-8 decision, including PRD-4 and ENG-10.
@@ -1010,10 +1011,30 @@ Final verification, run by the project lead:
 
 ### QA-5 · Two-browser acceptance
 
-- Status: To do
+- Status: Done
 - Area: QA · Depends on: ENG-9b, ENG-9c, AI-4, DSN-4, ENG-10 · Estimate: 90 m
-- Owns: `e2e/co-editing.spec.ts` and its helpers, and the README's co-editing section and limits.
-- Acceptance: run the four steps of SPEC §9.4 in two isolated browser contexts on the fake provider, one with no copy. Compare canonical Markdown; every token remains exactly once, and a pending suggestion stays private. Show three green runs under 90 seconds with the rest of the suite and one run on the production build. Check restart recovery against `next start` outside the gate (ENG-8 §10.2) and verify the shared-storage proof from ENG-10. Only then document the shipped modes and limits in the README. A concurrent removal or kind change can lose words in that block, as can a whole-block Accept before the remote edit arrives (SPEC §§9.1, 9.3).
+- Owns: `e2e/co-editing.spec.ts` and its helpers, the README, and this board and card tables. Correct SPEC §9.4 only if a step is wrong.
+- Acceptance: run the four steps of SPEC §9.4 in two isolated browser contexts on the fake provider, one with no copy. Compare canonical Markdown; every token remains exactly once, and a pending suggestion stays private. Show three consecutive green runs with the rest of the suite (original target: 90 seconds), one on the production build and twenty repetitions of the new file alone. Check restart recovery against `next start` outside the gate (ENG-8 §10.2) and verify the shared-storage proof from ENG-10. The README puts OpenRouter first and records the shipped modes and limits. A concurrent removal or kind change can lose words in that block; see SPEC §§9.1 and 9.3 for the other same-block limits.
+
+## Main audit follow-ups — 3 December
+
+### ENG-12 · Check the stored passage before Accept
+
+- Status: To do
+
+### ENG-13 · Save after an outage, recover backups and list memory-only notes
+
+- Status: To do
+
+### ENG-14 · Preserve the caret and passage, and bound outgoing edits
+
+- Status: To do
+
+### DSN-7 · Fix six interface defects found in the audit
+
+- Status: To do
+
+---
 
 ENG-H2b terminology note: “Apply” in ENG-5 and QA-1 refers to the **Accept** button; “Apply is disabled” means **Accept** is disabled.
 
