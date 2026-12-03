@@ -166,11 +166,11 @@ A batch of 32 requests shows fixture passes and usage on this workload, not prod
 
 **What the agents did.** The lead compared editors, proposed Tiptap and drafted the spec and board; through Firstmate it briefed each ticket, re-ran its gate on a clean copy, walked visible changes and merged. Pi teams built cards 1 and 2 and the first fixes; Claude Code workers did the rest; Claude validators checked the product between waves of tickets.
 
-**How to check.** [ai-sessions/GUIDE.md](ai-sessions/GUIDE.md), generated at publishing from the masked archive on the GitHub release, lists my messages and each session’s task and commits; [ai-sessions/README.md](ai-sessions/README.md) says how to verify the archive, and [KANBAN.md](KANBAN.md) holds each ticket.
+**How to check.** The raw session files are committed under [`ai-sessions/`](ai-sessions/). [GUIDE.md](ai-sessions/GUIDE.md), generated at publication, indexes the files, points to my messages by line number and lists commits matched to recorded commands. [The session README](ai-sessions/README.md) explains checksum verification; [KANBAN.md](KANBAN.md) holds the tickets.
 
 ## Time and history
 
-Planning began on 30 November at 22:22 local time (UTC−5), and the first commit is at 00:14 on 1 December. With several agent teams in parallel, cards 1 and 2 were merged by about 10:00, already past the 4 to 6 hours the assignment suggests; the rest was deliberate, as I asked for two polishing rounds and opened cards 3 and 4. My own hours were not tracked; the session guide lists my messages with their times.
+Planning began on 30 November at 22:22 local time (UTC−5), and the first commit is at 00:14 on 1 December. With several agent teams in parallel, cards 1 and 2 were merged by about 10:00, already past the 4 to 6 hours the assignment suggests; the rest was deliberate, as I asked for two polishing rounds and opened cards 3 and 4. My own hours were not tracked; the session index points to the original messages, which record their times.
 
 When this section was written, the history held 175 commits, the latest at 23:46. Teams were rebased onto main, so author dates are not in order; main is never rewritten, because the sessions refer to its hashes (a branch’s hashes from before its rebase or amend are not in it).
 
@@ -178,7 +178,7 @@ When this section was written, the history held 175 commits, the latest at 23:46
 
 1. **Hardening past the brief.** The demo generator took 21 commits (220 lines) and the secret scanner 26 (303), against 10 (158) for the OpenRouter adapter, the provider the assignment gives a key for.
 2. **The interactive core is the least reviewable code:** `suggestion/flow.ts`, `words()` in `suggestion/decorations.ts` and `connect()` in `editor-surface.tsx`, under `src/adapters/inbound/editor/`. Card 3 grew that file from 273 lines to 559 with the documents menu; a header comment explains how it switches documents, and paste and copy moved to `markdown/clipboard.ts`; `connect()` is 213 lines, down from 262. Browser tests guard its behaviour, not its readability; I’d simplify it first.
-3. **The session archive holds everything:** every session, helpers’ and validators’ included, over 500 MB, masked only for credentials, home paths outside this project, account identifiers and a private list of names, including my account’s email and connected services ([ai-sessions/README.md](ai-sessions/README.md)).
+3. **The session files make the clone large:** about 1.6 GB on disk, including helper and validator transcripts. Their bytes change only to mask credentials, home paths outside this project, account identifiers and a private list of names, including my account’s email and connected services ([ai-sessions/README.md](ai-sessions/README.md)).
 
 ## What I would do differently with more time
 

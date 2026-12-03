@@ -5,9 +5,9 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 
-export const archive = 'ai-sessions', pack = 'ai-sessions.tar.gz';
+export const archive = 'ai-sessions';
 // The folder's own notes, written by hand or from masked files; never collected, checked for credentials only.
-export const metadata = ['README.md', 'SOURCES.md', 'CHECKSUMS.txt', 'MASKED.md', 'GUIDE.md', `${pack}.sha256`];
+export const metadata = ['README.md', 'SOURCES.md', 'CHECKSUMS.txt', 'MASKED.md', 'GUIDE.md'];
 const privateList = 'ai-sessions.private';
 const marker = '[MASKED-SECRET]';
 const skBoundary = /(?<![A-Za-z0-9_-])|\\[bfnrt]|\\u[\da-fA-F]{4}|%[\da-fA-F]{2}/;
@@ -287,8 +287,8 @@ export async function scan(mask = false) {
       if (updated !== manifest) await atomicWrite(sums, updated);
     }
   }
-  // The guide quotes the sessions and the pack holds them, so any new mask makes both stale until rebuilt.
-  if (mask && count) for (const stale of [join(archive, 'GUIDE.md'), join(archive, `${pack}.sha256`), pack]) rmSync(stale, { force: true });
+  // The index includes checksums, so any new mask makes it stale.
+  if (mask && count) rmSync(join(archive, 'GUIDE.md'), { force: true });
   console.log(`Secret scan: ${count} ${mask ? 'hit(s) masked' : 'hit(s)'}.`);
   return count;
 }

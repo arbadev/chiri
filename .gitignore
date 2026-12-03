@@ -1,10 +1,3 @@
-# Secrets: never commit any env file except the example.
-*.env
-.env*
-.env
-.env.*
-!.env.example
-
 # Dependencies and build output
 node_modules/
 .next/
@@ -17,18 +10,18 @@ test-results/
 playwright-report/
 blob-report/
 
-# AI sessions ship as one release file; only the folder's notes are tracked. The private list never leaves this machine.
-/ai-sessions/*
-!/ai-sessions/README.md
-!/ai-sessions/SOURCES.md
-!/ai-sessions/CHECKSUMS.txt
-!/ai-sessions/MASKED.md
-!/ai-sessions/GUIDE.md
-!/ai-sessions/ai-sessions.tar.gz.sha256
-/ai-sessions.tar.gz
-/ai-sessions.private
-
 # Tooling
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+
+# Keep saved session paths even if their names look like project output.
+!/ai-sessions/**
+
+# Secrets: never commit the private list or any env file except the example.
+/ai-sessions.private
+*.env
+.env*
+.env
+.env.*
+!.env.example

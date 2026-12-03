@@ -32,7 +32,7 @@ Required behaviour, from the assessment:
 
 - Code hosted on GitHub or GitLab.
 - A README covering how to run it, what was built, and what would be done differently with more time.
-- Raw, unedited AI session files, which the assessment asks to commit. At over 500 MB they ship as one archive attached to the repository's GitHub release, with its checksum and guide in the repository (`ai-sessions/`). The only permitted edit is masking secrets; §6 says what is masked.
+- Raw AI session files are committed under `ai-sessions/`, with their original filenames and layout. The only permitted edit is masking secrets; §6 says what is masked. The guide is a generated index, not a generated session log.
 - Guidance: a focused 4–6 hours; no database or auth the app does not need. Docker is an optional way to run the same app (§7).
 
 ### 1.4 Decision log
@@ -783,7 +783,7 @@ No code that uses a library, framework or SDK API is written from memory. The AP
 
 ### 10.5 Sessions
 
-Every AI session used to build this is kept raw and published with the repository as one archive; `ai-sessions/` holds its checksums, masking record and guide (§1.3).
+`ai-sessions/` holds the raw session files beside their SHA-256 checksums after masking, a record of masking kinds and counts, and a generated index (§1.3). The raw files are collected in the last commit before publication.
 
 ## 11. Open questions
 

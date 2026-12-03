@@ -22,8 +22,7 @@
     "gate": "npm run check && npm run e2e",
     "secret-scan": "node scripts/secret-scan.mjs",
     "collect-sessions": "node scripts/collect-ai-sessions.mjs",
-    "guide-sessions": "node scripts/guide-ai-sessions.mjs",
-    "pack-sessions": "node scripts/pack-ai-sessions.mjs"
+    "guide-sessions": "node scripts/guide-ai-sessions.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.15.0",

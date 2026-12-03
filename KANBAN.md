@@ -514,7 +514,7 @@ Final verification, run by the project lead:
 
 - A fresh clone passes `npm ci` and `npm run gate` with no `.env.local`.
 - The README meets every item of the assessment's submission list.
-- The session archive goes through the steps of `ai-sessions/README.md` in order (collect, scan, mask, guide, pack, verify), and `npm run secret-scan` is clean. The scan knows the account's email and the connected services' labels only as the private list spells them, so a count that ignores case, tries `%40` for `@` and prints numbers only finds each of them zero times in the masked folder.
+- Follow `ai-sessions/README.md` in order: collect, scan, mask, index and verify. Stage only the verified files and run `npm run secret-scan` again. The scan knows the account's email and connected services' labels only as the private list spells them, so separately count each in the masked folder ignoring case and with `%40` for `@`, printing numbers only. Every count must be zero. The session files are the last commit before publication.
 - The README's history line and risk numbers are measured again at the published head, and its links checked.
 - The repository is pushed.
 
@@ -570,7 +570,7 @@ Final verification, run by the project lead:
 1. `npm run secret-scan` streams tracked files and all session files; credentials and private keys fail the scan. Hits show only the path, line and pattern.
 2. Explicit `--mask ai-sessions` replaces only secret bytes inside the archive and records file and pattern names in `MASKED.md`.
 3. `npm run collect-sessions` expands the sources in `SOURCES.md`, copies recursively without changing the originals, verifies SHA-256, writes a deterministic manifest and runs the scan. Repeating it is safe.
-4. `ai-sessions/README.md` explains the raw archive, collection, checksum verification and the masking exception.
+4. `ai-sessions/README.md` explains the raw files, collection, checksum verification and the masking exception.
 5. Temporary-folder tests prove detection without disclosure, byte-preserving masking, wildcard and nested collection, checksums and repeatability.
 
 **Out of scope.** Creating the remote repository or pushing; both need the project owner's word.
@@ -583,13 +583,22 @@ Final verification, run by the project lead:
 - Acceptance: (1) test all eight token kinds in JSONL and plain output, including nested escapes; (2) mask only the key bytes, preserving valid JSON; (3) keep ordinary embedded generic `sk-` runs quiet, but accept both provider prefixes anywhere; (4) leave the other five token matchers unchanged; (5) keep streaming, within 2× baseline on 100 MB of long base64url lines; (6) gate and secret scan pass without weakening tests; (7) cover command-output, URL-percent and terminal escapes, detect armored PGP private key blocks, bound incomplete blocks to their JSON string or plain-text body, and document that masking replaces every reported match.
 - Guardrails: synthetic data only; never inspect real sessions or print matched text. No dependencies, collection or application changes.
 
-### SUB-1 · The session archive: what it shows, where it lives, how to read it
+### SUB-1 · Session masking and navigation
 
-- Status: Done
+- Status: Done · The original publication format and guide are superseded by SUB-2.
 - Area: QA · Depends on: QA-3e · Council: skeptic, engineer (two passes)
 - Owns: `scripts/**`, `tests/scripts/**`, `ai-sessions/README.md`, `ai-sessions/SOURCES.md`, the script entries in `package.json`, `.gitignore`, the README's sentence on the sessions and this entry.
-- Acceptance: (1) masking also replaces home paths outside the project's folders, account and organization identifiers and the lead's private list, with kinds and counts in `MASKED.md`; (2) `npm run pack-sessions` packs the masked folder into one release file, verified against the manifest, and git tracks only the folder's notes; (3) `npm run guide-sessions` writes `GUIDE.md`: where to start, the owner's own messages, and every session in order with the first task it names and the commits authored before the next one started; (4) made-up data only, in throwaway folders; gate and secret scan pass.
+- Acceptance: mask home paths outside the project's folders, account and organization identifiers and the lead's private list; record kinds and counts in `MASKED.md`; verify against the manifest and provide a guide. Made-up data only, in throwaway folders; gate and secret scan pass.
 - Guardrails: never copy session text; no dependency, remote operation or application change; credential detection unchanged.
+
+### SUB-2 · Prepare to commit the raw session files
+
+- Status: Done
+- Area: QA · Depends on: SUB-1 · One fresh-context review; council deferred to the final audit on main.
+- Owns: session and scan scripts, `tests/scripts/`, `ai-sessions/{README,SOURCES}.md`, the submission lines in README, SPEC and KANBAN, `.gitignore`, the session byte rule in `.gitattributes`, removal of the pack alias and the exact lint, TypeScript, Vitest and Next exclusions.
+- Definition: the assessed session files will be committed raw under `ai-sessions/` in the last commit before publication. This ticket prepares and rehearses the process without committing any session on the ticket branch.
+- Acceptance: (1) Git tracks each original path under its source folder and ignores the private list; (2) unchanged bytes apart from masking, list files over 50 MiB and refuse any over 100 MiB; (3) keep masking rules, kinds/counts and post-mask checksums, with zero scan hits; (4) enumerate project sources including helpers and saved tool results, exclude or escalate ambiguous sources; (5) `GUIDE.md` is an index only, with metadata, owner line numbers and directly matched commits; (6) exclude sessions from lint, typecheck, unit/browser discovery, Next and Docker; (7) time the scan and gate's check step on the loaded tree before and after, escalate any scan over 60 seconds; (8) private scratch rehearsal stages the masked files, measures file/pack/clone sizes and times, then removes the copy; (9) script tests cover the tracked layout, size checks, private list and no-op reruns; (10) update the publication docs; (11) loaded-host gate and secret scan pass with no test loss.
+- Guardrails: original session files read-only; never disclose content or private-list values; no dependencies, push, remote creation, history rewrite or real session commit on this branch.
 
 ---
 
@@ -743,7 +752,7 @@ Final verification, run by the project lead:
 
 - Status: Done
 - Area: Product · Council: experience, skeptic (two passes) · From the reviewer's-eye read (VAL-7)
-- Acceptance: the README says what the owner decided and when, what the agents did and how to check both, and glosses Pi, ponytail, hallmark, the taste skill, the council, Firstmate and the worktree pool; a short reflection and a map of what to read replace the roadmap; three risks are named, not fixed; the history and time statement rest on `git log` and the session guide; the gate's runtime, demo mode's `noop` and `fail:` instructions and the Markdown limits ENG-H6 and ENG-H8 left are stated, and `engines` and `.nvmrc` back Node.js 24. SPEC and KANBAN lines made false by the narrowed out-of-date rule, the release archive or landed work are corrected. The README stays within about ten per cent of its length, its links resolve (the session guide's once publishing generates it), and gate and secret scan pass.
+- Acceptance: the README says what the owner decided and when, what the agents did and how to check both, and glosses Pi, ponytail, hallmark, the taste skill, the council, Firstmate and the worktree pool; a short reflection and a map of what to read replace the roadmap; three risks are named, not fixed; the history and time statement rest on `git log` and the session guide; the gate's runtime, demo mode's `noop` and `fail:` instructions and the Markdown limits ENG-H6 and ENG-H8 left are stated, and `engines` and `.nvmrc` back Node.js 24. SPEC and KANBAN lines made false by the narrowed out-of-date rule, session publication or landed work are corrected. The README stays within about ten per cent of its length, its links resolve (the session guide's once publishing generates it), and gate and secret scan pass.
 - Guardrails: owns README.md, SPEC.md, KANBAN.md, `ai-sessions/README.md` (only a false sentence), package.json's `engines` and `.nvmrc`. No source, test or generated session file; SPEC 9.3, 9.4 and card 4's tickets change only for the out-of-date rule; nothing private is quoted; history is never rewritten.
 
 ### DSN-P4 · The controls around a suggestion, placed with care
@@ -790,6 +799,7 @@ Final verification, run by the project lead:
 - Area: Tech · Council: engineer, skeptic (two passes) · From VAL-REV-2's S2, S3, S4, N1, N2, N3, N6 and N7, and PRD-4's findings 2, 4, 5 and 6
 - Acceptance: Stay after Forward returns the tab to the shown document's own history entry, so Back and Forward lead where they did; while the leave question is up the page stays where the writer was (`history.scrollRestoration = "manual"`); the wordmark is `aria-current="page"` where it leads nowhere. `EditorSurface` gains a header for the order of a move and its refs, the paste and copy handlers move unchanged into `markdown/clipboard.ts`, the lines over 160 characters are wrapped, and composition's storage readers move into the local-storage adapter. `npm run guide-sessions` lists each commit under the session whose own `git commit` line holds its subject, by time only when none does, and says so. From PRD-4: routine saves are not announced, but saving that works again after "Can't save" is, once; a refused store names its own reason in the header and the tab and leaves out the line about the browser that wrote them, the page title takes a hyphen and a description, and the missing sheet's heading takes the title weight. Each behaviour has a test that fails on main; gate, secret scan and three browser runs pass.
 - Guardrails: no dependency; `suggestion/controls.tsx`, the scanner, README, SPEC and docs untouched; the documentation ticket takes risk 2's new line counts from the report.
+- The guide's attribution by time was superseded by SUB-2; unmatched commits are omitted from the index.
 
 ### ENG-H11 · The phone dock and the stale strike
 

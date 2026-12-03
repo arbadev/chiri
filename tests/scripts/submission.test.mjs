@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
@@ -312,6 +312,39 @@ test('file sources select only named and matching files, checksum once, and repe
   put(join(root, 'shared/one'), 'changed');
   expect(collect().code).toBe(1);
   expect(readFileSync(copies[0], 'utf8')).toBe('one');
+});
+
+test('a named Claude session brings only its own saved tool results and subagents', () => {
+  const shared = '.claude/projects/-shared';
+  sources(`~/${shared}/ours.jsonl`);
+  for (const path of ['ours.jsonl', 'ours/subagents/agent.jsonl', 'ours/tool-results/result.txt', 'theirs.jsonl', 'theirs/tool-results/unrelated.txt']) {
+    put(join(root, shared, path), path);
+  }
+  expect(collect().code).toBe(0);
+  const paths = readFileSync(join(session(), 'CHECKSUMS.txt'), 'utf8').trimEnd().split('\n').map(line => line.slice(66));
+  expect(paths).toEqual(['-shared/ours.jsonl', '-shared/ours/subagents/agent.jsonl', '-shared/ours/tool-results/result.txt']);
+  expect(existsSync(join(session(), '-shared/theirs.jsonl'))).toBe(false);
+  expect(existsSync(join(session(), '-shared/theirs'))).toBe(false);
+});
+
+test('collection names every file over 50 MiB and refuses a file over 100 MiB before copying', () => {
+  sources('~/lane');
+  put(join(root, 'lane/alpha.jsonl'), 'small');
+  for (const [name, bytes] of [['at-warning', 50 * 1024 ** 2], ['warn', 50 * 1024 ** 2 + 1], ['at-max', 100 * 1024 ** 2], ['too-large', 100 * 1024 ** 2 + 1]]) {
+    const file = join(root, 'lane', `${name}.jsonl`);
+    put(file, '');
+    truncateSync(file, bytes);
+  }
+  const r = collect();
+  expect(r.code).toBe(1);
+  expect(r.output.split('\n').filter(line => line.startsWith('Over 50 MiB:')).sort()).toEqual([
+    'Over 50 MiB: ai-sessions/lane/at-max.jsonl (104857600 bytes)',
+    'Over 50 MiB: ai-sessions/lane/too-large.jsonl (104857601 bytes)',
+    'Over 50 MiB: ai-sessions/lane/warn.jsonl (52428801 bytes)',
+  ]);
+  expect(r.output).toContain('100 MiB limit; no files were copied');
+  expect(existsSync(join(session(), 'lane'))).toBe(false);
+  expect(existsSync(join(session(), 'CHECKSUMS.txt'))).toBe(false);
 });
 
 test('directory sources with brackets still select their literal folder', () => {

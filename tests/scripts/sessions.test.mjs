@@ -1,9 +1,8 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
-import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 
 // Every path, identifier and name below is made up at run time inside a throwaway home folder.
@@ -26,6 +25,11 @@ const commit = (date, subject = date) => execFileSync('git', ['-C', repo, '-c', 
   { env: { ...env(), GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } });
 // SOURCES.md: the session sources, then this made-up project's own folders.
 const sources = (...lines) => put(at('SOURCES.md'), ['```text', ...lines, '```', '', '```text', '~/work/chiri', '~/pool/*/chiri', '```', ''].join('\n'));
+const checksums = () => put(at('CHECKSUMS.txt'), tree(at()).filter(p => p.includes('/')).map(p => `${sha(readFileSync(at(p)))}  ${p}\n`).join(''));
+const cell = (path, tool, first = '', last = '', commits = '', own = '') => {
+  const bytes = readFileSync(at(path));
+  return `| <code>${path}</code> | ${tool} | ${first} | ${last} | ${bytes.length} | ${sha(bytes)} | ${commits} | ${own} |`;
+};
 
 beforeEach(() => {
   home = mkdtempSync(join(realpathSync(tmpdir()), 'sub1-'));
@@ -111,10 +115,10 @@ test('masks home paths outside the project, account identifiers and listed names
   expect(run('secret-scan')).toEqual({ code: 1, output: 'ai-sessions.private must never be committed\n' });
 });
 
-test('the guide lists the owner\'s typed and queued messages, not tool results or notices, and every session in order', () => {
-  const t = minutes => new Date(Date.UTC(2026, 10, 30, 3, 20) + minutes * 6e4).toISOString().replace('.000', '');
-  // The 81st character falls inside "reasons", so the excerpt stops before that word.
-  const typed = 'Keep the plan small | use <b>bold</b> only where it helps\nand write every reasons down before any merge.';
+test('the index lists owner line numbers, not excerpts or notices, and every file', () => {
+  const t = minutes => new Date(Date.UTC(2026, 10, 30, 3, 20) + minutes * 6e4).toISOString();
+  const typed = 'Keep the plan small | use <b>bold</b> only where it helps\nand write every reason down before any merge.';
+  sources('~/lead');
   const lead = [
     { type: 'queue-operation', operation: 'enqueue', timestamp: t(0), content: 'queued words' },
     { type: 'user', origin: { kind: 'human' }, promptSource: 'typed', timestamp: t(1), message: { role: 'user', content: typed } },
@@ -139,112 +143,133 @@ test('the guide lists the owner\'s typed and queued messages, not tool results o
   put(at(piLead), jsonl([{ type: 'session', timestamp: t(220), cwd: 'x' }, { type: 'message', message: { role: 'user', content: [{ type: 'text', text: 'inbox: .fm/state/chiri-qa-3e.inbox' }] } }]));
   put(at(team, '2026-11-30T05-20-00-000Z_x/abc/run-0/session.jsonl'), '{}\n');
   put(at(team, 'subagent-artifacts/abc_scout_output.md'), 'scout\n');
+  checksums();
   for (const minutes of [30, 170, 230, 240]) commit(t(minutes));
-  const [h1, h2, h3, h4] = git('log', '--reverse', '--format=%h').trim().split('\n');
   put(at('lead/stray.txt'), 'see ~/other/notes');
-  expect(run('guide-ai-sessions').code).toBe(1);
+  expect(run('guide-ai-sessions')).toMatchObject({ code: 1, output: expect.stringContaining('Mask the sessions before building the index') });
   expect(existsSync(at('GUIDE.md'))).toBe(false);
   rmSync(at('lead/stray.txt'));
   expect(run('guide-ai-sessions').code).toBe(0);
   const guide = readFileSync(at('GUIDE.md'), 'utf8');
-  for (const line of [
-    'Times are local: the lead session began at 2026-11-29 22:20, which is 2026-11-30 03:20 UTC.',
-    'The lead session is `lead/L.jsonl`: 0.0 MB, 10 lines, 2026-11-29 22:20 to 2026-11-30 00:00.',
-    '| 3 | A session, one per top-level file: Claude Code folders start with `-`, Pi folders with `--` |',
-    '| 1 | A Claude Code helper agent (scout, reviewer or council advisor) and its settings |',
-    '| 1 | Output of a session-start hook |', '| 1 | A Pi subagent run |', "| 1 | A Pi subagent's input, output, transcript or settings |",
-    '| 2 | 2026-11-29 22:21 | Keep the plan small \\| use &lt;b>bold&lt;/b> only where it helps and write every… |',
-    '| 7 | 2026-11-29 23:00 | Also check the pipes. |',
-    `| 2026-11-29 22:20 | lead | \`lead/L.jsonl\` | 1 (\`${h1}\`) |`,
-    `| 2026-11-30 01:00 | chiri-eng-4 | \`${worker}/w1.jsonl\` | 1 (\`${h2}\`) |`,
-    `| 2026-11-30 02:00 | chiri-qa-3e | \`${piLead}\` | 2 (\`${h3}\` … \`${h4}\`) |`,
-  ]) expect(guide.split('\n').filter(l => l.includes(line)), line).toHaveLength(1);
-  for (const word of ['queued words', 'tool output', 'notice words', 'meta words', 'summary words', 'queued notice', 'hook words', 'assistant words', 'Read the brief']) {
+  expect(guide).toContain('This is a generated index. The files beside it are the sessions.');
+  expect(guide.split('\n').filter(line => line.startsWith('| <code>'))).toEqual([
+    cell('lead/L.jsonl', 'Claude Code', t(0), t(100), '', '2, 7'),
+    cell(`${worker}/w1.jsonl`, 'Claude Code', t(160), t(161)),
+    cell(piLead, 'Pi', t(220), t(220)),
+    ...[`${worker}/w1/subagents/agent-a.jsonl`, `${worker}/w1/tool-results/hook-1-stdout.txt`,
+      `${team}/2026-11-30T05-20-00-000Z_x/abc/run-0/session.jsonl`, `${team}/subagent-artifacts/abc_scout_output.md`]
+      .sort((a, b) => a.localeCompare(b)).map(path => cell(path, path.startsWith('--') ? 'Pi' : 'Claude Code')),
+  ]);
+  for (const word of ['Keep the plan small', 'Also check the pipes', 'queued words', 'tool output', 'notice words', 'meta words', 'summary words', 'queued notice', 'hook words', 'assistant words', 'Read the brief', 'chiri-eng-4', 'chiri-qa-3e']) {
     expect(guide.includes(word), word).toBe(false);
   }
 });
 
-test('the guide lists each commit under the session that ran `git commit` with its subject, and by time only when none did', () => {
+test('the index uses recorded commit results and literal subjects without guessing by time', () => {
+  sources('~/-w-a');
   const t = minutes => new Date(Date.UTC(2026, 10, 30, 3, 20) + minutes * 6e4).toISOString().replace('.000', '');
   const jsonl = rows => rows.map(row => JSON.stringify(row)).join('\n') + '\n';
-  const bash = (minutes, command) => ({ type: 'assistant', timestamp: t(minutes), message: { role: 'assistant', content: [{ type: 'tool_use', name: 'Bash', input: { command } }] } });
+  const bash = (minutes, command, is_error = false) => [
+    { type: 'assistant', timestamp: t(minutes), message: { role: 'assistant', content: [{ type: 'tool_use', id: `call-${minutes}`, name: 'Bash', input: { command } }] } },
+    { type: 'user', timestamp: t(minutes), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: `call-${minutes}`, is_error }] } },
+  ];
   const heredoc = "git -C /x/a commit -F - <<'EOF'\nDrop the old rule\n\nWhy it went.\nEOF";
   // A and B run in parallel, B started later: by time alone, every commit A made after B started would be B's.
   put(at('-w-a/a.jsonl'), jsonl([
     { type: 'user', origin: { kind: 'human' }, timestamp: t(0), message: { role: 'user', content: 'Start.' } },
-    bash(20, 'git -C /x/a commit -m "Keep the plan"'),
-    // A commit on the second line of one command is run all the same.
-    bash(25, 'git -C /x/a add -A\ngit -C /x/a commit -m "Stage it all"'),
-    bash(40, heredoc),
+    ...bash(20, 'git -C /x/a commit -m "Keep the plan"'),
+    // A commit on the second line of a supported command is run all the same.
+    ...bash(25, 'git -C /x/a add -A\ngit -C /x/a commit -m "Stage it all"'),
+    ...bash(35, 'git commit -m "Failed commit"', true),
+    ...bash(40, heredoc),
   ]));
   put(at('-w-b/b.jsonl'), jsonl([
     { type: 'user', origin: { kind: 'task-notification' }, timestamp: t(10), message: { role: 'user', content: 'Begin.' } },
     // A subject that A's only starts, and words or a tool's output that quote A's commands, credit nothing to B.
-    bash(30, "git commit -m 'Keep the plan small'"),
+    ...bash(30, "git commit -m 'Keep the plan small'"),
     { type: 'assistant', timestamp: t(32), message: { role: 'assistant', content: [{ type: 'text', text: 'A ran git -C /x/a commit -m "Keep the plan".' }] } },
+    ...bash(33, 'printf \'quoted text; git commit -m "Keep the plan"\''),
+    ...bash(34, 'cat <<\'EOF\'\ngit commit -m "Made elsewhere"\nEOF'),
+    ...bash(36, 'git commit -F - <<\'EOF\'\nDrop the old rule\nEOF\nprintf "\\nEOF\\n"'),
+    bash(38, 'git commit -m "Keep the plan"')[0], // No result was saved for this call.
     { type: 'user', toolUseResult: {}, timestamp: t(42), message: { role: 'user', content: [{ type: 'tool_result', content: heredoc }] } },
   ]));
+  const subjects = ['Keep the plan', 'Stage it all', 'Keep the plan small', 'Failed commit', 'Drop the old rule', 'Pi made this', 'Made elsewhere', 'Repeat the subject', 'Repeat the subject', 'Different history'];
+  for (const [i, minutes] of [21, 26, 31, 36, 43, 56, 57, 58, 59, 60].entries()) commit(t(minutes), subjects[i]);
+  const [h1, h2, h3, failed, h4, h5, h6, repeat1, repeat2, diverged] = git('log', '--reverse', '--format=%H').trim().split('\n');
+  const pi = (id, command, output) => [
+    { type: 'message', timestamp: t(55), message: { role: 'assistant', content: [{ type: 'toolCall', id, name: 'bash', arguments: { command } }] } },
+    { type: 'message', timestamp: t(55), message: { role: 'toolResult', toolCallId: id, isError: false, content: [{ type: 'text', text: output }] } },
+  ];
   put(at('--p--/c.jsonl'), jsonl([
     { type: 'session', timestamp: t(50) },
-    { type: 'message', timestamp: t(55), message: { role: 'assistant', content: [{ type: 'toolCall', name: 'bash', arguments: { command: 'git commit -m "Pi made this"' } }] } },
+    ...pi('pi-1', 'd=/work; git -C "$d" add -A && git -C "$d" commit -m "Pi made this" && git -C "$d" status --short', `[worker ${h5.slice(0, 7)}] Pi made this`),
+    ...pi('pi-2', 'cat <<\'EOF\'\ngit commit -m "Made elsewhere"\nEOF', `[worker ${h6.slice(0, 7)}] Made elsewhere`),
+    ...pi('pi-3', 'printf \'quoted; git commit -m "Made elsewhere"\'', `[worker ${h6.slice(0, 7)}] Made elsewhere`),
+    ...pi('pi-4', 'd=/work; git -C "$d" commit -m "Made elsewhere"', `[worker ${h6.slice(0, 7)}] Wrong subject`),
+    ...pi('pi-5', 'git commit -m "Repeat the subject"', `[worker ${repeat1.slice(0, 7)}] Repeat the subject`),
+    ...pi('pi-6', 'git commit -m "Repeat the subject"', `[worker ${repeat2.slice(0, 7)}] Repeat the subject`),
+    ...pi('pi-7', 'git commit -m "Different history"', `[worker ${h6.slice(0, 7)}] Different history`),
   ]));
-  const subjects = ['Keep the plan', 'Stage it all', 'Keep the plan small', 'Drop the old rule', 'Pi made this', 'Made elsewhere'];
-  for (const [i, minutes] of [21, 26, 31, 43, 56, 57].entries()) commit(t(minutes), subjects[i]);
-  const [h1, , h3, h4, h5, h6] = git('log', '--reverse', '--format=%h').trim().split('\n');
+  checksums();
   expect(run('guide-ai-sessions').code).toBe(0);
   const guide = readFileSync(at('GUIDE.md'), 'utf8');
-  for (const cell of [`\`-w-a/a.jsonl\` | 3 (\`${h1}\` … \`${h4}\`) |`, `\`-w-b/b.jsonl\` | 1 (\`${h3}\`) |`, `\`--p--/c.jsonl\` | 2 (\`${h5}\` … \`${h6}\`) |`,
-    `No session's command holds the subject of \`${h6}\`, such as a merge git wrote; each is listed under the last session started before its author date.`]) {
-    expect(guide.split('\n').filter(l => l.includes(cell)), cell).toHaveLength(1);
-  }
+  const utc = minutes => new Date(t(minutes)).toISOString();
+  expect(guide.split('\n').filter(line => line.startsWith('| <code>'))).toEqual([
+    cell('-w-a/a.jsonl', 'Claude Code', utc(0), utc(40), [h1, h2, h4].join(', '), '1'),
+    cell('-w-b/b.jsonl', 'Claude Code', utc(10), utc(42), h3),
+    cell('--p--/c.jsonl', 'Pi', utc(50), utc(55), [h5, repeat1, repeat2].join(', ')),
+  ]);
+  expect(guide).not.toContain(h6);
+  expect(guide).not.toContain(failed);
+  expect(guide).not.toContain(diverged);
 });
 
-test('packs the masked, guided folder into one file that matches the manifest; git tracks only the notes', () => {
+test('Git tracks the masked files at their original paths, never the private list; checkout matches the manifest', () => {
   sources('~/lane');
-  put(join(home, 'lane/a.jsonl'), JSON.stringify({ type: 'session', timestamp: '2026-11-30T03:20:00.000Z', note: 'ask Nightjar' }) + '\n');
-  put(join(home, 'lane/nested/b.txt'), Buffer.from([0xff, 0x00, 0x0a]));
+  put(join(home, 'lane/a.jsonl'), JSON.stringify({ type: 'session', timestamp: '2026-11-30T03:20:00.000Z', note: 'ask Nightjar' }) + '\r\n');
+  const binary = Buffer.from([0xff, 0x00, 0x0a]);
+  put(join(home, 'lane/dist/b.txt'), binary);
   expect(run('collect-ai-sessions').code).toBe(0);
   commit('2026-11-30T04:00:00Z');
-  expect(run('pack-ai-sessions')).toEqual({ code: 1, output: 'Run npm run guide-sessions before packing\n' });
   expect(run('guide-ai-sessions').code).toBe(0);
-  const pack = join(repo, 'ai-sessions.tar.gz'), copy = join(home, 'out'), elsewhere = join(home, 'elsewhere.bin');
-  put(elsewhere, 'not the pack');
-  symlinkSync(elsewhere, pack);
-  // On macOS a file attribute would travel as a hidden ._ entry that macOS tar neither lists nor extracts as a file.
-  if (process.platform === 'darwin') execFileSync('xattr', ['-w', 'com.example.madeup', 'made-up', at('SOURCES.md')]);
-  expect(run('pack-ai-sessions').code).toBe(0);
-  expect([readFileSync(elsewhere, 'utf8'), lstatSync(pack).isFile()]).toEqual(['not the pack', true]);
-  expect(gunzipSync(readFileSync(pack)).includes('/._')).toBe(false);
-  expect(readFileSync(at('ai-sessions.tar.gz.sha256'), 'utf8')).toBe(`${sha(readFileSync(pack))}  ai-sessions.tar.gz\n`);
+  for (const file of ['.gitignore', '.gitattributes']) copyFileSync(resolve(import.meta.dirname, '../..', file), join(repo, file));
+  git('config', 'core.autocrlf', 'true');
+  put(join(repo, 'ai-sessions.private'), 'Nightjar');
+  expect(git('check-ignore', 'ai-sessions.private', 'ai-sessions/lane/.env.local').trim().split('\n'))
+    .toEqual(['ai-sessions.private', 'ai-sessions/lane/.env.local']);
+  expect(run('secret-scan', '--mask', 'ai-sessions').code).toBe(0);
+  expect(existsSync(at('GUIDE.md'))).toBe(false);
+  expect(run('guide-ai-sessions').code).toBe(0);
+  const paths = ['CHECKSUMS.txt', 'GUIDE.md', 'MASKED.md', 'SOURCES.md', 'lane/a.jsonl', 'lane/dist/b.txt'];
+  git('add', '--all');
+  expect(git('ls-files', '--', 'ai-sessions', 'ai-sessions.private').trim().split('\n')).toEqual(paths.map(path => `ai-sessions/${path}`));
+  expect(run('secret-scan')).toEqual({ code: 0, output: 'Secret scan: 0 hit(s).\n' });
+  git('commit', '-qm', 'Save raw sessions');
+  const times = () => paths.map(path => statSync(at(path)).mtimeMs);
+  const before = times();
+  expect(run('secret-scan', '--mask', 'ai-sessions').code).toBe(0);
+  expect(run('guide-ai-sessions').code).toBe(0);
+  expect(times()).toEqual(before);
+
+  const copy = join(home, 'out');
   mkdirSync(copy);
-  execFileSync('tar', ['-xzf', pack, '-C', copy]);
-  expect(tree(join(copy, 'ai-sessions'))).toEqual(['CHECKSUMS.txt', 'GUIDE.md', 'SOURCES.md', 'lane/a.jsonl', 'lane/nested/b.txt']);
-  for (const path of tree(at()).filter(p => p !== 'ai-sessions.tar.gz.sha256')) {
-    expect(readFileSync(join(copy, 'ai-sessions', path)).equals(readFileSync(at(path))), path).toBe(true);
-  }
+  git('checkout-index', '--all', `--prefix=${copy}/`);
+  expect(tree(join(copy, 'ai-sessions'))).toEqual(paths);
+  for (const path of paths) expect(readFileSync(join(copy, 'ai-sessions', path))).toEqual(readFileSync(at(path)));
+  expect(readFileSync(join(copy, 'ai-sessions/lane/dist/b.txt'))).toEqual(binary);
+  expect(readFileSync(join(copy, 'ai-sessions/lane/a.jsonl'), 'utf8')).toContain('ask [MASKED-PRIVATE]"}\r\n');
   for (const line of readFileSync(join(copy, 'ai-sessions/CHECKSUMS.txt'), 'utf8').trimEnd().split('\n')) {
     expect(sha(readFileSync(join(copy, 'ai-sessions', line.slice(66))))).toBe(line.slice(0, 64));
   }
-  copyFileSync(resolve(import.meta.dirname, '../../.gitignore'), join(repo, '.gitignore'));
-  put(join(repo, 'ai-sessions.private'), 'a private name');
-  expect(git('status', '--porcelain', '--untracked-files=all').split('\n').filter(Boolean).sort()).toEqual([
-    '?? .gitignore', '?? ai-sessions/CHECKSUMS.txt', '?? ai-sessions/GUIDE.md', '?? ai-sessions/SOURCES.md', '?? ai-sessions/ai-sessions.tar.gz.sha256',
-  ]);
-  // A name added to the private list after packing: masking removes the stale guide, pack and record until rebuilt.
-  put(join(repo, 'ai-sessions.private'), 'Nightjar');
-  expect(run('secret-scan', '--mask', 'ai-sessions').code).toBe(0);
-  expect([existsSync(at('GUIDE.md')), existsSync(pack), existsSync(at('ai-sessions.tar.gz.sha256'))]).toEqual([false, false, false]);
-  expect(run('pack-ai-sessions')).toEqual({ code: 1, output: 'Run npm run guide-sessions before packing\n' });
-  expect(run('guide-ai-sessions').code).toBe(0);
   put(at('lane/extra.txt'), 'not collected');
-  expect(run('pack-ai-sessions')).toEqual({ code: 1, output: 'Secret scan: 0 hit(s).\nNot in CHECKSUMS.txt: lane/extra.txt\n' });
+  expect(run('guide-ai-sessions')).toEqual({ code: 1, output: 'Secret scan: 0 hit(s).\nNot in CHECKSUMS.txt: lane/extra.txt\n' });
   rmSync(at('lane/extra.txt'));
-  put(at('lane/nested/b.txt'), 'changed after the manifest');
-  expect(run('pack-ai-sessions')).toEqual({ code: 1, output: 'Secret scan: 0 hit(s).\nNot as recorded in CHECKSUMS.txt: lane/nested/b.txt\n' });
-  expect([existsSync(pack), existsSync(at('ai-sessions.tar.gz.sha256'))]).toEqual([false, false]);
+  put(at('lane/dist/b.txt'), 'changed after the manifest');
+  expect(run('guide-ai-sessions')).toEqual({ code: 1, output: 'Secret scan: 0 hit(s).\nNot as recorded in CHECKSUMS.txt: lane/dist/b.txt\n' });
   put(at('lane/c.txt'), 'see ~/other/notes');
-  const refused = run('pack-ai-sessions');
+  const refused = run('guide-ai-sessions');
   expect(refused.code).toBe(1);
-  expect(refused.output).toContain('Mask the archive before packing; nothing was packed');
+  expect(refused.output).toContain('Mask the sessions before building the index; nothing was written');
   expect(refused.output).not.toContain('other/notes');
 });

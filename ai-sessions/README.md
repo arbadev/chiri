@@ -1,27 +1,21 @@
 # Raw AI sessions
 
-The raw session files are published as one file, `ai-sessions.tar.gz`, attached to this repository's GitHub release. The lead session alone is over 40 MB and the whole set over 500 MB, too much to clone. Extracted, it is this folder with one subfolder per source directory in [SOURCES.md](SOURCES.md), with the same name and file layout; individually listed files sit under their parent folder's name without their siblings. These are the files the tools saved, not a reconstructed log, and masking is the only change to their contents.
+The raw session files are committed in this folder, one subfolder per source directory in [SOURCES.md](SOURCES.md). Files keep the names and layout their tools gave them, including saved tool results and subagent transcripts. Individually named sessions sit under their parent folder's name without unrelated siblings. The only change to any file's bytes is masking.
 
-This folder in the repository keeps what a reader needs to trust and navigate them:
-
-- `GUIDE.md`: where to start, the owner's own messages by line, and every session in order with its task and the commits its own `git commit` commands made, matched by subject; the guide names any it credits by time instead, such as merges.
-- `CHECKSUMS.txt`: the SHA-256 of every archived file, after masking.
-- `MASKED.md`: each masked file with the kinds and numbers of matches masked, never the text.
-- `ai-sessions.tar.gz.sha256`: the release file's own SHA-256.
-- [SOURCES.md](SOURCES.md): what was collected, and this project's own folders.
+- `GUIDE.md`: generated index of files, tools, timestamps, sizes, checksums, commits matched to recorded commands, and line numbers of the owner's messages. It is not a session log.
+- `CHECKSUMS.txt`: SHA-256 of every collected file, after masking.
+- `MASKED.md`: affected files with kinds and counts of matches masked, never matched text.
+- [SOURCES.md](SOURCES.md): what was collected and which folders belong to this project.
 
 ## Verify
 
-With `ai-sessions.tar.gz` downloaded to the repository root:
+From the repository root after checkout:
 
 ```sh
-shasum -a 256 -c ai-sessions/ai-sessions.tar.gz.sha256
-tar -xzf ai-sessions.tar.gz
-git diff --exit-code -- ai-sessions/CHECKSUMS.txt
 (cd ai-sessions && shasum -a 256 -c CHECKSUMS.txt)
 ```
 
-On Linux, use `sha256sum -c` in place of `shasum -a 256 -c`. Extracting writes the pack's copies of these notes over them; `git diff` shows that its `CHECKSUMS.txt` is the committed one, and git ignores the session files. Do not judge the archive by running `npm run secret-scan` on another machine: its path rules use that machine's home folder, so it would report this project's `~/` paths.
+On Linux, use `sha256sum -c` in place of `shasum -a 256 -c`. The secret scan's privacy rules use the publishing machine's home folder and private list, so its path results on another machine may differ.
 
 ## What masking replaced
 
@@ -32,22 +26,22 @@ On Linux, use `sha256sum -c` in place of `shasum -a 256 -c`. Extracting writes t
 
 ## Project lead: at the end, in this order
 
-After every session has ended, from the repository root:
+After every session has ended, confirm the sources (including new shared-folder sessions) and work from the repository root. **Do not stage raw copies.**
 
-```sh
-npm run collect-sessions
-npm run secret-scan
-node scripts/secret-scan.mjs --mask ai-sessions
-npm run guide-sessions
-npm run pack-sessions
-shasum -a 256 -c ai-sessions/ai-sessions.tar.gz.sha256
-```
+1. **Prepare the private list.** Write the account's email, each connected service's full label as recorded (its bare name can be an ordinary word), and other names that must not be published to `ai-sessions.private`, one per line. List each spelling; matches are case-sensitive. Include names with spaces that a path match might stop before the end of. Do not print the list or paste it into a session. Git ignores it; the scanner rejects it if force-added.
+2. **Collect:** `npm run collect-sessions`. It expands `~` and `*`, checks sizes, copies each file at its original path, checks SHA-256 against the source, writes `CHECKSUMS.txt` and runs the scan. It lists files over 50 MiB and stops if any exceeds GitHub's 100 MiB limit. It never changes sources or overwrites a differing copy. Expected scan hits fail collection after the copies are verified; stop for any other error.
+3. **Mask:** `node scripts/secret-scan.mjs --mask ai-sessions`. This replaces only matches, records their kinds and counts in `MASKED.md`, updates `CHECKSUMS.txt` and invalidates any previous index. Run `npm run secret-scan` until it is clean; a listed name inside a project path can leave a path hit for a second mask. Separately count each email and label in the masked files ignoring case and also with `%40` for `@`, printing numbers only: every count must be zero. If masking was interrupted, restart from the original sources in a clean collection; do not recollect over masked copies, since identifier discovery relies on unmasked fields.
+4. **Index and verify:** `npm run guide-sessions` refuses any scan hit, unknown file or checksum mismatch. It also checks the size limit after masking. Run the checksum check above.
+5. **Stage and commit:** `git add -- ai-sessions/`, then run `npm run secret-scan` again. Verify the staged bytes in a temporary checkout before making this the last commit before publication:
 
-1. **Collect** expands `~` and `*`, copies files including nested transcripts, compares the SHA-256 of each copy with its source, writes `CHECKSUMS.txt`, then runs the scan, which fails until step 3. It never deletes sources or overwrites a differing copy. A missing source, unreadable or protected file, unsupported link, or differing copy is an error, not a successful collection.
-2. **Scan** reports file, line and kind, never the matched text, and fails until the archive is masked. Path and identifier hits run to thousands of lines; `npm run secret-scan | grep -v -e 'home path' -e 'account identifier' -e 'private name'` shows the rest. Review the hits locally and never quote a credential in an issue.
-3. **Mask.** First write to `ai-sessions.private` at the repository root, one per line, the account's email, each connected service's full label as the sessions record it (its bare name can be an ordinary word), and the names of other projects, people, accounts and services that must not be published. Matching is exact and case-sensitive, so list each spelling. A path ends at whitespace, a double quote, a backtick or a backslash, and a space continues it only when escaped or when a `/` follows, so also list any file or folder name that holds a space at the end of a path. Git ignores that file and the scan fails if it is ever committed. Masking lists each affected file in `MASKED.md`, updates `CHECKSUMS.txt` and removes any guide and pack built earlier; sources are untouched. Do not recollect over masked copies; to start over, delete the collected folders, `CHECKSUMS.txt` and `MASKED.md`. Start over the same way if masking was interrupted, since a second run finds identifiers only in fields it has not masked yet. The scan knows the email and the labels only as the list spells them, so then count each in the masked folder, ignoring case and also with `%40` for `@`, printing numbers only: every count must be zero.
-4. **Guide** builds `GUIDE.md` from the masked files and refuses while the scan finds anything. Read it; if an excerpt shows something private, add it to the private list and repeat from step 3. If it refuses right after masking, mask once more: a listed name inside a project path can leave the rest of that path for a second pass.
-5. **Pack** refuses unless the scan is clean, the guide exists and every file matches `CHECKSUMS.txt`. It writes `ai-sessions.tar.gz`, extracts it into a temporary folder, checks every file there against `CHECKSUMS.txt` or the list of these notes, and records its SHA-256.
-6. **Verify** the pack against that record. Then commit these notes, not the collected files, which git ignores, and attach `ai-sessions.tar.gz` to the release.
+   ```sh
+   (
+     set -e
+     staged=$(mktemp -d)
+     trap 'rm -rf -- "$staged"' EXIT
+     git ls-files -z -- ai-sessions/ | git checkout-index -z --stdin --prefix="$staged/"
+     cd "$staged/ai-sessions" && shasum -a 256 -c CHECKSUMS.txt
+   )
+   ```
 
-For findings outside the archive, fix the tracked file separately. No session is created or rewritten after the fact.
+For findings outside `ai-sessions/`, fix the tracked file separately. Never generate a replacement session log.

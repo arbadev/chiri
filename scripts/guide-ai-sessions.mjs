@@ -1,94 +1,131 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
-import { archive, atomicWrite, files, scan } from './secret-scan.mjs';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
+import { basename, join, relative, sep } from 'node:path';
+import { createInterface } from 'node:readline';
+import { archive, atomicWrite, files, metadata, regular, scan, sha256, sourceLists } from './secret-scan.mjs';
 
-const local = time => new Date(Date.parse(time) - new Date(time).getTimezoneOffset() * 6e4).toISOString().slice(0, 16).replace('T', ' ');
-// The first 80 characters, cut at a word boundary so no path is cut in half; safe inside a table cell.
-const excerpt = text => {
-  const s = text.replace(/\s+/g, ' ').trim();
-  return (s.length > 80 ? s.slice(0, 81).replace(/\s*\S*$/, '') + '…' : s).replaceAll('|', '\\|').replaceAll('<', '&lt;');
-};
-// The owner's own words: a prompt typed at the terminal, or one queued while the agent worked. Tool results,
-// task notifications and hook output carry no human origin; meta records and compact summaries never count.
-const said = r => r.isMeta || r.isCompactSummary ? undefined
-  : r.type === 'user' && r.origin?.kind === 'human' ? r.message?.content
-  : r.type === 'attachment' && r.attachment?.type === 'queued_command' && r.attachment.origin?.kind === 'human' ? r.attachment.prompt
-  : undefined;
-const kinds = [
-  [/^[^/]+\/[^/]+\.jsonl$/, 'A session, one per top-level file: Claude Code folders start with `-`, Pi folders with `--`'],
-  [/\/subagents\//, 'A Claude Code helper agent (scout, reviewer or council advisor) and its settings'],
-  [/\/tool-results\/hook-[^/]*-stdout\.txt$/, 'Output of a session-start hook'],
-  [/\/tool-results\//, 'Tool output too long to keep inline'],
-  [/\/run-\d+\/session\.jsonl$/, 'A Pi subagent run'],
-  [/\/forks\//, 'A forked Pi run'],
-  [/\/subagent-artifacts\//, "A Pi subagent's input, output, transcript or settings"],
-  [/./, 'Other'],
-];
+// The lead's human input only: no tool results, task notifications, hooks or compact summaries.
+const said = r => !r.isMeta && !r.isCompactSummary && (
+  (r.type === 'user' && r.origin?.kind === 'human' && (typeof r.message?.content === 'string' || Array.isArray(r.message?.content)))
+  || (r.type === 'attachment' && r.attachment?.type === 'queued_command' && r.attachment.origin?.kind === 'human'
+    && (typeof r.attachment.prompt === 'string' || Array.isArray(r.attachment.prompt))));
 
-function read(path) {
-  const text = readFileSync(join(archive, path), 'utf8'), lines = text.split('\n');
-  const session = { path, own: [], commits: [], committed: [], lines: lines.filter(Boolean).length };
-  lines.forEach((line, i) => {
-    let r; try { r = JSON.parse(line); } catch { return; }
-    if (typeof r?.timestamp === 'string') { session.start ??= r.timestamp; session.end = r.timestamp; }
-    // The `git commit` commands this session ran itself, from its tool calls (Claude Code's input, Pi's arguments). Text
-    // that only quotes one, such as a message, a prompt or a tool's output, ran nothing.
-    for (const block of Array.isArray(r?.message?.content) ? r.message.content : []) {
-      const command = block?.input?.command ?? block?.arguments?.command;
-      const runs = typeof command === 'string' && /(?:^|[\s;&|(])git(?:\s+-[Cc]\s+\S+)*\s+commit\b/.test(command);
-      if (runs) session.committed.push(command);
+// shortcut: only standalone literal commits, optionally preceded by a simple git add. Expand the grammar only with fixtures.
+const arg = String.raw`(?:'[^'\r\n]*'|"[^"$\x60\\\r\n]*"|[\w./:*+=@-]+)`;
+const git = String.raw`git(?:[ \t]+-C[ \t]+${arg})*`;
+const commit = String.raw`^\s*(?:${git}[ \t]+add(?:[ \t]+${arg})+[ \t]*(?:&&|\r?\n)[ \t]*)?${git}[ \t]+commit[ \t]+`;
+const literalMessage = new RegExp(commit + String.raw`-m[ \t]+(?:'([^'\r\n]+)'|"([^"$\x60\\\r\n]+)")\s*$`);
+const heredocStart = new RegExp(commit + String.raw`-F[ \t]+-[ \t]+<<[ \t]*(['"])(\w+)\1[ \t]*\r?\n`);
+const commitCommand = /(?:^|&&|[;\n])[ \t]*git(?:[ \t]+-C[ \t]+\S+)*[ \t]+commit[ \t]/;
+const commitResult = /^\[[^\]\r\n]+ ([a-f0-9]{7,40})\] ([^\r\n]+)$/gm;
+
+function subject(command) {
+  const literal = literalMessage.exec(command);
+  if (literal) return literal[1] ?? literal[2];
+  const heredoc = heredocStart.exec(command);
+  if (!heredoc) return;
+  const lines = command.slice(heredoc[0].length).split(/\r?\n/);
+  if (lines.at(-1) === '') lines.pop();
+  const end = lines.indexOf(heredoc[2]);
+  if (end > 0 && end === lines.length - 1) return lines[0];
+}
+
+function commandEvidence(command) {
+  const message = subject(command);
+  // For compound commands, use Git's recorded result, not text inside a shell argument.
+  const syntax = command.replace(/'[^']*'|"(?:[^"\\]|\\[\s\S])*"|`(?:[^`\\]|\\[\s\S])*`|\\[\s\S]/g, '_');
+  const match = commitCommand.exec(syntax);
+  if (message || (match && !syntax.slice(0, match.index).includes('<<'))) return { message };
+}
+
+async function index(path, lead) {
+  const [folder] = path.split(sep);
+  const tool = folder.startsWith('--') ? 'Pi' : 'Claude Code';
+  const entry = { path, tool, start: '', end: '', own: [], subjects: new Set(), reported: [], commits: [] };
+  if (!path.endsWith('.jsonl')) return entry;
+  const pending = new Map();
+  const finish = (id, failed, output) => {
+    const evidence = pending.get(id);
+    pending.delete(id);
+    if (!evidence || failed) return;
+    const results = typeof output === 'string' ? Array.from(output.matchAll(commitResult), ([, hash, name]) => [hash, name]) : [];
+    if (results.length) entry.reported.push(...results);
+    else if (evidence.message) entry.subjects.add(evidence.message);
+  };
+  let lineNumber = 0;
+  for await (const line of createInterface({ input: createReadStream(join(archive, path)), crlfDelay: Infinity })) {
+    lineNumber++;
+    let r; try { r = JSON.parse(line); } catch { continue; }
+    if (typeof r?.timestamp === 'string' && Number.isFinite(Date.parse(r.timestamp))) {
+      entry.end = new Date(r.timestamp).toISOString();
+      entry.start ||= entry.end;
     }
-    const words = r && said(r);
-    if (typeof words !== 'string' && !Array.isArray(words)) return;
-    const message = typeof words === 'string' ? words : words.map(block => block?.text ?? '').join(' ');
-    session.own.push(`| ${i + 1} | ${local(r.timestamp)} | ${excerpt(message)} |`);
-  });
-  session.task = text.match(/\/state\/([a-z0-9]+(?:-[a-z0-9]+)*)\.(?:status|inbox)\b/)?.[1] ?? '';
-  return session;
+    if (r && folder === lead && said(r)) entry.own.push(lineNumber);
+    const m = r?.message;
+    if (!Array.isArray(m?.content)) continue;
+    if (m.role === 'toolResult' && pending.has(m.toolCallId))
+      finish(m.toolCallId, m.isError !== false, m.content.filter(block => block?.type === 'text').map(block => block.text).join('\n'));
+    for (const block of m.content) {
+      if (m.role === 'user' && block?.type === 'tool_result')
+        finish(block.tool_use_id, block.is_error || r.toolUseResult?.interrupted, r.toolUseResult?.stdout ?? block.content);
+      if (m.role !== 'assistant') continue;
+      const command = block?.type === 'tool_use' && block.name === 'Bash' ? block.input?.command
+        : block?.type === 'toolCall' && block.name === 'bash' ? block.arguments?.command : undefined;
+      const evidence = typeof command === 'string' && command.includes('commit') && commandEvidence(command);
+      if (evidence && typeof block.id === 'string') pending.set(block.id, evidence);
+    }
+  }
+  return entry;
 }
 
 try {
-  if (await scan()) throw new Error('Mask the archive before building the guide; nothing was written');
-  const paths = [...files(archive)].map(file => relative(archive, file)).filter(path => path.includes('/'));
-  const counts = kinds.map(([, what]) => [what, 0]);
-  for (const path of paths) counts[kinds.findIndex(([pattern]) => pattern.test(path))][1]++;
-  const sessions = paths.filter(path => kinds[0][0].test(path)).map(read).filter(s => s.start)
-    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || a.path.localeCompare(b.path));
-  if (!sessions.length) throw new Error('No session with a timestamp to guide');
-  const lead = sessions.reduce((best, s) => s.own.length > best.own.length ? s : best);
-  // A commit goes to the session whose own `git commit` command holds its subject as a whole line of the message,
-  // between quotes or line ends: a rebase keeps the subject, and parallel sessions make time windows wrong. A commit no
-  // such command holds, such as a merge git wrote, goes to the last session started before its author date (rebasing
-  // onto main rewrote the commit dates).
-  const ends = ['"', "'", '\n'], byTime = [];
-  const log = execFileSync('git', ['log', '--reverse', '--format=%h%x09%aI%x09%s'], { encoding: 'utf8' });
-  for (const line of log.split('\n').filter(Boolean)) {
-    const [hash, date, ...words] = line.split('\t'), subject = words.join('\t');
-    const holds = command => ends.some(a => ends.some(b => command.includes(a + subject + b)));
-    const ran = subject ? sessions.filter(s => s.committed.some(holds)) : [];
-    if (!ran.length) byTime.push(hash);
-    const among = ran.length ? ran : sessions;
-    (among.findLast(s => Date.parse(s.start) <= Date.parse(date)) ?? among[0]).commits.push(hash);
+  if (await scan()) throw new Error('Mask the sessions before building the index; nothing was written');
+  const sums = join(archive, 'CHECKSUMS.txt');
+  regular(sums);
+  const manifest = new Map();
+  for (const line of readFileSync(sums, 'utf8').split('\n').filter(Boolean)) {
+    const match = /^([a-f0-9]{64})  (.+)$/.exec(line);
+    if (!match || manifest.has(match[2])) throw new Error('Invalid CHECKSUMS.txt');
+    manifest.set(match[2], match[1]);
   }
-  const commits = c => c.length ? `${c.length} (\`${c[0]}\`${c.length > 1 ? ` … \`${c.at(-1)}\`` : ''})` : '';
-  const size = (statSync(join(archive, lead.path)).size / 1e6).toFixed(1);
-  await atomicWrite(join(archive, 'GUIDE.md'), [
-    '# Session guide', '',
-    `Generated by \`npm run guide-sessions\` from the masked archive; not written by hand. Times are local: the lead session began at ${local(lead.start)}, which is ${new Date(lead.start).toISOString().slice(0, 16).replace('T', ' ')} UTC. Line numbers count lines of the \`.jsonl\` file.`, '',
-    '## Start here', '',
-    `The lead session is \`${lead.path}\`: ${size} MB, ${lead.lines} lines, ${local(lead.start)} to ${local(lead.end)}. The owner's messages in it are listed below.`, '',
-    '| Files | What each one is |', '| --- | --- |', ...counts.filter(([, n]) => n).map(([what, n]) => `| ${n} | ${what} |`), '',
-    "## The owner's messages in the lead session", '',
-    '| Line | Local time | First 80 characters |', '| --- | --- | --- |', ...lead.own, '',
-    '## Sessions in order', '',
-    'The task is the first status file a session names (an orchestrator session names many). A commit is listed '
-      + 'under the session whose own `git commit` command holds its subject, which a rebase keeps. ' + (byTime.length
-        ? `No session's command holds the subject of ${byTime.map(h => `\`${h}\``).join(', ')}, `
-          + 'such as a merge git wrote; each is listed under the last session started before its author date.'
-        : 'Every commit on this branch was found that way.'), '',
-    '| Local start | First task named | Session | Commits |', '| --- | --- | --- | --- |',
-    ...sessions.map(s => `| ${local(s.start)} | ${s === lead ? 'lead' : s.task} | \`${s.path}\` | ${commits(s.commits)} |`), '',
-  ].join('\n'));
-  console.log(`Wrote ${join(archive, 'GUIDE.md')}: lead session ${lead.path}, ${lead.own.length} owner message(s), ${sessions.length} session(s).`);
+  const [[ownerSource]] = sourceLists();
+  const lead = basename(ownerSource);
+  const entries = [];
+  for (const file of files(archive)) {
+    const path = relative(archive, file);
+    if (metadata.includes(path)) continue;
+    const hash = manifest.get(path), { size } = regular(file);
+    if (size > 100 * 1024 ** 2) throw new Error(`Over 100 MiB: ${path}; GitHub will not accept this file`);
+    if (!hash) throw new Error(`Not in CHECKSUMS.txt: ${path}`);
+    if (await sha256(file) !== hash) throw new Error(`Not as recorded in CHECKSUMS.txt: ${path}`);
+    manifest.delete(path);
+    entries.push({ ...await index(path, lead), hash, size });
+  }
+  if (manifest.size) throw new Error(`CHECKSUMS.txt names ${manifest.size} missing file(s)`);
+
+  const log = execFileSync('git', ['log', '--reverse', '--format=%H%x09%s'], { encoding: 'utf8' }).trimEnd().split('\n');
+  const commits = log.map(line => {
+    const tab = line.indexOf('\t');
+    return [line.slice(0, tab), line.slice(tab + 1)];
+  });
+  const subjects = new Map();
+  for (const [, subject] of commits) subjects.set(subject, (subjects.get(subject) ?? 0) + 1);
+  for (const [hash, subject] of commits) {
+    const reported = entries.filter(entry => entry.reported.some(([prefix, name]) => name === subject && hash.startsWith(prefix)));
+    const ran = reported.length || subjects.get(subject) !== 1 ? reported : entries.filter(entry => entry.subjects.has(subject));
+    if (ran.length === 1) ran[0].commits.push(hash);
+  }
+  const cell = path => path.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;');
+  const text = [
+    '# Session index', '',
+    'This is a generated index. The files beside it are the sessions. Timestamps are in UTC; owner line numbers refer to the lead’s transcript.',
+    'Commit hashes are matched to successful recorded `git commit` results or unique literal subjects. Unmatched or ambiguous commits are omitted.', '',
+    '| File | Tool | First timestamp | Last timestamp | Bytes | SHA-256 | Commits | Owner lines |',
+    '| --- | --- | --- | --- | ---: | --- | --- | --- |',
+    ...entries.sort((a, b) => Number(!a.start) - Number(!b.start) || a.start.localeCompare(b.start) || a.path.localeCompare(b.path)).map(entry =>
+      `| <code>${cell(entry.path)}</code> | ${entry.tool} | ${entry.start} | ${entry.end} | ${entry.size} | ${entry.hash} | ${entry.commits.join(', ')} | ${entry.own.join(', ')} |`), '',
+  ].join('\n');
+  const guide = join(archive, 'GUIDE.md');
+  if (!existsSync(guide) || readFileSync(guide, 'utf8') !== text) await atomicWrite(guide, text);
+  console.log(`Indexed ${entries.length} file(s) in ${guide}.`);
 } catch (e) { console.error(e.message); process.exitCode = 1; }
