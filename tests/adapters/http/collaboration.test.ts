@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, vi } from "vitest";
+import { Awareness, encodeAwarenessUpdate } from "y-protocols/awareness";
 import * as Y from "yjs";
 import { makeCollaborationRelay, serverCollaborationRelay } from "../../../src/adapters/inbound/http/collaboration";
 
@@ -18,6 +19,7 @@ const seed = (text: string) => {
   } finally { doc.destroy(); }
 };
 const blank = { lineage: null, update: null, presence: [] };
+const presenceOf = (a: Awareness) => ({ type: "presence", update: Buffer.from(encodeAwarenessUpdate(a, [a.clientID])).toString("base64") });
 
 test("bounds and decodes JSON, base64 and Yjs before changing the room; errors never echo input", async () => {
   const relay = makeCollaborationRelay(), message = seed("private document marker");
@@ -52,19 +54,39 @@ test("document ids and client ids are validated and rooms stay isolated", async 
 });
 
 test("a replaced stream's late abort cannot erase its replacement or announce a false leave", async () => {
-  const relay = makeCollaborationRelay(), abort = new AbortController();
+  const relay = makeCollaborationRelay(), abort = new AbortController(), doc = new Y.Doc();
+  const presence = presenceOf(new Awareness(doc)), writerUrl = url(doc.clientID);
   try {
-    const watcher = (await relay.get(new Request(url(2)), at())).body!.getReader();
+    const watcher = (await relay.get(new Request(url(doc.clientID + 1)), at())).body!.getReader();
     await watcher.read();
-    const old = (await relay.get(new Request(url(), { signal: abort.signal }), at())).body!.getReader();
+    const old = (await relay.get(new Request(writerUrl, { signal: abort.signal }), at())).body!.getReader();
     await old.read();
-    await relay.get(new Request(url()), at());
+    await relay.get(new Request(writerUrl), at());
     expect((await old.read()).done).toBe(true);
     abort.abort();
-    await relay.post(post({ type: "presence", update: "AA==" }), at());
+    await relay.post(post(presence, doc.clientID), at());
     expect(new TextDecoder().decode((await watcher.read()).value)).toContain("event: presence");
-    expect((await (await relay.get(snapshot(), at())).json()).presence).toEqual(["AA=="]);
-  } finally { relay.stop(); }
+    expect((await (await relay.get(snapshot(), at())).json()).presence).toEqual([presence.update]);
+  } finally { doc.destroy(); relay.stop(); }
+});
+
+test("a late join receives only the newest valid presence of each writer", async () => {
+  const relay = makeCollaborationRelay(), doc = new Y.Doc(), a = new Awareness(doc);
+  const old = presenceOf(a);
+  a.setLocalState({ cursor: 3 });
+  const current = presenceOf(a);
+  try {
+    await relay.get(new Request(url(a.clientID)), at());
+    for (const event of [current, old]) expect((await relay.post(post(event, a.clientID), at())).status).toBe(200);
+    for (const event of [{ ...old, update: "AA==" }, { ...old, update: "AQ==" }]) {
+      expect((await relay.post(post(event, a.clientID), at())).status).toBe(400);
+    }
+    expect((await relay.post(post(old, a.clientID + 1), at())).status).toBe(400);
+    expect((await (await relay.get(snapshot(), at())).json()).presence).toEqual([current.update]);
+    const removal = { type: "presence", update: Buffer.from(encodeAwarenessUpdate(a, [a.clientID], new Map())).toString("base64") };
+    for (const event of [removal, current]) await relay.post(post(event, a.clientID), at());
+    expect((await (await relay.get(snapshot(), at())).json()).presence).toEqual([]);
+  } finally { doc.destroy(); relay.stop(); }
 });
 
 test("capacity is bounded without evicting held state; an empty disconnected room frees its slot", async () => {
@@ -94,6 +116,14 @@ test("stopping closes live streams and subsequent GETs are empty streams with Co
   expect(stopping.headers.get("Connection")).toBe("close");
   expect(await stopping.text()).toBe("");
   expect((await relay.post(post(seed("late")), at())).status).toBe(503);
+});
+
+test("shutdown discards an unread subscriber's queued frames instead of waiting for the reader", async () => {
+  const relay = makeCollaborationRelay(), reader = (await relay.get(new Request(url(2)), at())).body!.getReader();
+  await reader.read();
+  expect((await relay.post(post(seed("buffered edit")), at())).status).toBe(201);
+  relay.stop();
+  await expect(reader.read()).rejects.toMatchObject({ name: "AbortError" });
 });
 
 test("re-evaluating the server module keeps its seeded room and does not add signal listeners", async () => {

@@ -16,7 +16,7 @@ function joined(data: unknown): Extract<Incoming, { _tag: "joined" }> {
 const delta = Schema.decodeUnknownSync(Schema.Struct({ update: bytes }));
 const left = Schema.decodeUnknownSync(Schema.Struct({ clientId: ClientId }));
 const ok = Schema.decodeUnknownSync(Schema.Struct({ ok: Schema.Literal(true) }));
-const mismatch = Schema.decodeUnknownSync(Schema.Struct({ error: Schema.Literal("LineageMismatch") }));
+const mismatch = Schema.decodeUnknownSync(Schema.Struct({ error: Schema.Literals(["NotStarted", "LineageMismatch"]) }));
 const unavailable = () => new TransportUnavailable();
 // Fetch's 64 KiB keepalive body budget is shared across in-flight requests, not per channel.
 let keepingAlive = 0;
@@ -63,6 +63,7 @@ export function makeSseTransport(): typeof CollaborationTransport.Service {
           stream.onerror = () => { if (source === stream) reconnect(); };
         } catch { reconnect(); }
       }
+      const unconfirmed = new Set<Exclude<Outgoing, { _tag: "presence" }>>();
       async function post(message: Outgoing, keepalive = false) {
         const body = JSON.stringify({ type: message._tag === "start" ? "seed" : message._tag,
           ...(message._tag !== "presence" && { lineage: message.lineage }),
@@ -70,18 +71,24 @@ export function makeSseTransport(): typeof CollaborationTransport.Service {
         const size = keepalive ? new Blob([body]).size : 0;
         if (size + keepingAlive > 65_536) throw unavailable();
         keepingAlive += size;
+        if (!keepalive && message._tag !== "presence") unconfirmed.add(message);
         try {
           const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive,
             ...(!keepalive && { signal: abort.signal }) });
           if (response.status === 409) {
-            mismatch(await response.json());
+            if (mismatch(await response.json()).error === "NotStarted") throw new LineageMismatch({ held: null });
             const snapshot = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store", signal: abort.signal });
             if (!snapshot.ok) throw unavailable();
-            throw new LineageMismatch({ held: joined(await snapshot.json()).held });
+            const { held } = joined(await snapshot.json());
+            if (!held || message._tag === "presence" || held.lineage === message.lineage) throw unavailable();
+            throw new LineageMismatch({ held });
           }
           if (!response.ok) throw unavailable();
           ok(await response.json());
-        } finally { keepingAlive -= size; }
+        } finally {
+          keepingAlive -= size;
+          if (!keepalive && message._tag !== "presence") unconfirmed.delete(message);
+        }
       }
       let batch: { lineage: Lineage; updates: Uint8Array[]; result: PromiseWithResolvers<void> } | undefined;
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -95,7 +102,12 @@ export function makeSseTransport(): typeof CollaborationTransport.Service {
           void post({ _tag: "update", lineage: pending.lineage, update }, keepalive).then(pending.result.resolve, pending.result.reject);
         } catch { pending.result.reject(unavailable()); }
       }
-      const hide = () => { flush(true); disconnect(); };
+      const hide = () => {
+        flush(true);
+        // Tabs can close after the 30 ms flush but before its ACK. Replaying Yjs updates is idempotent.
+        for (const message of unconfirmed) void post(message, true).catch(() => { /* Resend local state on the next join. */ });
+        unconfirmed.clear(); disconnect();
+      };
       const visibility = () => document.hidden ? hide() : open();
       yield* Effect.acquireRelease(Effect.sync(() => {
         document.addEventListener("visibilitychange", visibility);
@@ -107,7 +119,7 @@ export function makeSseTransport(): typeof CollaborationTransport.Service {
         document.removeEventListener("visibilitychange", visibility);
         window.removeEventListener("pagehide", hide);
         window.removeEventListener("pageshow", open);
-        flush(true); disconnect(); abort.abort(); Queue.shutdownUnsafe(queue);
+        hide(); abort.abort(); Queue.shutdownUnsafe(queue);
       }));
       return {
         events: Stream.fromQueue(queue),

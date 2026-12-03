@@ -21,9 +21,12 @@ export async function checkLiveRelay(origin: string, stop: () => Promise<void>, 
     assert.deepEqual(await response.json(), { ok: true });
     return response.status;
   };
+  const idle = new AbortController();
   try {
-    const hello = await Promise.all([next(a, "hello"), next(b, "hello")]);
-    for (const [event] of hello) assert.deepEqual(JSON.parse(event.data), { lineage: null, update: null, presence: [] });
+    const [first, second, unread] = await Promise.all([next(a, "hello"), next(b, "hello"),
+      fetch(`${room}?client=3`, { signal: AbortSignal.any([signal, idle.signal]) })]);
+    assert.equal(unread.status, 200);
+    for (const [event] of [first, second]) assert.deepEqual(JSON.parse(event.data), { lineage: null, update: null, presence: [] });
     const started = next(b, "hello");
     assert.equal(await post("seed", Y.encodeStateAsUpdate(doc)), 201);
     await started;
@@ -37,8 +40,9 @@ export async function checkLiveRelay(origin: string, stop: () => Promise<void>, 
     const ms = Math.round(performance.now() - start);
     assert.ok(ms < limitMs, `stop took ${ms} ms (limit ${limitMs})`);
     await disconnected;
+    assert.equal(unread.bodyUsed, false);
     return ms;
-  } finally { a.close(); b.close(); doc.destroy(); }
+  } finally { a.close(); b.close(); doc.destroy(); idle.abort(); }
 }
 
 async function checkNext(mode: "dev" | "start") {

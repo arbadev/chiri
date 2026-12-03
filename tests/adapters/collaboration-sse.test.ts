@@ -30,8 +30,9 @@ function harness() {
           const deliver = () => this.dispatchEvent(new MessageEvent(match[1]!, { data: match[2]! }));
           if (pending) pending.push(deliver); else deliver();
         }
-        if (!this.abort.signal.aborted) this.onerror?.();
-      });
+      }).catch(error => {
+        if (!(error instanceof DOMException && error.name === "AbortError")) throw error;
+      }).then(() => { if (!this.abort.signal.aborted) this.onerror?.(); });
     }
     close() { this.abort.abort(); }
   }
@@ -83,6 +84,44 @@ collaborationTest("a burst is one POST after 30 ms; the last batch flushes on hi
   expect(replica.getText().toString()).toBe("one two three");
   yield* writer.close;
   expect((yield* Effect.flip(writer.channel.send({ _tag: "presence", update: Uint8Array.of(0) })))._tag).toBe("TransportUnavailable");
+}));
+
+collaborationTest("hiding after a burst was POSTed but before its ACK repeats the edit once with keepalive", Effect.gen(function* () {
+  const h = harness(), doc = yield* makeTestDoc, writer = yield* openTestWriter(h.transport, doc);
+  yield* writer.receive("joined");
+  yield* writer.channel.send({ _tag: "start", lineage, state: Y.encodeStateAsUpdate(doc) });
+  const normal = fetch, inFlight = Promise.withResolvers<void>(), kept = Promise.withResolvers<void>();
+  vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+    if (init.keepalive) return normal(url, init).then(response => { kept.resolve(); return response; });
+    inFlight.resolve();
+    return new Promise<Response>((_, reject) => init.signal!.addEventListener("abort", () => reject(new Error("Tab closed")), { once: true }));
+  });
+  doc.getText().insert(0, "last words");
+  const original = Effect.runPromise(Effect.result(writer.channel.send({ _tag: "update", lineage, update: Y.encodeStateAsUpdate(doc) })));
+  yield* Effect.promise(() => inFlight.promise);
+  h.hidden(true);
+  yield* writer.close;
+  yield* Effect.promise(() => kept.promise);
+  expect((yield* Effect.promise(() => original))._tag).toBe("Failure");
+  expect(h.posts.filter(post => post.keepalive)).toHaveLength(1);
+  h.hidden(false);
+  const copy = yield* makeTestDoc, late = yield* openTestWriter(h.transport, copy);
+  Y.applyUpdate(copy, (yield* late.receive("joined")).held!.state);
+  expect(copy.getText().toString()).toBe("last words");
+}));
+
+collaborationTest("an empty-room refusal stays empty even if that history starts before the reply arrives", Effect.gen(function* () {
+  const h = harness(), doc = yield* makeTestDoc, writer = yield* openTestWriter(h.transport, doc);
+  yield* writer.receive("joined");
+  const normal = fetch, state = Y.encodeStateAsUpdate(doc);
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    const response = await normal(url, init);
+    if (response.status === 409) await normal(url, { ...init, body: JSON.stringify({ type: "seed", lineage, update: Buffer.from(state).toString("base64") }) });
+    return response;
+  });
+  const refused = yield* Effect.flip(writer.channel.send({ _tag: "update", lineage, update: state }));
+  expect(refused).toMatchObject({ _tag: "LineageMismatch", held: null });
+  yield* writer.channel.send({ _tag: "update", lineage, update: state });
 }));
 
 collaborationTest("in-flight hide flushes share a 64 KiB UTF-8 budget and a large batch is never sent as keepalive", Effect.gen(function* () {

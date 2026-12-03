@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { createDecoder, hasContent, readVarString, readVarUint } from "lib0/decoding";
 import { mergeUpdates } from "yjs";
 import { ClientId, Lineage, type Held } from "../../../domain/collaboration";
 import { DocumentId } from "../../../domain/model";
@@ -10,6 +11,7 @@ const decodeMessage = Schema.decodeUnknownSync(Schema.Union([
   Schema.Struct({ type: Schema.Literal("presence"), update: bytes }),
 ]));
 const maxRooms = 128, maxClients = 32, maxStateBytes = 2 * 1024 * 1024, maxPresenceBytes = 16 * 1024;
+const streamBudget = 4 * 1024 * 1024;
 const emptyUpdate = Uint8Array.of(0, 0);
 const encoder = new TextEncoder();
 const frame = (event: string, data: unknown) => encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -27,11 +29,19 @@ async function address(request: Request, { params }: Address) {
   if (!client || !/^-?\d+$/.test(client)) throw new Error("Invalid client");
   return { id: Schema.decodeUnknownSync(DocumentId)((await params).documentId.toLowerCase()), clientId: ClientId.make(Number(client)) };
 }
-type Client = { presence: string | undefined; write(chunk: Uint8Array): void; close(): void };
+const decodePresenceState = Schema.decodeUnknownSync(Schema.NullOr(Schema.Record(Schema.String, Schema.Unknown)));
+function readPresence(bytes: Uint8Array, clientId: ClientId) {
+  const d = createDecoder(bytes);
+  if (readVarUint(d) !== 1 || readVarUint(d) !== clientId) throw new Error("Invalid presence");
+  const clock = readVarUint(d), state = decodePresenceState(JSON.parse(readVarString(d)));
+  if (!Number.isSafeInteger(clock) || hasContent(d)) throw new Error("Invalid presence");
+  return { clock, update: state === null ? null : base64(bytes) };
+}
+type Client = { presence: ReturnType<typeof readPresence> | undefined; write(chunk: Uint8Array): void; close(): void };
 type Room = { held: Held; clients: Map<ClientId, Client> };
 const hello = (room?: Room) => ({
   lineage: room?.held?.lineage ?? null, update: room?.held ? base64(room.held.state) : null,
-  presence: room ? [...room.clients.values()].flatMap(c => c.presence === undefined ? [] : [c.presence]) : [],
+  presence: room ? [...room.clients.values()].flatMap(c => c.presence?.update ? [c.presence.update] : []) : [],
 });
 function broadcast(room: Room, except: ClientId, event: string, data: unknown) {
   const chunk = frame(event, data);
@@ -71,10 +81,16 @@ export function makeCollaborationRelay() {
             presence: previous?.presence,
             write(chunk) {
               // A stalled reader must rejoin from the snapshot, not grow an unbounded queue.
-              if ((controller.desiredSize ?? 0) <= 0) client.close();
+              if ((controller.desiredSize ?? 0) < chunk.byteLength) client.close();
               else controller.enqueue(chunk);
             },
-            close() { if (!closed) { cancel(); controller.close(); } },
+            close() {
+              if (closed) return;
+              cancel();
+              // Do not keep draining a slow subscriber's queued frames after disconnect or shutdown.
+              if (controller.desiredSize === streamBudget) controller.close();
+              else controller.error(new DOMException("Stream closed", "AbortError"));
+            },
           };
           const beat = setInterval(() => client.write(heartbeat), 15_000);
           cancel = () => {
@@ -95,7 +111,7 @@ export function makeCollaborationRelay() {
           if (request.signal.aborted) client.close();
         },
         cancel: () => cancel(),
-      }, new ByteLengthQueuingStrategy({ highWaterMark: 4 * 1024 * 1024 }));
+      }, new ByteLengthQueuingStrategy({ highWaterMark: streamBudget }));
       return new Response(stream, { headers });
     },
     async post(request: Request, at: Address) {
@@ -106,14 +122,17 @@ export function makeCollaborationRelay() {
         let room = rooms.get(id);
         if (message.type === "presence") {
           if (message.update.length > maxPresenceBytes) return badRequest();
-          const client = room?.clients.get(clientId);
-          if (room && client) {
-            client.presence = base64(message.update);
-            broadcast(room, clientId, "presence", { update: client.presence });
+          const presence = readPresence(message.update, clientId), client = room?.clients.get(clientId);
+          const previous = client?.presence;
+          // At equal clocks only a removal wins, as in y-protocols/awareness.
+          if (room && client && (!previous || presence.clock > previous.clock || (presence.clock === previous.clock && !presence.update && previous.update))) {
+            client.presence = presence;
+            broadcast(room, clientId, "presence", { update: presence.update ?? base64(message.update) });
           }
         } else {
           const held = room?.held;
-          if (held ? held.lineage !== message.lineage : message.type !== "seed") return json({ error: "LineageMismatch" }, 409);
+          if (!held && message.type !== "seed") return json({ error: "NotStarted" }, 409);
+          if (held && held.lineage !== message.lineage) return json({ error: "LineageMismatch" }, 409);
           // Merge before mutating the room, including on the first start: a malformed update cannot seed it.
           const state = mergeUpdates([held?.state ?? emptyUpdate, message.update]);
           if (state.length + Buffer.byteLength(message.lineage) > maxStateBytes) return json({ error: "StateTooLarge" }, 413);
