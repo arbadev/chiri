@@ -2,7 +2,7 @@ import { Effect, Stream } from "effect";
 import { afterEach, expect, test, vi } from "vitest";
 import * as Y from "yjs";
 import { bindManuscript } from "../../../src/adapters/inbound/editor/collaboration/binding";
-import { Manuscript } from "../../../src/adapters/inbound/editor/collaboration/manuscript";
+import { fromDisk, Manuscript } from "../../../src/adapters/inbound/editor/collaboration/manuscript";
 import { joinRoom, type Connection } from "../../../src/adapters/inbound/editor/collaboration/room";
 import { seedRecord } from "../../../src/adapters/inbound/editor/collaboration/seed";
 import { makeInMemoryRepository } from "../../../src/adapters/outbound/document/in-memory";
@@ -51,6 +51,18 @@ function visitor(relay: Pick<ReturnType<typeof hub>, "transport">, store: Storag
     get separate() { return separate; }, get awareness() { return binding?.awareness; } };
 }
 const until = (check: () => void) => vi.waitFor(check, { interval: 2, timeout: 1500 });
+
+test("a stored deletion opens a handoff transaction, its acknowledgement does not", () => {
+  const a = Manuscript.seed("Words!"), b = Manuscript.read(a.snapshot().sync);
+  cleanups.push(() => a.destroy(), () => b.destroy());
+  const before = vi.fn(); a.doc.on("beforeTransaction", tr => { if (tr.origin === fromDisk) before(); });
+  const paragraph = b.doc.getXmlFragment("default").get(0) as Y.XmlElement;
+  (paragraph.get(0) as Y.XmlText).delete(5, 1);
+  expect(a.merge(b.held, fromDisk)).toBe(true);
+  expect(a.snapshot().markdown).toBe("Words");
+  expect(a.merge(b.held, fromDisk)).toBe(true);
+  expect(before).toHaveBeenCalledTimes(1);
+});
 
 test("legacy migration seeds once inside the lock; old Markdown never rolls back newer sync or a tab checkpoint", async () => {
   const disk = memory(), tab = memory();

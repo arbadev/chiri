@@ -1,4 +1,5 @@
 import { Effect, Stream } from "effect";
+import { createDecoder, readVarUint } from "lib0/decoding";
 import { applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from "y-protocols/awareness";
 import type { CollaborationChannel, CollaborationTransport } from "../../../../application/ports/collaboration-transport";
 import { ClientId, type Held, type Outgoing } from "../../../../domain/collaboration";
@@ -89,7 +90,16 @@ export function joinRoom(transport: typeof CollaborationTransport.Service, id: D
         switch (event._tag) {
           case "joined":
             if (binding) {
-              for (const bytes of event.presence) applyAwarenessUpdate(binding.awareness, bytes, received);
+              const absent = new Set(binding.awareness.getStates().keys());
+              absent.delete(client);
+              for (const bytes of event.presence) {
+                // The relay's snapshot carries one awareness entry per connected writer.
+                const frame = createDecoder(bytes);
+                if (readVarUint(frame) !== 1) throw new Error("Expected one writer per presence update");
+                absent.delete(readVarUint(frame));
+                applyAwarenessUpdate(binding.awareness, bytes, received);
+              }
+              removeAwarenessStates(binding.awareness, [...absent], received);
               binding.chooseName(true);
             }
             return await joined(event.held);

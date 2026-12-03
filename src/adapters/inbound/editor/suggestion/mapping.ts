@@ -51,7 +51,12 @@ export function changeMap(before: Node, after: Node): StepMap {
     const at = around.indexOf(text), end = at + text.length;
     return at > 0 && end < around.length && at === around.lastIndexOf(text) && outer.content.cut(at, end).eq(inner.content) ? at : -1;
   }
-  function paired(a: Node, b: Node, adjacent = false) {
+  function singleCut(a: Node, b: Node) {
+    if (!a.isTextblock || !a.sameMarkup(b) || !b.textContent || a.content.size <= b.content.size) return false;
+    const head = a.content.findDiffStart(b.content)!;
+    return a.content.cut(head + a.content.size - b.content.size).eq(b.content.cut(head));
+  }
+  function paired(a: Node, b: Node, adjacent?: readonly Node[]) {
     if (a.eq(b)) return false; // Unpaired equal blocks are ambiguous twins.
     const x = a.textContent, y = b.textContent;
     // A rebuilt twin from elsewhere is not evidence that this paragraph was edited into it.
@@ -61,14 +66,19 @@ export function changeMap(before: Node, after: Node): StepMap {
     while (head < n && x[head] === y[head]) head++;
     while (tail < n - head && x[x.length - tail - 1] === y[y.length - tail - 1]) tail++;
     // One insertion or deletion, or some surviving writing; matching wrappers and punctuation alone prove nothing.
-    if (adjacent) return x.length > 0 && (head + tail === x.length || enclosed(a, b) >= 0);
+    if (adjacent) {
+      if (x.length > 0 && (head + tail === x.length || enclosed(a, b) >= 0)) return true;
+      // A split in a neighbour can look like two cuts. The remainder needs a unique source as well as a unique destination.
+      return singleCut(a, b) && (incomingText ??= once(after.content.content, n => n.textContent)).get(y)! >= 0 &&
+        !adjacent.some(other => other !== a && singleCut(other, b));
+    }
     return head + tail === n || /[\p{L}\p{N}]/u.test(x.slice(0, head) + x.slice(x.length - tail));
   }
   function diff(a: readonly Node[], b: readonly Node[]) {
     if (!a.length && !b.length) return;
     // Pair blocks before comparing characters: even unrelated paragraphs share their wrapper and often a full stop.
     if (a.length > 1 && a.length === b.length && new Set(a.map(n => n.textContent)).size === a.length &&
-        new Set(b.map(n => n.textContent)).size === b.length && a.every((node, i) => paired(node, b[i]!, true))) {
+        new Set(b.map(n => n.textContent)).size === b.length && a.every((node, i) => paired(node, b[i]!, a))) {
       a.forEach((node, i) => diff([node], [b[i]!]));
       return;
     }

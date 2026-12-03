@@ -448,6 +448,75 @@ test("a single writer's next key stays at the new caret when their own save fini
   expect(await text(page)).toBe("Awe utilize maps.!other words.");
 });
 
+test("a save bringing unseen words keeps the next key at the pending native caret", async ({ page: a, context, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, key = `chiri:document:${id}`;
+  await seed(a, id); await a.goto(url); await connected(a);
+  const b = await context.newPage();
+  await b.route("**/api/collaboration/**", r => r.abort());
+  await b.goto(url); await enter(b); await b.keyboard.type("Before ");
+  await expect.poll(() => b.evaluate(key => JSON.parse(localStorage.getItem(key)!).markdown, key)).toBe(`Before ${original}`);
+  expect(await text(a)).toBe("we utilize maps.other words.");
+  await enter(a);
+  await a.evaluate(key => new Promise<void>(held => { void navigator.locks.request(key, () => new Promise<void>(release => {
+    addEventListener("unlock", () => release(), { once: true }); held();
+  })); }), key);
+  await a.keyboard.type("A");
+  await expect.poll(() => a.evaluate(async key => (await navigator.locks.query()).pending?.some(lock => lock.name === key), key)).toBe(true);
+  const pending = await holdSelectionChange(a);
+  await a.keyboard.press("Meta+ArrowRight");
+  expect(await editor(a).evaluate(el => {
+    const view = (el as TiptapEditorHTMLElement).editor!.view, caret = document.getSelection()!;
+    return [view.posAtDOM(caret.focusNode!, caret.focusOffset), view.state.selection.head];
+  })).toEqual(["Awe utilize maps.".length + 1, 2]);
+  await a.evaluate(() => dispatchEvent(new Event("unlock")));
+  await expect(editor(a)).toHaveAttribute("data-save-state", "saved");
+  const merged = await editor(a).getByRole("paragraph").first().innerText();
+  expect(merged).toMatch(/^(?:ABefore |Before A)we utilize maps\.$/);
+  await pending.evaluate(hold => hold.abort()); await a.keyboard.type("!");
+  expect(await text(a)).toBe(`${merged}!other words.`);
+});
+
+test("twenty real keys behind a slow edit acknowledgement send just one following batch", async ({ page: a, browser, baseURL }) => {
+  const guest = await browser.newContext(), release = Promise.withResolvers<void>();
+  try {
+    const { b } = await pair(a, guest, baseURL);
+    let edits = 0;
+    await a.route("**/api/collaboration/**", async route => {
+      if (route.request().method() !== "POST" || route.request().postDataJSON().type !== "update") return route.continue();
+      edits++;
+      const response = await route.fetch();
+      await release.promise; await route.fulfill({ response });
+    });
+    const keys = "abcdefghijklmnopqrst", expected = `${keys}we utilize maps.other words.`;
+    await a.keyboard.type(keys, { delay: 60 }); // Slower than a 30 ms batch; still no ACK.
+    expect(await text(a)).toBe(expected);
+    expect(edits).toBe(1);
+    release.resolve();
+    await expect.poll(() => text(b)).toBe(expected);
+    expect(edits).toBe(2);
+  } finally { release.resolve(); await a.unrouteAll({ behavior: "wait" }); await guest.close(); }
+});
+
+test("a rejoining writer no longer sees a peer who left in their absence", async ({ page: a, browser, baseURL }) => {
+  const guest = await browser.newContext();
+  try {
+    const { b } = await pair(a, guest, baseURL);
+    await b.keyboard.press("ArrowRight");
+    const peer = a.getByRole("banner").locator("[data-connection] .writer-name");
+    await expect(peer).toHaveCount(1);
+    await a.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+    await expect(editor(a)).toHaveAttribute("data-collab", "reconnecting");
+    await a.keyboard.type("X"); await b.close();
+    await expect.poll(() => a.evaluate(async () => (await (await fetch(`/api/collaboration/${location.pathname.split("/").pop()}?client=1`,
+      { headers: { Accept: "application/json" } })).json()).presence.length)).toBe(0);
+    await a.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await connected(a); await a.keyboard.type("Y");
+    expect(await text(a)).toBe("XYwe utilize maps.other words.");
+    await expect(peer).toHaveCount(0);
+    await expect(editor(a).locator(".writer-caret")).toHaveCount(0);
+  } finally { await guest.close(); }
+});
+
 test("a word typed immediately after a click in another paragraph lands at the click in both copies", async ({ page: a, browser, baseURL }) => {
   const guest = await browser.newContext();
   try {
@@ -542,6 +611,29 @@ test("an edit to the passage makes it out of date; the half-typed Refine keeps i
     await expect.poll(() => text(b)).toBe(final);
     await expect.poll(() => text(a)).toBe(final);
     expect(sent).toHaveLength(2);
+  } finally { await guest.close(); }
+});
+
+test("two offline punctuation deletions leave the surviving passage out of date, not gone", async ({ page: a, browser, baseURL }) => {
+  const guest = await browser.newContext();
+  try {
+    const { b } = await pair(a, guest, baseURL, "We utilize maps!\n\nSouth gate!"), sent = asked(a);
+    await ask(a); await a.keyboard.type("shor");
+    await editor(b).getByRole("paragraph").first().click(); await b.keyboard.press("Meta+ArrowRight");
+    await b.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+    await expect(editor(b)).toHaveAttribute("data-collab", "reconnecting");
+    await b.keyboard.press("Backspace");
+    await b.keyboard.press("Meta+ArrowDown"); await b.keyboard.press("Backspace");
+    expect(await text(b)).toBe("We utilize mapsSouth gate");
+    await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
+    await b.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await expect.poll(() => text(a)).toBe("We utilize mapsSouth gate");
+    await expect(editor(a)).toHaveAttribute("data-session-state", "stale");
+    await a.keyboard.type("ter"); await expect(a.getByTestId("refine")).toHaveValue("shorter");
+    await expect(a.getByTestId("regenerate")).toBeEnabled();
+    await a.keyboard.press("Enter"); await expect(editor(a)).toHaveAttribute("data-session-state", "pending");
+    const request = sent.at(-1)!;
+    expect(request.markdown.slice(request.target.from, request.target.to)).toBe("We utilize maps");
   } finally { await guest.close(); }
 });
 

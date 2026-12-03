@@ -93,20 +93,24 @@ export function makeSseTransport(mergeUpdates: (updates: Uint8Array[]) => Uint8A
           if (!keepalive && message._tag !== "presence") unconfirmed.delete(message);
         }
       }
-      let batch: { lineage: Lineage; updates: Uint8Array[]; result: PromiseWithResolvers<void> } | undefined;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      function flush(keepalive: boolean) {
-        clearTimeout(timer);
-        const pending = batch;
-        if (!pending) return;
-        batch = undefined;
+      const batches = new Map<Lineage, { updates: Uint8Array[]; result: PromiseWithResolvers<void> }>();
+      let posting = false, timer: ReturnType<typeof setTimeout> | undefined;
+      async function flush(keepalive: boolean) {
+        clearTimeout(timer); timer = undefined;
+        if (posting && !keepalive) return;
+        const first = batches.entries().next();
+        if (first.done) return;
+        const [lineage, pending] = first.value;
+        batches.delete(lineage);
+        if (!keepalive) posting = true;
         try {
-          const update = mergeUpdates(pending.updates);
-          void post({ _tag: "update", lineage: pending.lineage, update }, keepalive).then(pending.result.resolve, pending.result.reject);
-        } catch { pending.result.reject(unavailable()); }
+          await post({ _tag: "update", lineage, update: mergeUpdates(pending.updates) }, keepalive);
+          pending.result.resolve();
+        } catch (error) { pending.result.reject(error); }
+        finally { if (!keepalive) { posting = false; void flush(false); } }
       }
       const hide = () => {
-        flush(true);
+        while (batches.size) void flush(true);
         // Tabs can close after the 30 ms flush but before its ACK. Replaying Yjs updates is idempotent.
         for (const message of unconfirmed) void post(message, true).catch(() => { /* Resend local state on the next join. */ });
         unconfirmed.clear(); disconnect();
@@ -130,10 +134,11 @@ export function makeSseTransport(mergeUpdates: (updates: Uint8Array[]) => Uint8A
           try: async () => {
             if (closed) throw unavailable();
             if (message._tag !== "update") return post(message);
-            if (batch && batch.lineage !== message.lineage) flush(false);
+            let batch = batches.get(message.lineage);
             if (!batch) {
-              batch = { lineage: message.lineage, updates: [], result: Promise.withResolvers<void>() };
-              timer = setTimeout(() => flush(false), 30);
+              batch = { updates: [], result: Promise.withResolvers<void>() };
+              batches.set(message.lineage, batch);
+              if (!posting && timer === undefined) timer = setTimeout(() => void flush(false), 30);
             }
             batch.updates.push(message.update);
             return batch.result.promise;

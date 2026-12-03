@@ -6,7 +6,7 @@ import type { EditorView } from "@tiptap/pm/view";
 import { getRelativeSelection, yCursorPluginKey, ySyncPluginKey, yUndoPluginKey } from "@tiptap/y-tiptap";
 import { Awareness } from "y-protocols/awareness";
 import * as Y from "yjs";
-import { Manuscript, received } from "./manuscript";
+import { fromDisk, Manuscript, received } from "./manuscript";
 import { automatic, cleanName, inks, nameKey, toneOf, tones } from "./writers";
 
 const flagTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
@@ -96,8 +96,8 @@ export function bindManuscript(copy: Manuscript, remember = true) {
         addProseMirrorPlugins() {
           return [new Plugin({ view(view) {
             const before = ({ origin }: Y.Transaction) => {
-              // Adopt before Yjs integrates room changes; a local save acknowledgement isn't a peer edit.
-              if (origin !== received) return;
+              // A stored merge enters a transaction only when it brings unseen changes.
+              if (origin !== received && origin !== fromDisk) return;
               const selection = pendingSelection(view);
               if (selection) view.dispatch(view.state.tr.setSelection(selection));
             };

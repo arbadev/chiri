@@ -110,6 +110,31 @@ collaborationTest("hiding after a burst was POSTed but before its ACK repeats th
   expect(copy.getText().toString()).toBe("last words");
 }));
 
+collaborationTest("closing behind a slow edit replays it and also flushes the unsent batch", Effect.gen(function* () {
+  const h = harness(), doc = yield* makeTestDoc, writer = yield* openTestWriter(h.transport, doc);
+  yield* writer.receive("joined");
+  yield* writer.channel.send({ _tag: "start", lineage, state: Y.encodeStateAsUpdate(doc) });
+  const normal = fetch, started = Promise.withResolvers<void>();
+  vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+    if (init.keepalive) return normal(url, init);
+    started.resolve(); return new Promise<Response>((_, reject) => init.signal!.addEventListener("abort", () => reject(new Error("closed"))));
+  });
+  const edit = (words: string) => {
+    const before = Y.encodeStateVector(doc);
+    doc.getText().insert(doc.getText().length, words);
+    return Effect.runPromise(Effect.result(writer.channel.send({ _tag: "update", lineage, update: Y.encodeStateAsUpdate(doc, before) })));
+  };
+  const first = edit("First"); yield* Effect.promise(() => started.promise);
+  const queued = edit(" and last");
+  yield* writer.close;
+  const [aborted, flushed] = yield* Effect.promise(() => Promise.all([first, queued]));
+  expect([aborted._tag, flushed._tag]).toEqual(["Failure", "Success"]);
+  expect(h.posts.filter(p => p.keepalive)).toHaveLength(2);
+  const copy = yield* makeTestDoc, late = yield* openTestWriter(h.transport, copy);
+  Y.applyUpdate(copy, (yield* late.receive("joined")).held!.state);
+  expect(copy.getText().toString()).toBe("First and last");
+}));
+
 collaborationTest("an empty-room refusal stays empty even if that history starts before the reply arrives", Effect.gen(function* () {
   const h = harness(), doc = yield* makeTestDoc, writer = yield* openTestWriter(h.transport, doc);
   yield* writer.receive("joined");

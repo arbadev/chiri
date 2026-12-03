@@ -81,6 +81,24 @@ test.each([
   if (carried) expect(tr.doc.slice(carried.from, carried.to).content.childCount).toBe(rebuilt!.split("|").length);
 });
 
+test("random single deletions in adjacent distinct paragraphs keep both passages on the writer's actual steps", () => {
+  let seed = 14;
+  const random = (n: number) => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) % n);
+  for (let run = 0; run < 64; run++) {
+    const words = ["abcdefghi", "JKLMNOPQRS"], { a, b, sync } = pair(words.join("\n\n")), truth = new Mapping();
+    const ranges = words.map(word => blockAt(a.doc, word));
+    for (const word of words) {
+      const count = 1 + random(word.length - 1), at = inside(b.doc, word, random(word.length - count + 1));
+      const tr = b.view.state.tr.delete(at, at + count); b.view.dispatch(tr); truth.appendMapping(tr.mapping);
+    }
+    const tr = sync(), actual = transactionMapping(tr);
+    for (const range of ranges) {
+      expect(mapTarget(range, actual, tr.doc)).toEqual(mapTarget(range, truth, tr.doc));
+      for (let pos = range.from + 1; pos < range.to; pos++) expect(actual.mapResult(pos)).toEqual(truth.mapResult(pos));
+    }
+  }
+});
+
 test("deleting the passage and trimming another paragraph to its words cannot move Accept to that paragraph", () => {
   const { a, b, sync } = pair("Draft\n\nCosts\n\nDraft plan"), passage = blockAt(a.doc, "Draft");
   b.edit(tr => tr.delete(passage.from, passage.to));
@@ -164,6 +182,16 @@ test("appendix F: an object found twice never anchors, and the unchanged block k
   kept(doc(p, x, p), doc(x, p), x);
   // Found by the random run through the binding: a rebuilt block and an equal new one just before an unchanged block.
   kept(doc(para("S"), x), doc(para("S"), para("S"), x), x);
+});
+
+test("an adjacent cut requires the surviving inline marks and a unique source", () => {
+  const marked = schema.node("paragraph", null, schema.text("One", [schema.mark("bold")]));
+  for (const [before, after] of [
+    [doc(para("One!"), para("Two!")), doc(marked, para("Two"))],
+    [doc(para("SameS."), para("Same.")), doc(para("S"), para("ame."))], // delete the first, split the second
+  ] as const) {
+    expect(mapTarget(blockAt(before, before.firstChild!.textContent), new Mapping([changeMap(before, after)]), after)).toBeNull();
+  }
 });
 
 // Appendix F's twin, and the same twin beside another changed block: a deleted passage never lands on an identical

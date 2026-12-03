@@ -53,7 +53,7 @@ export class Manuscript {
   }
   merge(other: NonNullable<Held>, origin = received) {
     if (other.lineage !== this.lineage) return false;
-    this.receive(other.state, origin);
+    if (origin !== fromDisk || !this.contains(other.state)) this.receive(other.state, origin);
     return true;
   }
   matchesMarkdown(markdown: string) {
