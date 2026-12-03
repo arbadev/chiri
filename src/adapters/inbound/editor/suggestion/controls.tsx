@@ -233,7 +233,7 @@ function Actions({ session, flow, blocked, lastSeen }: { session: Exclude<Sessio
         {session.error._tag === "NoChangeSuggested" && session.error.rationale && <p id="suggestion-reason" className="caption">{session.error.rationale}</p>}
       </div>
       {why}
-      {field("refine", copy[session.attempt.target.emptyLine ? "ask.idea" : "ask.placeholder"])}
+      {field("refine", copy[session.attempt.target.emptyLine ? "ask.rephrase" : "ask.placeholder"])}
       <button type="submit" data-testid={retryable ? "retry" : undefined} disabled={!canSubmit}
         aria-describedby={described(waits && "suggestion-blocked")}>{retryable ? copy.retry : copy["ask.button"]}</button>
       {button("dismiss", copy["stale.dismiss"], flow.close)}

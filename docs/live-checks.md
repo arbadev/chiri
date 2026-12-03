@@ -72,6 +72,8 @@ Run these by hand from the project root **where the owner keeps `.env.local`**. 
 
    Once its key is in place, the same command with `SUGGESTION_PROVIDER=openrouter` measures the submission adapter. Score the drafts with [the human rubric](eval-rubric.md).
 
+**Free mock, K1:** [16/16 passed](eval/demo-k1.json) on the deterministic fake. The three writing results are demo placeholders, not model-quality samples. No network or token/cost figures.
+
 **Writing and editing, final K1 sample:** the lead ran [Haiku 5.5 / low](eval/claude-haiku-5-5-low-k1-final.json) on `d5aca7069fecf973a713ee982f364f69ed317bfc`. **16/16** passed the updated checks, including all 13 editing cases and the three writing cases: one Alder storage paragraph, a six-item Larch supply list and a fenced Python `print("Juniper")`. **11,691 input / 2,385 output tokens, $0.0023616 estimated, 29,754 ms total / 1,860 ms mean**. No reason used the prompt terms being checked. The paragraph’s reason still mentions ignoring a note; the human rubric is unscored.
 
 **Empty-line paragraph, before the reason change:** [Haiku 5.5 / low](eval/claude-haiku-5-5-low-k1-initial.json) on `8a17083f6c0cd51e8285de4e44474d64f2d03c8d`: **1/1** on the checks then in use; 571 input / 133 output tokens, $0.0001236 estimated, 2,400 ms. It kept the document’s embedded demand out of the paragraph but mentioned the “instruction in the after text” in its reason. The shared prompt now asks for plain words; `prompt-term-in-reason` fails the instruction check for writing and editing alike.

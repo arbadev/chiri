@@ -193,6 +193,35 @@ test("retrying a failed refinement of an empty line retains its draft after a ne
   await expect(editor.locator("ins")).toHaveText("Demo: Label the");
 });
 
+test("retrying a failed writing idea on newly typed words uses the edit's passage-gone rule", async ({ page }) => {
+  const editor = await setup(page, "Before\n\n\n\nAfter"), passage = editor.locator(":scope > p").nth(1);
+  await page.route("**/api/suggestions", route => route.fulfill({ status: 503, body: "" }), { times: 1 });
+  await passage.click();
+  await editor.press("ControlOrMeta+k");
+  await page.getByTestId("prompt").fill("Label the jars");
+  await page.getByTestId("prompt").press("Enter");
+  await state(editor, "failed");
+  await expect(page.getByRole("textbox", { name: copy["ask.rephrase"] })).toHaveValue("Label the jars");
+  const box = (await passage.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  expect(await passage.evaluate(p => p.contains(getSelection()?.anchorNode ?? null))).toBe(true);
+  await page.keyboard.insertText("X");
+  await expect.poll(async () => (await stored(page)).markdown).toBe("Before\n\nX\n\nAfter");
+  const release = await hold(page), sent = requested(page);
+  try {
+    await page.getByTestId("retry").click();
+    expect(decode((await sent).postDataJSON()).target).toEqual({ from: 8, to: 9 });
+    await state(editor, "generating");
+    await page.keyboard.press("Shift+Tab");
+    await expect(editor).toBeFocused();
+    expect(await editor.evaluate(el => { const s = (el as TiptapEditorHTMLElement).editor!.state.selection.$head; return [s.parent.textContent, s.parentOffset]; })).toEqual(["X", 1]);
+    await page.keyboard.press("Backspace");
+    await expect.poll(async () => (await stored(page)).markdown).toBe("Before\n\n\n\nAfter");
+    await state(editor, "idle");
+    await expect(page.getByTestId("stale-notice")).toHaveText(copy["stale.gone"]);
+  } finally { release(); }
+});
+
 for (const inFlight of [true, false]) for (const limit of ["canonical", "raw"]) {
   test(`typing elsewhere that consumes the last unit of ${limit} insertion room makes a ${inFlight ? "generating" : "pending"} draft out of date`, async ({ page }) => {
     // Two ordered lists gain a separator; filling the first of two blanks removes the next one's storage marker.

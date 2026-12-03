@@ -381,6 +381,19 @@ test("Stage 3: ask", async ({ page }) => {
     await editor.press("ControlOrMeta+z");
     await expect.poll(async () => (await draft(page)).markdown).toBe(onEmpty.markdown);
   });
+  await step("J3.10", async () => {
+    await editor.locator(":scope > p").filter({ hasText: /^$/ }).first().click();
+    await send(page, "noop");
+    await state(editor, "failed");
+    const rephrase = page.getByRole("textbox", { name: "Rephrase your request" });
+    await expect(rephrase).toHaveValue("noop");
+    await rephrase.fill("Label the jars");
+    await page.getByTestId("retry").click();
+    await expect(editor.locator("ins > p")).toHaveText("Demo: Label the jars");
+    await page.getByTestId("reject").click();
+    await state(editor, "idle");
+    expect((await draft(page)).markdown).toBe(onEmpty.markdown);
+  });
 });
 
 test("Stage 4: read the change", async ({ page }) => {

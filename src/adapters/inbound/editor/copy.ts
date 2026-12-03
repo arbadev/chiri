@@ -6,6 +6,7 @@ export const copy = {
   "ask.open.tooltip": "Ask the AI co-author to edit the selected text",
   "ask.placeholder": "What should change?",
   "ask.idea": "What would you like to write here?",
+  "ask.rephrase": "Rephrase your request",
   "ask.improve": "Improve",
   "ask.shorten": "Shorten",
   "ask.tone": "Fix tone",

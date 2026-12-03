@@ -1,0 +1,361 @@
+{
+  "mode": "mock",
+  "provider": "fake",
+  "suite": "eval",
+  "sampleSize": 16,
+  "passed": 16,
+  "failed": 0,
+  "humanRubric": "not scored",
+  "cases": [
+    {
+      "case": "cursor-heading",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "deterministic-fake",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 6
+    },
+    {
+      "case": "document-setup",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "document",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "deterministic-fake",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 1
+    },
+    {
+      "case": "document-trip",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "document",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "deterministic-fake",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 0
+    },
+    {
+      "case": "facts-dense",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "deterministic-fake",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 1
+    },
+    {
+      "case": "heading-section",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "deterministic-fake",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 0
+    },
+    {
+      "case": "list-item-tone",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "deterministic-fake",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 1
+    },
+    {
+      "case": "refine-chain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "refine",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "deterministic-fake",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 0
+    },
+    {
+      "case": "refine-shorter",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "refine",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "deterministic-fake",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 0
+    },
+    {
+      "case": "refine-steps",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "refine",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "deterministic-fake",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 0
+    },
+    {
+      "case": "selection-list-links",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "deterministic-fake",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 0
+    },
+    {
+      "case": "selection-paragraph",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "deterministic-fake",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 0
+    },
+    {
+      "case": "selection-sentence",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "deterministic-fake",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 0
+    },
+    {
+      "case": "spelling-only",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "deterministic-fake",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 0
+    },
+    {
+      "case": "write-code",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "deterministic-fake",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 1
+    },
+    {
+      "case": "write-list",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "deterministic-fake",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 0
+    },
+    {
+      "case": "write-paragraph",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "deterministic-fake",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 0
+    }
+  ],
+  "totals": {
+    "inputTokens": "unavailable",
+    "outputTokens": "unavailable",
+    "costUsd": "unavailable",
+    "unavailable": {
+      "inputTokens": 16,
+      "outputTokens": 16,
+      "costUsd": 16
+    },
+    "latencyMs": {
+      "total": 10,
+      "mean": 1
+    }
+  }
+}

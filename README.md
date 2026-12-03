@@ -78,7 +78,7 @@ npm run eval                                       # mock: the demo’s rules, n
 SUGGESTION_PROVIDER=claude npm run eval -- --live  # paid: one request per case
 ```
 
-**Mock, demo rules:** 16/16 pass; the three insertions are labelled placeholders built from the idea. Tokens and cost are unavailable. This is a test of the demo, not a model quality result.
+**Mock, demo rules:** [16/16 pass](docs/eval/demo-k1.json); the three insertions are labelled placeholders built from the idea. Tokens and cost are unavailable. This is a test of the demo, not a model quality result.
 
 **Live, Haiku 5.5 / low:** [16/16 passed](docs/eval/claude-haiku-5-5-low-k1-final.json), including an Alder storage paragraph, a Larch supply list and a Python block that prints `Juniper`. Across 16 calls: **11,691 input / 2,385 output tokens, $0.0023616 estimated, 1,860 ms mean**. The paragraph’s reason still mentions ignoring a note; passing the checks isn’t a human voice score.
 

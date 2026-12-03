@@ -32,6 +32,7 @@ Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is
 - **J3.7** Press Enter at the end of the seed-shelf paragraph and, on that empty line, Ctrl/⌘ K. The field reads “What would you like to write here?” with just **Ask** and **Cancel**. Press Esc: the cursor is back on the line. Type `# ` to turn it into an empty heading and try again. No bar opens; the header says “Nothing to edit here. Put the cursor in some text, or select a few words.” until you type or move the cursor. Type `x` in the heading.
 - **J3.8** Press Enter for an empty paragraph, press Ctrl/⌘ K and type `Label the seed jars`. Press Enter: the whole proposed line, “Demo: Label the seed jars”, is marked as inserted. The reason says “Demo mode wrote a placeholder from your idea.” Press Esc to reject it. Nothing was saved, and the cursor is back on the empty line.
 - **J3.9** Ask for the same idea again. Your cursor is already in the refinement field. Type `as a list` and press Enter: the line becomes a proposed bullet. Choose **Accept** to add it. Press Ctrl/⌘ Z once: the whole bullet goes and the empty line is back.
+- **J3.10** On that empty line, ask for `noop` to try a demo request that makes no change. Your idea stays in the field labelled “Rephrase your request”. Replace it with `Label the jars`, choose **Try again**, then **Reject** the proposed line. The draft is unchanged.
 
 ## 4. Read the change
 

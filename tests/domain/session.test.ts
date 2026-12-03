@@ -75,6 +75,19 @@ test("retry after a target edit drops old replacements but keeps the refinement 
   expect(retry).toMatchObject({ _tag: "generating", attempt: { instruction: "Shorter", history: [] } });
 });
 
+test("a failed idea retries on the writer's newly filled passage; losing that passage cancels the edit", () => {
+  const blank = { from: 8, to: 8, emptyLine: true } as const, filled = { from: 8, to: 9 };
+  const asking = transition(idle, { _tag: "ask", target: blank });
+  const sent = transition(asking, { _tag: "submit", requestId, instruction: "Label the jars" });
+  const failedIdea = transition(sent, { _tag: "failure", requestId, error });
+  const edit = transition(failedIdea, { _tag: "retry", requestId: "again", target: filled });
+  expect(edit).toMatchObject({ _tag: "generating", attempt: { instruction: "Label the jars", target: filled } });
+  // The editor signals cancel when the mapped edit passage is gone; a late reply must not return it.
+  const gone = transition(edit, { _tag: "cancel" });
+  expect(gone).toEqual(idle);
+  expect(transition(gone, { _tag: "received", requestId: "again", suggestion, document })).toBe(gone);
+});
+
 test("rephrasing a failed refinement changes only its instruction and request id", () => {
   expect(transition(refineFailed, { _tag: "retry", requestId: "edited", instruction: "Clearer" })).toEqual({
     ...refining, attempt: { ...refining.attempt, requestId: "edited", instruction: "Clearer" },

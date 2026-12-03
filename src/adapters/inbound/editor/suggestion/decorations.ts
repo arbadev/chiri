@@ -273,8 +273,8 @@ export const overlayPlugin = new Plugin<Overlay>({
   props: {
     handleDOMEvents: { mousedown(view, event) {
       const overlay = overlayKey.getState(view.state);
-      if (event.button !== 0 || !overlay?.mark || !overlay.range || !overlay.bar?.contains(view.dom.ownerDocument.activeElement)) return;
-      // Restore the native caret before ProseMirror handles the click or drag back from the idea field.
+      if (event.button !== 0 || !overlay?.range || !overlay.bar?.contains(view.dom.ownerDocument.activeElement)) return;
+      // Restore the native caret before ProseMirror handles the click or drag back from the bar.
       if (emptyParagraphAt(view.state.doc, overlay.range) && event.target instanceof Element && view.nodeDOM(overlay.range.from)?.contains(event.target)) view.focus();
     } },
     decorations(state) {
