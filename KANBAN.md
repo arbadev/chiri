@@ -7,7 +7,7 @@ Companion to [SPEC.md](SPEC.md). Cards run in the order below. Cards 3 and 4 wer
 | Card | Product | Design | Tech | AI | QA |
 |---|---|---|---|---|---|
 | 1 MVP — one document | PRD-1 | DSN-1, DSN-2 | ENG-1 to ENG-5 | AI-1, AI-2 | QA-1 |
-| 2 Before submission — OpenRouter | — | — | — | AI-3 | QA-2 |
+| 2 Before submission — OpenRouter | — | — | — | AI-3, AI-5 | QA-2 |
 | Submission gate | PRD-2 | — | — | — | QA-3 |
 | 3 Later — multiple documents | PRD-3 | DSN-3 | ENG-6, ENG-7 | — | QA-4 |
 | 4 Later — real-time co-editing | PRD-4 | DSN-4 | ENG-8, ENG-9a to ENG-9c, ENG-10 | AI-4 | QA-5 |
@@ -392,7 +392,7 @@ Changes outside owned paths: none, or the list with reasons
 - **Estimate:** 50 m.
 - **Ships:** the OpenRouter generator.
 - **Acceptance check:** switching `SUGGESTION_PROVIDER` between `claude` and `openrouter` needs no source change; the shared contract suite is green for both adapters with mocked HTTP; and one real suggestion completes through OpenRouter with Chiri's provided key, placed in `.env.local` by the project owner, with output that shows provider, model, result and token usage and never the key.
-- **Status:** the adapter ships and the mocked checks pass; the live check with Chiri's key has not run, deferred by the owner on 1 December.
+- **Status:** the adapter ships and the mocked checks pass. The owner deferred the live check on 1 December; on 3 December the lead verified a live GPT Luna suggestion through OpenRouter with Chiri's key.
 
 ### AI-3 · OpenRouter adapter
 
@@ -433,6 +433,27 @@ Changes outside owned paths: none, or the list with reasons
 4. The report lists what the live run must show: provider, model, pass, token usage, and no key material.
 
 **Out of scope.** Running the live checks; that is the card's acceptance check.
+
+### AI-5 · OpenRouter live: GPT Luna and measured effort
+
+- Status: Done
+- Area: AI · Thinking: max · Council: engineer, skeptic (two passes)
+- Owns: `src/adapters/outbound/suggestion/{openrouter.ts,prices.ts,README.md}`, their tests, `.env.example`, the named `README.md` and `SPEC.md` sections, this card, and only the optional fixture signal below.
+
+**Definition.** Keep the existing OpenRouter adapter, use GPT Luna as the example, and pick its effort from a lead-run comparison of fixture passes and token use.
+
+**Acceptance criteria**
+
+1. Use `openai/gpt-6-luna` in every OpenRouter example; the model stays required, without a code default.
+2. Optional `OPENROUTER_EFFORT` sends only `reasoning.effort`. Preserve the exact body when unset, report unknown values as misconfiguration, and cover all three paths with mocks.
+3. The lead alone runs the sixteen fixtures twice per configuration at the supplied head, with at most four configurations plus one follow-up of at most two if needed.
+4. Find the most passes; within one case of that best, choose the fewest output tokens, then lower median latency. Comment the example choice; leave it unset if no effort beats unset.
+5. Date the README's model and effort comparisons with sample size, USD per 1,000 suggestions, tokens, latency, repeat instructions and limits. Keep the 1 December deferral and record the 3 December live run. Update SPEC and card status.
+6. Add dated OpenRouter list rates for GPT Luna and Claude Haiku 5.5; reported cost still wins.
+7. Keep the prompt and expectations unchanged except a `spelling-only` `reasonSignal` phrase justified by a recorded correct rationale. Report the phrase and rationale; never rescore by hand.
+8. Gate, secret scan and mock eval pass with before/after counts and no removed, skipped or loosened tests.
+
+**Out of scope.** A second adapter, shared base, composition changes, other providers, new dependencies or paid calls by the worker.
 
 ---
 

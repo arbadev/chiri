@@ -49,9 +49,10 @@ test("malformed telemetry is unavailable without discarding a valid draft", asyn
   expect(result.draft._tag).toBe("Success");
 });
 
-test("copying the example supplies a model for the first OpenRouter request", async () => {
+test("copying the example configures the first OpenRouter request", async () => {
   const example = parseEnv(readFileSync(new URL("../../../.env.example", import.meta.url), "utf8"));
   vi.stubEnv("OPENROUTER_MODEL", example.OPENROUTER_MODEL);
+  vi.stubEnv("OPENROUTER_EFFORT", example.OPENROUTER_EFFORT);
   const send = vi.fn(reply(canned.success));
   await Effect.runPromise(generate(send));
   expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body)).model).toBe("openai/gpt-6-luna");

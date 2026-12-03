@@ -502,9 +502,10 @@ The handlers use Web `Request` and `Response`; the Next.js route files only re-e
 | `CLAUDE_EFFORT` | Claude adapter | `low` | Interactive latency first; raise it if quality needs it. |
 | `CLAUDE_REFUSAL_FALLBACK` | Claude adapter | `default` | `off` disables Anthropic's server-side refusal fallback. |
 | `OPENROUTER_API_KEY` | OpenRouter adapter | — | Secret. |
-| `OPENROUTER_MODEL` | OpenRouter adapter | — | Required when the provider is `openrouter`; `.env.example` carries a verified slug. |
+| `OPENROUTER_MODEL` | OpenRouter adapter | — | Required when the provider is `openrouter`; `.env.example` uses `openai/gpt-6-luna`. |
+| `OPENROUTER_EFFORT` | OpenRouter adapter | Unset | Optional: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. Use an effort the chosen model supports; an unknown or empty value is invalid. |
 
-Switching provider is a change to `SUGGESTION_PROVIDER` and the matching key, then a restart. No source change. With no configuration at all the app runs on the fake and says so.
+Switching provider is a change to `SUGGESTION_PROVIDER` and the matching settings, then a restart. No source change. With no configuration at all the app runs on the fake and says so.
 
 ### 4.9 Editor adapter (Tiptap)
 
@@ -580,12 +581,13 @@ One Effect Schema, `SuggestionDraft`, produces the closed two-string wire schema
 |---|---|---|---|
 | Client | Official Anthropic TypeScript SDK, Messages API | Plain `fetch` to `https://openrouter.ai/api/v1/chat/completions` | None |
 | Structured output | The API's JSON-schema output format | `response_format` of type `json_schema`, strict, with `provider.require_parameters` | — |
-| Model | `CLAUDE_MODEL`, default `claude-haiku-5-5` | `OPENROUTER_MODEL` | — |
+| Model | `CLAUDE_MODEL`, default `claude-haiku-5-5` | `OPENROUTER_MODEL` (required) | — |
+| Reasoning | `CLAUDE_EFFORT`, default `low` | `OPENROUTER_EFFORT` → `reasoning.effort` when set | — |
 | Tests | Injected `fetch` with canned responses | The same | Direct |
 
 Claude sends explicit effort, no sampling parameters, and `output_config.format` for structured output. The adapter opts into `fallbacks: "default"` with `server-side-fallback-2026-07-01`; `off` uses the stable Messages API without that beta. Only `end_turn` is decoded. `refusal` is a refusal even if content looks valid; token/context limits never deliver partial edits.
 
-OpenRouter requires providers that honor all supplied parameters. It does not force `reasoning.effort`: supported efforts vary by model, so requiring `low` could exclude an otherwise compatible endpoint. Only `stop` plus string content is decoded. Filtered/refused responses, incomplete output and HTTP or embedded errors map to the same typed failures as Claude. An Anthropic-compatible endpoint remains a possible fallback, not a second call.
+OpenRouter requires providers that honor all supplied parameters. When `OPENROUTER_EFFORT` is unset, it sends no `reasoning` field: supported efforts vary by model, so requiring one could exclude an otherwise compatible endpoint. Only `stop` plus string content is decoded. Filtered/refused responses, incomplete output and HTTP or embedded errors map to the same typed failures as Claude. An Anthropic-compatible endpoint remains a possible fallback, not a second call.
 
 ### 5.5 Failure handling
 

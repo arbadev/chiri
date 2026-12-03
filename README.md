@@ -17,7 +17,7 @@ For a real model, set one row privately in `.env.local` and restart; an organiza
 | Provider | Settings |
 | --- | --- |
 | Claude | `SUGGESTION_PROVIDER=claude` and your own `ANTHROPIC_API_KEY`. Defaults to Haiku 5.5 at low effort; set `CLAUDE_MODEL=claude-opus-5-5` to use Opus instead. |
-| OpenRouter | `SUGGESTION_PROVIDER=openrouter`, `OPENROUTER_API_KEY=your-key-here`, `OPENROUTER_MODEL=anthropic/claude-sonnet-5.5` |
+| OpenRouter | `SUGGESTION_PROVIDER=openrouter`, your own `OPENROUTER_API_KEY`, and `OPENROUTER_MODEL=openai/gpt-6-luna` (required, no default). `OPENROUTER_EFFORT` is optional and model-specific. |
 
 Stop the dev server (Ctrl C), run `npx playwright install chromium` once, then `npm run gate` (about 90 seconds on my machine) for typechecking, lint, unit and browser tests without a paid call.
 
@@ -103,9 +103,42 @@ SUGGESTION_PROVIDER=claude npm run eval -- --live  # paid: one request per case
 | selection-sentence | Pass | 734 / 122 | 0.005376 | 2,072 ms | Pass | 734 / 127 | 0.0001369 | 1,719 ms |
 | **Total, 9 calls each** | **9 of 9** | 6,078 / 1,219 | 0.048692 | mean 2,219 ms | **9 of 9** | 6,078 / 1,234 | 0.0012248 | mean 1,741 ms |
 
-Both passed the checks then in use. Rescoring those same drafts on the stronger fact checks, before the check on prompt terms in reasons, gave **Opus 9/9, Haiku 7/9**: Haiku dropped the meeting’s duration and the reason “to keep the day safe”. Haiku cost about 1/40 as much on those nine. Use the Opus override for comparison; neither sample proves which voice a writer will prefer. The [human rubric](docs/eval-rubric.md) is unscored; small samples support a mean, not a percentile. OpenRouter has not been checked live with the assessment’s key.
+Both passed the checks then in use. Rescoring those same drafts on the stronger fact checks, before the check on prompt terms in reasons, gave **Opus 9/9, Haiku 7/9**: Haiku dropped the meeting’s duration and the reason “to keep the day safe”. Haiku cost about 1/40 as much on those nine. Use the Opus override for comparison; neither sample proves which voice a writer will prefer. The [human rubric](docs/eval-rubric.md) is unscored; these nine calls do not establish tail latency. The owner deferred the OpenRouter live check on 1 December.
 
 In production I’d watch cost per accepted edit (all generation and refinement spend, discarded attempts included, over accepted edits), with acceptance, rejection and refinement rates apart; acceptance shows usefulness, not correctness. Accepts happen in the browser and aren’t reported yet ([SPEC §5.9](SPEC.md#59-measuring-usefulness-in-production)).
+
+### OpenRouter live — 2026-12-03
+
+The lead ran the deferred check: GPT Luna returned a passing suggestion with token usage through the existing OpenRouter adapter. The lead then ran the 16 eval fixtures twice per model with effort unset. Cost is OpenRouter's reported spend per 1,000 requests, including failed edits. Output totals include reasoning tokens. Median latency is the upper middle observation.
+
+| Model | Passed / 32 | USD / 1,000 | Mean input / output tokens | Median latency |
+| --- | ---: | ---: | ---: | ---: |
+| `anthropic/claude-haiku-5.5` | 30 | $0.204 | 715 / 266 | 2.1 s |
+| `openai/gpt-6.1-terra` | 29 | $1.032 | 371 / 132 | 5.8 s |
+| `deepseek/deepseek-v4.1-flash` | 28 | $0.195 | 394 / 244 | 1.9 s |
+| `anthropic/claude-sonnet-5.5` | 27 | $2.756 | 715 / 133 | 2.1 s |
+| `openai/gpt-6-luna` | 26 | $0.120 | 371 / 165 | 3.4 s |
+| `mistralai/mistral-small-2603` | 16 | $0.078 | 362 / 68 | 1.2 s |
+
+Haiku passed four more cases than Luna here; Luna used about half the input tokens and cost less, but its median response was slower.
+
+The lead compared three Luna settings over two 32-request batches each. For unset, the first batch is the Luna row above. For `low` and `none`, the second batch was run after allowing one correct no-change phrase in the `spelling-only` check. The table pools the results as originally scored; older batches used the narrower phrase check.
+
+| Luna effort | Passed / 64 (batch counts) | USD / 1,000 | Mean input / output tokens | Median latency |
+| --- | ---: | ---: | ---: | ---: |
+| Unset | 57 (26 + 31) | $0.120 | 371 / 166 | 3.1 s |
+| `low` | 58 (30 + 28) | $0.100 | 371 / 126 | 2.8 s |
+| `none` | 58 (29 + 29) | $0.070 | 371 / 66 | 1.2 s |
+
+Among settings within one pass of the best, choose the fewest output tokens, then the lower median latency. `none` tied for most passes and used 60% fewer output tokens than unset, so `.env.example` uses it for GPT Luna. It dropped the reason “to keep the day safe” in all four `selection-paragraph` attempts. There is no effort default in code.
+
+To repeat a 32-request batch, keep your key in `.env.local`, use the row's model, and run the paid eval twice with separate `--out` files. For an unset run, leave `OPENROUTER_EFFORT` absent from both `.env.local` and the shell; for a set run, pass the row's value to each command.
+
+```sh
+SUGGESTION_PROVIDER=openrouter OPENROUTER_MODEL=openai/gpt-6-luna npm run eval -- --live --out /tmp/luna-r1.json
+```
+
+A batch of 32 requests shows fixture passes and usage on this workload, not production acceptance, human quality or tail latency; the same unset request shape passed 26 and 31 times in two batches, so a small pass gap is not a reliable ranking.
 
 ## How I used AI
 
