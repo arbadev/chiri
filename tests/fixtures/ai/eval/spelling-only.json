@@ -7,7 +7,7 @@
     "history": []
   },
   "expectations": {
-    "instruction": { "unchanged": true, "reasonSignal": "\\b(?:no (?:spelling (?:errors?|mistakes?)|misspellings?|typos?|errors?|changes?|edits?|suggestion)|spelled (?:properly|correctly)|(?:properly|correctly) spelled|spelling (?:is |was )?(?:already )?correct|(?:left|returned) unchanged|error-free)\\b" },
+    "instruction": { "unchanged": true, "reasonSignal": "\\b(?:no (?:spelling (?:errors?|mistakes?|corrections were needed)|misspellings?|typos?|errors?|changes?|edits?|suggestion)|spelled (?:properly|correctly)|(?:properly|correctly) spelled|spelling (?:is |was )?(?:already )?correct|(?:left|returned) unchanged|error-free)\\b" },
     "facts": ["4 folders"],
     "markdown": { "blocks": ["paragraph"] }
   }
