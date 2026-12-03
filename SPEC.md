@@ -66,8 +66,8 @@ A writer drafting a document: notes, a README, a post. They stay in the text. Th
 
 1. Open the page. The last saved document loads; on first run a starter document explains the flow in a few lines.
 2. Write. Markdown shortcuts format as you type (`#`, `-`, `**`, `` ` ``, `>`); the document is stored as Markdown.
-3. Select text to show **Ask AI** at the selection. With just a cursor, no control appears. `Ctrl/⌘ K` opens the prompt for the selection or, with just a cursor, for the current block.
-4. Pick a quick action (Improve, Shorten, Fix tone) or type an instruction. On an empty paragraph, including the last line, `Ctrl/⌘ K` asks for an idea instead. The co-author writes new Markdown there as a tracked insertion. No selection is needed.
+3. Select text or let the cursor rest on an empty top-level paragraph to show **Ask AI**. `Ctrl/⌘ K` also opens the prompt for the selection or, with just a cursor, for the current block.
+4. Pick a quick action (Improve, Shorten, Fix tone) or type an instruction. On an empty paragraph, including the last line, the prompt asks for an idea instead. The co-author writes new Markdown there as a tracked insertion. No selection is needed.
 5. While the co-author works, the target is marked and the request can be cancelled.
 6. The suggestion arrives as a tracked change in place: removed words struck through, added words underlined, one line saying why, and three actions.
 7. **Refine** with a follow-up ("shorter", "more formal"): a new suggestion replaces the pending one for the same text.
@@ -116,7 +116,7 @@ The target is always the selected blocks, or the block holding the cursor. A par
 - One square-edged proof sheet on a quieter desk, with a centred column sized for 68–72 characters of running prose (57ch, not 70 digit widths) inside its margins. At 360 px the sheet is edge to edge, with 24 px margins.
 - A sticky ruled header: insertion mark and italic wordmark (not a heading), document title, provider badge ("Claude", "OpenRouter", "Demo mode" for the fake, or "Not set up" for an unrecognised setting), separate save state and, at the end, the Theme menu. The document owns the main heading. On a phone the first line holds the wordmark, the badge and the menus (a menu is its mark alone, with room for a second); the title takes the second line but for its save state.
 - The sheet precedes the header in the page, so the first Tab reaches the manuscript and the header's menus follow it; the header is drawn on top.
-- No persistent sidebar or toolbar. **Ask AI** sits in the sheet's right margin, level with the first selected line where its focus ring can stay in view. The sheet gives both margins spare width without changing the column. The label takes the margin even if the printed shortcut cannot fit there. Where the label and focus ring cannot fit beside the text, the button sits above the selection or below it if the masthead is in the way. The suggestion bar stays anchored to its passage.
+- No persistent sidebar or toolbar. **Ask AI** sits in the sheet's right margin, level with the first selected line or with a resting caret on an empty top-level paragraph. The empty-line button is outlined, not filled. The sheet gives both margins spare width without changing the column. The label takes the margin even if the printed shortcut cannot fit there. Where the label and focus ring cannot fit beside the text, the button sits above the target or below it if the masthead is in the way. The suggestion bar stays anchored to its passage.
 - Usable from 360 px wide; on narrow screens the suggestion bar docks to the bottom edge.
 
 ### 3.3 Flow states
@@ -125,9 +125,9 @@ These names are the states of the suggestion session in the code (§4.2) and the
 
 | State | Entered when | The writer sees | Actions |
 |---|---|---|---|
-| `idle` | Start; after accept, reject or dismiss | The plain document; the Ask control when there is a selection or on `Ctrl/⌘ K`, but not while saving is blocked | Ask |
+| `idle` | Start; after accept, reject or dismiss | The plain document. Ask AI appears for a selection or after the caret rests for 180 ms on an empty top-level paragraph; it goes when the writer types there and does not show while saving is blocked | Ask |
 | `prompting` | Ask is opened on a target | Target softly highlighted; a prompt bar with quick actions and an instruction field | Submit, Cancel |
-| `prompting` on an empty paragraph | `Ctrl/⌘ K` at the caret | The line is marked; an idea field and no edit quick actions | Ask, Cancel |
+| `prompting` on an empty paragraph | Ask AI or `Ctrl/⌘ K` at the caret | The line is marked; an idea field and no edit quick actions | Ask, Cancel |
 | `generating` | An instruction, refine, regenerate or retry is sent | Target marked as being worked on; a progress indicator; when refining, the previous diff stays visible, dimmed | Cancel |
 | `pending` | A suggestion arrives and its passage is unchanged | The tracked change in place, the rationale, the action bar | Accept, Reject, Refine; Show change while a quiet arrival's change is out of view |
 | `stale` | Its passage changes while pending, or before the suggestion arrives | Diff dimmed; a notice that the text changed; Accept disabled | Regenerate, Dismiss; Show change while a quiet arrival's change is out of view |
@@ -182,6 +182,8 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 | `Ctrl/⌘ Enter` | Anywhere while a bar is open, except in the documents slip | Accept on a fresh press while pending; holding the key across a reply never accepts it. A press in the documents slip accepts nothing and does not type into the text when the slip closes |
 | `Esc` | Anywhere while pending, stale or failed | Reject or dismiss and return to the text, as with Cancel |
 | `Esc` | Anywhere while the header asks about leaving | Stay. Esc reaches this question first, then the documents slip, then the suggestion bar |
+| `Tab` | Editor, while Ask AI is visible | Move straight to Ask AI, from a selection or a resting caret on an empty top-level paragraph |
+| `Enter` | Ask AI button | Open the prompt and focus its field; on an empty paragraph it asks what to write |
 | `Tab` | Text, while a bar is open | Move into the bar: its field when prompting or pending, otherwise its first enabled button; while saving is blocked, the line that says why (in a pending, stale or failed bar) |
 | `Shift+Tab` | The bar itself or its first control | Return to the text. If the original Ask selection is still there, return to a caret rather than replacing those words with the next key |
 | `Ctrl/⌘ Z` | Editor, after accept | Undo the whole accepted change |

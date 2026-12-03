@@ -698,6 +698,14 @@ Final verification, run by the project lead:
 - Acceptance: (1) Report each finding’s area, severity, reproduction and fix commit or reason open. (2) Fix blockers and should-fix items within scope; test changed behaviour. (3) Update the guide and its browser walk together; pass their drift check. (4) Capture visible fixes before and after at both widths, measure contrast, and pass the rendered Hallmark app floor. (5) `npm run gate` and `npm run secret-scan` pass; show counts before and after. No test removed, skipped or weakened.
 - Guardrails: editor UI, design system, starter instructions, design.md, SPEC §§2–3, README usage, journey, e2e and this entry only. Keep the seed-shelf example and list, providers, prompt, evaluator and Docker untouched. No dependency, icon library, web font or paid request. Report out-of-scope work rather than doing it.
 
+### DSN-P6 · Ask AI beside an empty line
+
+- Status: Done
+- Area: Design · Method: taste, Hallmark app screen and full ponytail · Council: experience, skeptic (two passes) · From the owner's 2026-12-03 request for a small Google Docs-style affordance
+- Definition: let the one existing Ask AI button discover the existing empty-line writing prompt, without adding anything to the manuscript or changing the suggestion flow.
+- Acceptance: (1) After the caret rests on an empty top-level paragraph, the same button and hint appear in the sheet's right margin level with the line, clear of it, with the selection's narrow-window and phone fallbacks. (2) A pointer or one Tab then Enter opens the existing focused idea field on that line. (3) Typing hides it; Enter followed by a letter within 150 ms never shows it. No layout shift or scroll; no button while saving is blocked or a bar is open. The outlined empty-line button is quieter than the selection button. (4) Selection behavior and the lack of a button inside unselected text are unchanged. (5) Real keys and pointer cover a new last line, a blank between paragraphs, clicking Ask, fast typing and touch at 360 px. (6) Before/after captures of the blank line in six looks at 1280 and 360 px. (7) SPEC §§3.2, 3.3 and 3.6 and the journey with its matching walk and drift check. (8) Gate and secret scan with before/after counts; no test removed, skipped or loosened.
+- Guardrails: the Ask AI rule, button and styles in `suggestion/controls.tsx` and `suggestion/suggestion.module.css`, the browser tests, SPEC, journey and this entry only. No flow, bar, prompt, provider, storage, documents slip or co-editing change; no new control, dependency, icon library or web font. Fake provider only.
+
 ### ENG-H9 · Ctrl/⌘ Enter only accepts, and the secret scan reads a long record
 
 - Status: Done

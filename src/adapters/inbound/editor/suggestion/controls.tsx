@@ -1,4 +1,4 @@
-import type { Editor } from "@tiptap/react";
+import type { Editor, EditorEvents } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { type FormEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -46,10 +46,24 @@ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
   event.stopPropagation();
 }
 
-// Use the paper's right margin, or keep Ask AI above the selection (below it at the masthead).
+const askMenu = "selection-ask", emptyLineDwell = 180;
+const askTitle = (description: string) => `${description} (${copy["key.ask"]})`;
+const emptyLine = ({ selection: { empty, $from } }: Editor["state"]) =>
+  empty && $from.depth === 1 && $from.parent.type.name === "paragraph" && !$from.parent.content.size;
+const sameSpot = (before: Editor["state"] | null, after: Editor["state"]) =>
+  !!before && before.doc === after.doc && before.selection.eq(after.selection);
+
+function showAsk(editor: Editor) {
+  editor.commands.setMeta(askMenu, "show");
+  editor.commands.setMeta(askMenu, "updatePosition");
+}
+
+// Use the paper's right margin, or keep Ask AI above the target (below it at the masthead).
 function askAnchor(editor: Editor, button: HTMLButtonElement) {
-  const { view } = editor, { from, to } = view.state.selection, gap = 8;
-  const first = view.coordsAtPos(from), last = view.coordsAtPos(to, -1), text = view.dom.getBoundingClientRect();
+  const { view } = editor, { from, to, empty } = view.state.selection, gap = 8;
+  button.classList.toggle("primary", !empty);
+  button.title = askTitle(copy[empty ? "ask.idea" : "ask.open.tooltip"]);
+  const first = view.coordsAtPos(from), last = empty ? first : view.coordsAtPos(to, -1), text = view.dom.getBoundingClientRect();
   const page = document.documentElement.clientWidth, sheet = view.dom.closest("main")?.getBoundingClientRect() ?? text;
   const masthead = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0, top = masthead + gap;
   const room = Math.min(sheet.right, page) - text.right - 2 * gap;
@@ -92,25 +106,70 @@ export function SuggestionControls({ editor, flow, session, blocked }: { editor:
   const idle = tag === "idle", prompting = tag === "prompting";
   const suggestion = "suggestion" in session ? session.suggestion : null;
   const menu = useRef<HTMLDivElement>(null), lastSeen = useRef<Suggestion | null>(null);
+  const rested = useRef<Editor["state"] | null>(null);
   useLayoutEffect(() => {
     // Keep one plugin: a remount's delayed Strict Mode cleanup can remove the new menu.
-    if (!idle) editor.commands.setMeta("selection-ask", "hide");
-    else if (editor.view.hasFocus() && !editor.state.selection.empty && selectionTarget(editor)) {
-      editor.commands.setMeta("selection-ask", "show");
-      editor.commands.setMeta("selection-ask", "updatePosition");
-    }
-  }, [editor, idle]);
+    if (!idle || blocked) { editor.commands.setMeta(askMenu, "hide"); return; }
+    const { view } = editor, wrapper = menu.current!;
+    let candidate: Editor["state"] | null = null, timer: number | undefined;
+    const clear = () => { window.clearTimeout(timer); candidate = rested.current = null; };
+    const hide = () => {
+      const wasResting = rested.current;
+      clear();
+      if (wasResting && !editor.isDestroyed) editor.commands.setMeta(askMenu, "hide");
+    };
+    const canRest = () => view.hasFocus() && !view.composing && flow.current()._tag === "idle";
+    const consider = () => {
+      const state = view.state;
+      if (sameSpot(candidate, state)) return;
+      clear();
+      if (!canRest() || !emptyLine(state)) return;
+      candidate = state;
+      // Tiptap only delays ranges, not carets, and a timer alone does not update the plugin view.
+      timer = window.setTimeout(() => {
+        if (editor.isDestroyed || !canRest() || !sameSpot(state, view.state)) return;
+        rested.current = state;
+        showAsk(editor);
+      }, emptyLineDwell);
+    };
+    const blur = ({ event }: EditorEvents["blur"]) => { if (!wrapper.contains(event.relatedTarget as Node | null)) hide(); };
+    const leaveAsk = (event: FocusEvent) => { if (event.relatedTarget !== view.dom) hide(); };
+    const tabToAsk = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || !plainKey(event) || event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
+          !canRest() || !sameSpot(rested.current, view.state) || !wrapper.isConnected) return;
+      // Tiptap otherwise moves a blank paragraph following a list into its last item.
+      event.preventDefault();
+      event.stopPropagation();
+      wrapper.querySelector("button")?.focus({ preventScroll: true });
+    };
+    editor.on("transaction", consider).on("blur", blur);
+    view.dom.addEventListener("keydown", tabToAsk, true);
+    view.dom.addEventListener("compositionstart", hide);
+    view.dom.addEventListener("compositionend", consider);
+    wrapper.addEventListener("focusout", leaveAsk);
+    if (view.hasFocus() && !view.state.selection.empty && selectionTarget(editor)) showAsk(editor);
+    consider();
+    return () => {
+      editor.off("transaction", consider).off("blur", blur);
+      view.dom.removeEventListener("keydown", tabToAsk, true);
+      view.dom.removeEventListener("compositionstart", hide);
+      view.dom.removeEventListener("compositionend", consider);
+      wrapper.removeEventListener("focusout", leaveAsk);
+      clear();
+    };
+  }, [editor, flow, idle, blocked]);
   useLayoutEffect(() => { if (prompting || suggestion) flow.reveal(prompting); }, [flow, prompting, suggestion]);
   return <>
-    {/* Each time the plugin builds its view it makes this wrapper a tab stop; with text selected, Tab goes straight to Ask AI. */}
-    <BubbleMenu ref={menu} pluginKey="selection-ask" editor={editor} updateDelay={0}
+    {/* Each plugin view makes its wrapper a tab stop; Tab should go straight to the Ask AI button. */}
+    <BubbleMenu ref={menu} pluginKey={askMenu} editor={editor} updateDelay={0}
       getReferencedVirtualElement={() => askAnchor(editor, menu.current!.querySelector("button")!)}
       options={{ placement: "bottom-start", offset: false, flip: false, shift: false, onShow: () => { menu.current!.tabIndex = -1; } }}
-      // Focus on Ask AI itself also counts, as in Tiptap's own default: a late update must not hide the button under the writer's Tab.
-      shouldShow={({ view, state, element }) => flow.current()._tag === "idle" &&
-        (view.hasFocus() || element.contains(document.activeElement)) && !state.selection.empty && !!selectionTarget(editor)}>
+      // Focus on Ask AI itself also counts: a late update must not hide the button under the writer's Tab.
+      shouldShow={({ view, state, element }) => !blocked && flow.current()._tag === "idle" &&
+        (view.hasFocus() || element.contains(document.activeElement)) &&
+        (state.selection.empty ? sameSpot(rested.current, state) : !!selectionTarget(editor))}>
       <button type="button" data-testid="ask" className={`primary ${styles.ask}`}
-        title={`${copy["ask.open.tooltip"]} (${copy["key.ask"]})`} aria-keyshortcuts="Control+K Meta+K"
+        title={askTitle(copy["ask.open.tooltip"])} aria-keyshortcuts="Control+K Meta+K"
         onMouseDown={e => e.preventDefault()} onClick={flow.ask}>{copy["ask.open"]}<kbd aria-hidden="true">{copy["key.ask"]}</kbd></button>
     </BubbleMenu>
     {/* The visible Working group's focus target survives a reply, even when a menu needs to return to it later. */}

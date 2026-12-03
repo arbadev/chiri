@@ -270,6 +270,126 @@ test("asking on an empty last paragraph offers an idea field without losing the 
   await expect(page.getByTestId("ask")).toBeVisible();
 });
 
+const emptyIdea = (page: Page) => page.getByRole("textbox", { name: "What would you like to write here?" });
+
+const blankAskPlacement = (editor: Locator) => editor.evaluate(el => {
+  const { state, view } = (el as TiptapEditorHTMLElement).editor!, { $from, empty } = state.selection;
+  const line = view.coordsAtPos($from.pos), text = el.getBoundingClientRect(), sheet = el.closest("main")!.getBoundingClientRect();
+  const button = document.querySelector('[data-testid="ask"]')?.getBoundingClientRect();
+  return {
+    blank: empty && $from.depth === 1 && $from.parent.type.name === "paragraph" && !$from.parent.content.size,
+    inMargin: !!button && button.left > text.right + 5 && button.right + 5 < sheet.right,
+    level: !!button && Math.abs((button.top + button.bottom - line.top - line.bottom) / 2) <= 1,
+    above: !!button && button.bottom < line.top,
+    below: !!button && button.top > line.bottom,
+  };
+});
+
+test("Ask appears beside a new last line; Tab then Enter opens the idea", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const editor = await openDocument(page, "# Notes\n\n- Beans.");
+  const ask = page.getByRole("button", { name: "Ask AI", exact: true });
+  await editor.getByRole("listitem").last().click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(ask).toBeVisible();
+  await expect.poll(() => blankAskPlacement(editor)).toMatchObject({ blank: true, inMargin: true, level: true });
+  await expect(ask.locator("kbd")).toBeVisible();
+  await expect(ask.locator("kbd")).toHaveText("Ctrl/⌘ K");
+  await page.keyboard.press("Tab");
+  await expect(ask).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(emptyIdea(page)).toBeFocused();
+  await expect(ask).toBeHidden();
+  await expect(editor.locator(":scope > mark > p")).toBeVisible();
+});
+
+test("clicking a blank between paragraphs, then clicking Ask, opens the idea on that line", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 800 });
+  const editor = await openDocument(page, "# Notes\n\nBefore.\n\n&nbsp;\n\nAfter.");
+  const blank = editor.locator(":scope > p").nth(1), ask = page.getByTestId("ask");
+  const layout = () => blank.evaluate(el => ({
+    line: el.getBoundingClientRect().toJSON(), sheet: el.closest("main")!.getBoundingClientRect().toJSON(),
+    scrollX, scrollY, scrollHeight: document.documentElement.scrollHeight,
+  }));
+  const before = await layout();
+  await blank.click();
+  await expect(ask).toBeVisible();
+  await expect.poll(() => blankAskPlacement(editor)).toMatchObject({ blank: true, inMargin: true, level: true });
+  expect(await layout()).toEqual(before);
+  await expect(ask.locator("kbd")).toBeHidden();
+  await expect(ask).toHaveAccessibleDescription("What would you like to write here? (Ctrl/⌘ K)");
+  await ask.click();
+  await expect(emptyIdea(page)).toBeFocused();
+  await expect(editor.locator(":scope > p:first-of-type + mark > p")).toBeVisible();
+  await expect(ask).toBeHidden();
+});
+
+test("Enter then typing 150ms later never shows Ask; typing also dismisses an already visible Ask", async ({ page }) => {
+  const time = new Date("2026-12-01T00:00:00Z");
+  await page.clock.install({ time });
+  const editor = await openDocument(page, "A line.");
+  const ask = page.getByTestId("ask");
+  await editor.locator("p").click();
+  await page.keyboard.press("End");
+  await page.clock.pauseAt(new Date(time.getTime() + 60_000));
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('[data-testid="ask"]')) {
+        document.body.dataset.askAppeared = "true";
+        observer.disconnect();
+      }
+    });
+    observer.observe(document.querySelector("main")!, { childList: true, subtree: true });
+  });
+  await page.keyboard.press("Enter");
+  await page.clock.runFor(150);
+  await page.keyboard.press("x");
+  await page.clock.runFor(250);
+  await expect(editor.locator(":scope > p").last()).toHaveText("x");
+  expect(await page.locator("body").getAttribute("data-ask-appeared")).toBeNull();
+  await page.keyboard.press("Backspace");
+  await page.clock.runFor(250);
+  await expect(ask).toBeVisible();
+  await page.keyboard.press("y");
+  expect(await ask.count()).toBe(0);
+});
+
+test("Ask stays off a blank line while saving is blocked", async ({ page }) => {
+  const editor = await openDocument(page, "A line.");
+  const ask = page.getByTestId("ask");
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException("Full", "QuotaExceededError"); };
+  });
+  await editor.locator("p").click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(editor).toHaveAttribute("data-save-state", "unavailable");
+  expect((await blankAskPlacement(editor)).blank).toBe(true);
+  await expect(ask).toBeHidden();
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(emptyIdea(page)).toHaveCount(0);
+});
+
+test.describe("empty-line Ask on a touch phone", () => {
+  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+  test("the label stays clear of the line and a tap opens the existing phone dock", async ({ page }) => {
+    const editor = await openDocument(page, "# Notes\n\nA line.");
+    const ask = page.getByTestId("ask");
+    await editor.getByText("A line.").tap();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(ask).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => blankAskPlacement(editor)).toMatchObject({ blank: true, inMargin: false, above: true });
+    await expect(ask.locator("kbd")).toBeHidden();
+    await ask.tap();
+    await expect(emptyIdea(page)).toBeFocused();
+    await expect(emptyIdea(page)).toBeInViewport({ ratio: 1 });
+    await expect(editor.locator(":scope > mark > p")).toBeInViewport();
+  });
+});
+
 test("first paint makes no title or save claim before opening", async ({ browser, baseURL }) => {
   const page = await browser.newPage({ javaScriptEnabled: false });
   try {

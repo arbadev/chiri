@@ -23,7 +23,7 @@ Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is
 
 ## 3. Ask
 
-- **J3.1** Select “A number of” in the seed-shelf paragraph. A small **Ask AI** button appears on the paper in the right margin, level with the selected line and clear of your text. In a window too narrow for that, it sits above the selection, or below it if the masthead is in the way. The shortcut “Ctrl/⌘ K” is printed beside the label when it fits there, except on a touch phone. The tooltip says “Ask the AI co-author to edit the selected text” and includes the shortcut. With only a cursor there is no button.
+- **J3.1** Select “A number of” in the seed-shelf paragraph. A small **Ask AI** button appears on the paper in the right margin, level with the selected line and clear of your text. In a window too narrow for that, it sits above the selection, or below it if the masthead is in the way. The shortcut “Ctrl/⌘ K” is printed beside the label when it fits there, except on a touch phone. The tooltip says “Ask the AI co-author to edit the selected text” and includes the shortcut. With the cursor inside text and nothing selected, there is no button.
 - **J3.2** Choose **Ask AI**. A bar opens under the paragraph, with the cursor in a field that reads “What should change?”, an **Ask** button, greyed out until you type, the quick actions **Improve**, **Shorten** and **Fix tone**, and **Cancel**. The paragraph is tinted; your words carry a solid underline.
 - **J3.3** Choose **Cancel** or press Esc. The bar closes, nothing has changed and your selection is still there.
 - **J3.4** *(hard by hand)* Choose **Ask AI** again, type “Improve” and press Enter. While the co-author works, focus stays on the bar, which says “Working on it…” and offers **Cancel**. Pressing or holding Enter on the bar itself does not add lines to the draft.
@@ -33,6 +33,7 @@ Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is
 - **J3.8** Press Enter for an empty paragraph, press Ctrl/⌘ K and type `Label the seed jars`. Press Enter: the whole proposed line, “Demo: Label the seed jars”, is marked as inserted. The reason says “Demo mode wrote a placeholder from your idea.” Press Esc to reject it. Nothing was saved, and the cursor is back on the empty line.
 - **J3.9** Ask for the same idea again. Your cursor is already in the refinement field. Type `as a list` and press Enter: the line becomes a proposed bullet. Choose **Accept** to add it. Press Ctrl/⌘ Z once: the whole bullet goes and the empty line is back.
 - **J3.10** On that empty line, ask for `noop` to try a demo request that makes no change. Your idea stays in the field labelled “Rephrase your request”. Replace it with `Label the jars`, choose **Try again**, then **Reject** the proposed line. The draft is unchanged.
+- **J3.11** Let the cursor rest on that empty line. The same **Ask AI** appears beside it, outlined. Press Tab once, then Enter. Focus moves into “What would you like to write here?” Press Esc to return to the empty line.
 
 ## 4. Read the change
 

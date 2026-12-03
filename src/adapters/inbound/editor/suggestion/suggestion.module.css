@@ -1,5 +1,6 @@
 /* Hallmark · genre: editorial · shape: app screen · theme: custom (the proof desk) · posture: restrained */
 .ask { box-shadow: var(--shadow-raised); }
+.ask:not(:global(.primary)) { background: var(--surface); border-color: var(--control-border); }
 .ask kbd { margin-inline-start: var(--space-2); }
 @media (pointer: coarse) and (max-width: 40rem) { .ask kbd { display: none; } }
 .promptLine { display: flex; flex-basis: 100%; gap: var(--space-2); }

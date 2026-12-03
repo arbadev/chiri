@@ -394,6 +394,19 @@ test("Stage 3: ask", async ({ page }) => {
     await state(editor, "idle");
     expect((await draft(page)).markdown).toBe(onEmpty.markdown);
   });
+  await step("J3.11", async () => {
+    await expect(editor).toBeFocused();
+    await expect(ask).toBeVisible();
+    await expect(ask).not.toHaveClass(/\bprimary\b/);
+    await page.keyboard.press("Tab");
+    await expect(ask).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(prompt).toBeFocused();
+    await expect(prompt).toHaveAccessibleName("What would you like to write here?");
+    await page.keyboard.press("Escape");
+    await expect(editor).toBeFocused();
+    await expect(ask).toBeVisible();
+  });
 });
 
 test("Stage 4: read the change", async ({ page }) => {
