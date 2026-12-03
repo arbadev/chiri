@@ -15,7 +15,19 @@ const decodeRecord = Schema.decodeUnknownOption(Schema.fromJsonString(Document))
 // The save time is read apart from the text, so a bad one never makes a document unreadable. Records main wrote have none.
 const decodeSavedAt = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ savedAt: Schema.Number })));
 const decodeId = Schema.decodeUnknownOption(DocumentId);
-export class BackedUpRecord extends RepositoryError {}
+export class BackedUpRecord extends RepositoryError {
+  constructor(readonly previousDraft: string | null) { super(); }
+}
+
+// An unreadable envelope may still contain the writer's Markdown. Never offer another document's text as theirs.
+function backedUpText(raw: string, id: DocumentId): string | null {
+  try {
+    const record = JSON.parse(raw);
+    if (typeof record?.id === "string" && record.id !== id) return null;
+    if (typeof record?.markdown === "string") return record.markdown;
+  } catch { /* The raw text is all that could be kept. */ }
+  return raw;
+}
 
 export function storageIO<A>(operation: () => A) {
   return Effect.try({ try: operation, catch: () => new RepositoryError() });
@@ -167,7 +179,7 @@ export function tabCheckpoint(storage: Storage, id: DocumentId, prefix = pending
       backup(storage, key, raw);
       // A local open must not mistake a damaged checkpoint for an absent one before another history opens.
       if (prefix !== pendingPrefix) storage.removeItem(key);
-      return { draft: null, recovered: true };
+      return { draft: null, recovered: true, previousDraft: backedUpText(raw, id) };
     }),
     write: (draft: Document | null, sync?: string) => storageIO(() => {
       if (draft === null) storage.removeItem(key);
@@ -187,7 +199,7 @@ const get = (storage: Storage, id: DocumentId) => Effect.gen(function*() {
   const decoded = decodeRecord(raw);
   if (Option.isSome(decoded) && decoded.value.id === id) return decoded.value;
   yield* storageIO(() => backup(storage, key, raw));
-  return yield* Effect.fail(new BackedUpRecord());
+  return yield* Effect.fail(new BackedUpRecord(backedUpText(raw, id)));
 });
 
 export const saveRecord = (storage: Storage, document: Document, expectedRevision: Document["revision"]) => Effect.gen(function*() {
@@ -268,7 +280,7 @@ export function syncStorage(storage: Storage, id: DocumentId) {
       })),
     prepare: (seed: (text: string) => string, open: OpenHistory, tabRecord: string | null = null) => Effect.gen(function*() {
       const entry = yield* required;
-      if ("sync" in entry.fields && !(yield* storageIO(exits)).length) return { ...entry, recovered: false };
+      if ("sync" in entry.fields && !(yield* storageIO(exits)).length) return { ...entry, recovered: false, previousDraft: null };
       return yield* withStorageLock(key, Effect.flatMap(required, latest => storageIO(() => {
         const names = exits(), legacy = !("sync" in latest.fields), record = latest.sync;
         const primary = readHistory(record, open);
@@ -290,7 +302,7 @@ export function syncStorage(storage: Storage, id: DocumentId) {
           storage.setItem(key, JSON.stringify({ ...latest.fields, sync: seed(latest.document.markdown) }));
           clear(names); // Each unreadable exit was backed up by firstReadableExit.
         }
-        return { ...read()!, recovered };
+        return { ...read()!, recovered, previousDraft: recovered ? latest.document.markdown : null };
       })));
     }),
     backup: keep,

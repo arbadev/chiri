@@ -36,7 +36,7 @@ const saveDelay = 300;
 
 // `at` is the document's address, or null at the root, which opens the document this browser had open last.
 type LoadedDocument = {
-  document: Document; recovered: boolean; unavailable: boolean; repository: Layer.Layer<DocumentRepository>;
+  document: Document; previousDraft?: string | null; unavailable: boolean; protectMemory?: () => void; repository: Layer.Layer<DocumentRepository>;
   saveOnLeave?: (next: Document, expected: Document["revision"]) => Effect.Effect<Document, { readonly _tag: string }>;
   draft: Document | null; checkpoint: (draft: Document | null, sync?: string) => Effect.Effect<void, { readonly _tag: string }>;
   sync?: { record: string | null; draftRecord: string | null; missing: boolean; store: SyncStore };
@@ -86,7 +86,12 @@ function DocumentView({
   const flow = session._tag === "idle" && (blocked || savingAccept) ? null : suggestions.flow;
   const [revision, setRevision] = useState<number | null>(null);
   const [title, setTitle] = useState("");
-  const [recovered, setRecovered] = useState(false);
+  const [previousDraft, setPreviousDraft] = useState<string | null>(null);
+  const [manualDraft, setManualDraft] = useState<string | null>(null);
+  const copyField = useRef<HTMLTextAreaElement>(null);
+  const selectCopy = () => { copyField.current?.focus(); copyField.current?.select(); };
+  useLayoutEffect(() => { if (manualDraft !== null) selectCopy(); }, [manualDraft]);
+  const [retrySave, setRetrySave] = useState<(() => void) | null>(null);
   // Saving was refused, not by a conflict: once it works again the masthead says so politely, so the writer hears that
   // "Can't save" no longer holds. Routine saves stay quiet.
   const [refused, setRefused] = useState(false);
@@ -104,7 +109,7 @@ function DocumentView({
   // Only the root's first view shows the starter while it opens; any other starts blank, so no document flashes the starter.
   const [blank] = useState(serial > 0 || at !== null);
   const [binding, setBinding] = useState<Binding | null>(null), opened = useRef<LoadedDocument | null>(null);
-  const [connection, setConnection] = useState<Connection>("connecting"), [separate, setSeparate] = useState(false);
+  const [connection, setConnection] = useState<Connection>("connecting"), [separate, setSeparate] = useState<string | null>(null);
   const focusAfterJoin = useRef<boolean | null>(null);
   const editor = useEditor({
     immediatelyRender: false, editable: false, extensions: binding ? collaborationExtensions(binding.extensions) : extensions,
@@ -120,7 +125,7 @@ function DocumentView({
     if (!editor || editor.isDestroyed) return;
     const { dataset } = editor.view.dom;
     dataset.revision = revision?.toString() ?? ""; dataset.saveState = displaySaveState; dataset.sessionState = session._tag;
-    dataset.collab = separate && connection === "connected" ? "separate" : connection;
+    dataset.collab = separate !== null && connection === "connected" ? "separate" : connection;
   }, [editor, revision, displaySaveState, session._tag, connection, separate]);
 
   useEffect(() => {
@@ -211,20 +216,23 @@ function DocumentView({
         retiring = true;
         editor.setEditable(false, false);
         const current = () => stillHere() && (here() === value.address || (at === null && here() === null));
-        const adopted = await Effect.runPromise(Effect.result(sync.store.adopt(next, binding ? () => binding.copy.snapshot() : null, current)));
+        const displaced = binding?.copy.snapshot();
+        const previousDraft = displaced?.markdown ?? value.draft?.markdown ?? value.document.markdown;
+        const adopted = await Effect.runPromise(Effect.result(sync.store.adopt(next, displaced ? () => displaced : null, current)));
         if (Result.isFailure(adopted) || !current()) {
           next.doc.destroy(); retiring = false;
           if (stillHere()) {
             setSaveState("unavailable"); setMissing(copy["save.unavailable"]);
-            setCopyable(binding?.copy.snapshot().markdown ?? value.draft?.markdown ?? value.document.markdown);
+            setCopyable(previousDraft);
           }
           throw Error("Could not keep a copy before joining");
         }
         focusAfterJoin.current = editor.view.hasFocus() || document.activeElement === sheetHeading.current ||
           (!binding && document.activeElement === document.body) || !!document.activeElement?.closest(".action-bar");
-        opened.current = { ...value, document: adopted.success, draft: null, recovered: !sync.missing && !binding,
+        opened.current = { ...value, document: adopted.success, draft: null,
+          previousDraft: different || sync.missing ? value.previousDraft ?? null : previousDraft,
           sync: { ...sync, missing: false, record: next.snapshot().sync, draftRecord: null } };
-        setSeparate(different); setMissing(null); setCopyable(null); setBinding(bindManuscript(next, !value.unavailable));
+        setSeparate(different ? previousDraft : null); setManualDraft(null); setMissing(null); setCopyable(null); setBinding(bindManuscript(next, !value.unavailable));
       }, setConnection);
       editor.on("destroy", leave);
     }
@@ -264,7 +272,7 @@ function DocumentView({
     editor.setEditable(true, false);
     let finishBeforeClose = () => false;
     const warn = (event: BeforeUnloadEvent) => { if (!finishBeforeClose()) { event.preventDefault(); event.returnValue = true; } };
-    const protect = () => window.addEventListener("beforeunload", warn);
+    const protect = (Result.isSuccess(loaded) ? loaded.success.protectMemory : undefined) ?? (() => window.addEventListener("beforeunload", warn));
     const release = () => window.removeEventListener("beforeunload", warn);
     if (Result.isFailure(loaded)) {
       editor.on("destroy", release);
@@ -274,8 +282,7 @@ function DocumentView({
       return;
     }
     const { repository, document: initial, draft, checkpoint, saveOnLeave, unavailable: memory, address } = loaded.success;
-    // Text only this page holds keeps its warning for the tab's close, even after the writer moves to another document.
-    if (!memory) editor.on("destroy", release);
+    editor.on("destroy", release);
     const unsaved = draft && (binding ? sync?.draftRecord !== sync?.record : draft.markdown !== initial.markdown) ? draft : null;
     let conflict = !binding && unsaved !== null && unsaved.revision !== initial.revision;
     let saved = conflict && unsaved ? unsaved : initial;
@@ -306,7 +313,7 @@ function DocumentView({
     if (!dirty) saved = { ...saved, markdown: canonicalMarkdown(editor.state.doc, manager) };
     setRevision(saved.revision);
     setSaveState(memory ? "memory" : conflict ? "conflict" : dirty ? "saving" : "saved");
-    if (loaded.success.recovered) setRecovered(true);
+    setPreviousDraft(loaded.success.previousDraft ?? null); setRetrySave(null);
     if (dirty || (memory && draft)) protect();
     let checkpointed = !!draft;
     const stash = (draft: Document | null) => {
@@ -320,7 +327,7 @@ function DocumentView({
     if (draft && !unsaved && !memory) stash(null);
 
     let localEdits = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined, retryDelay = 1000;
     let writing: Promise<boolean> | null = null, accepting: (() => boolean) | null = null, exited = false;
     let preparing = false, acceptRefusal: "refused" | undefined, unknown: ReturnType<typeof Promise.withResolvers<null>> | undefined;
     const lock = (value: boolean) => { locked.current = value; setSavingAccept(value); };
@@ -366,16 +373,27 @@ function DocumentView({
           if (conflict) updateConflictCopy();
           else setRefused(true);
           setSaveState(conflict ? "conflict" : "unavailable");
-          if (dirty) stashDraft();
-          else { if (!memory) release(); if (checkpointed) stash(null); }
+          if (dirty) {
+            stashDraft();
+            // Retry only the live manuscript, never a refused or unacknowledged Accept. A connected relay is not a save.
+            if (!memory && !conflict && !editor.isDestroyed) {
+              clearTimeout(timer);
+              timer = setTimeout(retry, retryDelay);
+              retryDelay = Math.min(8000, retryDelay * 2);
+              setRetrySave(() => retry);
+            }
+          } else { if (!memory) release(); if (checkpointed) stash(null); }
           return false;
         }
         if (!dirty) {
-          if (!memory) { release(); setSaveState("saved"); }
+          if (!memory) { release(); setSaveState("saved"); retryDelay = 1000; setRetrySave(null); }
           if (checkpointed) stash(null);
         } else if (checkpointed || accepting) stashDraft();
         return true;
       }).finally(() => { writing = null; accepting = null; });
+    }
+    function retry() {
+      if (dirty && !exited && !retiring && !editor.isDestroyed && !locked.current) void flush();
     }
     async function flush(): Promise<Document | null> {
       clearTimeout(timer);
@@ -512,7 +530,7 @@ function DocumentView({
     editor.on("destroy", () => {
       if (shared && locked.current) { if (!exited && needsDraft()) stashDraft(); exited = true; }
       else if (accepting?.()) exited = true;
-      leaving();
+      leaving(); clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", leaving);
       if (binding) binding.destroy();
@@ -577,13 +595,27 @@ function DocumentView({
     return { id, title: documentTitle(markdown), opening: documentOpening(markdown) };
   };
 
+  function rescue(text: string | null, manual = false) {
+    return text !== null && <label>{copy[manual ? "save.copyPrevious" : "save.copyDraft"]}
+      <textarea readOnly value={text} ref={manual ? copyField : undefined} /></label>;
+  }
+  function backupNotice(text: string | null, message: "collab.startedSeparately" | "save.recovered") {
+    return text !== null && <div>
+      <p id={message} className={`caption ${styles.notice}`} role="status"><span>{copy[message]}</span> “{documentTitle(text) ?? (documentOpening(text) || copy["document.untitled"])}”</p>
+      <button type="button" aria-describedby={message} onClick={async () => {
+        try { await navigator.clipboard.writeText(text); }
+        catch { if (manualDraft === text) selectCopy(); else setManualDraft(text); }
+      }}>{copy["save.copyPrevious"]}</button>
+    </div>;
+  }
   const staleByline = session._tag === "stale" && suggestionModelName(session.suggestion);
   // The sheet precedes the masthead in the page so that the first Tab reaches the manuscript; CSS draws the masthead on top.
   return <>
     <main className={styles.sheet}>
       {createFailed && <p className={`caption ${styles.notice}`} role="alert">{copy["documents.createFailed"]}</p>}
-      {separate && <p className={`caption ${styles.notice}`} role="status">{copy["collab.startedSeparately"]}</p>}
-      {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
+      {backupNotice(separate, "collab.startedSeparately")}
+      {previousDraft !== separate && backupNotice(previousDraft, "save.recovered")}
+      {manualDraft !== copyable && rescue(manualDraft, true)}
       {suggestions.notice === "stale.gone" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" {...suggestions.goneProps}>{copy["stale.gone"]}</p>}
       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
         {session._tag === "stale" ? `${copy["stale.notice"]}${staleByline ? ` · ${staleByline}` : ""}`
@@ -592,9 +624,9 @@ function DocumentView({
       {missing ? <div className={styles.missing} data-collab={connection}>
         <h1 ref={sheetHeading} tabIndex={-1}>{missing}</h1>
         {missing === copy["missing.title"] && <p>{copy[shared ? "missing.shared" : "missing.why"]}</p>}
-        {copyable !== null && <label>{copy["save.copyDraft"]}<textarea readOnly value={copyable} /></label>}
+        {rescue(copyable, copyable === manualDraft)}
         <button type="button" className="primary" onClick={() => documents.create()}>{copy["documents.new"]}</button>
-      </div> : <>{copyable !== null && <label>{copy["save.copyDraft"]}<textarea readOnly value={copyable} /></label>}
+      </div> : <>{rescue(copyable, copyable === manualDraft)}
         <EditorContent editor={editor} /></>}
       {!missing && editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} blocked={blocked} saving={savingAccept} />}
       {savingAccept && session._tag === "idle" && <p role="status">{copy["save.accepting"]}</p>}
@@ -611,10 +643,12 @@ function DocumentView({
         : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`] : copy["provider.unconfigured"]} />
       {/* Only a save that fails is announced: "Saving…" and "Saved" after each pause in typing would bury it.
           The polite region after it says "Saved" once saving works again after a refusal; routine saves leave it. */}
-      <span className={`state-name ${styles.save}`} data-save={displaySaveState}
-        role={displaySaveState === "conflict" || displaySaveState === "unavailable" ? "alert" : undefined}>
-        {displaySaveState !== "opening" && (displaySaveState === "conflict" && !conflictHasDraft ? copy["save.conflictClean"]
-          : shared && displaySaveState === "unavailable" ? copy["save.sharedUnavailable"] : copy[`save.${displaySaveState}`])}
+      <span className={styles.save} data-state={displaySaveState}>
+        <span className={`state-name ${styles.save}`} data-save={displaySaveState} role={displaySaveState === "conflict" || displaySaveState === "unavailable" ? "alert" : undefined}>
+          {displaySaveState !== "opening" && (displaySaveState === "conflict" && !conflictHasDraft ? copy["save.conflictClean"]
+            : shared && displaySaveState === "unavailable" ? copy["save.sharedUnavailable"] : copy[`save.${displaySaveState}`])}
+        </span>
+        {saveState === "unavailable" && !missing && retrySave && <button type="button" onClick={() => { retrySave(); editor?.view.focus(); }}>{copy["save.retry"]}</button>}
       </span>
       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
         {refused && !blocked && copy["save.saved"]}

@@ -74,6 +74,20 @@ test.each(["not JSON", JSON.stringify({ ...document, revision: -1 }), JSON.strin
   },
 );
 
+test.each([
+  ["{unreadable", "{unreadable"],
+  [JSON.stringify({ ...document, revision: -1, markdown: "My **original** words." }), "My **original** words."],
+  [JSON.stringify({ ...document, id: otherId, markdown: "Another document's words." }), null],
+] as const)("a backed-up primary or tab draft offers its original text, never another id's: %s", async (raw, previousDraft) => {
+  for (const primary of [true, false]) {
+    const storage = freshStorage(), tab = freshStorage();
+    storage.setItem("chiri:current-document", document.id);
+    storage.setItem(`chiri:document:${document.id}`, primary ? raw : JSON.stringify(document));
+    if (!primary) tab.setItem(`chiri:pending:${document.id}`, raw);
+    expect(await Effect.runPromise(openCurrentDocument("starter", () => storage, () => tab))).toMatchObject({ previousDraft });
+  }
+});
+
 test("invalid current pointer is preserved; storage denial never masquerades as a missing record", async () => {
   const storage = freshStorage();
   storage.setItem("chiri:current-document", "bad pointer");

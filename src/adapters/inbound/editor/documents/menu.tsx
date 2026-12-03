@@ -208,7 +208,7 @@ export function DocumentsMenu({ name, untitled, documents, describe, titled, dro
               : others.map((other, index) => <div key={other.id} id={optionId(index)} role="option" aria-selected={mark === index}
                 className={styles.option} onClick={() => choose(index)}>
                 <span className={styles.title}>{label(other)}</span>
-                <span className={styles.when}>{savedWhen(other.savedAt)}</span>
+                <span className={styles.when}>{"unsaved" in other && other.unsaved ? copy["documents.notSaved"] : savedWhen(other.savedAt)}</span>
               </div>)}
           </div>
           <div id={optionId(others.length)} role="option" aria-selected={mark === others.length}

@@ -9,15 +9,51 @@ const type = async (page: Page, token: string) => {
   await editor(page).locator("p").last().click(); await page.keyboard.press("End"); await page.keyboard.type(` ${token}`);
 };
 
-test("two writers recover one stored history across separate app and database restarts", async ({ page: a, browser, request, baseURL }) => {
-  test.slow(); // 13.0 s on the quiet host, including five seconds disconnected and three container starts.
-  const project = process.env.SHARED_RESTART_PROJECT, url = new URL(baseURL!);
+function disposableStack(baseURL: string) {
+  const project = process.env.SHARED_RESTART_PROJECT, url = new URL(baseURL);
   if (!project || !/^[a-z0-9][a-z0-9_-]*$/.test(project) || project === "chiri" || url.hostname !== "127.0.0.1" || !url.port || url.port === "3000") {
     throw Error("Restart proof requires an explicitly named disposable Compose project on a non-default loopback port");
   }
   const compose = (...args: string[]) => execFileSync("docker", ["compose", "-p", project, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   // Do not stop anything until the server under test is proved to belong to the named project.
   expect(compose("port", "chiri", url.port).trim()).toBe(url.host);
+  return compose;
+}
+
+for (const service of ["chiri", "db"]) for (const writers of [1, 2]) {
+  test(`pending words reach the store without input after ${service} returns (${writers} writer${writers > 1 ? "s" : ""})`, async ({ page, browser, request, baseURL }) => {
+    const compose = disposableStack(baseURL!), id = randomUUID(), previous = "Before the outage.", words = "My offline sentence.";
+    expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: previous } })).status()).toBe(201);
+    const peer = writers === 2 ? await browser.newPage({ baseURL: baseURL! }) : null;
+    try {
+      for (const writer of peer ? [page, peer] : [page]) {
+        await writer.goto(`/d/${id}`); await expect(editor(writer)).toHaveAttribute("data-collab", "connected");
+      }
+      await page.keyboard.press("Tab"); await expect(editor(page)).toBeFocused(); await page.keyboard.press("Meta+ArrowRight");
+      const before = await storedHistory(request, id);
+      compose("stop", service);
+      try {
+        await page.keyboard.type(` ${words}`); await expect(editor(page)).toHaveAttribute("data-save-state", "unavailable");
+        await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.sharedUnavailable"]);
+        expect.soft(await page.getByRole("button", { name: "Retry save" }).isVisible()).toBe(true);
+        expect(await page.evaluate(id => JSON.parse(sessionStorage.getItem(`chiri:shared-pending:${id}`)!).markdown, id)).toBe(`${previous} ${words}`);
+      } finally { compose("start", service); }
+      // After the last key, only the store can confirm the revision. A reconnected relay or another writer is not proof.
+      await expect.poll(async () => (await request.get(`/api/documents/${id}`).catch(() => null))?.status()).toBe(200);
+      await expect(editor(page)).toHaveAttribute("data-save-state", "saved");
+      const stored = await storedHistory(request, id);
+      expect(stored).toMatchObject({ lineage: before.lineage, markdown: `${previous} ${words}` });
+      expect(stored.revision).toBeGreaterThan(before.revision);
+      await expect(editor(page)).toHaveAttribute("data-revision", String(stored.revision));
+      await expect(page.getByRole("banner").getByRole("alert")).toHaveCount(0);
+      if (peer) await expect(editor(peer)).toHaveText(stored.markdown);
+    } finally { await peer?.close(); }
+  });
+}
+
+test("two writers recover one stored history across separate app and database restarts", async ({ page: a, browser, request, baseURL }) => {
+  test.slow(); // 13.0 s on the quiet host, including five seconds disconnected and three container starts.
+  const compose = disposableStack(baseURL!);
   const id = randomUUID();
   expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: "# Restart proof\n\nStart." } })).status()).toBe(201);
   const isolated = await browser.newContext({ baseURL: baseURL! });

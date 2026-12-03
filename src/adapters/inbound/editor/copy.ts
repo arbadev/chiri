@@ -69,6 +69,11 @@ export const copy = {
   "theme.newsprint": "Newsprint",
   "theme.lamplight": "Lamplight",
   "tab.title": "{title} - Chiri",
+
+  "save.retry": "Retry save",
+  "save.copyPrevious": "Copy my previous draft",
+  "documents.notSaved": "Not saved",
+
   "collab.connected": "Editing with {writers}.",
   "collab.connected.alone": "Only you here.",
   "collab.connected.invite": "Share this link to invite a writer. Anyone with it can edit.",
