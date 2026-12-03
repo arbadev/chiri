@@ -108,12 +108,16 @@ test("a clean shared Accept meets another browser's write and merges with it", a
 
 test("a clean shared conflict after Undo opens the saved words at the same address in a fresh tab", async ({ page: a, context, request }) => {
   const id = randomUUID(), address = `/d/${id}`;
+  // ENG-10: tabs of one history merge. As in browser storage, only a tab that reads a history it cannot merge conflicts.
+  await context.route("**/api/collaboration/**", route => route.abort());
   expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
   const b = await context.newPage();
   await a.goto(address);
   await b.goto(address);
   await saved(b);
   await saved(a);
+  await b.route(url => url.pathname === `/api/documents/${id}` && url.searchParams.has("history"), async route =>
+    route.fulfill({ json: { ...await (await route.fetch()).json(), sync: "AAAA" } }));
   await editor(a).locator("p").last().click();
   await a.keyboard.press("End");
   await a.keyboard.insertText(" Newest saved words.");
@@ -132,7 +136,7 @@ test("a clean shared conflict after Undo opens the saved words at the same addre
   await expect(editor(b)).toHaveAttribute("data-revision", "0");
 });
 
-test("recovered shared conflict copy distinguishes a draft from the committed text", async ({ page, request }) => {
+test("a recovered shared draft without its history is kept to copy, and the committed text opens and saves on", async ({ page, request }) => {
   const id = randomUUID(), winner = "Saved by the other writer.", draft = "My recovered draft.";
   expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: "Prior saved words." } })).status()).toBe(201);
   expect((await request.put(`/api/documents/${id}`, { data: {
@@ -142,18 +146,22 @@ test("recovered shared conflict copy distinguishes a draft from the committed te
     sessionStorage.setItem(`chiri:shared-pending:${id}`, JSON.stringify({ id, markdown: draft, revision: 0 }));
   }, { id, draft });
   await page.goto(`/d/${id}`);
-  const sheet = editor(page), warning = page.getByRole("banner").getByRole("alert");
-  await expect(warning).toHaveText(copy["save.conflict"]);
-  await expect(sheet).toHaveText(draft);
+  const sheet = editor(page);
+  // ENG-10: as in browser storage, a tab draft kept without its history is not a conflict. It stays in this browser
+  // and is offered to copy, and the sheet opens the committed history and saves on.
+  await saved(page);
+  await expect(sheet).toHaveText(winner);
+  await expect(page.getByRole("textbox", { name: copy["save.copyDraft"] })).toHaveValue(draft);
+  expect(await backups(page, id)).toEqual([{ id, markdown: draft }]);
   await sheet.locator("p").click();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.insertText(winner);
   await expect(sheet).toHaveText(winner);
-  await expect(warning).toHaveText(copy["save.conflictClean"]);
   await page.keyboard.type(" A note.");
   await expect(sheet).toHaveText(`${winner} A note.`);
-  await expect(warning).toHaveText(copy["save.conflict"]);
-  await expect(sheet).toHaveAttribute("data-revision", "0");
+  await expect.poll(async () => (await (await request.get(`/api/documents/${id}`)).json()).markdown).toBe(`${winner} A note.`);
+  await saved(page);
+  await expect(sheet).toHaveAttribute("data-revision", String((await (await request.get(`/api/documents/${id}`)).json()).revision));
 });
 
 for (const change of ["type", "reject", "later writer", "offline", "offline type", "offline reject"] as const) {
