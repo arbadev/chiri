@@ -23,15 +23,15 @@
   border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: rotate(-45deg);
 }
 .save:is([data-save="conflict"], [data-save="unavailable"]) { color: var(--danger); }
-/* Who is here and whether the connection holds: a folio line under the masthead's first row, apart from the save state.
-   Its line is held from the moment the shared manuscript opens, so connecting never moves the page. Offline says so in
-   warning ink and weight; the other states in muted ink. */
+/* Keep room for the folio and invitation when the room is opening or a writer joins, so the manuscript never jumps. */
 .connection {
   grid-column: 1 / -1; grid-row: 2; margin-block-start: calc(var(--space-2) - var(--space-4));
-  min-block-size: calc(var(--text-size-small) * var(--line-height-ui));
+  display: flex; align-items: center; gap: var(--space-3); min-block-size: var(--control-height);
   color: var(--text-muted); font: var(--text-size-small)/var(--line-height-ui) var(--font-ui);
 }
 .connection[data-connection="offline"] { color: var(--warning); font-weight: 550; }
+.invite { display: flex; align-items: center; gap: var(--space-2); }
+.invite button { flex: none; min-block-size: var(--control-height); border-color: var(--control-border); font-size: inherit; }
 .folio {
   position: relative; display: inline-flex; max-inline-size: 100%; vertical-align: top; white-space: pre;
   min-height: 0; min-width: 0; padding: 0; border: 0; color: inherit; font: inherit;
@@ -210,6 +210,7 @@ p.notice { margin-block-end: var(--space-4); color: var(--warning); }
   .writing[data-session-state="pending"] :global(.action-bar) {
     flex-flow: row-reverse wrap-reverse;
     & > span { order: 2; flex: 1 1 auto; min-width: 0; }
+    & > p[role="alert"] { order: 2; }
   }
   .writing:is([data-session-state="pending"], [data-session-state="stale"]) :global(.action-bar) > input { flex-basis: 100%; }
   .writing[data-session-state="pending"] :global(.action-bar) > input { order: 3; }
@@ -235,9 +236,13 @@ p.notice { margin-block-end: var(--space-4); color: var(--warning); }
   .save > button { position: relative; min-height: 0; block-size: var(--control-height-compact); }
   .save > button::after { content: ""; position: absolute; inset: min(0px, calc((100% - var(--control-height)) / 2)) 0; }
   .save:is([data-state="conflict"], [data-state="unavailable"]) { grid-column: 1 / -1; grid-row: auto; justify-self: start; }
-  /* The connection takes two held lines under the title; a save warning, the more urgent, takes its place until saving
-     works, so the masthead keeps its height. */
-  .connection { grid-row: 3; margin-block-start: 0; min-block-size: calc(2 * var(--text-size-small) * var(--line-height-ui)); }
+  /* Keep the invitation below both touch areas without spending the manuscript's space on extra padding. */
+  .header:has(> .connection) { padding-block-end: var(--space-2); }
+  .connection { display: block; grid-row: 3; margin-block-start: 0; min-block-size: calc(2 * var(--control-height)); }
+  .header[data-shared] > .connection {
+    min-block-size: calc(var(--control-height) + max(var(--control-height), 3 * var(--text-size-small) * var(--line-height-ui)));
+  }
+  .connection:has(.invite) > [data-connection="connected"] { min-block-size: var(--control-height); }
   .header:has(> .save:is([data-state="conflict"], [data-state="unavailable"])) > .connection { display: none; }
   .tools { grid-column: 3; grid-row: 1; justify-self: end; }
   /* Reserve a strip between Chiri and the model for the title's full-height target, even without the folio. */

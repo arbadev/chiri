@@ -83,7 +83,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   const bar = document.createElement("div");
   bar.contentEditable = "false";
   const holdBar = () => bar.querySelector<HTMLElement>('[role="group"]')?.focus({ preventScroll: true, focusVisible: true });
-  let inheritedSelection = false;
+  let inheritedSelection = false, editedIntoStale = false;
   const previews = new WeakMap<Suggestion, Fragment>();
   // Suggestions that arrived or came back while the writer typed outside the passage: the page does not scroll to
   // them, and their bar offers to show them.
@@ -324,29 +324,81 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     // An unchanged passage needs no recheck, but a writing draft must still fit after typing elsewhere.
     const blocks = around(range);
     const unchanged = blocks.length === carriedBlocks.length && blocks.every((block, i) => block === carriedBlocks[i]);
-    if ((!unchanged || shown.suggestion.target.emptyLine) && !carry(shown.suggestion, documents.current(), range)) return session.dispatch({ _tag: "documentChanged" });
     const preview = previews.get(shown.suggestion)!;
-    if (shown.suggestion.target.emptyLine && !fits(editor.state.doc, range, preview)) return session.dispatch({ _tag: "documentChanged" });
+    if (((!unchanged || shown.suggestion.target.emptyLine) && !carry(shown.suggestion, documents.current(), range)) ||
+        (shown.suggestion.target.emptyLine && !fits(editor.state.doc, range, preview))) {
+      if (state._tag === "pending") editedIntoStale = !remote && editor.view.hasFocus();
+      session.dispatch({ _tag: "documentChanged" });
+      return;
+    }
     const seam = seams(range, preview);
     if (seam === drawnSeams) return;
     drawnSeams = seam;
     editor.view.dispatch(editor.state.tr.setMeta(overlayKey, { ...overlay(), diff: diffDecorations(editor.state.doc, range, preview) }));
   });
   editor.on("selectionUpdate", () => { inheritedSelection = false; });
-  // Let ProseMirror record a Shift-click's anchor before dropping an inherited selection.
-  editor.on("focus", () => queueMicrotask(() => {
-    if (!inheritedSelection || session.current()._tag === "idle" || editor.isDestroyed || !editor.view.hasFocus()) return;
-    const { view, state } = editor, { $head } = state.selection;
-    const caret = Selection.findFrom($head, -1, true) ?? Selection.findFrom($head, 1, true) ?? new GapCursor($head);
-    view.dispatch(state.tr.setSelection(caret));
-  }));
+  function revealCaret() {
+    if (editor.isDestroyed || !editor.view.hasFocus()) return;
+    const controls = bar.querySelector(".action-bar"), { range } = overlay();
+    if (!controls || !range) return;
+    const { head } = editor.state.selection, selection = window.getSelection();
+    const line = selection?.isCollapsed && selection.rangeCount && editor.view.dom.contains(selection.focusNode)
+      ? selection.getRangeAt(0).getClientRects()[0] : undefined;
+    const caret = line?.height ? line : editor.view.coordsAtPos(head);
+    const style = getComputedStyle(controls), gap = parseFloat(style.rowGap); // The bar's row gap is the small spacing token.
+    const top = (document.querySelector("header")?.getBoundingClientRect().bottom ?? 0) + gap;
+    // Unlike the phone dock, the desktop slip cannot cover text after its own passage.
+    const covers = head <= range.to || style.position === "fixed";
+    const bottom = Math.min(innerHeight, covers ? controls.getBoundingClientRect().top : innerHeight) - gap;
+    if (caret.top < top || caret.bottom > bottom) {
+      // When the viewport cannot fit both clearances, do not move the caret back under the bar.
+      const delta = Math.max(Math.ceil(caret.bottom - bottom), Math.min(0, Math.floor(caret.top - top)));
+      if (delta) window.scrollBy({ top: delta, behavior: "instant" });
+    }
+  }
+  let stopCaretScroll: (() => void) | undefined;
+  const cancelCaretReveal = () => stopCaretScroll?.();
+  function revealReturnedCaret() {
+    cancelCaretReveal();
+    revealCaret();
+    const listeners = new AbortController(), { signal } = listeners;
+    let quiet: number | undefined;
+    const stop = () => { listeners.abort(); window.clearTimeout(quiet); window.clearTimeout(deadline); stopCaretScroll = undefined; };
+    const deadline = window.setTimeout(() => { stop(); revealCaret(); }, 500);
+    stopCaretScroll = stop;
+    // The bar can still move after focus, and a pre-Escape wheel glide can outlast our own scrollend.
+    const settle = () => {
+      window.clearTimeout(quiet);
+      quiet = window.setTimeout(() => {
+        if (bar.querySelector(".action-bar")?.getAnimations().length) return settle();
+        revealCaret();
+      }, 80);
+    };
+    document.addEventListener("scroll", settle, { signal, passive: true });
+    for (const type of ["wheel", "pointerdown"]) window.addEventListener(type, stop, { signal, passive: true, capture: true });
+    settle();
+  }
+  editor.on("focus", () => {
+    if (session.current()._tag === "idle") return;
+    // Let ProseMirror record a Shift-click's anchor, and Documents restore its previous scroll, before measuring.
+    queueMicrotask(() => {
+      if (editor.isDestroyed || !editor.view.hasFocus() || session.current()._tag === "idle") return;
+      const { view, state } = editor, { $head } = state.selection;
+      if (inheritedSelection) {
+        const caret = Selection.findFrom($head, -1, true) ?? Selection.findFrom($head, 1, true) ?? new GapCursor($head);
+        view.dispatch(state.tr.setSelection(caret));
+      }
+      revealReturnedCaret();
+    });
+  });
+  editor.on("blur", cancelCaretReveal);
   // Claim Enter on the bar's non-controls before the document listener records ownership of held keys.
   const claimEnter = (event: KeyboardEvent) => {
     if (event.key === "Enter" && plainKey(event) && !event.isComposing && event.keyCode !== 229 &&
         event.target instanceof HTMLElement && event.target.tabIndex === -1 && bar.contains(event.target)) event.preventDefault();
   };
   window.addEventListener("keydown", claimEnter, true);
-  editor.on("destroy", () => { window.removeEventListener("keydown", claimEnter, true); session.destroy(); });
+  editor.on("destroy", () => { cancelCaretReveal(); window.removeEventListener("keydown", claimEnter, true); session.destroy(); });
   function reveal(prompting: boolean, asked = false) {
     const controls = bar.querySelector(".action-bar"), shown = session.current();
     if (!controls || (prompting && getComputedStyle(controls).position !== "fixed")) return;
@@ -394,7 +446,13 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
   }
   return {
     bar, ask, close: () => close(), request, accept: () => void accept(), reveal, current: session.current,
-    focusText: () => editor.view.focus(),
+    focusText: () => editor.view.focus(), cancelCaretReveal,
+    revealEditedCaret: () => {
+      if (!editedIntoStale) return;
+      editedIntoStale = false;
+      // Both the slip and the editor's state attribute must have committed before measuring its new height.
+      queueMicrotask(() => { if (!editor.isDestroyed && editor.view.hasFocus()) revealReturnedCaret(); });
+    },
     show: () => reveal(false, true), arrivedQuietly: (suggestion: Suggestion) => quiet.has(suggestion),
   };
 }

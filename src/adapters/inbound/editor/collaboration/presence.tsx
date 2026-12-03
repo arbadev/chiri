@@ -1,6 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { yCursorPluginKey } from "@tiptap/y-tiptap";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { copy } from "../copy";
 import styles from "../editor-surface.module.css";
 import { commandKey } from "../keys";
@@ -91,7 +91,27 @@ export function usePresence(binding: Binding | null, editor: Editor | null, conn
   return state.of === binding ? state : { peers: [], notice: "" };
 }
 
-export function WritersMenu({ binding, editor, peers, invite }: { binding: Binding; editor: Editor; peers: Peer[]; invite: boolean }) {
+function Invitation({ address, shared, returnFocus }: { address: string; shared: boolean; returnFocus: RefObject<HTMLButtonElement | null> }) {
+  const id = useId(), [result, setResult] = useState(""), button = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const link = button.current;
+    return () => { if (link === document.activeElement) returnFocus.current?.focus({ preventScroll: true }); };
+  }, [returnFocus]);
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(new URL(`/d/${address}`, window.location.origin).href);
+      setResult(copy["collab.linkCopied"]);
+    } catch { setResult(copy["collab.copyFailed"]); }
+  };
+  return <div className={styles.invite}>
+    <button ref={button} type="button" aria-describedby={id} onClick={() => void copyLink()}>{copy["collab.copyLink"]}</button>
+    <span><span id={id}>{copy[shared ? "collab.connected.inviteShared" : "collab.connected.invite"]}</span> <span role="status">{result}</span></span>
+  </div>;
+}
+
+export function WritersMenu({ binding, editor, peers, invite, shared, cancelCaretReveal }: {
+  binding: Binding; editor: Editor; peers: Peer[]; invite: string | null; shared: boolean; cancelCaretReveal: (() => void) | undefined;
+}) {
   const id = useId(), slip = useRef<HTMLDivElement>(null), opener = useRef<HTMLButtonElement>(null), field = useRef<HTMLInputElement>(null);
   const origin = useRef<HTMLElement | null>(null);
   const close = (toWriting = false) => {
@@ -119,15 +139,18 @@ export function WritersMenu({ binding, editor, peers, invite }: { binding: Bindi
   }, []);
   let i = 0;
   return <>
-    <div className={styles.connection} data-connection="connected">
-      <button ref={opener} type="button" className={styles.folio} popoverTarget={id} aria-haspopup="dialog" aria-label={joined(peers)} title={copy["collab.writers"]}
-        onPointerDown={event => { if (slip.current?.matches(":popover-open")) event.preventDefault(); else origin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; }}>
-        {peers.length ? <>{before}{list.formatToParts(peers.map(p => p.label)).map((part, n) => {
-          if (part.type !== "element") return part.value;
-          const peer = peers[i++]!;
-          return <bdi key={n} className="writer-name" data-tone={peer.tone}>{peer.label}</bdi>;
-        })}{after}</> : copy["collab.connected.alone"]}
-      </button>{invite && !peers.length && <> {copy["collab.connected.invite"]}</>}
+    <div className={styles.connection}>
+      <div data-connection="connected">
+        <button ref={opener} type="button" className={styles.folio} popoverTarget={id} aria-haspopup="dialog" aria-label={joined(peers)} title={copy["collab.writers"]}
+          onPointerDown={event => { if (slip.current?.matches(":popover-open")) event.preventDefault(); else origin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; }}>
+          {peers.length ? <>{before}{list.formatToParts(peers.map(p => p.label)).map((part, n) => {
+            if (part.type !== "element") return part.value;
+            const peer = peers[i++]!;
+            return <bdi key={n} className="writer-name" data-tone={peer.tone}>{peer.label}</bdi>;
+          })}{after}</> : copy["collab.connected.alone"]}
+        </button>
+      </div>
+      {invite && !peers.length && <Invitation key={invite} address={invite} shared={shared} returnFocus={opener} />}
     </div>
     <div ref={slip} id={id} popover="auto" role="dialog" aria-label={copy["collab.writers"]} className={`menu ${styles.writers}`}
       onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.hidePopover(); }}
@@ -143,7 +166,12 @@ export function WritersMenu({ binding, editor, peers, invite }: { binding: Bindi
         onClick={() => {
           const mark = marks(editor).get(peer.id);
           if (!mark) return;
-          close(true); showFlag(mark); mark.scrollIntoView({ behavior: "instant", block: "center", inline: "nearest" });
+          close(true); showFlag(mark);
+          // The explicit Go takes precedence over revealing our own insertion point.
+          queueMicrotask(() => {
+            cancelCaretReveal?.();
+            mark.scrollIntoView({ behavior: "instant", block: "center", inline: "nearest" });
+          });
         }}>{named(copy[peer.caret ? "collab.go" : "collab.noCaret"], peer.label)}</button>)}
       <form onSubmit={event => { event.preventDefault(); binding.rename(field.current!.value); close(); }}>
         <label htmlFor={`${id}-name`}>{copy["collab.name"]}</label>

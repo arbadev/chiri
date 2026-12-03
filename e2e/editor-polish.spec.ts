@@ -68,11 +68,20 @@ test("Ask floats only for a selection; the shortcut also works at the cursor", a
   await editor.press("ControlOrMeta+k");
   await expect(prompt).toBeFocused();
   const limit = "x".repeat(MAX_INSTRUCTION_LENGTH);
-  await prompt.fill(limit + "x");
+  await page.keyboard.insertText(limit + "x");
+  await expect(prompt).toHaveValue(limit + "x");
+  await expect(prompt).toHaveAccessibleDescription("1 character over the 500-character limit.");
+  const improve = page.getByTestId("quick-improve");
+  await expect(improve).toBeDisabled();
+  await page.keyboard.press("Backspace");
   await expect(prompt).toHaveValue(limit);
-  await page.getByTestId("quick-improve").click();
+  await improve.click();
   const refine = page.getByTestId("refine");
-  await refine.fill(limit + "x");
+  await expect(refine).toBeFocused();
+  await page.keyboard.insertText(limit + "x");
+  await expect(refine).toHaveValue(limit + "x");
+  await expect(refine).toHaveAttribute("aria-invalid", "true");
+  await page.keyboard.press("Backspace");
   await expect(refine).toHaveValue(limit);
 });
 

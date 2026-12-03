@@ -9,7 +9,7 @@ const editor = (page: Page) => page.getByTestId("editor");
 const presence = (page: Page) => page.getByTestId("presence");
 const line = (page: Page) => page.getByRole("banner").locator("[data-connection]");
 const joined = (name: string) => copy["collab.connected"].replace("{writers}", name);
-const invited = (status: string) => `${status} ${copy["collab.connected.invite"]}`;
+const invite = (page: Page) => page.getByRole("button", { name: copy["collab.copyLink"], exact: true });
 const left = (name: string) => `${name} left. ${copy["collab.connected.alone"]}`;
 const slip = (page: Page) => page.getByRole("dialog", { name: copy["collab.writers"] });
 const flag = (page: Page) => editor(page).locator(".writer-flag");
@@ -68,7 +68,8 @@ test("the header names the other writer, their caret and name stay out of copy a
     await seed(first, id, [markdown, ...Array(32).fill("An earlier entry.")].join("\n\n")); await listen(first);
     const a = await first.newPage(); await a.goto(url); await connected(a);
     // Alone at the document's own address: the invitation shows, in the same line, after the status.
-    await expect(line(a)).toHaveText(invited(copy["collab.connected.alone"]));
+    await expect(line(a)).toHaveText(copy["collab.connected.alone"]);
+    await expect(invite(a)).toHaveAccessibleDescription(copy["collab.connected.invite"]);
     await expect(presence(a)).toHaveText(copy["collab.connected.alone"]);
     const b = await second.newPage(); await b.goto(url); await connected(b);
     const other = await name(b);
@@ -283,7 +284,8 @@ test("Forward does not invite sharing the next document's address while this one
   await expect(editor(page).getByRole("heading")).toHaveText("Third");
   await page.goBack();
   await expect(page).toHaveURL(`/d/${b}`);
-  await expect(line(page)).toHaveText(invited(alone));
+  await expect(line(page)).toHaveText(alone);
+  await expect(invite(page)).toHaveAccessibleDescription(copy["collab.connected.invite"]);
 
   // Keep B's save in flight until asked to finish; the store then refuses it.
   const key = `chiri:document:${b}`;
@@ -305,16 +307,19 @@ test("Forward does not invite sharing the next document's address while this one
   await expect(editor(page).getByRole("heading")).toHaveText("Seed swap");
   await expect(editor(page)).toContainText("Mine.");
   await expect(line(page)).toHaveText(alone);
+  await expect(invite(page)).toHaveCount(0);
   await page.evaluate(() => dispatchEvent(new Event("release-save")));
   const guard = page.getByRole("group", { name: copy["leave.unsaved"] });
   await expect(guard).toBeVisible();
   await expect(line(page)).toHaveText(alone);
+  await expect(invite(page)).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(`/d/${b}`);
   await expect(guard).toHaveCount(0);
   await page.keyboard.type(" Kept.");
   await expect(editor(page)).toContainText("Mine. Kept.");
-  await expect(line(page)).toHaveText(invited(alone));
+  await expect(line(page)).toHaveText(alone);
+  await expect(invite(page)).toHaveAccessibleDescription(copy["collab.connected.invite"]);
 });
 
 test("on a phone the full name meets the top of the other writer's caret without leaving the viewport", async ({ browser, baseURL }) => {

@@ -23,11 +23,13 @@ export function Menu({ label, className, describedBy, children }: { label: strin
       // A second tap toggles the list natively; moving focus first would close it before the click.
       onPointerDown={event => { if (open.current) event.preventDefault(); }}><span>{label}</span></button>
     <div ref={list} id={id} popover="auto" className="menu"
-      onBeforeToggle={event => { open.current = event.newState === "open"; }}
-      onToggle={event => {
+      onBeforeToggle={event => {
+        open.current = event.newState === "open";
+        if (!open.current) return;
         const items = event.currentTarget;
-        // Open on the current choice, else on the first item.
-        if (open.current) (items.querySelector<HTMLElement>(":checked, [aria-current]") ?? items.querySelector<HTMLElement>("a, button, input"))?.focus();
+        // The popover's native opening focus must run before the writer's first arrow.
+        items.querySelector("[autofocus]")?.removeAttribute("autofocus");
+        (items.querySelector(":checked, [aria-current]") ?? items.querySelector("a, button, input"))?.setAttribute("autofocus", "");
       }}
       // Enter on a choice keeps it and closes the list; focus goes back to the button, which must not take the same key.
       onKeyDown={event => {

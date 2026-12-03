@@ -1,4 +1,4 @@
-import { MAX_MARKDOWN_LENGTH } from "../../../domain/limits";
+import { MAX_INSTRUCTION_LENGTH, MAX_MARKDOWN_LENGTH } from "../../../domain/limits";
 
 export const copy = {
   "ask.button": "Ask",
@@ -7,6 +7,7 @@ export const copy = {
   "ask.placeholder": "What should change?",
   "ask.idea": "What would you like to write here?",
   "ask.rephrase": "Rephrase your request",
+  "ask.tooLong": `{excess} over the ${MAX_INSTRUCTION_LENGTH}-character limit.`,
   "ask.improve": "Improve",
   "ask.shorten": "Shorten",
   "ask.tone": "Fix tone",
@@ -76,7 +77,11 @@ export const copy = {
 
   "collab.connected": "Editing with {writers}.",
   "collab.connected.alone": "Only you here.",
-  "collab.connected.invite": "Share this link to invite a writer. Anyone with it can edit.",
+  "collab.connected.invite": "Anyone with this link can edit this document.",
+  "collab.connected.inviteShared": "Anyone who can reach this server can open and edit every document here.",
+  "collab.copyLink": "Copy link",
+  "collab.linkCopied": "Link copied.",
+  "collab.copyFailed": "Couldn't copy the link. Copy it from the address bar.",
   "collab.reconnecting": "Reconnecting. Keep writing. We'll try to send your saved edits.",
   "collab.offline": "Offline. Keep writing. We'll try to send your saved edits when you reconnect.",
   "collab.waiting": "Waiting for the document. You can edit when a writer with a copy opens it.",

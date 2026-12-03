@@ -659,6 +659,29 @@ test("a late response for an abandoned address cannot reset the last-opened poin
   await expect(page).toHaveURL(new RegExp(`/d/${b}$`));
 });
 
+for (const width of [1280, 360]) test.describe(`shared invitation at ${width}px`, () => {
+  const phone = width === 360;
+  test.use({ viewport: { width, height: phone ? 740 : 720 }, isMobile: phone, hasTouch: phone,
+    permissions: ["clipboard-read", "clipboard-write"] });
+
+  test("Copy link discloses access to every document on this server", async ({ page, request }) => {
+    const id = randomUUID();
+    expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: "# Shared manuscript" } })).status()).toBe(201);
+    await page.goto(`/d/${id}`);
+    await saved(page);
+    await connected(page);
+    const scope = "Anyone who can reach this server can open and edit every document here.";
+    await expect(page.getByRole("banner").getByText(scope, { exact: true })).toBeVisible();
+    const link = page.getByRole("button", { name: "Copy link", exact: true });
+    await expect(link).toHaveAccessibleDescription(scope);
+    for (let i = 0; i < 12 && !await link.evaluate(el => el === document.activeElement); i++) await page.keyboard.press("Tab");
+    await expect(link).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("status").filter({ hasText: "Link copied." })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
+  });
+});
+
 // ENG-10: co-editing with shared storage, against the same relay as browser storage.
 test("two isolated browsers on one shared address type at opposite ends and at one position; every key lands once", async ({ page: a, browser, request, baseURL }) => {
   const id = randomUUID(), address = `/api/documents/${id}`;
@@ -672,7 +695,8 @@ test("two isolated browsers on one shared address type at opposite ends and at o
       await saved(page);
       await connected(page);
       if (page === a) {
-        await expect(a.getByRole("banner").locator("[data-connection]")).toHaveText(`${copy["collab.connected.alone"]} ${copy["collab.connected.invite"]}`);
+        await expect(a.getByRole("banner").locator("[data-connection]")).toHaveText(copy["collab.connected.alone"]);
+        await expect(a.getByRole("button", { name: copy["collab.copyLink"], exact: true })).toHaveAccessibleDescription(copy["collab.connected.inviteShared"]);
         await expect(a.getByTestId("presence")).toHaveText(copy["collab.connected.alone"]);
       }
       if (!await editor(page).evaluate(el => el === document.activeElement)) await page.keyboard.press("Tab");

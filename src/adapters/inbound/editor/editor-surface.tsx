@@ -635,7 +635,7 @@ function DocumentView({
       {!missing && editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} blocked={blocked} saving={savingAccept} />}
       {savingAccept && session._tag === "idle" && <p role="status">{copy["save.accepting"]}</p>}
     </main>
-    <header className={styles.header}>
+    <header className={styles.header} data-shared={shared || undefined}>
       {/* The root opens the document this browser had open last; leaving this one comes first. Where the mark leads
           nowhere, it is the current page. */}
       <Link href="/" prefetch={false} className="wordmark" aria-current={nowhere ? "page" : undefined}
@@ -659,7 +659,8 @@ function DocumentView({
       </span>
       <div className={styles.tools}><ThemeMenu /></div>
       {/* Back or Forward can change the URL while this manuscript stays to finish saving. Never invite with that next URL. */}
-      {live && !missing && (shown === "connected" && binding && editor ? <WritersMenu binding={binding} editor={editor} peers={presence.peers} invite={at !== null && at === urlAddress} />
+      {live && !missing && (shown === "connected" && binding && editor ? <WritersMenu binding={binding} editor={editor} peers={presence.peers}
+        invite={at === urlAddress ? at : null} shared={shared} cancelCaretReveal={suggestions.flow?.cancelCaretReveal} />
         : <p className={styles.connection} data-connection={shown ?? ""}>{said}</p>)}
       {suggestions.notice === "ask.nothingToEdit" &&
         <span className="caption" style={{ gridColumn: "1 / -1", contain: "inline-size" }} role="status">

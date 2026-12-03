@@ -20,7 +20,8 @@ const cannotSave = "Can't save in this browser. Copy your text before leaving.";
 const notes = /````markdown\n([\s\S]+?)\n````/.exec(journey)![1]!;
 /** The long text J7.10 and J7.11 tell the writer to paste: this repository's SPEC.md. Those steps need it between about
  * 33,400 and 99,000 characters: once over 20,000 and under 100,000, three times over 100,000. */
-const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
+// Exercise the passage limit independently of the document limit, even as the spec grows.
+const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8").slice(0, 80_000);
 
 /** The stored draft. The journey promises its text and revision; the record's save time is not part of the journey. */
 const draft = (page: Page) => page.evaluate(() => {
@@ -674,7 +675,7 @@ test("Stage 6: keep writing", async ({ page }) => {
   });
 });
 
-test("Stage 7: when it cannot help", async ({ page }) => {
+test("Stage 7: when it cannot help", async ({ page, context }) => {
   const editor = await open(page), bar = page.locator(".action-bar"), why = bar.locator("#suggestion-reason");
   const message = page.getByTestId("failure-message"), field = page.getByTestId("refine"), again = page.getByTestId("retry");
   const start = await draft(page);
@@ -820,6 +821,31 @@ test("Stage 7: when it cannot help", async ({ page }) => {
     await fails("Improve", "This document is too long for suggestions. The limit is 100,000 characters.");
     await expect(again).toHaveCount(0);
     await close();
+  });
+  await step("J7.12", async () => {
+    await page.keyboard.press("ControlOrMeta+a");
+    await paste(editor, start.markdown);
+    await expect.poll(async () => (await draft(page)).markdown).toBe(start.markdown);
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const instruction = "Keep the practical details. ".repeat(18) + "Do not change the dates or the unit prices.";
+    await page.evaluate(text => navigator.clipboard.writeText(text), instruction);
+    await caret(seed(editor));
+    await page.keyboard.press("ControlOrMeta+k");
+    for (const [name, tag] of [["prompt", "prompting"], ["refine", "pending"]] as const) {
+      const input = page.getByTestId(name), warning = "47 characters over the 500-character limit.";
+      await page.keyboard.press("ControlOrMeta+v");
+      await page.keyboard.press("Enter");
+      await state(editor, tag);
+      await expect(input).toHaveValue(instruction);
+      await expect(input).toHaveAccessibleDescription(new RegExp(warning));
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type("Improve");
+      await expect(page.getByRole("alert").filter({ hasText: warning })).toHaveCount(0);
+      const posted = page.waitForRequest(request => request.url().endsWith("/api/suggestions") && request.method() === "POST");
+      await page.keyboard.press("Enter");
+      expect((await posted).postDataJSON().instruction).toBe("Improve");
+      if (name === "prompt") await expect(page.getByTestId("refine")).toBeFocused();
+    }
   });
 });
 
@@ -1254,6 +1280,16 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
       const bar = document.querySelector(".action-bar")!.getBoundingClientRect();
       return bar.top >= document.querySelector('[data-testid="editor"] > p:has(del, ins)')!.getBoundingClientRect().bottom && bar.bottom <= innerHeight;
     })).toBe(true);
+    await page.mouse.wheel(0, -10_000);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await page.keyboard.press("Shift+Tab");
+    await expect.poll(() => page.evaluate(() => {
+      const selection = getSelection();
+      const line = selection?.getRangeAt(0).getClientRects()[0];
+      const bar = document.querySelector(".action-bar")!, gap = parseFloat(getComputedStyle(bar).rowGap);
+      return selection?.isCollapsed && !!line && line.top >= document.querySelector("header")!.getBoundingClientRect().bottom + gap &&
+        line.bottom <= bar.getBoundingClientRect().top - gap;
+    })).toBe(true);
   });
   await step("J10.6", async () => {
     const paperLighterThanInk = () => page.evaluate(() => {
@@ -1284,9 +1320,10 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
     await page.reload();
     await expect(editor).toHaveAttribute("data-save-state", "saved");
     expect(await look()).toMatchObject({ theme: "lamplight", desk: "rgb(13, 21, 34)" });
-    await theme.click();
-    await expect(choice("Lamplight")).toBeFocused();
+    await theme.focus();
+    await page.keyboard.press("Enter");
     await page.keyboard.press("ArrowUp");
+    await expect(choice("Newsprint")).toBeFocused();
     await expect(choice("Newsprint")).toBeChecked();
     expect((await look()).theme).toBe("newsprint");
     for (const mod of ["Control", "Meta"]) {
@@ -1335,6 +1372,7 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
     await show.click();
     expect(await layout()).toMatchObject({ firstChangeInView: true });
     await expect(show).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "Chiri" })).toBeFocused();
     await caretAtEnd(seed(editor));
     await page.keyboard.type(" Edited.");
     await state(editor, "stale");
@@ -1365,8 +1403,9 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
     await expect(show).toBeInViewport({ ratio: 1 });
     const floating = (await show.boundingBox())!;
     await page.mouse.click(floating.x + floating.width / 2, floating.y + floating.height / 2);
+    await page.keyboard.press("Tab");
     await expect(show).toHaveCount(0);
-    await expect(page.getByRole("group", { name: "Chiri" })).toBeFocused();
+    await expect(page.getByTestId("accept")).toBeFocused();
     await settled(editor);
     expect(await editor.evaluate(el => {
       const change = el.querySelector("del, ins")!;
@@ -1408,12 +1447,16 @@ test("Stage 11: choose a model", async ({ page }) => {
   });
   await step("J11.4", async () => {
     const editor = await open(page), passage = seed(editor);
-    await page.getByRole("button", { name: luna.name, exact: true }).click();
+    const menu = page.getByRole("button", { name: luna.name, exact: true });
     const group = page.getByRole("group", { name: "Model", exact: true });
-    const radio = group.getByRole("radio", { name: haiku.name, exact: true });
+    await menu.click();
     await expect(group.getByRole("radio", { name: luna.name, exact: true })).toBeFocused();
-    await expect(group.getByText("Passed nearly all our test edits", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Enter");
     await page.keyboard.press("ArrowDown");
+    const radio = group.getByRole("radio", { name: haiku.name, exact: true });
+    await expect(radio).toBeFocused();
+    await expect(group.getByText("Passed nearly all our test edits", { exact: true })).toBeVisible();
     await expect(radio).toBeChecked();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: haiku.name, exact: true })).toBeFocused();
@@ -1832,23 +1875,45 @@ test("Stage 14: writing together", async ({ page, context, browser }) => {
       constructor(...args: ConstructorParameters<typeof EventSource>) { super(...args); streams.push(this); }
     };
   });
-  const invite = "Share this link to invite a writer. Anyone with it can edit.";
+  const invite = "Anyone with this link can edit this document.";
   const editor = await open(page), header = page.getByRole("banner"), line = header.locator("[data-connection]"), heard = page.getByTestId("presence");
+  const link = header.getByRole("button", { name: "Copy link", exact: true });
+  let address = "";
   await step("J14.1", async () => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await expect(editor).toHaveAttribute("data-collab", "connected");
-    await expect(line).toHaveText(`Only you here. ${invite}`);
+    await expect(line).toHaveText("Only you here.");
+    await expect(link).toHaveAccessibleDescription(invite);
     await expect(header.locator("[data-save]")).toHaveText("Saved");
     await expect(line.locator("[data-save]")).toHaveCount(0);
+    for (let i = 0; i < 12 && !await link.evaluate(el => el === document.activeElement); i++) await page.keyboard.press("Tab");
+    await expect(link).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(header.getByRole("status").filter({ hasText: "Link copied." })).toBeVisible();
+    await expect(header.getByRole("button", { name: /^Document, / })).toHaveAttribute("aria-expanded", "false");
+    address = await page.evaluate(() => navigator.clipboard.readText());
+    expect(address).toBe(page.url());
+    await page.evaluate(() => {
+      const write = navigator.clipboard.writeText;
+      navigator.clipboard.writeText = async () => {
+        navigator.clipboard.writeText = write;
+        throw new DOMException("Clipboard access denied", "NotAllowedError");
+      };
+    });
+    await page.keyboard.press("Enter");
+    await expect(header.getByRole("status").filter({ hasText: "Couldn't copy the link. Copy it from the address bar." })).toBeVisible();
   });
   const guest = await browser.newContext();
   try {
     await guest.addInitScript(() => localStorage.setItem("chiri:writer", "Green"));
     const other = await guest.newPage(), theirs = other.getByTestId("editor");
     await step("J14.2", async () => {
-      await other.goto(page.url());
+      await other.goto(address);
       await expect(theirs).toHaveAttribute("data-collab", "connected");
       await expect(seed(theirs)).toHaveText(seedShelf);
       await expect(line).toHaveText("Editing with Green.");
+      await expect(link).toHaveCount(0);
+      await expect(line.getByRole("button")).toBeFocused();
       await expect(other.getByRole("banner").locator("[data-connection]")).toHaveText("Editing with Blue.");
       await expect(heard).toHaveText("Editing with Green.");
     });
@@ -1896,7 +1961,8 @@ test("Stage 14: writing together", async ({ page, context, browser }) => {
     });
     await step("J14.5", async () => {
       await guest.close();
-      await expect(line).toHaveText(`Only you here. ${invite}`);
+      await expect(line).toHaveText("Only you here.");
+      await expect(link).toHaveAccessibleDescription(invite);
       await expect(heard).toHaveText("Mina left. Only you here.");
       await expect(mark).toHaveCount(0);
       await expect(editor.locator(".writer-selection")).toHaveCount(0);
@@ -1913,6 +1979,7 @@ test("Stage 14: writing together", async ({ page, context, browser }) => {
     await expect(editor.getByRole("listitem").last()).toHaveText(`${items[1]} Kept.`);
     await expect(header.locator("[data-save]")).toHaveText("Saved");
     await context.setOffline(false);
-    await expect(line).toHaveText(`Only you here. ${invite}`, { timeout: 20_000 });
+    await expect(line).toHaveText("Only you here.", { timeout: 20_000 });
+    await expect(link).toHaveAccessibleDescription(invite);
   });
 });
