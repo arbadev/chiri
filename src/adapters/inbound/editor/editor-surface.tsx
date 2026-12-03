@@ -547,9 +547,8 @@ function DocumentView({
     onOpened({ serial, id: initial.id, address, title: titleNow(), leave, stay });
   }
 
-  // Who is here and whether the connection holds, only over a writable shared manuscript: "Keep writing" is never said where
-  // the writer cannot (a waiting or refused sheet), and shared storage has no connection to speak of.
-  const live = !shared && binding !== null;
+  // Both storage modes have a relay. Never say “Keep writing” on a waiting or refused sheet.
+  const live = binding !== null;
   const shown = live && !missing && (connection === "connected" || connection === "reconnecting" || connection === "offline") ? connection : null;
   const said = shown === "connected" ? presence.notice
     : shown ? copy[`collab.${shown}`] : "";

@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { copy } from "../../src/adapters/inbound/editor/copy";
 import { storedHistory } from "./history";
 
 const editor = (page: Page) => page.getByTestId("editor");
@@ -48,7 +49,12 @@ test("two writers recover one stored history across separate app and database re
         tokens.push(...edits); await type(a, edits[0]!); await type(b, edits[1]!);
         for (const page of pages) await expect(editor(page)).toHaveAttribute("data-save-state", "unavailable", { timeout: 15_000 });
         if (service === "chiri") {
-          for (const page of pages) await expect(editor(page)).toHaveAttribute("data-collab", "offline", { timeout: 15_000 });
+          for (const page of pages) {
+            await expect(editor(page)).toHaveAttribute("data-collab", "offline", { timeout: 15_000 });
+            await expect(page.getByRole("banner").locator("[data-connection]")).toHaveText(copy["collab.offline"]);
+            await expect(page.getByTestId("presence")).toHaveText(copy["collab.offline"]);
+            await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.sharedUnavailable"]);
+          }
           tokens.push("ECHO2", "FOXTROT2"); await type(a, "ECHO2"); await type(b, "FOXTROT2");
         } else { await expect(editor(a)).toContainText("BRAVO3"); await expect(editor(b)).toContainText("ALPHA3"); }
       } finally { compose("start", service); }

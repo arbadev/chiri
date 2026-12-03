@@ -284,6 +284,25 @@ for (const choice of ["type", "reject", "replace a selection", "reject then repl
   });
 }
 
+test("an edit to the passage after the shared Accept is sent disables Regenerate until the stored answer", async ({ page: a, browser, request, baseURL }) => {
+  const id = randomUUID(), address = `/api/documents/${id}`;
+  expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
+  await pending(a, id);
+  const isolated = await browser.newContext({ baseURL: baseURL! }), sent = Promise.withResolvers<void>(), reply = Promise.withResolvers<void>();
+  try {
+    const b = await isolated.newPage(); await b.goto(`/d/${id}`); await Promise.all([connected(a), connected(b)]);
+    await a.route(`**${address}`, async route => { const response = await route.fetch(); sent.resolve(); await reply.promise; await route.fulfill({ response }); }, { times: 1 });
+    await a.keyboard.press("ControlOrMeta+Enter"); await sent.promise;
+    const accepted = (await storedHistory(request, id)).markdown.split("\n\n")[1]!; expect(accepted).not.toBe(original);
+    await editor(b).locator("p").first().click(); await b.keyboard.press("End"); await b.keyboard.insertText(" Peer.");
+    await expect(a.getByTestId("regenerate")).toBeDisabled(); await expect(a.getByTestId("regenerate")).toHaveAccessibleDescription(copy["save.accepting"]);
+    await a.keyboard.press("Escape"); reply.resolve();
+    await expect(editor(a)).toHaveAttribute("data-session-state", "idle");
+    for (const p of [a, b]) await expect(editor(p).locator("p").first()).toHaveText(accepted + " Peer.");
+    await expect.poll(() => storedHistory(request, id)).toMatchObject({ markdown: `# Proposal\n\n${accepted} Peer.\n\nNotes.` });
+  } finally { reply.resolve(); await isolated.close(); }
+});
+
 for (const action of ["reload before acknowledgement", "reject then reload before acknowledgement", "lost acknowledgement", "reject then lose acknowledgement", "lose acknowledgement then reject", "reject and retry offline"] as const) {
   test(`a committed shared Accept: ${action}`, async ({ page, request }) => {
     const id = randomUUID(), address = `/api/documents/${id}`;
@@ -482,6 +501,10 @@ test("two isolated browsers on one shared address type at opposite ends and at o
       await page.goto(`/d/${id}`);
       await saved(page);
       await connected(page);
+      if (page === a) {
+        await expect(a.getByRole("banner").locator("[data-connection]")).toHaveText(`${copy["collab.connected.alone"]} ${copy["collab.connected.invite"]}`);
+        await expect(a.getByTestId("presence")).toHaveText(copy["collab.connected.alone"]);
+      }
       if (!await editor(page).evaluate(el => el === document.activeElement)) await page.keyboard.press("Tab");
       await expect(editor(page)).toBeFocused();
     }
@@ -506,6 +529,11 @@ test("two isolated browsers on one shared address type at opposite ends and at o
     expect(once(stored.markdown) && stored.markdown.replace(/[A-X]/g, "")).toBe("we utilize maps.\n\nother words.");
     // Presence is exposed as in browser storage: each sees the other's caret, named apart.
     const labels = await Promise.all([a, b].map(p => p.locator(".writer-caret").first().getAttribute("data-writer")));
+    for (const [i, page] of [a, b].entries()) {
+      const joined = copy["collab.connected"].replace("{writers}", labels[i]!);
+      await expect(page.getByRole("banner").locator("[data-connection]")).toHaveText(joined);
+      await expect(page.getByTestId("presence")).toHaveText(joined);
+    }
     expect(labels.sort()).toEqual(["Blue", "Green"]);
     await b.reload();
     await connected(b);
