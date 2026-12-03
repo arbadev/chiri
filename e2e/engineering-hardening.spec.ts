@@ -112,9 +112,9 @@ test("leaving warns only for unsaved work; a hidden draft follows this tab's ack
   expect(await warns()).toBe(false);
   const key = await page.evaluate(() => `chiri:document:${localStorage.getItem("chiri:current-document")}`);
   const hold = (event: string) => page.evaluate(({ key, event }) => {
-    void navigator.locks.request(key, () => new Promise<void>(resolve => {
-      window.addEventListener(event, () => resolve(), { once: true });
-    }));
+    // The test may release a queued lock before Chromium delivers its grant.
+    const released = new Promise<void>(resolve => window.addEventListener(event, () => resolve(), { once: true }));
+    void navigator.locks.request(key, () => released);
   }, { key, event });
   const append = (s: string) => el.evaluate((element, s) => {
     const editor = (element as TiptapEditorHTMLElement).editor!;
