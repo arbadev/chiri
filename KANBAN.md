@@ -7,7 +7,7 @@ Companion to [SPEC.md](SPEC.md). Cards run in the order below. Cards 3 and 4 wer
 | Card | Product | Design | Tech | AI | QA |
 |---|---|---|---|---|---|
 | 1 MVP — one document | PRD-1 | DSN-1, DSN-2 | ENG-1 to ENG-5 | AI-1, AI-2 | QA-1 |
-| 2 Before submission — OpenRouter | — | — | — | AI-3, AI-5 | QA-2 |
+| 2 Before submission — OpenRouter | — | DSN-6 | ENG-11 | AI-3, AI-5 | QA-2 |
 | Submission gate | PRD-2 | — | — | — | QA-3 |
 | 3 Later — multiple documents | PRD-3 | DSN-3 | ENG-6, ENG-7 | — | QA-4 |
 | 4 Later — real-time co-editing | PRD-4 | DSN-4, DSN-5 | ENG-8, ENG-9a to ENG-9c, ENG-10 | AI-4 | QA-5 |
@@ -479,6 +479,30 @@ Changes outside owned paths: none, or the list with reasons
 12. Loaded-host gate, secret scan and mock eval pass with before/after counts; no deleted, skipped or loosened tests.
 
 **Out of scope.** Presence, storage, session rules, redesign, new dependencies, fetching the provider catalogue and worker-paid calls. DSN-6 owns the final menu design.
+
+### DSN-6 · Finish the model menu
+
+- Status: Done
+- Area: Design · Thinking: max · Council: experience, skeptic (two passes)
+- Depends on: ENG-11
+- Owns: model menu, its masthead and byline presentation, model copy, design tokens/styles, tests and captures, SPEC/design/journey lines. Approved exception: remember the displayed name with the choice and strengthen the failed-discovery test; older choices still work.
+
+**Definition.** Make the model easy to find and to choose, without taking space or emphasis from the manuscript.
+
+**Acceptance criteria**
+
+1. The current name and chevron read as a button, with Theme's keyboard, hover, press and focus states in every look.
+2. Rows distinguish measured models with short notes from the README trial, tied to the models measured, not to the order or settings of the offered list. Unmeasured names have no note.
+3. The serving model is a secondary byline on pending and out-of-date bars, still read with the reason or notice, and never a raw identifier.
+4. The title, model, save state, Theme and presence keep the masthead's height at 1280 and 360 px even with the longest name.
+5. The open list works like Theme, with the current choice checked, focus returning on Enter or Esc, and one polite announcement per change.
+6. Demo and single-model badges stay as before.
+7. New copy is plain, short and in SPEC §3.7.
+8. Capture the button, open list and a suggestion in each look at both widths. Exercise real keys and pointer on demo with stubbed models; repeat each new browser case 20 times alone. Preserve ENG-11 checks except the approved stricter assertion, and keep the demo Theme Tab walk.
+9. Update SPEC, design.md and the journey and its walk, with no drift or README changes.
+10. Loaded-host gate, secret scan and build pass; report before/after counts.
+
+**Guardrails.** No change to model discovery, request or suggestion rules, presence or storage. No new dependency, icon library or font; no paid calls. No deleted, skipped or weakened tests. Apply Hallmark and ponytail, with a fresh reviewer and the two council passes before landing.
 
 ---
 

@@ -13,7 +13,13 @@ let loading: Promise<typeof choice> | undefined;
 const listeners = new Set<() => void>();
 
 function rememberedModel() {
-  try { return localStorage.getItem(modelKey) ?? undefined; } catch { return undefined; }
+  try {
+    const stored = localStorage.getItem(modelKey);
+    if (!stored) return;
+    if (!stored.startsWith("{")) return { id: stored }; // Older choices stored the identifier alone.
+    const { id, name } = JSON.parse(stored) as { id?: unknown; name?: unknown };
+    if (typeof id === "string") return typeof name === "string" ? { id, name } : { id };
+  } catch { return undefined; }
 }
 function publish(offers: typeof ModelsResponse.Type, id: string) {
   choice = { offers, id };
@@ -26,7 +32,7 @@ function offeredModels() {
     const offers = Schema.decodeUnknownSync(ModelsResponse)(await response.json());
     if (offers.models[0].id !== offers.default) return;
     const saved = rememberedModel();
-    return publish(offers, offers.models.find(m => m.id === saved)?.id ?? offers.default);
+    return publish(offers, offers.models.find(m => m.id === saved?.id)?.id ?? offers.default);
   }).catch(() => undefined).finally(() => { loading = undefined; }));
 }
 export function watchModels(notify: () => void) {
@@ -35,23 +41,42 @@ export function watchModels(notify: () => void) {
   return () => { listeners.delete(notify); };
 }
 export const modelChoice = () => choice;
+
+// The README trial includes two models outside the example list. Discovery sends their identifiers as names.
+const trialNames = new Map([
+  ["anthropic/claude-sonnet-5.5", "Claude Sonnet 5.5"],
+  ["mistralai/mistral-small-2603", "Mistral Small"],
+]);
+export function displayModelName({ id, name }: { id: string; name?: string }) {
+  const text = name?.trim();
+  if (text && text.toLowerCase() !== id.toLowerCase()) return text;
+  const known = modelName(id);
+  return trialNames.get(id) ?? (known === id ? undefined : known);
+}
 export function chooseModel(id: string) {
-  if (!choice) return;
+  const model = choice?.offers.models.find(m => m.id === id);
+  if (!choice || !model) return;
   publish(choice.offers, id);
-  try { localStorage.setItem(modelKey, id); } catch { /* The choice still holds for this page. */ }
+  try { localStorage.setItem(modelKey, JSON.stringify({ id, name: displayModelName(model) })); } catch { /* The choice still holds for this page. */ }
 }
 export async function requestModel() {
-  const id = choice?.id ?? rememberedModel();
+  const id = choice?.id ?? rememberedModel()?.id;
   const selection = await offeredModels();
   if (!selection) return id; // Let the server validate the captured id if discovery failed.
   const { models, default: fallback } = selection.offers;
   if (models.length === 1) return undefined;
   return models.some(model => model.id === id) ? id : fallback;
 }
-export function attributedRationale({ model, rationale }: Suggestion) {
-  if (!model || model === "deterministic-fake") return rationale; // Demo already names itself in its reason.
-  const name = choice?.offers.models.find(m => m.id === model)?.name ?? modelName(model);
-  return `${name} · ${rationale}`;
+export function suggestionModelName({ model }: Suggestion) {
+  if (!model || model === "deterministic-fake") return; // Demo already names itself in its reason.
+  const offer = choice?.offers.models.find(m => m.id === model);
+  if (offer) return displayModelName(offer);
+  const saved = rememberedModel();
+  return displayModelName(saved?.id === model ? saved : { id: model });
+}
+export function attributedRationale(suggestion: Suggestion) {
+  const name = suggestionModelName(suggestion);
+  return name ? `${name} · ${suggestion.rationale}` : suggestion.rationale;
 }
 
 function requestError(error: typeof FailureResponse.Type.error): SuggestionRequestError {

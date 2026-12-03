@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
 import { plainKey } from "./keys";
 
 /** A masthead menu: a labelled button and its short list. The list takes radios, links or buttons. */
-export function Menu({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+export function Menu({ label, className, describedBy, children }: { label: string; className?: string; describedBy?: string; children: ReactNode }) {
   const id = useId(), list = useRef<HTMLDivElement>(null), open = useRef(false);
   useEffect(() => {
     // One Esc closes the open list. It must not go on to the suggestion shortcuts and reject a proposal.
@@ -19,7 +19,7 @@ export function Menu({ label, className, children }: { label: string; className?
     };
   }, []);
   return <>
-    <button type="button" className={`menu-button ${className ?? ""}`} popoverTarget={id}
+    <button type="button" className={`menu-button ${className ?? ""}`} popoverTarget={id} aria-describedby={describedBy}
       // A second tap toggles the list natively; moving focus first would close it before the click.
       onPointerDown={event => { if (open.current) event.preventDefault(); }}><span>{label}</span></button>
     <div ref={list} id={id} popover="auto" className="menu"

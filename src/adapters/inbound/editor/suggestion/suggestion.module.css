@@ -11,6 +11,8 @@
 .promptLine ~ button:last-child, :global(.action-bar) > span[role="status"] + [data-testid="cancel"] { margin-inline-start: auto; }
 .rationale { flex-basis: 100%; color: var(--text-muted); white-space: normal; }
 span.rationale:not([role]) { font: italic var(--text-size-note)/var(--line-height-ui) var(--font-prose); }
+span.rationale:has(.byline) { color: var(--text); }
+.byline { color: var(--text-muted); font: var(--text-size-small)/var(--line-height-ui) var(--font-ui); overflow-wrap: anywhere; }
 .rationale[role="alert"] { color: var(--danger); }
 .rationale[data-testid="stale-notice"] { color: var(--warning); }
 .rationale p + p { margin-top: var(--space-1); }

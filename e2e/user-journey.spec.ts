@@ -1395,6 +1395,43 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
   });
 });
 
+test("Stage 11: choose a model", async ({ page }) => {
+  const luna = { id: "openai/gpt-6-luna", name: "GPT Luna" };
+  const haiku = { id: "anthropic/claude-haiku-5.5", name: "Claude Haiku 5.5" };
+  await page.route("**/api/models", route => route.fulfill({ json: { provider: "OpenRouter", default: luna.id, models: [luna, haiku] } }));
+  await page.route("**/api/suggestions", async route => {
+    // Exercise the real demo edit with the selected model stubbed only at the HTTP boundary.
+    const { model, ...request } = route.request().postDataJSON();
+    expect(model).toBe(haiku.id);
+    const response = await route.fetch({ postData: request }), { suggestion } = await response.json();
+    await route.fulfill({ response, json: { suggestion: { ...suggestion, model } } });
+  });
+  await step("J11.4", async () => {
+    const editor = await open(page), passage = seed(editor);
+    await page.getByRole("button", { name: luna.name, exact: true }).click();
+    const group = page.getByRole("group", { name: "Model", exact: true });
+    const radio = group.getByRole("radio", { name: haiku.name, exact: true });
+    await expect(group.getByRole("radio", { name: luna.name, exact: true })).toBeFocused();
+    await expect(group.getByText("Passed nearly all our test edits", { exact: true })).toBeVisible();
+    await page.keyboard.press("ArrowDown");
+    await expect(radio).toBeChecked();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: haiku.name, exact: true })).toBeFocused();
+    await caret(passage);
+    await send(page, "Improve");
+    await state(editor, "pending");
+    const reason = await page.locator("#suggestion-reason").textContent();
+    expect(reason).toMatch(/^Claude Haiku 5\.5 · .+/);
+    await expect(page.getByTestId("refine")).toHaveAccessibleDescription(reason!);
+    await passage.click();
+    await page.keyboard.type("x");
+    await state(editor, "stale");
+    const notice = `${outOfDate} · ${haiku.name}`;
+    await expect(page.getByTestId("refine")).toHaveAccessibleDescription(notice);
+    await expect(page.locator("main").getByRole("status").filter({ hasText: outOfDate })).toHaveText(notice);
+  });
+});
+
 test("Stage 12: documents by address", async ({ page, context }) => {
   await context.route("**/api/collaboration/**", route => route.abort()); // The refusal and discard in J12.5 are this tab's alone.
   const editor = await open(page), header = page.getByRole("banner"), main = page.getByRole("main");

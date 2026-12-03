@@ -114,7 +114,8 @@ The target is always the selected blocks, or the block holding the cursor. A par
 ### 3.2 Layout
 
 - One square-edged proof sheet on a quieter desk, with a centred column sized for 68–72 characters of running prose (57ch, not 70 digit widths) inside its margins. At 360 px the sheet is edge to edge, with 24 px margins. A short dashed starting cue is for an empty title or an empty opening paragraph, including the line under a lone title. Shift+Enter makes a line break, not an empty block: it keeps the full measure.
-- A sticky ruled header: insertion mark and italic wordmark (not a heading), document title, provider badge ("Claude", "OpenRouter", "Demo mode" for the fake, or "Not set up" for an unrecognised setting), separate save state and, at the end, the Theme menu. The document owns the main heading. On a phone the first line holds the wordmark, the badge and the menus (a menu is its mark alone, with room for a second); the title takes the second line but for its save state.
+- A sticky ruled header: insertion mark and italic wordmark (not a heading), document title, provider badge ("Claude", "OpenRouter", "Demo mode" for the fake, or "Not set up" for an unrecognised setting), separate save state and, at the end, the Theme menu. The document owns the main heading. On a phone the first line holds the wordmark, the badge and the menus (Theme is its mark alone); the title takes the second line but for its save state.
+- With multiple model offers the provider badge is replaced, in place, by the chosen model's name and a chevron. The button keeps its single line: the name can shorten with an ellipsis on a phone rather than stealing a row from the title, save state or presence. The list shows full names and the checked choice. A single offer leaves the badge alone.
 - The sheet precedes the header in the page, so the first Tab reaches the manuscript and the header's menus follow it; the header is drawn on top.
 - No persistent sidebar or toolbar. **Ask AI** sits in the sheet's right margin, level with the first selected line or with a resting caret on an empty top-level paragraph. The empty-line button is outlined, not filled. The sheet gives both margins spare width without changing the column. The label takes the margin even if the printed shortcut cannot fit there. Where the label and focus ring cannot fit in the margin, Ask AI for a selection sits above it or below it if the masthead is in the way. For an empty paragraph, it sits on the right, above the caret if clear, otherwise beside it in the blank space or below if that is the clear space. It stays off the caret and neighbouring words. If the caret is out of view or there's no clear space, the button waits; Ctrl/⌘ K still asks at the caret. The suggestion bar stays anchored to its passage.
 - Usable from 360 px wide; on narrow screens the suggestion bar docks to the bottom edge.
@@ -150,7 +151,7 @@ After you ask, the bar keeps keyboard focus while the co-author works and moves 
 - Deletions are struck through on a clay wash (wine in Lamplight). Insertions are underlined with a low green wash. One line in the theme's pen colour runs down the margin beside the passage's changed blocks (all of its blocks while asking) and on beside its action bar, which has one even frame; an unchanged block inside the passage is left without it. Never colour alone.
 - Formatting is shown formatted: a bolded insertion is bold, a new list item looks like a list item.
 - Whole insertions get a double margin line and deletions a single one, without shifting bullets or their spacing. Selection keeps the text ink, strike and underline; its wash is lighter on live changes so their green and clay tints remain distinct from selected prose. Fresh ranges remain visible; action-bar labels cannot be selected. A refinement keeps its continuous target wash.
-- The rationale is one italic sentence in the action bar, never part of the manuscript.
+- The rationale is one italic sentence in the action bar, never part of the manuscript. The serving model, when named, is a smaller, upright, muted byline in the same text as the reason; it stays with the notice when the suggestion goes out of date. An unknown name is left out, never replaced by an identifier.
 - A stale diff is dimmed and its actions change; it stays until the writer decides.
 
 ### 3.5 Tokens
@@ -192,10 +193,10 @@ The design system is produced with the hallmark skill and locked in `design.md` 
 | `Shift+Tab` | The bar itself, its first control or floating Show change | Return to the text. If the original Ask selection is still there, return to a caret rather than replacing those words with the next key |
 | `Ctrl/⌘ Z` | Editor, after accept | Undo the whole accepted change |
 | `Ctrl/⌘ Shift Z` | Editor, after undo | Redo the same change |
-| `Enter` or `Space` | Theme button | Open or close the list; focus goes to the chosen theme |
-| `↑` `↓` | Theme list | Move to and wear the next theme, one step per press |
-| `Enter` | Theme list | Keep the theme and close the list; focus goes back to where it was when the list opened (its button, from the keyboard) |
-| `Esc` | Theme list | Close the list, with focus back as for `Enter`; a pending suggestion is untouched. Focus moving anywhere else also closes the list |
+| `Enter` or `Space` | Theme or model button | Open or close the list; focus goes to the checked choice |
+| `↑` `↓` | Theme or model list | Move and choose one step per press. A new theme is worn at once; a new model is for the next request only |
+| `Enter` | Theme or model list | Keep the choice and close the list; focus goes back to where it was when the list opened (its button, from the keyboard) |
+| `Esc` | Theme or model list | Close the list, with focus back as for `Enter`; a pending suggestion is untouched. Focus moving anywhere else also closes the list |
 | `Ctrl/⌘ O` | Page | Open or close the documents slip, its field focused and the document the writer came from marked; nothing while the header asks about leaving. `Enter` or `Space` on the document's title in the header does the same |
 | `↑` `↓` | Documents slip | Move the mark through the documents and New document, wrapping |
 | `Enter` | Documents slip | Open the marked document or start the marked new one; holding Enter does not write into the document when the slip closes. Nothing when nothing is marked or an input method is composing |
@@ -245,6 +246,16 @@ Plain and short, no hype. One module (`src/adapters/inbound/editor/copy.ts`) hol
 | `provider.claude` | Claude |
 | `provider.openrouter` | OpenRouter |
 | `provider.unconfigured` | Not set up |
+| `model.label` | Model |
+| `model.purpose` | Choose a model for your next suggestion. |
+| `model.chosen` | {model} for your next suggestion. |
+| `model.unnamed` | Model {number} |
+| `model.note.luna` | Low cost in our tests |
+| `model.note.haiku` | Passed nearly all our test edits |
+| `model.note.deepseek` | Quick in our tests |
+| `model.note.terra` | Slower in our tests |
+| `model.note.sonnet` | Cost more in our tests |
+| `model.note.mistral` | Struggled on our test edits |
 | `save.saved` | Saved |
 | `save.saving` | Saving… |
 | `save.blocked` | Saving is blocked; see the notice at the top. |
@@ -327,9 +338,9 @@ Target: WCAG 2.2 AA.
 
 - In every theme, measured: body text at least 7:1 and other text at least 4.5:1 on their grounds; non-text indicators (control edges, the focus ring, a selection against the paper) at least 3:1; insert and delete washes at least 1.2:1 from the paper, with changed words at least 7:1 on their wash, also under a selection.
 - The whole flow works from the keyboard. Controls have a 2px focus ring, offset by 3px on a button, worn on its own edge by a field and inset on a menu row, and are at least 24 × 24 CSS px. In the writing area the text cursor is the focus indicator. A button that is off is hollow and framed by a hairline, not only paler; a field that is off is its paper veiled in ink, behind the same hairline. Both keep their size.
-- At phone width the Chiri link, title and Theme have separate hit areas; the Chiri link is at least 44 × 44 CSS px without enlarging the masthead. On a coarse pointer, the title, Theme and Ask AI targets are also at least 44 × 44 CSS px.
-- The Theme menu is a button with an accessible name and a list of radio buttons, so the chosen theme is exposed as the checked one. Leaving the list, including tabbing out to browser controls, closes it without resetting the choice.
-- An arriving suggestion is announced politely. If its passage changed, the same live region announces the stale notice instead; Accept and Refine in the named Chiri group reference a pending suggestion's rationale. Controls print their shortcuts in mono and expose them to assistive technology. The bar leaves those hints off on a coarse pointer; Ask AI leaves it off when only the label fits in the paper margin or on a coarse pointer at phone widths. Its tooltip, also its accessible description, always includes the key. Request failures and unsaved conflict/unavailable states are alerts. Routine saves are not announced; saving that works again after a refusal is announced once, politely. A move to another document is announced politely: how the last one was left, whether its suggestion closed, then what opened.
+- At phone width the Chiri link, title, model and Theme have separate hit areas; the Chiri link is at least 44 × 44 CSS px without enlarging the masthead. On a coarse pointer, the title, model, Theme and Ask AI targets are also at least 44 × 44 CSS px.
+- Theme and model menus are buttons with named groups of radio buttons, so each choice is exposed as checked. Leaving either list, including tabbing out to browser controls, closes it without resetting the choice. The model button keeps its full name and `model.purpose` describes the action. Model trial notes are descriptions, not part of the radio's name. A new model is announced once, politely.
+- An arriving suggestion is announced politely. If its passage changed, the same live region announces the stale notice instead. Both include the serving model when known. Accept and Refine in the named Chiri group reference a pending suggestion's rationale. Controls print their shortcuts in mono and expose them to assistive technology. The bar leaves those hints off on a coarse pointer; Ask AI leaves it off when only the label fits in the paper margin or on a coarse pointer at phone widths. Its tooltip, also its accessible description, always includes the key. Request failures and unsaved conflict/unavailable states are alerts. Routine saves are not announced; saving that works again after a refusal is announced once, politely. A move to another document is announced politely: how the last one was left, whether its suggestion closed, then what opened.
 - Insertions and deletions are exposed as such to assistive technology (`<ins>` and `<del>`, or equivalent labelling).
 - Focus returns to the editor with the selection unchanged after reject, dismiss or cancel; after accept, a selection inside the target collapses at the end of the accepted text, and a selection outside follows the editor's normal position mapping.
 - No information by colour alone; no motion under `prefers-reduced-motion`.
@@ -488,7 +499,7 @@ Ports are Effect services (`Context.Service`) provided by `Layer`s. `save` takes
 
 `model` is optional: at most 200 ASCII model-id characters (letters, digits, `.`, `_`, `-`, one optional provider `/` and variant `:`). The server checks membership before generation; an invalid or unoffered id returns only `400 Invalid model.` Omission uses the first offer. Submit, Refine and Regenerate each capture the choice when asked, never changing an outstanding request or existing edit.
 
-Success is `200` with `{ "suggestion": { … } }` in the shape of §4.2. The pending rationale names the serving model from the reply, not the current preference. A failure is `{ "error": { "_tag": "GeneratorRateLimited", "message": "…" } }` with the status of §4.7.
+Success is `200` with `{ "suggestion": { … } }` in the shape of §4.2. The byline uses the serving model from the reply, not the current preference. The browser remembers the displayed name with a chosen identifier, so that a reply can still be named when discovery fails. An older identifier-only choice still works; without a known display name there is no byline. A failure is `{ "error": { "_tag": "GeneratorRateLimited", "message": "…" } }` with the status of §4.7.
 
 The HTTP reader stops at 4 MiB of UTF-8 JSON, including streamed bodies. All POST requests must use `application/json`. An invalid body returns the usual `400 InvalidRequest`.
 

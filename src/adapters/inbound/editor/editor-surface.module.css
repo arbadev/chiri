@@ -55,8 +55,17 @@
 /* Masthead menus sit together at the end, their marks and words on the page margin. They speak at the masthead's
    size and never set the row's height: compact to the eye, a full target to the hand. */
 .tools { display: flex; gap: var(--space-1); margin-inline-end: calc(-1 * var(--space-2)); }
-button.provider > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-button.provider { max-inline-size: min(18ch, 35vw); }
+.model { max-inline-size: min(26ch, 42vw); }
+.model > span { overflow: hidden; text-overflow: ellipsis; }
+.model::before {
+  content: ""; order: 1; flex: none; inline-size: 0.42em; block-size: 0.42em; margin-block-start: -0.2em;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+.model:has(+ :global(.menu:popover-open))::before { transform: translateY(0.24em) rotate(-135deg); }
+.model + :global(.menu) { inline-size: min(16rem, calc(100vw - 2 * var(--page-margin))); }
+.model + :global(.menu) input { flex: none; }
+.modelRow { display: grid; min-inline-size: 0; overflow-wrap: anywhere; }
+.modelRow small { color: var(--text-muted); font-size: var(--text-size-small); font-weight: 400; }
 .header :global(.menu-button) { position: relative; min-height: 0; block-size: var(--control-height-compact); padding-inline: var(--space-2); font-size: var(--text-size-small); font-weight: 500; }
 .header :global(.menu-button)::after { content: ""; position: absolute; inset: min(0px, calc((100% - var(--control-height)) / 2)); }
 /* A half-inked disc: the ink and paper of whichever theme is worn. */
@@ -228,6 +237,20 @@ p.notice { margin-block-end: var(--space-4); color: var(--warning); }
   .connection { grid-row: 3; margin-block-start: 0; min-block-size: calc(2 * var(--text-size-small) * var(--line-height-ui)); }
   .header:has(> .save:is([data-save="conflict"], [data-save="unavailable"])) > .connection { display: none; }
   .tools { grid-column: 3; grid-row: 1; justify-self: end; }
+  /* Reserve a strip between Chiri and the model for the title's full-height target, even without the folio. */
+  .header:has(> .model) {
+    grid-template-columns: minmax(calc(var(--home-hit-width) + var(--control-height) - var(--space-3) + 2px), 1fr) minmax(0, auto) auto;
+  }
+  .header > .model::after { inset-inline: -1px; inset-block: auto calc(-1 * var(--space-1)); block-size: var(--control-height); }
+  .header:has(> .model) .title > button::before {
+    --notch-end: calc(var(--notch) + var(--control-height));
+    clip-path: polygon(var(--notch) 0, var(--notch-end) 0, var(--notch-end) var(--space-3), 100% var(--space-3),
+      100% 100%, 0 100%, 0 var(--space-3), var(--notch) var(--space-3));
+  }
+  /* The full names stay on the slip even when the model button gives up some of its line. */
+  @supports (position-area: block-end span-all) {
+    .model + :global(.menu) { position-area: block-end span-all; justify-self: end; margin-inline-end: var(--page-margin); }
+  }
   /* The two choices stay together, under the sentence. */
   .guard p { flex-basis: 100%; }
   /* Room for a second menu: here a menu is its mark alone, and keeps its name for assistive technology. */

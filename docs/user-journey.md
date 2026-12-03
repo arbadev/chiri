@@ -135,6 +135,9 @@ const n = 2
 - **J11.1** *(real model)* Put one provider row from the [README](../README.md#run-it) in `.env.local` and restart. The badge reads “Claude” or “OpenRouter”.
 - **J11.2** *(real model)* Mistype the provider's name and restart. The badge reads “Not set up”, and asking gives the setup message of J7.8.
 - **J11.3** *(real model)* Walk stages 3 to 6 again. The steps are the same; the reason is the model's own sentence, and a suggestion takes several seconds: long enough to read “Working on it…” and to cancel.
+- **J11.4** With several models offered, open the model's name beside its chevron in the header. The list is called “Model”; “Claude Haiku 5.5”, if offered, says “Passed nearly all our test edits”. Use ↓ and Enter to choose it and close the list. Ask to improve the seed-shelf paragraph: the model signs the suggestion in smaller ink. Edit that paragraph; the name stays with the out-of-date notice. A screen reader hears the name with each line. The walk offers two models on the demo provider so this step needs no key.
+
+The button's description is “Choose a model for your next suggestion.” On a phone the name can shorten in the header, but not in the list. A change is announced once: “{model} for your next suggestion.” A model offered without a display name is numbered “Model {number}”. The other notes from the README's trial, when those models are offered, are “Low cost in our tests”, “Quick in our tests”, “Slower in our tests”, “Cost more in our tests” and “Struggled on our test edits”; unmeasured models carry no note.
 
 ## 12. Documents by address
 
@@ -203,7 +206,7 @@ Retired identifiers: none.
 | 8 Markdown in and out | Stage 8: Markdown in and out | `e2e/markdown-io.spec.ts`, `e2e/markdown-fidelity.spec.ts`, `e2e/editor-polish.spec.ts` |
 | 9 Saving and tabs | Stage 9: saving and tabs | `e2e/save-states.spec.ts`, `e2e/engineering-hardening.spec.ts`, `e2e/core-flow.spec.ts` |
 | 10 Keys, long passages and small screens | Stage 10: keys, long passages and small screens | `e2e/accessibility.spec.ts`, `e2e/editor-polish.spec.ts`, `e2e/selection-focus.spec.ts`, `e2e/themes.spec.ts` |
-| 11 A real model | Not walked: it needs your own provider setup | `tests/adapters/http/provider-switch.test.ts`, `docs/live-checks.md` |
+| 11 A real model | Stage 11: choose a model | `e2e/models.spec.ts`, `tests/adapters/http/provider-switch.test.ts`, `docs/live-checks.md` |
 | 12 Documents by address | Stage 12: documents by address | `e2e/documents.spec.ts`, `tests/adapters/editor/addresses.test.ts` |
 | 13 Finding and making documents | Stage 13: finding and making documents | `e2e/document-menu.spec.ts`, `tests/adapters/editor/documents.test.ts`, `tests/domain/opening.test.ts` |
 | 14 Writing together | Stage 14: writing together | `e2e/presence.spec.ts`, `e2e/collaboration.spec.ts`, `tests/design/writers.test.ts`, `tests/design/writer-marks.test.ts` |

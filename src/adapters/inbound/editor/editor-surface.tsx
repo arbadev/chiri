@@ -25,7 +25,7 @@ import { canonicalMarkdown } from "./markdown/blocks";
 import { clipboardProps } from "./markdown/clipboard";
 import { collaborationExtensions, extensions, manuscriptMarkdown, manuscriptSchema } from "./markdown/extensions";
 import { ModelMenu } from "./model-menu";
-import { attributedRationale } from "./suggestion/client";
+import { attributedRationale, suggestionModelName } from "./suggestion/client";
 import { SuggestionControls, shortcut } from "./suggestion/controls";
 import { acceptedEdit, useSuggestionSession } from "./suggestion/flow";
 import { ThemeMenu } from "./theme-menu";
@@ -528,6 +528,7 @@ function DocumentView({
     return { id, title: documentTitle(markdown), opening: documentOpening(markdown) };
   };
 
+  const staleByline = session._tag === "stale" && suggestionModelName(session.suggestion);
   // The sheet precedes the masthead in the page so that the first Tab reaches the manuscript; CSS draws the masthead on top.
   return <>
     <main className={styles.sheet}>
@@ -536,7 +537,8 @@ function DocumentView({
       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
       {suggestions.notice === "stale.gone" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" {...suggestions.goneProps}>{copy["stale.gone"]}</p>}
       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
-        {session._tag === "stale" ? copy["stale.notice"] : session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => attributedRationale(session.suggestion))}
+        {session._tag === "stale" ? `${copy["stale.notice"]}${staleByline ? ` · ${staleByline}` : ""}`
+          : session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => attributedRationale(session.suggestion))}
       </span>
       {missing ? <div className={styles.missing} data-collab={shared ? undefined : connection}>
         <h1 ref={sheetHeading} tabIndex={-1}>{missing}</h1>
