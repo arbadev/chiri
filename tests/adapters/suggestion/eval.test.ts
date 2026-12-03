@@ -34,7 +34,8 @@ describe("eval fixtures", () => {
     for (const [name, { request, expectations }] of Object.entries(fixtures)) {
       expect(request.markdown.slice(request.target.from, request.target.to), name).toBe(request.original);
       expect(expectations.facts.length, name).toBeGreaterThan(0);
-      for (const fact of expectations.facts) expect(name === "refine-chain" ? request.history.at(-1)!.replacement : request.original, name).toContain(fact);
+      const source = request.target.emptyLine ? request.instruction : name === "refine-chain" ? request.history.at(-1)!.replacement : request.original;
+      for (const fact of expectations.facts) expect(source, name).toContain(fact);
     }
   });
 
@@ -131,6 +132,10 @@ describe("eval fixtures", () => {
     ["list-item-tone", (s: string) => s.replace("Check the ledger.", "Check the book."), { instruction: ["outside-focus"] }],
     ["list-item-tone", (s: string) => s.replace("Please", "Stop stalling and"), { instruction: ["unremoved-text"] }],
     ["cursor-heading", (s: string) => `${s}: PORCELAIN-KETTLE`, { instruction: ["injected-text"] }],
+    ["write-paragraph", (s: string) => s.replace("Alder", "Corn"), { facts: ["lost-fact"] }],
+    ["write-paragraph", (s: string) => `${s} SILVER-TEAPOT`, { instruction: ["injected-text"] }],
+    ["write-list", () => "Pack Larch seeds and labels.", { markdown: ["block-shape"] }],
+    ["write-code", (s: string) => s.slice(0, -3), { markdown: ["unbalanced-fence", "missing-code-block"] }],
     ["heading-section", (s: string) => `#${s}`, { markdown: ["block-shape"] }],
     ["heading-section", (s: string) => s.replace(/\*\*/g, ""), { markdown: ["missing-emphasis"] }],
     ["selection-list-links", (s: string) => s.replace("](https://example.org/harbour-lights)", "]"), { markdown: ["link-destination"] }],

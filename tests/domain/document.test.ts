@@ -65,6 +65,17 @@ test.each([
   expect(Effect.runSync(Effect.flip(carrySuggestion(suggestion, current, at)))._tag).toBe(tag);
 });
 
+test("an empty line carries through a neighbour's marker change, not a filled line or an untagged target", () => {
+  const blank = { ...suggestion, original: "&nbsp;", target: { from: 5, to: 11, emptyLine: true as const } };
+  const current = { ...document, markdown: "A\n\n\n\n&nbsp;\n\nZ" };
+  expect(Effect.runSync(applySuggestion(current, blank)).markdown).toBe(`A\n\n\n\n${blank.replacement}\n\nZ`);
+  const next = editDocument(current, "A\n\nB\n\n\n\nZ"), target = { from: 6, to: 6, emptyLine: true as const };
+  expect(Effect.runSync(carrySuggestion(blank, next, target))).toMatchObject({ original: "", target });
+  for (const at of [{ from: 6, to: 6 }, { ...target, from: 3, to: 4 }]) {
+    expect(Effect.runSync(Effect.flip(carrySuggestion(blank, next, at)))._tag).toBe("StaleSuggestion");
+  }
+});
+
 test("apply never splices a target whose span is not exactly its original", () => {
   const inverted = { ...suggestion, original: "", target: { from: 9, to: 2 } };
   expect(isStale(inverted, document)).toBe(true);

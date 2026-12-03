@@ -3,3 +3,6 @@ export const MAX_TARGET_LENGTH = 20_000;
 export const MIN_INSTRUCTION_LENGTH = 1;
 export const MAX_INSTRUCTION_LENGTH = 500;
 export const MAX_HISTORY_TURNS = 5;
+
+export const insertionLimit = (documentLength: number, originalLength: number) =>
+  Math.min(MAX_TARGET_LENGTH, MAX_MARKDOWN_LENGTH - documentLength + originalLength);

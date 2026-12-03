@@ -19,8 +19,9 @@ const markdownCodes = new Set(["unbalanced-fence", "block-shape", "bullet-count"
 
 /** Failure codes per dimension; an empty list passes. A schema-valid draft alone passes none of them. */
 export function scoreEval({ request, expectations }: EvalFixture, { replacement, rationale }: Draft) {
-  // An invented figure is a factual regression too: every number must come from the passage or its latest draft.
-  const known = new Set(`${request.original}\n${request.history.at(-1)?.replacement ?? ""}`.match(/\d+/g));
+  // With no original passage, facts may come from the idea or its context.
+  const source = request.target.emptyLine ? `${request.instruction}\n${request.markdown}` : request.original;
+  const known = new Set(`${source}\n${request.history.at(-1)?.replacement ?? ""}`.match(/\d+/g));
   const lostFact = expectations.facts.some(fact => !replacement.includes(fact)) || expectations.factSignals?.some(signal => !new RegExp(signal, "iu").test(replacement));
   return {
     // The one-sentence rationale is a format rule the contract fixtures check; the segmenter also splits "Dr. Ana".
@@ -48,10 +49,11 @@ const documentId = DocumentId.make("6f1c0f9e-0d1b-4f43-9a51-2f8f4f6d8a11");
 const same = (a: Document, b: Document) => a.id === b.id && a.revision === b.revision && a.markdown === b.markdown;
 
 /** The hard checks on a suggestion, returning the codes that failed. */
-export function hardChecks(stored: Document, suggestion: Suggestion, repository: typeof DocumentRepository.Service) {
+export function hardChecks(stored: Document, suggestion: Suggestion, repository: typeof DocumentRepository.Service, target = suggestion.target) {
   return Effect.gen(function*() {
     const failures: string[] = [];
-    const { from, to } = suggestion.target;
+    const { from, to } = target;
+    if (suggestion.target.from !== from || suggestion.target.to !== to || suggestion.target.emptyLine !== target.emptyLine) failures.push("different-target");
     const expected = stored.markdown.slice(0, from) + suggestion.replacement + stored.markdown.slice(to);
     // The domain's apply replaces the target and leaves every byte outside it unchanged.
     const applied = yield* Effect.result(applySuggestion(stored, suggestion));
@@ -59,7 +61,7 @@ export function hardChecks(stored: Document, suggestion: Suggestion, repository:
     // An edit inside the passage, at a new revision: neither applying nor carrying the suggestion onto the edited passage is allowed.
     const middle = from + Math.ceil((to - from) / 2);
     const edited = editDocument(stored, `${stored.markdown.slice(0, middle)}¶${stored.markdown.slice(middle)}`);
-    for (const attempt of [Effect.asVoid(applySuggestion(edited, suggestion)), Effect.asVoid(carrySuggestion(suggestion, edited, { from, to: to + 1 }))]) {
+    for (const attempt of [Effect.asVoid(applySuggestion(edited, suggestion)), Effect.asVoid(carrySuggestion(suggestion, edited, { ...target, to: to + 1 }))]) {
       const stale = yield* Effect.result(attempt);
       if (Result.isSuccess(stale) || stale.failure._tag !== "StaleSuggestion") failures.push("stale-applied");
     }
@@ -85,7 +87,7 @@ export function evaluateCase(request: GenerateRequest) {
     const latencyMs = Math.round(Number((yield* Clock.monotonicTimeNanos) - started) / 1e6);
     // Requesting a suggestion leaves the stored document's text and revision alone.
     const hard = same(yield* Effect.orDie(repository.get(documentId)), stored) ? [] : ["stored-before-accept"];
-    if (Result.isSuccess(outcome)) hard.push(...yield* hardChecks(stored, outcome.success, repository));
+    if (Result.isSuccess(outcome)) hard.push(...yield* hardChecks(stored, outcome.success, repository, target));
     const draft = Result.isSuccess(outcome) ? { replacement: outcome.success.replacement, rationale: outcome.success.rationale }
       : outcome.failure._tag === "NoChangeSuggested" ? { replacement: request.original, rationale: outcome.failure.rationale } : undefined;
     return { outcome: Result.isSuccess(outcome) ? "success" : outcome.failure._tag, usage, latencyMs, ...tags, ...(draft ? { draft } : {}), hard } satisfies CaseRun;

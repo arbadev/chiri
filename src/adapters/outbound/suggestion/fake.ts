@@ -92,6 +92,22 @@ function focusedSentences(original: string, focus: string, source: string) {
 }
 
 function draft({ original, instruction, history, markdown, target, focus }: GenerateRequest) {
+  if (target.emptyLine) {
+    const previous = history.at(-1)?.replacement;
+    const idea = previous?.match(/Demo: ([^\n]+)/)?.[1] ?? instruction;
+    // Echo words, not active Markdown or HTML supplied in the idea.
+    const words = (idea.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).slice(0, 18);
+    const shorter = !!previous && /\bshort(?:er|en)\b/i.test(instruction);
+    const format = shorter ? previous : instruction;
+    const line = `Demo: ${Array.from(words.slice(0, shorter ? Math.ceil(words.length / 2) : words.length).join(" ")).slice(0, 120).join("")}`;
+    const code = shorter ? format.startsWith("```") : /\b(?:code|fenced)\b/i.test(format);
+    const list = shorter ? format.startsWith("- ") : /\b(?:list|bullets?)\b/i.test(format);
+    const replacement = code ? `\`\`\`text\n${line}\n\`\`\`` : list ? `- ${line}` : line;
+    if (!words.length || (previous && (!shorter && !list && !code && !/\bparagraph\b/i.test(instruction) || previous === replacement))) {
+      return { replacement: original, rationale: "Demo mode can echo an idea, shorten it or set it as a list or code block." };
+    }
+    return { replacement, rationale: "Demo mode wrote a placeholder from your idea." };
+  }
   const source = history.at(-1)?.replacement ?? original;
   const span = focus === undefined ? { from: 0, to: source.length } : focusedSentences(original, focus, source);
   if (!span) {

@@ -1,0 +1,14 @@
+{
+  "request": {
+    "markdown": "# Packing the kit\n\nWe label each tray by variety.\n\n",
+    "target": { "from": 51, "to": 51, "emptyLine": true },
+    "original": "",
+    "instruction": "Write a bullet list of supplies for starting Larch seedlings. Include the name Larch.",
+    "history": []
+  },
+  "expectations": {
+    "instruction": { "outsideTarget": "We label each tray" },
+    "facts": ["Larch"],
+    "markdown": { "blocks": ["bulletList"] }
+  }
+}

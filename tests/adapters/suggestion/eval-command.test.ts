@@ -203,12 +203,12 @@ test("a paid eval run scores each case per dimension, totals what was reported a
     const { request } = JSON.parse(readFileSync(new URL(`../../fixtures/ai/eval/${name}.json`, import.meta.url), "utf8"));
     // One lost fact fails its case whatever it cost.
     const replacement = name === "facts-dense" ? rewrites[name]!.replace("Dr. Ana Ruiz", "Ana Ruiz") : rewrites[name]!;
-    return [request.original, { replacement, rationale: name === "spelling-only" ? "Spelling is already correct." : "Cut the filler and kept the facts." }];
+    return [JSON.stringify([request.original, request.instruction]), { replacement, rationale: name === "spelling-only" ? "Spelling is already correct." : "Cut the filler and kept the facts." }];
   }));
   const out = join(cwd, "live.json");
   const result = run(["--live", "--out", out], { ANTHROPIC_API_KEY: sentinel, SUGGESTION_PROVIDER: "claude" }, `globalThis.fetch = async (_, init) => {
-    const { document } = JSON.parse(JSON.parse(init.body).messages[0].content);
-    return Response.json({ ...${JSON.stringify(message)}, content: [{ type: "text", text: JSON.stringify((${JSON.stringify(drafts)})[document.target]) }] });
+    const { document, instruction } = JSON.parse(JSON.parse(init.body).messages[0].content);
+    return Response.json({ ...${JSON.stringify(message)}, content: [{ type: "text", text: JSON.stringify((${JSON.stringify(drafts)})[JSON.stringify([document.target, instruction])]) }] });
   };`);
   expect(result.status).toBe(1);
   expect(result.stdout.split("\n", 1)[0]).toBe("live: claude, paid; each case below is one request");

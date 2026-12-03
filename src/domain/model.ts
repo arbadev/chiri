@@ -14,10 +14,17 @@ export type SuggestionId = typeof SuggestionId.Type;
 export const Document = Schema.Struct({ id: DocumentId, revision: Revision, markdown: Schema.String });
 export type Document = typeof Document.Type;
 
-export const TextRange = Schema.Struct({ from: Offset, to: Offset }).check(
-  Schema.makeFilter(({ from, to }) => from < to || "The target must be non-empty."),
+export const TextRange = Schema.Struct({ from: Offset, to: Offset, emptyLine: Schema.optionalKey(Schema.Literal(true)) }).check(
+  Schema.makeFilter(({ from, to, emptyLine }) => from < to || (emptyLine && from === to) || "The target must cover a passage or an empty line."),
 );
 export type TextRange = typeof TextRange.Type;
+
+// Consecutive empty paragraphs after the first have a storage marker, not six characters of prose.
+export const emptyParagraph = (markdown: string) => markdown === "" || markdown === "&nbsp;";
+export function coversEmptyLine(markdown: string, { from, to }: TextRange) {
+  return to <= markdown.length && emptyParagraph(markdown.slice(from, to)) &&
+    (from === 0 || markdown.endsWith("\n\n", from)) && (to === markdown.length || markdown.startsWith("\n\n", to));
+}
 
 export const Instruction = Schema.String.check(Schema.isBetweenLength(MIN_INSTRUCTION_LENGTH, MAX_INSTRUCTION_LENGTH));
 export const Turn = Schema.Struct({ instruction: Instruction, replacement: Schema.String.check(Schema.isMaxLength(MAX_MARKDOWN_LENGTH)) });
@@ -34,6 +41,6 @@ export const Suggestion = Schema.Struct({
   instruction: Schema.String,
   history: Schema.Array(Turn),
 }).check(Schema.makeFilter(({ target, original }) =>
-  target.to - target.from === original.length || "The target must cover the original text.",
+  target.to - target.from === original.length && (!target.emptyLine || emptyParagraph(original)) || "The target must cover the original text.",
 ));
 export type Suggestion = typeof Suggestion.Type;

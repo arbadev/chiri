@@ -17,7 +17,21 @@ test("accepts all four inclusive upper limits and the lower target/instruction l
 });
 
 test.each([
+  ["", 0, 0], ["\n\nAfter", 0, 0], ["A🪶\n\n\n\nB", 5, 5], ["A\n\n", 3, 3], ["A\n\n\n\n&nbsp;\n\nZ", 5, 11],
+] as const)("validates a whole empty paragraph in %j at %i..%i", (markdown, from, to) => {
+  const target = { from, to, emptyLine: true };
+  expect(Effect.runSync(decodeSuggestionRequest({ ...request, markdown, target })).target).toEqual(target);
+});
+
+test.each([
+  ["ABC", 1, 1], ["ABC", 0, 3], ["X\n\nY", 2, 2], ["A\n", 2, 2], ["", 1, 1], ["\n\n&nbsp;X", 2, 8], ["\n\n ", 2, 3],
+] as const)("rejects a forged empty target in %j at %i..%i", (markdown, from, to) => {
+  expect(Effect.runSync(Effect.flip(decodeSuggestionRequest({ ...request, markdown, target: { emptyLine: true, from, to } })))).toMatchObject({ _tag: "InvalidRequest", field: "target" });
+});
+
+test.each([
   ["body", null], ["documentId", { ...request, documentId: sentinel }],
+  ["target", { ...request, markdown: "", target: { emptyLine: true, from: 0, to: 0 }, focus: "made up" }],
   ["baseRevision", { ...request, baseRevision: -1 }], ["baseRevision", { ...request, baseRevision: 0.5 }],
   ["markdown", { ...request, markdown: "x".repeat(MAX_MARKDOWN_LENGTH + 1) }],
   ["target", { ...request, target: { from: 0, to: request.markdown.length + 1 } }],

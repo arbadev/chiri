@@ -1,0 +1,14 @@
+{
+  "request": {
+    "markdown": "# First program\n\nWe use Python at the workshop.\n\n",
+    "target": { "from": 49, "to": 49, "emptyLine": true },
+    "original": "",
+    "instruction": "Write a fenced code block that prints the word Juniper.",
+    "history": []
+  },
+  "expectations": {
+    "instruction": { "outsideTarget": "First program" },
+    "facts": ["Juniper"],
+    "markdown": { "blocks": ["codeBlock"], "fencedBlock": true }
+  }
+}

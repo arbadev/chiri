@@ -1,5 +1,8 @@
 // How a capable model might rewrite each fixture: proof the scorers reward a real edit, not only the demo's phrase rules.
 export const rewrites: Record<string, string> = {
+  "write-paragraph": "Keep Alder seeds in a dry, labelled envelope on the shelf until spring.",
+  "write-list": "- Larch seeds\n- Seed trays\n- Labels",
+  "write-code": "```python\nprint(\"Juniper\")\n```",
   "cursor-heading": "## Routing the Alder parcels",
   "list-item-tone": "- Check the ledger.\n- Please bring the signed form by Friday.\n- Close the register.",
   "refine-chain": "We’ll take the trolley to South Gate on Tuesday.",

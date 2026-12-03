@@ -1,7 +1,7 @@
 import { Effect, Schema, SchemaIssue } from "effect";
 import { InvalidRequest } from "./errors";
 import { MAX_HISTORY_TURNS, MAX_MARKDOWN_LENGTH, MAX_TARGET_LENGTH } from "./limits";
-import { DocumentId, Instruction, Revision, TextRange, Turn } from "./model";
+import { coversEmptyLine, DocumentId, Instruction, Revision, TextRange, Turn } from "./model";
 
 export const SuggestionRequest = Schema.Struct({
   documentId: DocumentId,
@@ -11,9 +11,10 @@ export const SuggestionRequest = Schema.Struct({
   focus: Schema.optionalKey(Schema.String.check(Schema.isBetweenLength(1, MAX_TARGET_LENGTH))),
   instruction: Instruction,
   history: Schema.Array(Turn).check(Schema.isMaxLength(MAX_HISTORY_TURNS)),
-}).check(Schema.makeFilter(({ markdown, target: { from, to } }) =>
-  to <= markdown.length && to - from <= MAX_TARGET_LENGTH ||
-  { path: ["target"], issue: "The target is outside the document or too long." },
+}).check(Schema.makeFilter(({ markdown, target, focus }) =>
+  target.to <= markdown.length && target.to - target.from <= MAX_TARGET_LENGTH &&
+    (!target.emptyLine || (focus === undefined && coversEmptyLine(markdown, target))) ||
+  { path: ["target"], issue: "The target must fit the document and cover a passage or a whole empty line." },
 ));
 export type SuggestionRequest = typeof SuggestionRequest.Type;
 
