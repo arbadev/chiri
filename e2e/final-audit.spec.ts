@@ -171,6 +171,139 @@ for (const width of [1280, 360]) for (const theme of themes) {
   });
 }
 
+/** Hold the next request: release(true) lets it through, release(false) drops it. */
+async function hold(page: Page) {
+  let release!: (deliver: boolean) => void;
+  const held = new Promise<boolean>(resolve => { release = resolve; });
+  await page.route("**/api/suggestions", async route => { if (await held) await route.continue(); else await route.abort(); }, { times: 1 });
+  return release;
+}
+/** Answer the next request with its passage changed, for what the demo cannot write (formatted struck words, added words). */
+const reply = (page: Page, change: (original: string) => string) => page.route("**/api/suggestions", async route => {
+  const { documentId, baseRevision, markdown, target, instruction, history } = route.request().postDataJSON();
+  const original = markdown.slice(target.from, target.to);
+  await route.fulfill({ json: { suggestion: { id: "scripted", documentId, baseRevision, target, original, replacement: change(original), rationale: "Scripted reply.", instruction, history } } });
+}, { times: 1 });
+/** The new words `added` and the box just before them: the struck words, or whatever wraps them (a code span's padding included). */
+const seam = (editor: Locator, added: string) => editor.evaluate((el, added) => {
+  const ins = [...el.querySelectorAll("ins")].find(mark => mark.textContent === added)!, before = ins.previousElementSibling!;
+  const last = [...before.getClientRects()].at(-1)!, first = ins.getClientRects()[0]!;
+  return { struck: before.matches("del") || !!before.querySelector("del"), sameLine: first.top < last.bottom && first.bottom > last.top,
+    gap: Math.round((first.left - last.right) * 100) / 100, left: first.left };
+}, added);
+async function openDraft(page: Page, markdown: string) {
+  const editor = await open(page);
+  await editor.evaluate((el, md) => (el as TiptapEditorHTMLElement).editor!.commands.setContent(md, { contentType: "markdown" }), markdown);
+  await expect(editor).toHaveAttribute("data-save-state", "saved");
+  return editor;
+}
+
+for (const width of [1280, 360]) {
+  test(`8: the sliver and the new words' place hold while refining, on the reply and out of date at ${width}px; plain deletions get none`, async ({ browser }) => {
+    const phone = width === 360, context = await browser.newContext({ viewport: { width, height: phone ? 740 : 720 }, isMobile: phone, hasTouch: phone });
+    try {
+      const page = await context.newPage(), editor = await open(page), paragraph = seed(editor);
+      await selectText(paragraph, "A number of");
+      await page.getByTestId("ask").click();
+      await page.getByTestId("quick-improve").click();
+      await state(page, "pending");
+      const pending = await seam(editor, "Several");
+      expect(pending).toMatchObject({ struck: true, sameLine: true, gap: 4 });
+      const release = await hold(page);
+      await expect(page.getByTestId("refine")).toBeFocused();
+      await page.keyboard.type("shorter");
+      await page.keyboard.press("Enter");
+      await state(page, "generating");
+      await expect(paragraph.locator("mark del")).not.toHaveCount(0); // The target's wash now wraps the struck words.
+      expect(await seam(editor, "Several")).toEqual(pending);
+      release(true);
+      await expect(editor.getByRole("deletion")).toHaveText(["A number of", "in small paper bags"]);
+      await state(page, "pending");
+      expect(await seam(editor, "Several")).toEqual(pending);
+      // Struck words with nothing inserted after them keep their neighbours where they were.
+      expect(await paragraph.evaluate(el => {
+        const del = [...el.querySelectorAll("del")].find(mark => mark.textContent!.trim() === "in small paper bags")!, range = document.createRange();
+        range.selectNodeContents(del);
+        const last = [...range.getClientRects()].at(-1)!;
+        range.setStart(del.nextSibling!, 0); range.setEnd(del.nextSibling!, 1);
+        return { next: range.toString(), gap: Math.round((range.getBoundingClientRect().left - last.right) * 100) / 100 };
+      })).toEqual({ next: ".", gap: 0 });
+      // Out of date: an edit at the passage's end, away from the changed line (a click there can land under the phone dock).
+      await editor.evaluate(el => {
+        const tiptap = (el as TiptapEditorHTMLElement).editor!;
+        let end = -1;
+        tiptap.state.doc.descendants((node, pos) => { if (end < 0 && node.type.name === "paragraph" && node.textContent.includes("seed shelf by")) end = pos + node.nodeSize - 1; });
+        tiptap.view.dispatch(tiptap.state.tr.insertText(" More.", end));
+      });
+      await state(page, "stale");
+      expect(await seam(editor, "Several")).toEqual(pending);
+    } finally { await context.close(); }
+  });
+}
+
+test("8: a co-writer's selection over the struck words leaves the sliver and the new words where they were", async ({ page, browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, other = await browser.newContext();
+  try {
+    await page.context().addInitScript(({ id, markdown }) => {
+      const key = `chiri:document:${id}`;
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ id, markdown, revision: 0 }));
+    }, { id, markdown: starter });
+    const editor = await open(page, url);
+    await connected(page);
+    const b = await other.newPage();
+    await b.goto(url); await connected(b);
+    await selectText(seed(editor), "A number of");
+    await page.getByTestId("ask").click();
+    await page.getByTestId("quick-improve").click();
+    await state(page, "pending");
+    const pending = await seam(editor, "Several");
+    expect(pending).toMatchObject({ struck: true, sameLine: true, gap: 4 });
+    await editorOf(b).evaluate(el => {
+      const tiptap = (el as TiptapEditorHTMLElement).editor!;
+      let from = -1;
+      tiptap.state.doc.descendants((node, pos) => { if (from < 0 && node.isText && node.text!.includes("number of neighbors")) from = pos + node.text!.indexOf("number of neighbors"); });
+      tiptap.commands.setTextSelection({ from, to: from + "number of neighbors".length });
+      tiptap.view.focus();
+    });
+    await expect(seed(editor).locator(".writer-selection").first()).toBeAttached();
+    expect(await seed(editor).locator(".writer-selection").allTextContents()).toEqual(expect.arrayContaining([expect.stringContaining("of")]));
+    expect(await seam(editor, "Several")).toEqual(pending);
+  } finally { await other.close(); }
+});
+
+for (const [kind, struck] of [["bold", "**A number of**"], ["italic", "*A number of*"], ["code", "`A number of`"], ["link", "[A number of](https://example.com/seeds)"]] as const) {
+  test(`8: struck words in ${kind} keep the sliver before the new words, also while a refinement is held`, async ({ page }) => {
+    const editor = await openDraft(page, `# Seeds\n\nWe met at noon. ${struck} neighbors brought seeds.`);
+    await editor.getByRole("paragraph").first().click({ position: { x: 4, y: 8 } });
+    await reply(page, original => original.replace(struck, "Several"));
+    await ask(page, "Improve");
+    await state(page, "pending");
+    await expect(editor.getByRole("deletion")).toHaveText("A number of");
+    const pending = await seam(editor, "Several");
+    expect(pending).toMatchObject({ struck: true, sameLine: true, gap: 4 });
+    const release = await hold(page);
+    await page.keyboard.type("shorter");
+    await page.keyboard.press("Enter");
+    await state(page, "generating");
+    expect(await seam(editor, "Several")).toEqual(pending);
+    release(false);
+    await state(page, "failed");
+    expect(await seam(editor, "Several")).toEqual(pending);
+  });
+}
+
+test("8: words inserted with nothing struck before them get no sliver", async ({ page }) => {
+  const editor = await openDraft(page, "# Seeds\n\nWe met at noon. Bring envelopes and a pencil.");
+  await editor.getByRole("paragraph").first().click({ position: { x: 4, y: 8 } });
+  await reply(page, original => original.replace("Bring envelopes", "Bring paper envelopes"));
+  await ask(page, "Improve");
+  await state(page, "pending");
+  await expect(editor.getByRole("deletion")).toHaveCount(0);
+  const added = editor.getByRole("insertion");
+  await expect(added).toHaveText(/^\s*paper\s*$/);
+  await expect(added).toHaveCSS("margin-inline-start", "0px");
+});
+
 for (const width of [1280, 360]) {
   test(`13: a long name is cut as it is entered, and two writers at one letter read as one flag and +1 at ${width}px`, async ({ browser, baseURL }) => {
     const id = randomUUID(), url = `${baseURL}/d/${id}`, phone = width === 360, long = "Alexandria Winterfield", kept = "Alexandria Winte";
@@ -201,24 +334,52 @@ for (const width of [1280, 360]) {
       });
       await name(c, () => c.keyboard.type(long));
       await expect(roster(a).locator("li[data-other] bdi")).toHaveText([`${kept} (1)`, `${kept} (2)`]);
-      // Both select the first letter of the seed paragraph.
-      for (const page of [b, c]) {
-        await seed(editorOf(page)).click({ position: { x: 2, y: 8 } });
-        await page.keyboard.press("Shift+ArrowRight");
+      // From here on, every change to A's flags: the ones showing, by spot and words.
+      await editorOf(a).evaluate(el => {
+        const seen: string[][] = [];
+        Object.assign(window, { seen });
+        new MutationObserver(() => seen.push([...el.querySelectorAll(".writer-caret")].flatMap(caret => {
+          const flag = caret.firstElementChild!, box = caret.getBoundingClientRect();
+          return getComputedStyle(flag).visibility === "visible" ? [`${Math.round(box.left)},${Math.round(box.top)} ${getComputedStyle(flag, "::after").content}`] : [];
+        }))).observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-active", "data-pointed", "data-joins", "data-more"] });
+      });
+      const seen = () => a.evaluate(() => (window as unknown as { seen: string[][] }).seen);
+      const shown = () => editorOf(a).locator(".writer-flag").evaluateAll(flags => flags.filter(flag => getComputedStyle(flag).visibility === "visible").map(flag => getComputedStyle(flag, "::after").content));
+      const counted = new RegExp(`^"${kept} \\([12]\\) \\+1"$`);
+      // Both select the first letter of the seed paragraph. Each arrives once the other's flag has rested, in either page
+      // order, so the flag that shows is sometimes the arriving writer's own and sometimes the other's, counting the arrival.
+      await seed(editorOf(b)).click({ position: { x: 2, y: 8 } });
+      await b.keyboard.press("Shift+ArrowRight");
+      for (const arriving of [c, b]) {
+        await expect.poll(shown).toEqual([]);
+        const from = (await seen()).length;
+        if (arriving === c) await seed(editorOf(c)).click({ position: { x: 2, y: 8 } });
+        else await b.keyboard.press("Shift+ArrowLeft");
+        await arriving.keyboard.press("Shift+ArrowRight");
+        await expect.poll(async () => (await seen()).slice(from).some(now => now.length === 1 && counted.test(now[0]!.split(" ").slice(1).join(" ")))).toBe(true);
       }
-      const flags = () => editorOf(a).locator(".writer-caret").evaluateAll(carets => carets.map(caret => {
-        const flag = caret.firstElementChild!, box = caret.getBoundingClientRect();
-        return { spot: [Math.round(box.left), Math.round(box.top)].join(","), text: getComputedStyle(flag, "::after").content, shown: getComputedStyle(flag).visibility === "visible" };
+      // Never two flags showing at one spot.
+      for (const now of await seen()) expect(new Set(now.map(entry => entry.split(" ")[0])).size).toBe(now.length);
+      const carets = await editorOf(a).locator(".writer-caret").evaluateAll(all => all.map(caret => {
+        const box = caret.getBoundingClientRect();
+        return { x: box.left, y: box.top, folded: caret.hasAttribute("data-joins"), writer: caret.getAttribute("data-writer")! };
       }));
-      await expect.poll(async () => (await flags()).map(flag => flag.text)).toEqual(expect.arrayContaining([expect.stringMatching(/ \+1"$/)]));
-      const both = await flags();
-      expect(both).toHaveLength(2);
-      expect(both[0]!.spot).toBe(both[1]!.spot); // One spot.
-      // Never two flags there: one, with the other writer counted, and that one shows when the place is pointed at.
-      expect(both.filter(flag => flag.shown).length).toBeLessThanOrEqual(1);
-      const [x, y] = both[0]!.spot.split(",").map(Number) as [number, number];
-      await a.mouse.move(x + 1, y + 6);
-      await expect.poll(async () => (await flags()).filter(flag => flag.shown).map(flag => flag.text)).toEqual([expect.stringMatching(new RegExp(`^"${kept} \\([12]\\) \\+1"$`))]);
+      expect(carets).toHaveLength(2);
+      expect([carets[0]!.x, carets[0]!.y]).toEqual([carets[1]!.x, carets[1]!.y]); // One spot.
+      // Pointing at the spot shows the one flag, as long as the pointer stays.
+      await expect.poll(shown).toEqual([]);
+      await a.mouse.move(carets[0]!.x + 1, carets[0]!.y + 6);
+      await expect.poll(shown).toEqual([expect.stringMatching(counted)]);
+      await a.mouse.move(0, 0);
+      await expect.poll(shown).toEqual([]);
+      // Going to the writer whose flag is folded into the other's shows the one flag too.
+      const folded = carets.find(caret => caret.folded)!.writer, go = roster(a).getByRole("button", { name: `Go to ${folded}`, exact: true });
+      if (await go.isVisible()) await go.click();
+      else {
+        await more(a).click();
+        await a.getByRole("dialog", { name: "Writers here" }).getByRole("button", { name: `Go to ${folded}`, exact: true }).click();
+      }
+      await expect.poll(shown).toEqual([expect.stringMatching(counted)]);
       // Every name is still in the header.
       await expect(roster(a).locator("li[data-other] bdi")).toHaveText([`${kept} (1)`, `${kept} (2)`]);
       if (phone) await expect(more(a)).toHaveText("+1");

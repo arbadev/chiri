@@ -49,15 +49,8 @@ export function roster(awareness: Awareness): Writer[] {
   return list.sort((a, b) => Number(b.named) - Number(a.named));
 }
 
-/** Carets drawn at one spot read as one flag: for each point, in page order, the index of the first point at its spot. */
-export function spots(points: readonly { x: number; y: number }[]) {
-  const leads: number[] = [];
-  for (const [i, point] of points.entries()) {
-    const first = points.findIndex(other => Math.abs(other.x - point.x) < 1 && Math.abs(other.y - point.y) < 1);
-    leads.push(first === i ? i : leads[first]!);
-  }
-  return leads;
-}
+/** Carets at one document position read as one flag: for each caret, in page order, the index of the first at its position. */
+export const spots = (positions: readonly number[]) => positions.map(position => positions.indexOf(position));
 
 /**
  * How many of the writers, each `widths[i]` wide with `gap` between, fit in `room`, leaving space for one `more` control

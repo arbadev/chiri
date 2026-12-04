@@ -52,7 +52,7 @@ Compose reads `.env.local` if present and publishes only on loopback. Use a trus
 - Undo works on a confirmed Accept only in the same editor session, not after reloading or reopening. It keeps the other writer’s inserts but can revive a letter both writers deleted.
 - If only letters were removed and the shared save reply was lost, the store cannot tell who removed them, so the editor does not offer to undo that deletion.
 - The editor can ignore a jump to the very start within 200 ms of gaining focus.
-- Writers whose carets sit at one spot share one name flag with “+1”; flags a letter or two apart can still overlap.
+- Writers whose carets sit at one spot share one name flag with “+N”; flags a letter or two apart can still overlap.
 - The relay and shared saves cap edit history at 2 MiB, independent of Markdown length; browser copies are subject to browser storage quotas.
 
 See [SPEC §9](SPEC.md#9-real-time-co-editing-card-4) for joining, recovery and the remaining limits. If a save warning remains, copy your words before leaving.

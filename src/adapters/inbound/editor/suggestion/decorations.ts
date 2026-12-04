@@ -15,10 +15,10 @@ const tokens: TokenEncoder<string | number> = {
   compareTokens: (a, b) => a === b,
 };
 
-function insertion(at: number, content: Fragment, block = false, side = -2) {
+function insertion(at: number, content: Fragment, block = false, side = -2, replaces = false) {
   return Decoration.widget(at, view => {
     const ins = view.dom.ownerDocument.createElement("ins");
-    if (block) ins.className = styles.block!;
+    if (block || replaces) ins.className = (block ? styles.block : styles.replaces)!;
     DOMSerializer.fromSchema(view.state.schema).serializeFragment(content, {}, ins);
     for (const link of ins.querySelectorAll("a[href]")) link.removeAttribute("href");
     // Chromium prunes a noneditable widget from the textbox's accessible children otherwise.
@@ -204,7 +204,7 @@ export function diffDecorations(doc: Node, range: TextRange, replacement: Fragme
     }
     for (const { fromA, toA, fromB, toB } of ranges) {
       if (fromA < toA) decorations.push(Decoration.inline(offset + fromA, offset + toA, { nodeName: "del" }, { kind: "delete" }));
-      if (fromB < toB) decorations.push(insertion(offset + toA, after.slice(fromB, toB).content));
+      if (fromB < toB) decorations.push(insertion(offset + toA, after.slice(fromB, toB).content, false, -2, fromA < toA));
     }
   }
   function blocks(a: Fragment, b: Fragment, pos: number) {

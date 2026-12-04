@@ -26,14 +26,13 @@ it("the name field holds no more than the name keeps, counted the same way, so n
   }
 });
 
-it("carets at one spot read as one flag, led by the first in page order", () => {
+it("carets at one position read as one flag, led by the first in page order", () => {
   expect(spots([])).toEqual([]);
-  expect(spots([{ x: 40, y: 587 }, { x: 40, y: 587 }])).toEqual([0, 0]);
-  // A letter apart is another spot; a third writer at the first spot joins it wherever it comes in the page.
-  expect(spots([{ x: 370, y: 457 }, { x: 387, y: 457 }, { x: 370, y: 457 }])).toEqual([0, 1, 0]);
-  expect(spots([{ x: 40, y: 100 }, { x: 40, y: 129 }])).toEqual([0, 1]); // The same x on the next line.
-  // Sub-pixel layout is one spot, and a run of near points follows its first.
-  expect(spots([{ x: 10, y: 10 }, { x: 10.6, y: 10 }, { x: 11.2, y: 10 }])).toEqual([0, 0, 0]);
+  expect(spots([7, 7])).toEqual([0, 0]);
+  expect(spots([7, 7, 7])).toEqual([0, 0, 0]); // The first counts the two others: "+2".
+  // A letter apart is another spot; a writer at the first spot joins it wherever it comes in the page.
+  expect(spots([7, 8, 7])).toEqual([0, 1, 0]);
+  expect(spots([3, 9])).toEqual([0, 1]);
 });
 
 it("the first six writers get different inks; a seventh reuses ink, never another person's identity", () => {

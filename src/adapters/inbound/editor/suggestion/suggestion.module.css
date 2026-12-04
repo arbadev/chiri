@@ -16,6 +16,8 @@ span.rationale:has(.byline) { color: var(--text); }
 .rationale[role="alert"] { color: var(--danger); }
 .rationale[data-testid="stale-notice"] { color: var(--warning); }
 .rationale p + p { margin-top: var(--space-1); }
+/* Words that replace struck words never touch them, whatever wraps the struck words: a sliver of paper, first line only. */
+.replaces { margin-inline-start: var(--space-1); box-decoration-break: slice; }
 .block { display: block; padding-inline-start: var(--space-2); border-inline-start: 2px solid currentColor; }
 ins.block { border-inline-start-style: double; border-inline-start-width: 4px; }
 /* Changed list items keep the bullet and text on the same axes as their neighbours. */

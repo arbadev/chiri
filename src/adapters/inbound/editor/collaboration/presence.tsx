@@ -13,7 +13,7 @@ type Peer = Writer & { caret: boolean };
 const leads = new WeakMap<HTMLElement, HTMLElement>();
 const flagOf = (caret: HTMLElement) => leads.get(caret) ?? caret;
 function fitName(field: HTMLInputElement) {
-  const kept = fieldName(field.value), caret = Math.min(field.selectionEnd ?? kept.length, kept.length);
+  const kept = fieldName(field.value), caret = field.selectionEnd;
   if (kept !== field.value) { field.value = kept; field.setSelectionRange(caret, caret); }
 }
 const editing = "main [contenteditable=true], main input, main textarea";
@@ -55,14 +55,14 @@ export function usePresence(binding: Binding | null, editor: Editor | null, conn
       // An advertised relative position need not resolve in this document. Only offer a pen we can actually show.
       const everyone = roster(awareness), self = everyone.find(p => p.id === awareness.clientID) ?? null;
       const peers = everyone.filter(p => p.id !== awareness.clientID).map(p => ({ ...p, caret: carets.has(p.id) }));
-      // Measured before any flag changes: every flag has no advance, so carets at one spot have one box.
-      const pens = [...dom.querySelectorAll<HTMLElement>(".writer-caret")], at = spots(pens.map(pen => pen.getBoundingClientRect()));
+      // By document position, not by box: a caret drawn in this update still gives its flag room until it is fitted below.
+      const pens = [...dom.querySelectorAll<HTMLElement>(".writer-caret")], at = spots(pens.map(pen => editor.view.posAtDOM(pen, 0)));
       for (const [i, pen] of pens.entries()) {
         const lead = pens[at[i]!]!, more = at.filter(first => first === i).length - 1;
         if (lead === pen) leads.delete(pen); else leads.set(pen, lead);
         pen.toggleAttribute("data-joins", lead !== pen);
         if (more > 0) pen.firstElementChild?.setAttribute("data-more", String(more)); else pen.firstElementChild?.removeAttribute("data-more");
-        if (lead !== pen && pen.dataset.active !== undefined && lead.dataset.active === undefined) showFlag(lead);
+        if (lead !== pen && pen.dataset.active !== undefined) showFlag(lead);
       }
       for (const peer of peers) {
         const el = carets.get(peer.id), flag = el?.firstElementChild;
@@ -219,7 +219,7 @@ export function WritersMenu({ binding, editor, self, peers, invite, shared, canc
             <form onSubmit={event => { event.preventDefault(); binding.rename(field.current!.value); naming.current?.hidePopover(); back(false, you.current); }}>
               <label htmlFor={`${nameId}-field`}>{copy["collab.name"]}</label>
               <div><input id={`${nameId}-field`} ref={field} placeholder={copy["collab.guest"]} autoComplete="off" dir="auto" aria-describedby={`${nameId}-note`}
-                onInput={event => { if (!(event.nativeEvent as InputEvent).isComposing) fitName(event.currentTarget); }}
+                onInput={event => { if (!event.nativeEvent.isComposing) fitName(event.currentTarget); }}
                 onCompositionEnd={event => fitName(event.currentTarget)} /><button type="submit">{copy["collab.keepName"]}</button></div>
               <p id={`${nameId}-note`} className={styles.note}>{copy["collab.nameNote"]}</p>
             </form>
