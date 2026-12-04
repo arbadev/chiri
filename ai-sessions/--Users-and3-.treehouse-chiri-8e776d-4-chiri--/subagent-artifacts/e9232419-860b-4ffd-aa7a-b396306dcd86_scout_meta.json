@@ -1,0 +1,120 @@
+{
+  "runId": "e9232419-860b-4ffd-aa7a-b396306dcd86",
+  "parentSessionId": "01a23280-4938-73c3-8d6c-f96bfc902cda",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 77403,
+    "output": 14621,
+    "cacheRead": 562560,
+    "cacheWrite": 0,
+    "cost": 1.4290880000000001,
+    "turns": 14
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "The artifact traces all three failed-request transitions and identifies regression tests and contract mismatches for #4, #23, #32 and #34."
+        }
+      ],
+      "changedFiles": [
+        "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-4-chiri--/subagent-artifacts/outputs/2ac57092-da29-4aad-94e9-558886dbfeeb/task-4.md"
+      ],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "wc -l -w /Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-4-chiri--/subagent-artifacts/outputs/2ac57092-da29-4aad-94e9-558886dbfeeb/task-4.md",
+          "result": "passed",
+          "summary": "Verified the 42-line artifact at the requested path."
+        }
+      ],
+      "validationOutput": [
+        "Static inspection against the validator report, implementation, SPEC and existing tests."
+      ],
+      "residualRisks": [
+        "Browser focus and mobile layout were not exercised. Improved empty-target copy requires approval."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Findings artifact only; no project edits.",
+      "reviewFindings": [
+        "Plain retry currently forwards an empty instruction; preserve the prior instruction when no override is supplied."
+      ],
+      "manualNotes": "Read the full Ponytail skill and AGENTS.md. No tests, servers, git operations or environment-file access."
+    }
+  },
+  "launchContractDigest": "3abe204dfc4cde5ec6b07d2f777d1828b9686a1541c536a6a65247d9d928e30f",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-4-chiri--/subagent-artifacts/e9232419-860b-4ffd-aa7a-b396306dcd86_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796144026395
+}

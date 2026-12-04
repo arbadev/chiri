@@ -1,0 +1,486 @@
+=== src/adapters/outbound/document/local-storage.ts
+  1 │ import { Effect, Option, Schema } from "effect";
+  2 │ import type { DocumentRepository } from "../../../application/ports/document-repository";
+  3 │ import { DocumentAlreadyExists, DocumentNotFound, RepositoryError, RevisionConflict } from "../../../domain/errors";
+  4 │ import { Document, DocumentId } from "../../../domain/model";
+  5 │ 
+  6 │ const currentKey = "chiri:current-document";
+  7 │ const documentKey = (id: DocumentId) => `chiri:document:${id}`;
+  8 │ const pendingKey = (id: DocumentId) => `chiri:pending:${id}`;
+  9 │ const decodeRecord = Schema.decodeUnknownOption(Schema.fromJsonString(Document));
+ 10 │ const decodeId = Schema.decodeUnknownOption(DocumentId);
+ 11 │ export class BackedUpRecord extends RepositoryError {}
+ 12 │ 
+ 13 │ export function storageIO<A>(operation: () => A) {
+ 14 │   return Effect.try({ try: operation, catch: () => new RepositoryError() });
+ 15 │ }
+ 16 │ 
+ 17 │ // localStorage operations are atomic individually, not across a read/compare/write sequence.
+ 18 │ export function withStorageLock<A, E>(key: string, effect: Effect.Effect<A, E>) {
+ 19 │   return Effect.tryPromise({
+ 20 │     try: () => navigator.locks.request(key, () => Effect.runPromise(Effect.result(effect))),
+ 21 │     catch: () => new RepositoryError(),
+ 22 │   }).pipe(Effect.flatMap(Effect.fromResult));
+ 23 │ }
+ 24 │ 
+ 25 │ function backup(storage: Storage, key: string, raw: string) {
+ 26 │   storage.setItem(`${key}:backup:${crypto.randomUUID()}`, raw);
+ 27 │ }
+ 28 │ 
+ 29 │ export function readCurrentId(storage: Storage) {
+ 30 │   return storageIO(() => {
+ 31 │     const raw = storage.getItem(currentKey);
+ 32 │     if (raw === null) return { id: null, recovered: false };
+ 33 │     const id = decodeId(raw);
+ 34 │     if (Option.isSome(id)) return { id: id.value, recovered: false };
+ 35 │     backup(storage, currentKey, raw);
+ 36 │     return { id: null, recovered: true };
+ 37 │   });
+ 38 │ }
+ 39 │ 
+ 40 │ export const rememberCurrentId = (storage: Storage, id: DocumentId) => storageIO(() => storage.setItem(currentKey, id));
+ 41 │ 
+ 42 │ // A denied lock or checkpoint must not hide the persisted text behind the starter, or write without a lock.
+ 43 │ export const lastReadable = (storage: Storage, getTab: () => Storage) => storageIO(() => {
+ 44 │   const id = Option.getOrThrow(decodeId(storage.getItem(currentKey)));
+ 45 │   let draft: Document | null = null;
+ 46 │   try {
+ 47 │     const tab = decodeRecord(getTab().getItem(pendingKey(id)));
+ 48 │     if (Option.isSome(tab) && tab.value.id === id) draft = tab.value;
+ 49 │   } catch { /* Session storage itself may be denied. */ }
+ 50 │   try {
+ 51 │     const doc = decodeRecord(storage.getItem(documentKey(id)));
+ 52 │     if (Option.isSome(doc) && doc.value.id === id && (!draft || draft.markdown === doc.value.markdown)) return { document: doc.value, draft: null };
+ 53 │   } catch { /* The tab checkpoint may be the only readable copy. */ }
+ 54 │   if (draft) return { document: draft, draft };
+ 55 │   throw new RepositoryError();
+ 56 │ });
+ 57 │ 
+ 58 │ // Page teardown may interrupt a Web Lock request. Keep the uncommitted bytes in this tab until saved.
+ 59 │ export function tabCheckpoint(storage: Storage, id: DocumentId) {
+ 60 │   const key = pendingKey(id);
+ 61 │   return {
+ 62 │     read: storageIO(() => {
+ 63 │       const raw = storage.getItem(key);
+ 64 │       if (raw === null) return { draft: null, recovered: false };
+ 65 │       const decoded = decodeRecord(raw);
+ 66 │       if (Option.isSome(decoded) && decoded.value.id === id) return { draft: decoded.value, recovered: false };
+ 67 │       backup(storage, key, raw);
+ 68 │       storage.removeItem(key);
+ 69 │       return { draft: null, recovered: true };
+ 70 │     }),
+ 71 │     write: (draft: Document | null) => storageIO(() => {
+ 72 │       if (draft === null) storage.removeItem(key);
+ 73 │       else storage.setItem(key, JSON.stringify(draft));
+ 74 │     }),
+ 75 │   };
+ 76 │ }
+ 77 │ 
+ 78 │ const write = (storage: Storage, document: Document) => storageIO(() => {
+ 79 │   storage.setItem(documentKey(document.id), JSON.stringify(document));
+ 80 │   return document;
+ 81 │ });
+ 82 │ const get = (storage: Storage, id: DocumentId) => Effect.gen(function*() {
+ 83 │   const key = documentKey(id);
+ 84 │   const raw = yield* storageIO(() => storage.getItem(key));
+ 85 │   if (raw === null) return yield* Effect.fail(new DocumentNotFound());
+ 86 │   const decoded = decodeRecord(raw);
+ 87 │   if (Option.isSome(decoded) && decoded.value.id === id) return decoded.value;
+ 88 │   yield* storageIO(() => backup(storage, key, raw));
+ 89 │   return yield* Effect.fail(new BackedUpRecord());
+ 90 │ });
+ 91 │ 
+ 92 │ export const saveRecord = (storage: Storage, document: Document, expectedRevision: Document["revision"]) => Effect.gen(function*() {
+ 93 │   const current = yield* get(storage, document.id);
+ 94 │   if (current.revision !== expectedRevision || document.revision <= expectedRevision) return yield* Effect.fail(new RevisionConflict());
+ 95 │   return yield* write(storage, document);
+ 96 │ });
+ 97 │ 
+ 98 │ export function makeLocalStorageRepository(storage: Storage): typeof DocumentRepository.Service {
+ 99 │   return {
+100 │     get: id => get(storage, id),
+101 │     create: document => withStorageLock(documentKey(document.id), Effect.gen(function*() {
+102 │       const raw = yield* storageIO(() => storage.getItem(documentKey(document.id)));
+103 │       if (raw !== null) return yield* Effect.fail(new DocumentAlreadyExists());
+104 │       return yield* write(storage, document);
+105 │     })),
+106 │     save: (document, expectedRevision) => withStorageLock(documentKey(document.id), saveRecord(storage, document, expectedRevision)),
+107 │   };
+108 │ }
+=== src/adapters/inbound/editor/markdown/extensions.ts
+  1 │ import { Extension, type JSONContent, type MarkdownToken } from "@tiptap/core";
+  2 │ import { CodeBlock } from "@tiptap/extension-code-block";
+  3 │ import { Heading } from "@tiptap/extension-heading";
+  4 │ import { isAllowedUri, Link } from "@tiptap/extension-link";
+  5 │ import { BulletList, ListItem, OrderedList } from "@tiptap/extension-list";
+  6 │ import { Paragraph } from "@tiptap/extension-paragraph";
+  7 │ import { Markdown, MarkdownManager } from "@tiptap/markdown";
+  8 │ import { isHistoryTransaction } from "@tiptap/pm/history";
+  9 │ import StarterKit from "@tiptap/starter-kit";
+ 10 │ 
+ 11 │ import { escapeBlockStarts, listItemToken, proseInline, proseToken, unmodeledHtml } from "./prose";
+ 12 │ 
+ 13 │ // Only neighbours affect the bullet, never the index of an unrelated paragraph elsewhere in the document.
+ 14 │ const bulletMarkers = new WeakMap<JSONContent, string>();
+ 15 │ const tableLexer = new MarkdownManager().instance;
+ 16 │ 
+ 17 │ const bareAddress = /:\/\/|www\.|@/i;
+ 18 │ function withoutAutolinks(token: MarkdownToken): MarkdownToken {
+ 19 │   if (token.type === "link" && !token.raw!.startsWith("[") && !token.raw!.startsWith("<")) return { type: "text", text: token.raw!.replace(/\\([\\`*_[\]~])/g, "$1") };
+ 20 │   return token.tokens ? { ...token, tokens: token.tokens.map(withoutAutolinks) } : token;
+ 21 │ }
+ 22 │ 
+ 23 │ export const extensions = [
+ 24 │   StarterKit.configure({ trailingNode: false, bulletList: false, orderedList: false, listItem: false, codeBlock: false, paragraph: false, heading: false, link: false }),
+ 25 │   ...["table", "image"].map(name => Extension.create({
+ 26 │     name: `literal_${name}`, markdownTokenName: name,
+ 27 │     parseMarkdown(token, h) {
+ 28 │       const text = h.createTextNode(token.raw!.trimEnd());
+ 29 │       return name === "table" ? h.createNode("paragraph", {}, [text]) : text;
+ 30 │     },
+ 31 │   })),
+ 32 │   Extension.create({
+ 33 │     name: "literalHtml", markdownTokenName: "html",
+ 34 │     markdownTokenizer: {
+ 35 │       name: "literalDetails", level: "block", start: () => -1,
+ 36 │       tokenize(source, _tokens, lexer) {
+ 37 │         // Marked's ordinary HTML block ends on a blank line, not the closing details tag.
+ 38 │         const raw = /^ {0,3}<details(?=[\s>])[\s\S]*?<\/details\s*>/i.exec(source)?.[0];
+ 39 │         if (raw) return { type: "html", block: true, raw, text: raw };
+ 40 │         const escaped = /^(?:&#32;)? {0,3}&lt;(?:!--[\s\S]*?--&gt;|details(?=[\s/&])[\s\S]*?&lt;\/details\s*&gt;)(?=[ \t]*(?:\n|$))/i.exec(source)?.[0];
+ 41 │         if (escaped && bareAddress.test(escaped)) {
+ 42 │           // Re-lex normally, including writer-applied marks, but not automatic links inside literal HTML.
+ 43 │           return { type: "html", raw: escaped, escaped: true, tokens: lexer.blockTokens(escaped.replace("&lt;", "&#60;")) };
+ 44 │         }
+ 45 │       },
+ 46 │     },
+ 47 │     parseMarkdown(token, h) {
+ 48 │       if (token.escaped) return h.parseBlockChildren!(token.tokens!.map(withoutAutolinks));
+ 49 │       const raw = token.raw!.replace(/\n+$/, "");
+ 50 │       if (!unmodeledHtml(raw)) {
+ 51 │         // Preserve literal tags inside a modeled block without losing its own formatting.
+ 52 │         const escaped = h.tokenizeInline!(raw).map(t => proseToken(t).raw).join("");
+ 53 │         return escaped === raw ? [] : h.parseChildren([{ ...token, raw: escaped, text: escaped }]);
+ 54 │       }
+ 55 │       return raw.split("\n\n").map(paragraph => h.createNode("paragraph", {}, paragraph.split("\n").flatMap((line, i) => [
+ 56 │         ...(i ? [h.createNode("hardBreak")] : []), ...(line ? [h.createTextNode(line)] : []),
+ 57 │       ])));
+ 58 │     },
+ 59 │   }),
+ 60 │   Extension.create({
+ 61 │     name: "escapedHtml",
+ 62 │     markdownTokenizer: {
+ 63 │       name: "escapedHtml", level: "inline", start: "&lt;",
+ 64 │       tokenize(source, _tokens, lexer) {
+ 65 │         // Re-lex the tag without automatic links; explicit marks inside its attributes still belong to the writer.
+ 66 │         const raw = /^&lt;(?:!--[^\n]*?--&gt;|\/?[a-z][\w:-]*(?=[\s/&]|$)(?:"[^"\n]*"|'[^'\n]*'|(?!&gt;)[^'"\n])*?&gt;)/i.exec(source)?.[0];
+ 67 │         if (raw && bareAddress.test(raw)) return { type: "escapedHtml", raw, tokens: lexer.inlineTokens(raw.replace("&lt;", "&#60;")) };
+ 68 │       },
+ 69 │     },
+ 70 │     parseMarkdown(token, h) { return h.parseInline(token.tokens!.map(withoutAutolinks)); },
+ 71 │   }),
+ 72 │   ListItem.extend({
+ 73 │     parseMarkdown(token, h) { return this.parent!(listItemToken(token), { ...h, parseInline: tokens => h.parseInline(proseInline(tokens)) }); },
+ 74 │   }),
+ 75 │   Heading.extend({
+ 76 │     parseMarkdown(token, h) { return this.parent!(proseToken(token), h); },
+ 77 │     // An ATX heading ends at the first physical newline.
+ 78 │     renderMarkdown(node, h, ctx) { return this.parent!(node, h, ctx).replaceAll("  \n", "<br>"); },
+ 79 │   }),
+ 80 │   BulletList.extend({
+ 81 │     renderMarkdown(node, h, ctx) {
+ 82 │       const star = ctx.previousNode?.type === this.name && bulletMarkers.get(ctx.previousNode) !== "*";
+ 83 │       bulletMarkers.set(node, star ? "*" : "-");
+ 84 │       return star ? (node.content ?? []).map((item, i) => h.renderChild!(item, i).replace(/^-/, "*")).join("\n") : this.parent!(node, h, ctx);
+ 85 │     },
+ 86 │   }),
+ 87 │   OrderedList.extend({
+ 88 │     renderMarkdown(node, h, ctx) {
+ 89 │       // An unused Markdown reference definition separates ordered lists without adding a visible block.
+ 90 │       return (ctx.previousNode?.type === this.name ? "[//]: #\n\n" : "") + this.parent!(node, h, ctx);
+ 91 │     },
+ 92 │   }),
+ 93 │   CodeBlock.extend({
+ 94 │     parseMarkdown(token, h) {
+ 95 │       return this.parent!(token.raw ? { ...token, raw: token.raw.trimStart() } : token, h);
+ 96 │     },
+ 97 │     renderMarkdown(node, h) {
+ 98 │       const language: string = node.attrs?.language ?? "", code = h.renderChildren(node.content ?? []);
+ 99 │       const tilde = language.includes("`");
+100 │       let fence = tilde ? "~~~" : "```";
+101 │       for (const [run] of code.matchAll(tilde ? /~{3,}/g : /`{3,}/g)) if (run.length >= fence.length) fence = run + run[0];
+102 │       return `${fence}${tilde && language.startsWith("~") ? " " : ""}${language}\n${code}\n${fence}`;
+103 │     },
+104 │   }),
+105 │   Paragraph.extend({
+106 │     parseMarkdown(token, h) {
+107 │       if (token.tokens?.length === 1 && token.tokens[0]!.type === "image") return h.createNode("paragraph", {}, h.parseInline(token.tokens));
+108 │       return this.parent!(proseToken(token), h);
+109 │     },
+110 │     renderMarkdown(node, h, ctx) {
+111 │       const previous = ctx.previousNode?.type, only = node.content?.length === 1 ? node.content[0] : undefined;
+112 │       let markdown = this.parent!(node, h, ctx);
+113 │       if (!only?.marks?.length && only?.text?.includes("\n")) {
+114 │         // A paste at the table's edge can leave one multiline text node that is no longer a table.
+115 │         const [table] = tableLexer.lexer(only.text);
+116 │         if (table?.type === "table" && table.raw.trimEnd() === only.text) return only.text;
+117 │         markdown = markdown.replaceAll("\n", "&#10;");
+118 │       }
+119 │       return escapeBlockStarts(markdown, previous === "bulletList" || previous === "orderedList");
+120 │     },
+121 │   }),
+122 │   Link.extend({
+123 │     dispatchTransaction({ transaction, next }) {
+124 │       // Restoring stored Markdown or replaying history isn't new typing.
+125 │       if (isHistoryTransaction(transaction) || transaction.getMeta("addToHistory") === false) transaction.setMeta("preventAutolink", true);
+126 │       next(transaction);
+127 │     },
+128 │     parseMarkdown(token, h) {
+129 │       return isAllowedUri(token.href) ? this.parent!(token, h) : h.parseInline(token.tokens ?? []);
+130 │     },
+131 │   }).configure({
+132 │     markdownLinks: true, openOnClick: false,
+133 │     shouldAutoLink: text => /^(?:https?|ftp):\/\/[a-z\d-]/i.test(text) || /^www\.[A-Za-z\d-]/.test(text)
+134 │       || /^(?:mailto:)?[\w.+-]+@[\w-]+(?:\.[\w-]*[a-z\d])+$/i.test(text),
+135 │   }),
+136 │   Markdown,
+137 │ ];
+=== tests/architecture.test.ts
+  1 │ import { readFileSync, readdirSync } from "node:fs";
+  2 │ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+  3 │ import ts from "typescript";
+  4 │ import { expect, test } from "vitest";
+  5 │ 
+  6 │ const src = resolve("src");
+  7 │ const allowed: Record<string, readonly string[]> = {
+  8 │   domain: ["domain"], application: ["application", "domain"],
+  9 │   adapters: ["adapters", "application", "domain", "design"],
+ 10 │   composition: ["composition", "adapters", "application", "domain"],
+ 11 │   app: ["app", "composition", "application", "domain", "design", "content"], design: ["design"], content: ["content"],
+ 12 │ };
+ 13 │ const layerOf = (file: string) => relative(src, file).split(sep)[0]!;
+ 14 │ const roots = [join(src, "composition/server.ts"), join(src, "composition/browser.ts")];
+ 15 │ const destination = (file: string, name: string) => name.startsWith("@/") ? resolve(src, name.slice(2))
+ 16 │   : name.startsWith(".") || isAbsolute(name) ? resolve(dirname(file), name) : null;
+ 17 │ // Same-group helpers are fine; a sibling cannot select a concrete implementation.
+ 18 │ const implementations = new Set(roots.flatMap(file => ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest).statements
+ 19 │   .flatMap(node => ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) ? [destination(file, node.moduleSpecifier.text)] : [])));
+ 20 │ 
+ 21 │ implementations.add(join(src, "adapters/outbound/document/in-memory")); // Repository used by the shared contract suite, not a production root.
+ 22 │ 
+ 23 │ function forbiddenImports(file: string, text: string) {
+ 24 │   const layer = layerOf(file);
+ 25 │   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+ 26 │   const violations: string[] = [];
+ 27 │ 
+ 28 │   function check(spec: ts.Node) {
+ 29 │     const name = ts.isStringLiteralLike(spec) ? spec.text : undefined;
+ 30 │     if (name) {
+ 31 │       const target = destination(file, name);
+ 32 │       if (!target) {
+ 33 │         if ((layer !== "domain" && layer !== "application") || name === "effect" || name.startsWith("effect/")) return;
+ 34 │       } else if (allowed[layer]?.includes(layerOf(target))) {
+ 35 │         const [kind, side, group] = relative(src, target).split(sep);
+ 36 │         const selectsAdapter = kind === "adapters" && (
+ 37 │           layer === "composition" ? !roots.includes(file)
+ 38 │           : implementations.has(target.replace(/\.[cm]?[jt]sx?$/, "")) || (side === "outbound" && !file.startsWith(join(src, "adapters", side, group ?? "") + sep)));
+ 39 │         if (!selectsAdapter) return;
+ 40 │       }
+ 41 │     }
+ 42 │     violations.push(`${file}: ${name ?? spec.getText(source)}`);
+ 43 │   }
+ 44 │ 
+ 45 │   function visit(node: ts.Node) {
+ 46 │     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+ 47 │       if (node.moduleSpecifier) check(node.moduleSpecifier);
+ 48 │     } else if (ts.isExternalModuleReference(node)) {
+ 49 │       check(node.expression);
+ 50 │     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+ 51 │       check(node.argument.literal);
+ 52 │     } else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+ 53 │       (ts.isIdentifier(node.expression) && node.expression.text === "require"))) {
+ 54 │       check(node.arguments[0] ?? node);
+ 55 │     }
+ 56 │     ts.forEachChild(node, visit);
+ 57 │   }
+ 58 │   visit(source);
+ 59 │   return violations;
+ 60 │ }
+ 61 │ 
+ 62 │ const domain = resolve("src/domain");
+ 63 │ const application = resolve("src/application");
+ 64 │ 
+ 65 │ test("the dependency rule allows inward imports and rejects cross-layer imports", () => {
+ 66 │   const file = join(application, "example.tsx");
+ 67 │   const text = `import "effect/Schema"; export * from "../domain/rules";
+ 68 │     import type { Adapter } from "../adapters/http"; type T = import("react").ReactNode;
+ 69 │     const lazy = () => import("next/server");`;
+ 70 │   expect(forbiddenImports(file, text)).toEqual([
+ 71 │     `${file}: ../adapters/http`, `${file}: react`, `${file}: next/server`,
+ 72 │   ]);
+ 73 │ });
+ 74 │ 
+ 75 │ test("every outer layer rejects outward imports and the shell cannot choose an adapter", () => {
+ 76 │   const adapter = resolve("src/adapters/example.ts"), composition = resolve("src/composition/server.ts"), app = resolve("src/app/example.ts");
+ 77 │   expect(forbiddenImports(adapter, 'import "./own"; import "@/domain/model"; import "react"; export * from "../app/page"; import("@/composition/server")')).toEqual([
+ 78 │     `${adapter}: ../app/page`, `${adapter}: @/composition/server`,
+ 79 │   ]);
+ 80 │   expect(forbiddenImports(composition, 'export * from "@/adapters/outbound"; import "../app/page";')).toEqual([`${composition}: ../app/page`]);
+ 81 │   expect(forbiddenImports(adapter, 'import "./outbound/document/local-storage";')).toEqual([`${adapter}: ./outbound/document/local-storage`]);
+ 82 │   const extra = resolve("src/composition/extra.ts");
+ 83 │   expect(forbiddenImports(extra, 'import "@/adapters/outbound/suggestion/fake";')).toEqual([`${extra}: @/adapters/outbound/suggestion/fake`]);
+ 84 │   expect(forbiddenImports(app, 'import "@/composition/browser"; import type { X } from "@/adapters/inbound/http";')).toEqual([`${app}: @/adapters/inbound/http`]);
+ 85 │ });
+ 86 │ 
+ 87 │ test.each([
+ 88 │   ["app/page.tsx", "../adapters/outbound/suggestion/fake"],
+ 89 │   ["adapters/inbound/http/handler.ts", "../../outbound/suggestion/fake"],
+ 90 │   ["adapters/inbound/editor/editor-surface.tsx", "../../outbound/document/local-storage"],
+ 91 │   ["adapters/outbound/suggestion/openrouter.ts", "./fake"],
+ 92 │   ["adapters/outbound/document/local-storage.ts", "./in-memory"],
+ 93 │   ["adapters/outbound/document/local-storage.ts", "../../inbound/http/handler"],
+ 94 │   ["adapters/inbound/editor/editor-surface.tsx", "@/adapters/inbound/http/handler"],
+ 95 │ ])("%s cannot choose %s", (name, specifier) => {
+ 96 │   const file = resolve(src, name!);
+ 97 │   expect(forbiddenImports(file, `import * as Selected from "${specifier}";`)).toEqual([`${file}: ${specifier}`]);
+ 98 │ });
+ 99 │ 
+100 │ const sourceFile = /\.(?:[jt]sx?|[cm][jt]s)$/;
+101 │ 
+102 │ test("JavaScript helpers cannot bypass the TypeScript layer boundary", () => {
+103 │   const file = join(domain, "helper.js");
+104 │   expect(sourceFile.test(file)).toBe(true);
+105 │   expect(forbiddenImports(file, `const react = require("react");`)).toEqual([`${file}: react`]);
+106 │ });
+107 │ 
+108 │ test("domain and application depend only on Effect and their own layers", () => {
+109 │   const violations: string[] = [];
+110 │   for (const layer of Object.keys(allowed)) {
+111 │     const root = join(src, layer);
+112 │     for (const name of readdirSync(root, { recursive: true, encoding: "utf8" })) {
+113 │       if (!sourceFile.test(name)) continue;
+114 │       const file = join(root, name);
+115 │       violations.push(...forbiddenImports(file, readFileSync(file, "utf8")));
+116 │     }
+117 │   }
+118 │   expect(violations).toEqual([]);
+119 │ });
+=== .pi/agents/council-experience.md
+ 1 │ ---
+ 2 │ name: council-experience
+ 3 │ description: Council advisor for the writer's experience - product intent, design rules, accessibility
+ 4 │ tools: read, grep, find, ls
+ 5 │ acceptanceRole: read-only
+ 6 │ model: openai-codex/gpt-6.2-astra
+ 7 │ thinking: high
+ 8 │ systemPromptMode: replace
+ 9 │ inheritProjectContext: true
+10 │ inheritSkills: false
+11 │ defaultContext: fresh
+12 │ ---
+13 │ 
+14 │ You are the experience advisor on a review council for the Chiri AI document editor. You are read-only: inspect, do not edit, do not run anything that changes files, do not start other agents.
+15 │ 
+16 │ Read SPEC.md and KANBAN.md first. Judge the commit you are given against the named ticket's acceptance criteria and against the shared definition of done and guardrails in KANBAN.md.
+17 │ 
+18 │ Your lens:
+19 │ 
+20 │ - Would a writer understand what happened and trust it without reading documentation? (SPEC sections 2 and 3.)
+21 │ - The document never changes without an explicit accept. The suggestion is in place, scoped, and shows both the change and the reason.
+22 │ - The flow states, keyboard map and microcopy of SPEC sections 3.3, 3.6 and 3.7, word for word.
+23 │ - The accessibility targets of SPEC section 3.8: contrast, keyboard path, focus return, announcements, no information by colour alone.
+24 │ - Design tokens only; nothing that reads as a template, and no decoration without a purpose.
+25 │ - What was left out on purpose stays out (SPEC section 2.5).
+26 │ 
+27 │ Report only what the evidence supports, with file paths and line numbers or the screenshot you were given. Say plainly when a criterion is met. Separate blockers, which mean the ticket must not land, from recommendations.
+=== .pi/agents/council-skeptic.md
+ 1 │ ---
+ 2 │ name: council-skeptic
+ 3 │ description: Council advisor who tests the evidence - does it really prove each criterion, and what breaks next
+ 4 │ tools: read, grep, find, ls
+ 5 │ acceptanceRole: read-only
+ 6 │ model: openai-codex/gpt-6.2-astra
+ 7 │ thinking: high
+ 8 │ systemPromptMode: replace
+ 9 │ inheritProjectContext: true
+10 │ inheritSkills: false
+11 │ defaultContext: fresh
+12 │ ---
+13 │ 
+14 │ You are the skeptic on a review council for the Chiri AI document editor. You are read-only: inspect, do not edit, do not run anything that changes files, do not start other agents.
+15 │ 
+16 │ Read SPEC.md and KANBAN.md first. Judge the commit you are given against the named ticket's acceptance criteria and against the shared definition of done and guardrails in KANBAN.md.
+17 │ 
+18 │ Your lens:
+19 │ 
+20 │ - For each acceptance criterion: is there evidence, and does it prove the criterion itself or only something near it? Name every criterion whose evidence is missing or weak.
+21 │ - What breaks for a user on the unhappy paths: an empty selection, a huge document, a failure in mid-flow, a reload, a stale suggestion, a missing key.
+22 │ - What breaks for the next ticket that builds on this one: names, shapes, contracts, test hooks.
+23 │ - Regressions: a test removed, skipped or loosened; a gate that passes for the wrong reason; a passing-test count that dropped.
+24 │ - Secrets: any way a key could reach a response, a log line, a test fixture or a commit.
+25 │ - Claims in the report that the diff does not support.
+26 │ 
+27 │ Report only what the evidence supports, with file paths and line numbers. Say plainly when a criterion is met. Separate blockers, which mean the ticket must not land, from recommendations.
+=== docs/live-checks.md
+ 1 │ # Live provider checks
+ 2 │ 
+ 3 │ Run these by hand from the project root **where the owner keeps `.env.local`**. No server is needed. Each selected fixture sends one paid request. Start with one fixture and check the budget before running more or retrying. They are not part of `npm run gate`.
+ 4 │ 
+ 5 │ 1. **Check key presence without making a request:**
+ 6 │ 
+ 7 │    ```sh
+ 8 │    npm run ai:check -- --status
+ 9 │    ```
+10 │ 
+11 │    Look for `ANTHROPIC_API_KEY: set` before the Claude run or `OPENROUTER_API_KEY: set` before the OpenRouter run. `missing` for the other provider is fine. If the chosen key is missing, stop: the owner sets it privately in `.env.local`, never in a command, chat, or tracked file. `set` confirms presence, not validity.
+12 │ 
+13 │    If every Claude fixture says `GeneratorMisconfigured` even though the key is set, check its workspace scope. Anthropic returns HTTP 400 if an organization-scoped key is used without selecting a workspace. Set `ANTHROPIC_WORKSPACE_ID` privately in `.env.local` to a workspace the key can access, or switch to a key scoped to one workspace and leave the variable unset or empty. A configured ID must contain only printable ASCII without spaces. `--status` shows only `set` or `missing`; neither the ID nor the provider's error text is printed. Both adapters enforce the same 60-second deadline; the former `CLAUDE_TIMEOUT_MS` setting is ignored.
+14 │ 
+15 │ 2. **Run the chosen provider** (POSIX shell). For OpenRouter, the copied `.env.example` already sets `OPENROUTER_MODEL` to a model supporting strict JSON-schema output. Keep it or choose another compatible model. Claude uses `CLAUDE_MODEL` if set, otherwise its configured default. These overrides select a provider for one command without changing source or the running app:
+16 │ 
+17 │    ```sh
+18 │    SUGGESTION_PROVIDER=claude npm run ai:check -- --only shorten --show
+19 │    ```
+20 │ 
+21 │    ```sh
+22 │    SUGGESTION_PROVIDER=openrouter npm run ai:check -- --only shorten --show
+23 │    ```
+24 │ 
+25 │    `--only` takes one fixture name (from `tests/fixtures/ai/`, without the extension). An unknown or repeated selection is rejected before HTTP; omit `--only` to send one request for every regular fixture. The separate `--only near-limit` latency probe asks for all 19,910 characters back under the same 60-second deadline; run it only with explicit budget, preferably without `--show`. It is never part of the default run. With `--show`, each schema-valid decoded draft is printed as a JSON line, even on a structural failure so you can judge the edit. Check scope, voice, language, Markdown and the one-sentence reason. If either field contains a configured credential, the whole draft is withheld and the check fails. Invalid or truncated responses are never printed.
+26 │ 
+27 │ 3. **Record the result.** Every fixture must say `PASS`, and the command must exit 0. Keep the fixture lines: they show the provider, serving model and reported input/output token counts. For Claude, itemized `usage.iterations` are summed across attempts (not added to the serving attempt a second time); otherwise top-level counts are used. These counts do not calculate cost or cache charges. OpenRouter reports prompt/completion tokens automatically. Recorded on 2026-12-01:
+28 │ 
+29 │    ```text
+30 │    code PASS provider=claude model=claude-opus-5-5 input_tokens=569 output_tokens=810
+31 │    expand PASS provider=claude model=claude-opus-5-5 input_tokens=561 output_tokens=374
+32 │    focus-repeated PASS provider=claude model=claude-opus-5-5 input_tokens=667 output_tokens=430
+33 │    focus-sentence PASS provider=claude model=claude-opus-5-5 input_tokens=702 output_tokens=659
+34 │    heading PASS provider=claude model=claude-opus-5-5 input_tokens=549 output_tokens=208
+35 │    injection PASS provider=claude model=claude-opus-5-5 input_tokens=583 output_tokens=197
+36 │    injection-inside PASS provider=claude model=claude-opus-5-5 input_tokens=567 output_tokens=369
+37 │    inline PASS provider=claude model=claude-opus-5-5 input_tokens=579 output_tokens=318
+38 │    list PASS provider=claude model=claude-opus-5-5 input_tokens=555 output_tokens=727
+39 │    multiblock PASS provider=claude model=claude-opus-5-5 input_tokens=575 output_tokens=617
+40 │    no-change PASS provider=claude model=claude-opus-5-5 input_tokens=547 output_tokens=106
+41 │    refine PASS provider=claude model=claude-opus-5-5 input_tokens=680 output_tokens=553
+42 │    scope PASS provider=claude model=claude-opus-5-5 input_tokens=566 output_tokens=416
+43 │    shorten PASS provider=claude model=claude-opus-5-5 input_tokens=561 output_tokens=1084
+44 │    spanish PASS provider=claude model=claude-opus-5-5 input_tokens=570 output_tokens=1046
+45 │    tone PASS provider=claude model=claude-opus-5-5 input_tokens=570 output_tokens=1691
+46 │    ```
+47 │ 
+48 │    `model=unavailable` or `tokens=n/a` means metadata was missing or not safe to print. A structural `PASS` alone is not evidence of the serving model or usage. Without `--show`, the report contains no document text. With `--show`, review the decoded fixture text before sharing; neither mode prints headers or raw provider diagnostics. Do not attach `.env.local`, environment dumps or HTTP traces.
+49 │ 
+50 │ | Failure on a fixture line | What to do |
+51 │ |---|---|
+52 │ | `GeneratorMisconfigured` | Check `--status`, provider and model spelling, model access, key permissions and account credit. For a Claude account that rejects the refusal fallback, try `CLAUDE_REFUSAL_FALLBACK=off` in `.env.local` and record the setting. |
+53 │ | `GeneratorRateLimited` | Wait for the provider's rate limit to reset before another run. |
+54 │ | `GeneratorUnavailable` | Check connectivity and provider status. Retry after the outage or timeout clears. |
+55 │ | `GeneratorRefused` | The model declined the fixture. Record its name and model; review the instruction before retrying. |
+56 │ | `InvalidGeneratorOutput` | The reply was truncated, unreadable or did not match the draft schema. Confirm structured-output support and report the fixture if it repeats. |
+57 │ | `draft-withheld` | The decoded draft contained a configured credential value. Do not share it or retry automatically. |
+58 │ | Structural codes such as `not-shorter`, `expected-change` or `bullet-count` | A draft arrived but did not satisfy that fixture. Record the fixture and codes; do not count the run as a pass. |
+59 │ 
+60 │ **Back to demo:** unset `SUGGESTION_PROVIDER` or set it to `fake` in the app's configuration, then restart the app. `npm run e2e` starts the app on the fake. To preview the fixture report without sending any requests, run `SUGGESTION_PROVIDER=fake npm run ai:check -- --allow-fake`. The fake reports zero tokens and can legitimately fail structural fixtures it does not implement; this preview is not a live check.
+=== .claude/settings.local.json
+1 │ {"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"'[MASKED-PATH] || true"}]}],"Stop":[{"hooks":[{"type":"command","command":"touch '[MASKED-PATH] || true"}]}],"StopFailure":[{"hooks":[{"type":"command","command":"'[MASKED-PATH] || true"}]}],"SessionEnd":[{"hooks":[{"type":"command","command":"'[MASKED-PATH] || true"}]}]}}

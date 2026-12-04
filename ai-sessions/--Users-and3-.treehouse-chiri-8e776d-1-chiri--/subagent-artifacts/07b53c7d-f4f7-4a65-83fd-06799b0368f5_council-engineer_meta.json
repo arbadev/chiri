@@ -1,0 +1,65 @@
+{
+  "runId": "07b53c7d-f4f7-4a65-83fd-06799b0368f5",
+  "parentSessionId": "01a23966-fda9-7415-8d09-0d5c4a37f267",
+  "agent": "council-engineer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "requestedModel": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 74052,
+    "output": 2079,
+    "cacheRead": 136960,
+    "cacheWrite": 0,
+    "cost": 0.73036,
+    "turns": 3
+  },
+  "acceptance": {
+    "status": "not-required",
+    "evidenceStatus": "not-required",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "none",
+      "explicit": false,
+      "inferredReason": [
+        "declared read-only acceptance role"
+      ],
+      "criteria": [],
+      "evidence": [],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "declared read-only acceptance role"
+    ],
+    "criteria": [],
+    "runtimeChecks": [],
+    "verifyRuns": []
+  },
+  "launchContractDigest": "ce0e4b163b08afdd33fa747a40277a4e6b89c67aff11a1656022638efde86fdd",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/07b53c7d-f4f7-4a65-83fd-06799b0368f5_council-engineer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796262507333
+}

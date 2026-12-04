@@ -1,0 +1,123 @@
+{
+  "runId": "50316c49-3daf-4954-a6c2-a953f04df25e",
+  "parentSessionId": "01a2392f-9501-77c3-9ad6-d9dfa5dfb554",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 62404,
+    "output": 4468,
+    "cacheRead": 265216,
+    "cacheWrite": 0,
+    "cost": 0.7840383999999999,
+    "turns": 10
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Cross-checked starter, matrix, pair, quiet-arrival and hit-height rows against the stated claims."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git rev-parse HEAD",
+          "result": "passed",
+          "summary": "Matched e02702668c21085e2d47e19ed106699a9f33c6fa."
+        },
+        {
+          "command": "git diff --cached --name-only",
+          "result": "passed",
+          "summary": "No staged paths."
+        }
+      ],
+      "validationOutput": [
+        "240 local and 20 shared distinct completed desktop pairs; quiet-arrival AX and JSONL agree Show change existed."
+      ],
+      "residualRisks": [
+        "No browser rerun, same-ID unintended-edit readback, independent Hallmark lint rerun, or verification of in-flight fixes."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review.",
+      "reviewFindings": [
+        "Baseline starter instruction edits the manuscript instead of refining.",
+        "Phone wordmark and quiet-arrival evidence preclude blanket passes."
+      ],
+      "manualNotes": "Inspected the quiet-arrival PNG separately from its AX tree: the viewport shows the far-end caret, not the decision controls."
+    }
+  },
+  "launchContractDigest": "72e2394426161f1247281cbf3cf4f305ff9ea27cbd852bb5ffb0bfe6f8f0d642",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-4-chiri--/subagent-artifacts/50316c49-3daf-4954-a6c2-a953f04df25e_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796257774716
+}

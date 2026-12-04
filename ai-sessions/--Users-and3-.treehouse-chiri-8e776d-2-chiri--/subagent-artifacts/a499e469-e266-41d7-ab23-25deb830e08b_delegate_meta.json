@@ -1,0 +1,118 @@
+{
+  "runId": "a499e469-e266-41d7-ab23-25deb830e08b",
+  "parentSessionId": "01a2331b-68f1-7235-b08f-6eaa0c039fea",
+  "agent": "delegate",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 19521,
+    "output": 2096,
+    "cacheRead": 137984,
+    "cacheWrite": 0,
+    "cost": 0.2952016,
+    "turns": 3
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Replayed both prior failures against the committed generator, with a positive starter control."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "node --input-type=module -e (in-memory generator and MarkdownManager assertions)",
+          "result": "passed",
+          "summary": "Both link variants survived whole and partial targets; the duration phrase produced no suggestion."
+        }
+      ],
+      "validationOutput": [
+        "Supplied logs: 464 unit tests passed, 82 browser tests passed, secret scan 0 hits."
+      ],
+      "residualRisks": [
+        "A complex link can suppress a valid suggestion later in the same block; this is preferable to editing its title or destination."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Reviewed the two-file corrective diff; no files changed during review.",
+      "reviewFindings": [
+        "No remaining blockers."
+      ],
+      "manualNotes": "Verified the corrective commit and supplied logs without restarting the gate or a browser."
+    }
+  },
+  "launchContractDigest": "ce1c03250b4cd0880fa29ef3416bbf525ae8fea2117a32b556027d76e52bb5d2",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/a499e469-e266-41d7-ab23-25deb830e08b_delegate_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796155023313
+}

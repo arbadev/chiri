@@ -1,0 +1,118 @@
+{
+  "runId": "208c20f8-9760-4579-8105-3283094ce724",
+  "parentSessionId": "01a23018-9348-7048-840f-b1a00920faac",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 35243,
+    "output": 1049,
+    "cacheRead": 22272,
+    "cacheWrite": 0,
+    "cost": 0.3328128,
+    "turns": 4
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Reviewed the eight-file diff against DSN-1 and identified two minor findings."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git diff, rg, sed, nl (read-only)",
+          "result": "passed",
+          "summary": "Inspected the requested range and requirements."
+        }
+      ],
+      "validationOutput": [
+        "No existing test removal or gate configuration change in the diff."
+      ],
+      "residualRisks": [
+        "Runtime checks were supplied, not independently repeated; report contents were not inspected."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "No reviewer edits.",
+      "reviewFindings": [
+        "Minor: non-token leading in base.css.",
+        "Minor: report ownership exceptions for the contrast test and stylesheet import."
+      ],
+      "manualNotes": "Static review only; no tests, server or browser started."
+    }
+  },
+  "launchContractDigest": "adeac91932ed8ce38f3d90bcef1c760feba22a7050de7758aa67a51203a178a5",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/208c20f8-9760-4579-8105-3283094ce724_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796103543573
+}

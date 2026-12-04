@@ -1,0 +1,120 @@
+{
+  "runId": "34720340-463a-44b0-b249-a7170ff00e28",
+  "parentSessionId": "01a239ae-a0d4-771c-97cd-3759a5b15c69",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-sol:low",
+  "usage": {
+    "input": 43338,
+    "output": 4348,
+    "cacheRead": 248576,
+    "cacheWrite": 0,
+    "cost": 0.15501360000000003,
+    "turns": 11
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Requested artifact contains line-level evidence, recommendations for all four changes, and regression hazards."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git rev-parse HEAD",
+          "result": "passed",
+          "summary": "Matched the requested baseline."
+        },
+        {
+          "command": "git diff --cached --name-only",
+          "result": "passed",
+          "summary": "No staged files."
+        }
+      ],
+      "validationOutput": [
+        "Read-only source and installed dependency inspection."
+      ],
+      "residualRisks": [
+        "Phone hit geometry, sticky-header placement, and native focus transfer were not browser-verified."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Only the requested external scout artifact was written.",
+      "reviewFindings": [],
+      "manualNotes": "The 360px touch Ask test explicitly expects above-line placement. The report distinguishes real browser Tab-out from focus wrapping within the page."
+    }
+  },
+  "launchContractDigest": "e5a8f0890e8d9b82bdef2cf5b9fdccf39fdf400b676736fd58b0bc36fcc14031",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/34720340-463a-44b0-b249-a7170ff00e28_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796264200798
+}

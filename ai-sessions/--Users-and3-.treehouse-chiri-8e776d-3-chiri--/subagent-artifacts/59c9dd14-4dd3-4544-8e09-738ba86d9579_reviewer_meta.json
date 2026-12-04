@@ -1,0 +1,118 @@
+{
+  "runId": "59c9dd14-4dd3-4544-8e09-738ba86d9579",
+  "parentSessionId": "01a232eb-6fb2-7461-9da1-deb97ba00d7c",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 16463,
+    "output": 2898,
+    "cacheRead": 175744,
+    "cacheWrite": 0,
+    "cost": 0.3179216,
+    "turns": 6
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Reviewed the four-file delta and reproduced the remaining trace false negative and armor false positive against the pinned scanner."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "Inspect pinned git diff and delivery log summaries; probe committed matcher in memory with synthetic inputs and Bash xtrace.",
+          "result": "passed",
+          "summary": "Actual Bash trace: zero hits, bytes unchanged. Non-PGP BLOCK heading recognized as an opener. Provider and generic prefix assertions passed."
+        }
+      ],
+      "validationOutput": [
+        "Median benchmark ratio 1.03×; supplied gate and scan passed."
+      ],
+      "residualRisks": [
+        "Gate and scan were not rerun; their results come from the supplied logs."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; nothing changed or staged.",
+      "reviewFindings": [
+        "scripts/secret-scan.mjs:11 — Bash octal C1 trace remains unmasked.",
+        "scripts/secret-scan.mjs:26 — non-PGP BLOCK headings newly open private-key blocks."
+      ],
+      "manualNotes": "No actual sessions or environment values were inspected; no matched bytes were printed."
+    }
+  },
+  "launchContractDigest": "843fd4078c49d19655364994f7c334f5eee6a07f6e2c431663cf7f12788b49b7",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-3-chiri--/subagent-artifacts/59c9dd14-4dd3-4544-8e09-738ba86d9579_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796152377553
+}

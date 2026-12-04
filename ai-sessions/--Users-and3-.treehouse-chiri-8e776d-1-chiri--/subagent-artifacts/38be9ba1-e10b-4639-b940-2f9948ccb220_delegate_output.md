@@ -1,0 +1,1 @@
+Pass. In `Use an amp &amp; a speaker.`, only the visible `amp` counts. In `We uti**liz**e paper. We utilize ink.`, both visible occurrences count. `tests/adapters/suggestion/focus.test.ts` asserts both cases. The correction changes only the explanation after the demo has already declined to edit; focus, replacement, prompt, model and stale rules are unchanged.

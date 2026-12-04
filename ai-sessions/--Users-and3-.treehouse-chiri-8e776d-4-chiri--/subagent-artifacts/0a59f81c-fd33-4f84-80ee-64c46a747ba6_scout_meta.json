@@ -1,0 +1,113 @@
+{
+  "runId": "0a59f81c-fd33-4f84-80ee-64c46a747ba6",
+  "parentSessionId": "01a2392f-9501-77c3-9ad6-d9dfa5dfb554",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:low",
+  "usage": {
+    "input": 25660,
+    "output": 2286,
+    "cacheRead": 118528,
+    "cacheWrite": 0,
+    "cost": 0.3441312,
+    "turns": 9
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Delivered the source map with file and line references."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "Static source inspection with find, grep, nl and sed",
+          "result": "passed",
+          "summary": "Located editor, fake-provider, persistence and interaction references."
+        }
+      ],
+      "validationOutput": [],
+      "residualRisks": [
+        "Recipes were not browser-validated; omission coverage is not exhaustive without the audit checklist."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Only the requested external artifact was written.",
+      "reviewFindings": [],
+      "manualNotes": "No tests, browsers, environment files, infrastructure or external endpoints were accessed."
+    }
+  },
+  "launchContractDigest": "362c4c11039ebe8ef7c687a3c5fe7f6858863c72268e709020d3a188d644ad3b",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-4-chiri--/subagent-artifacts/0a59f81c-fd33-4f84-80ee-64c46a747ba6_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796255854960
+}

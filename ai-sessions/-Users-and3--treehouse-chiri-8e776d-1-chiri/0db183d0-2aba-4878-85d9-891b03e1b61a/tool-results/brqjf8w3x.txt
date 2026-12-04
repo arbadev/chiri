@@ -1,0 +1,397 @@
+KANBAN.md                                          |  7 +++
+ README.md                                          |  2 +-
+ SPEC.md                                            |  3 +
+ docs/user-journey.md                               |  5 +-
+ src/adapters/inbound/editor/copy.ts                |  3 +
+ .../inbound/editor/editor-surface.module.css       |  1 +
+ src/adapters/inbound/editor/editor-surface.tsx     | 17 ++++--
+ .../inbound/editor/suggestion/controls.tsx         | 40 ++++++++----
+ src/adapters/inbound/editor/suggestion/flow.ts     | 71 +++++++++++++---------
+ 9 files changed, 99 insertions(+), 50 deletions(-)
+
+Changes:
+
+KANBAN.md
+@@ -649,6 +649,13 @@ Final verification, run by the project lead:
+ - Acceptance: a heading whose text ends in a space and number signs ("C# ##", "Issue #"), typed or pasted, is stored with that run escaped (`# C# \##`) and reloads with the same text; pasted Markdown with a real closing sequence reads as before. A link address with a space, typed as `[text](<address>)`, pasted as that Markdown or pasted as rich HTML, is stored between angle brackets with `\`, `<` and `>` escaped, and reloads and copies as the same link. Round-trip and browser tests fail on main; opening never writes; gate and secret scan pass.
+ - Guardrails: Markdown render hooks and the typed-link rule in `markdown/extensions.ts` only, each with a `shortcut:` note naming Tiptap 3.35.1's behaviour, plus one README limits sentence on typed links; no dependency, no Tiptap patch, no change to paste, copy, storage or the suggestion flow. Asked for during review: the Markdown browser tests' `propose()` helper waits for the scripted reply before it checks the session state.
+ 
++### ENG-H7 · The suggestion flow and the keyboard: six defects reviewers wrote down
++
++- Status: Done
++- Area: Tech · Council: engineer, experience, skeptic (two passes) · From DSN-P3's open decisions 4, 5 and 7 and ENG-S1's open decisions 2 and 4
++- Acceptance: (1) Ctrl/⌘ K keeps its default prevented while saving is blocked and nothing is open, so a Mac's Control K never deletes to the end of the paragraph; (2) with text selected, the next Tab stop is **Ask AI**, also after the menu's plugin registers again; (3) both reveal rules measure the bar where it comes to rest, so a reason that wraps never covers the first changed line; (4) a reply that finds the writer typing outside the passage leaves the page where it is, is announced, and offers **Show change**; one that finds the writer where they asked is revealed as before; (5) a passage that is gone gets its own notice, "The text this suggestion was for is gone."; (6) while saving is blocked, Accept, Refine, Regenerate and Try again wait, disabled, under "Saving is blocked; see the notice at the top.", and come back once saving works; a save that fails under them closes nothing. SPEC §3.7 and the user journey (J6.5, new J9.7, J10.8, J10.9) agree. Gate, secret scan and five browser runs pass.
++- Guardrails: no dependency; the Markdown modules, storage adapters and the out-of-date rule are unchanged; one CSS rule seats **Show change**; a prompt still closes when its own save fails.
++
+ ---
+ 
+ ## Card 3 — Later: multiple documents (in progress)
+  +7 -0
+
+README.md
+@@ -40,7 +40,7 @@ Dependencies point inward: **app → composition → adapters → application 
+ One complete, in-text proposal lets the writer decide or refine a near miss: no chat, streaming or word-by-word acceptance. Tiptap shows formatting without a preview pane or paid extensions. A local draft needs no accounts or hosted database. I kept revision checks, not a history browser. See the [decision log](SPEC.md#14-decision-log).
+ 
+ - **Writing and Markdown.** One writer. Two tabs check for conflicting saves; they don’t merge edits. A soft line end within a paragraph becomes a space. Task-list markers, unsupported HTML, tables and images stay visible as text. Text copied from a rendered page or a preformatted view doesn’t arrive as Markdown source: a table’s cells run together, images are dropped and a preformatted block becomes one code block, so paste the Markdown source itself. In prose, `<` and `>` are saved and copied as `&lt;` and `&gt;`. Recognized bare URLs and email addresses save as explicit links. Type a link whose address has spaces as `[text](<address>)`; paste it as Markdown instead when it has a title, or formatting marks such as `*`, `_` or `~~` around a word in the address, which typing applies first.
+-- **Suggestions.** A pending proposal survives edits elsewhere, but any change to the paragraph, list or quote it touches makes it stale; regenerate it before accepting. If a selected word repeats in its paragraph, select a few more words; with a real model, you can also say which occurrence you mean. In paragraphs or code blocks over about 2,500 characters, far-apart edits can look like one whole-block replacement. Very long lists take longer to diff.
++- **Suggestions.** A pending proposal survives edits elsewhere, but any change to the paragraph, list or quote it touches makes it stale; regenerate it before accepting. If a selected word repeats in its paragraph, select a few more words; with a real model, you can also say which occurrence you mean. In paragraphs or code blocks over about 2,500 characters, far-apart edits can look like one whole-block replacement. Very long lists take longer to diff. A reply that arrives while you type elsewhere leaves the page where it is; if its passage is out of sight, Ctrl/⌘ K brings its bar into view.
+ - **Demo mode.** A selection picks the sentence to edit, so the changed words can sit beside the ones you selected; a real model is asked to change only the selected words. “Shorter” on a single sentence and “more formal” use fixed phrases written for the starter. On other text the demo may have no suggestion. A lowercase sentence start can read as part of the previous sentence.
+ - **Running it.** The dev server’s network address shows the header but no editor; use `npm run build && npm start` to try another device. Saving needs a secure context such as `localhost`; otherwise the draft lasts only for this session.
+ 
+  +1 -1
+
+SPEC.md
+@@ -204,7 +204,9 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
+ | `pending.accept` | Accept |
+ | `pending.reject` | Reject |
+ | `pending.refine.placeholder` | Refine: shorter, more formal… |
++| `pending.show` | Show change |
+ | `stale.notice` | This passage changed since the suggestion was made. |
++| `stale.gone` | The text this suggestion was for is gone. |
+ | `stale.regenerate` | Regenerate |
+ | `stale.dismiss` | Dismiss |
+ | `noChange` | No change suggested. |
+@@ -223,6 +225,7 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
+ | `provider.unconfigured` | Not set up |
+ | `save.saved` | Saved |
+ | `save.saving` | Saving… |
++| `save.blocked` | Saving is blocked; see the notice at the top. |
+ | `announce.ready` | Suggestion ready: {rationale} |
+ | `wordmark` | Chiri |
+ | `document.untitled` | Untitled document |
+  +3 -0
+
+docs/user-journey.md
+@@ -54,7 +54,7 @@ Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is
+ - **J6.2** Choose **Regenerate**. The co-author asks again on the text as it now is; the fresh suggestion's marks are solid again, and **Accept** is back.
+ - **J6.3** Type in the seed-shelf paragraph again, then choose **Dismiss**. The suggestion closes and everything you typed stays.
+ - **J6.4** *(hard by hand)* Ask for **Improve** on the seed-shelf paragraph again, and type in it while the co-author is still working. The suggestion arrives already out of date, with the same bar.
+-- **J6.5** Ask for **Improve** on the seed-shelf paragraph once more, then select that whole paragraph and delete it. The suggestion closes, and a line above the text says “This passage changed since the suggestion was made.” until you type again.
++- **J6.5** Ask for **Improve** on the seed-shelf paragraph once more, then select that whole paragraph and delete it. The suggestion closes, and a line above the text says “The text this suggestion was for is gone.” until you type again.
+ 
+ ## 7. When it cannot help
+ 
+@@ -110,6 +110,7 @@ const n = 2
+ - **J9.4** Open the app where the browser cannot store: stop `npm run dev` (Ctrl C), run a production build in demo mode with `npm run build && SUGGESTION_PROVIDER=fake npm start` and open its network address, or open the app with site data blocked. The header says “Can't save in this browser. Copy your text before leaving.”; writing and suggestions work, and last until you reload or close the tab, which the browser asks you to confirm.
+ - **J9.5** *(hard by hand)* Keep writing after the browser's storage fills up. The header shows that same sentence, your words stay on screen to copy, and **Ask AI** is no longer offered.
+ - **J9.6** *(hard by hand)* Open the page when the stored draft cannot be read. The sheet says “The previous draft was unreadable. A backup was kept and a new draft opened.” above the starter note.
++- **J9.7** *(hard by hand)* In a new tab, ask for **Improve** on the seed-shelf paragraph, then keep writing after the browser's storage fills up. The suggestion stays: **Accept** and the Refine field are greyed out, and the bar says “Saving is blocked; see the notice at the top.” Once the browser can save again and you type, they come back and **Accept** works.
+ 
+ ## 10. Keys, long passages and small screens
+ 
+@@ -120,6 +121,8 @@ const n = 2
+ - **J10.5** Press Esc and widen the window again. Copy the seed-shelf paragraph and paste it at its end until the paragraph is taller than the window, a dozen times or so; then press Ctrl/⌘ K and choose **Shorten**. The bar stays at the foot of the window with the first change in view, and settles under the passage when you scroll to its end.
+ - **J10.6** With **Theme** on **System**, as it starts, switch your system between light and dark. The page follows.
+ - **J10.7** Open **Theme** in the header. It lists **System**, **Paper**, **Slate**, **Newsprint** and **Lamplight**, with **System** chosen. Choose **Lamplight**: at once the page and the waiting suggestion take a deep blue desk and an amber pen. Reload, and the page opens that way. With the list open, the arrow keys try each look in turn, and Enter or Esc closes it. Choose **System** to follow your system again.
++- **J10.8** *(hard by hand)* Ask for **Shorten** on that long paragraph again and, while the co-author works, type at the end of the list. When the suggestion arrives the page stays where you are typing, and the bar offers **Show change**, which brings the first change into view.
++- **J10.9** Press Esc, select a few words with Shift and the arrow keys, and press Tab. The focus goes straight to **Ask AI**, and Enter opens the bar.
+ 
+ ## 11. A real model
+ 
+  +4 -1
+
+src/adapters/inbound/editor/copy.ts
+@@ -16,7 +16,9 @@ export const copy = {
+   "pending.accept": "Accept",
+   "pending.reject": "Reject",
+   "pending.refine.placeholder": "Refine: shorter, more formal…",
++  "pending.show": "Show change",
+   "stale.notice": "This passage changed since the suggestion was made.",
++  "stale.gone": "The text this suggestion was for is gone.",
+   "stale.regenerate": "Regenerate",
+   "stale.dismiss": "Dismiss",
+   noChange: "No change suggested.",
+@@ -35,6 +37,7 @@ export const copy = {
+   "provider.unconfigured": "Not set up",
+   "save.saved": "Saved",
+   "save.saving": "Saving…",
++  "save.blocked": "Saving is blocked; see the notice at the top.",
+   "announce.ready": "Suggestion ready: {rationale}",
+ 
+   wordmark: "Chiri",
+  +3 -0
+
+src/adapters/inbound/editor/editor-surface.module.css
+@@ -147,6 +147,7 @@ p.notice { margin-block-end: var(--space-4); color: var(--warning); }
+     flex-flow: row-reverse wrap-reverse;
+     & > [data-testid="accept"] { order: 1; }
+     & > span { order: 2; flex: 1 1 auto; min-width: 0; }
++    & > [data-testid="show"] { order: 2; }
+     & > input { order: 3; flex-basis: 100%; }
+   }
+   /* Out of date, the decisions stay where they were: at the right, under the notice. */
+  +1 -0
+
+src/adapters/inbound/editor/editor-surface.tsx
+@@ -32,7 +32,8 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
+   const { session } = suggestions;
+   const [saveState, setSaveState] = useState<SaveState>("opening");
+   const displaySaveState = saveState === "memory" ? "unavailable" : saveState;
+-  const flow = session._tag === "idle" && (saveState === "conflict" || saveState === "unavailable") ? null : suggestions.flow;
++  const blocked = saveState === "conflict" || saveState === "unavailable";
++  const flow = session._tag === "idle" && blocked ? null : suggestions.flow;
+   const [revision, setRevision] = useState<number | null>(null);
+   const [title, setTitle] = useState("");
+   const [recovered, setRecovered] = useState(false);
+@@ -47,8 +48,11 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
+   });
+ 
+   useEffect(() => {
+-    if (!flow) return;
+-    const keydown = (event: KeyboardEvent) => shortcut(event, flow);
++    const keydown = (event: KeyboardEvent) => {
++      if (flow) shortcut(event, flow);
++      // Nothing to ask while saving is blocked, but on a Mac an unhandled Control K deletes to the end of the paragraph.
++      else if (!event.isComposing && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") event.preventDefault();
++    };
+     document.addEventListener("keydown", keydown, true);
+     return () => document.removeEventListener("keydown", keydown, true);
+   }, [flow]);
+@@ -195,7 +199,8 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
+       protect();
+       dirty = true;
+       if (conflict) return;
+-      if (!memory) setSaveState("saving");
++      // A refused save stays refused until one succeeds, so typing on does not flash the blocked bar back.
++      if (!memory) setSaveState(state => state === "unavailable" ? state : "saving");
+       clearTimeout(timer);
+       timer = setTimeout(flush, saveDelay);
+     };
+@@ -249,12 +254,12 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
+   return <>
+     <main className={styles.sheet}>
+       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
+-      {suggestions.notice === "stale.notice" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.notice"]}</p>}
++      {suggestions.notice === "stale.gone" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.gone"]}</p>}
+       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
+         {session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => session.suggestion.rationale)}
+       </span>
+       <EditorContent editor={editor} />
+-      {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} />}
++      {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} blocked={blocked} />}
+     </main>
+     <header className={styles.header}>
+       <span className="wordmark">{copy.wordmark}</span>
+  +11 -6
+
+src/adapters/inbound/editor/suggestion/controls.tsx
+@@ -1,6 +1,6 @@
+ import type { Editor } from "@tiptap/react";
+ import { BubbleMenu } from "@tiptap/react/menus";
+-import { type FormEvent, useLayoutEffect, useState } from "react";
++import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
+ import { createPortal } from "react-dom";
+ import type { SuggestionRequestError } from "../../../../domain/errors";
+ import { MAX_INSTRUCTION_LENGTH } from "../../../../domain/limits";
+@@ -18,7 +18,8 @@ const messages = {
+ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
+   if (event.isComposing) return;
+   const tag = flow.current()._tag, mod = event.metaKey || event.ctrlKey;
+-  const focusBar = (selector: string) => flow.bar.querySelector<HTMLElement>(selector)?.focus();
++  // While saving is blocked the bar's first stop is the line that says why: typed there, nothing closes or lands in the text.
++  const focusBar = (selector: string) => flow.bar.querySelector<HTMLElement>(`[data-testid="save-blocked"], ${selector}`)?.focus();
+   if (mod && event.key.toLowerCase() === "k") {
+     if (tag === "idle") flow.ask();
+     else focusBar("input, button:not(:disabled)");
+@@ -32,10 +33,11 @@ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
+   event.stopPropagation();
+ }
+ 
+-export function SuggestionControls({ editor, flow, session }: { editor: Editor; flow: SuggestionFlow; session: Session }) {
++export function SuggestionControls({ editor, flow, session, blocked }: { editor: Editor; flow: SuggestionFlow; session: Session; blocked: boolean }) {
+   const { _tag: tag } = session;
+   const idle = tag === "idle", prompting = tag === "prompting";
+   const suggestion = "suggestion" in session ? session.suggestion : null;
++  const menu = useRef<HTMLDivElement>(null);
+   useLayoutEffect(() => {
+     // Keep one plugin: a remount's delayed Strict Mode cleanup can remove the new menu.
+     if (!idle) editor.commands.setMeta("selection-ask", "hide");
+@@ -46,35 +48,42 @@ export function SuggestionControls({ editor, flow, session }: { editor: Editor;
+-    <BubbleMenu pluginKey="selection-ask" editor={editor} updateDelay={0} options={{ placement: "top", offset: 8 }}
+-      shouldShow={({ view, state }) => flow.current()._tag === "idle" && view.hasFocus() && !state.selection.empty && !!selectionTarget(editor)}>
++    {/* Each time the plugin builds its view it makes this wrapper a tab stop; with text selected, Tab goes straight to Ask AI. */}
++    <BubbleMenu ref={menu} pluginKey="selection-ask" editor={editor} updateDelay={0} options={{ placement: "top", offset: 8, onShow: () => { menu.current!.tabIndex = -1; } }}
++      // Focus on Ask AI itself also counts, as in Tiptap's own default: a late update must not hide the button under the writer's Tab.
++      shouldShow={({ view, state, element }) => flow.current()._tag === "idle" && (view.hasFocus() || element.contains(document.activeElement)) && !state.selection.empty && !!selectionTarget(editor)}>
+       <button type="button" data-testid="ask" className={`primary ${styles.ask}`} title={copy["ask.open.tooltip"]} aria-keyshortcuts="Control+K Meta+K"
+         onMouseDown={e => e.preventDefault()} onClick={flow.ask}>{copy["ask.open"]}<kbd aria-hidden="true">{copy["key.ask"]}</kbd></button>
+     </BubbleMenu>
+-    {!idle && createPortal(<Actions key={tag} session={session} flow={flow} />, flow.bar)}
++    {!idle && createPortal(<Actions key={tag} session={session} flow={flow} blocked={blocked} />, flow.bar)}
+   </>;
+ }
+ 
+-function Actions({ session, flow }: { session: Exclude<Session, { _tag: "idle" }>; flow: SuggestionFlow }) {
++function Actions({ session, flow, blocked }: { session: Exclude<Session, { _tag: "idle" }>; flow: SuggestionFlow; blocked: boolean }) {
+   const { _tag: tag } = session;
+   const [value, setValue] = useState(tag === "failed" ? session.attempt.instruction : "");
++  // What saves or sends would fail while saving is blocked: it waits here. A prompt keeps closing as before.
++  const waits = blocked && tag !== "prompting";
+   const retryable = tag !== "failed" || (session.error._tag !== "GeneratorMisconfigured" && session.error._tag !== "InvalidRequest");
+   const instruction = value.trim();
+-  const canSubmit = !!instruction && (retryable || (tag === "failed" && instruction !== session.attempt.instruction));
++  const canSubmit = !waits && !!instruction && (retryable || (tag === "failed" && instruction !== session.attempt.instruction));
+   const submit = (e: FormEvent<HTMLFormElement>) => {
+     e.preventDefault();
+     if (canSubmit) void flow.request(tag === "failed" ? "retry" : tag === "prompting" ? "submit" : "refine", instruction);
+   };
+-  const button = (id: string, text: string, action: () => void, primary = false) => {
++  const button = (id: string, text: string, action: () => void, primary = false, disabled = false) => {
+     const accept = id === "accept", escape = id === "cancel" || id === "reject" || id === "dismiss";
+-    return <button key={id} type="button" data-testid={id} className={primary ? "primary" : undefined} onClick={action}
++    return <button key={id} type="button" data-testid={id} className={primary ? "primary" : undefined} onClick={action} disabled={disabled}
+       aria-keyshortcuts={accept ? "Control+Enter Meta+Enter" : escape ? "Escape" : undefined} aria-describedby={accept ? "suggestion-reason" : undefined}>
+       {text}{(accept || escape) && <kbd aria-hidden="true">{copy[accept ? "key.accept" : "key.escape"]}</kbd>}
+     </button>;
+   };
+   const field = (id: string, label: string) => <input name="instruction" maxLength={MAX_INSTRUCTION_LENGTH} data-testid={id} aria-label={label}
+     aria-describedby={tag === "pending" ? "suggestion-reason" : tag === "failed" ? "suggestion-message" : undefined}
+-    placeholder={label} value={value} onChange={e => setValue(e.target.value)} autoFocus={tag === "prompting"} />;
++    placeholder={label} value={value} onChange={e => setValue(e.target.value)} autoFocus={tag === "prompting"} disabled={waits} />;
++  // Space on the focused line would scroll the page away from the bar.
++  const why = waits && <p className={styles.rationale} data-testid="save-blocked" tabIndex={-1} onKeyDown={e => { if (e.key === " ") e.preventDefault(); }}>{copy["save.blocked"]}</p>;
++  const show = "suggestion" in session && flow.arrivedQuietly(session.suggestion) && button("show", copy["pending.show"], flow.show);
+   let controls;
+   switch (tag) {
+     case "prompting": controls = <form className="action-bar" onSubmit={submit}>
+@@ -91,13 +100,17 @@ function Actions({ session, flow }: { session: Exclude<Session, { _tag: "idle" }
++      {why}
+       {field("refine", copy["pending.refine.placeholder"])}
+-      {button("accept", copy["pending.accept"], flow.accept, true)}{button("reject", copy["pending.reject"], flow.close)}
++      {show}
++      {button("accept", copy["pending.accept"], flow.accept, true, waits)}{button("reject", copy["pending.reject"], flow.close)}
+     </form>; break;
+     case "stale": controls = <div className="action-bar">
+       <span data-testid="stale-notice" role="status" aria-label={copy["stale.notice"]} className={styles.rationale}>{copy["stale.notice"]}</span>
++      {why}
++      {show}
+       <button data-testid="accept" type="button" disabled>{copy["pending.accept"]}<kbd aria-hidden="true">{copy["key.accept"]}</kbd></button>
+-      {button("regenerate", copy["stale.regenerate"], () => void flow.request("regenerate"), true)}{button("dismiss", copy["stale.dismiss"], flow.close)}
++      {button("regenerate", copy["stale.regenerate"], () => void flow.request("regenerate"), true, waits)}{button("dismiss", copy["stale.dismiss"], flow.close)}
+     </div>; break;
+     case "failed": controls = <form className="action-bar" onSubmit={submit}>
+       <div role={session.error._tag === "NoChangeSuggested" ? "status" : "alert"}
+@@ -106,6 +119,7 @@ function Actions({ session, flow }: { session: Exclude<Session, { _tag: "idle" }
++      {why}
+       {field("refine", copy["ask.placeholder"])}
+       <button type="submit" data-testid={retryable ? "retry" : undefined} disabled={!canSubmit}>{retryable ? copy.retry : copy["ask.button"]}</button>
+       {button("dismiss", copy["stale.dismiss"], flow.close)}
+  +27 -13
+
+src/adapters/inbound/editor/suggestion/flow.ts
+@@ -40,7 +40,7 @@ export function selectionTarget(editor: Editor, selection: TextRange = editor.st
+-type Notice = "stale.notice" | "ask.nothingToEdit" | null;
++type Notice = "stale.gone" | "ask.nothingToEdit" | null;
+ 
+ export function connectSuggestion(editor: Editor, documents: Documents, render: (session: Session) => void, notice: (message: Notice) => void) {
+   editor.registerPlugin(overlayPlugin);
+@@ -49,6 +49,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render:
++  // Replies that found the writer typing outside the passage: they arrive without scrolling, and their bar offers to show them.
++  const quiet = new WeakSet<Suggestion>();
++  let typedElsewhere = false;
+   let requestNumber = 0;
+   let submitted: { base: Document; target: TextRange; range: TextRange };
+   let mapping: Mapping | undefined;
+@@ -90,6 +93,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render:
++    typedElsewhere = false;
+     const { base, range, target } = submitted;
+     if (focus && !focusKey.getState(editor.state)?.find().length) return targetGone();
+     const input = { documentId: base.id, baseRevision: base.revision, markdown: base.markdown, target, instruction, history, ...(focus && { focus }) };
+@@ -113,6 +117,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render:
++      if (typedElsewhere) quiet.add(suggestion);
+       session.dispatch({ _tag: "received", requestId, suggestion, document: current }, { diff });
+     } catch {
+       session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
+@@ -128,7 +133,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render:
+-    const tag = session.current()._tag;
++    const state = session.current(), tag = state._tag;
++    // A suggestion this brings back after the writer typed elsewhere must not pull them to it either.
++    if (typedElsewhere && "attempt" in state && state.attempt.previous) quiet.add(state.attempt.previous.suggestion);
+     session.dispatch({ _tag: tag === "pending" ? "reject" : tag === "stale" || tag === "failed" ? "dismiss" : "cancel" });
+     editor.view.focus();
+   }
+@@ -138,7 +145,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render:
+-    notice("stale.notice");
++    notice("stale.gone");
+   }
+   // Start from a committed revision with no write in flight, and from the passage where it is now.
+   async function flushed(before: Session) {
+@@ -147,7 +154,8 @@ export function connectSuggestion(editor: Editor, documents: Documents, render:
+-      if (!base) return closeAll();
++      // Saving is blocked: a prompt closes as before; a suggestion or a failed request stays, and its bar says why.
++      if (!base) return before._tag === "prompting" ? closeAll() : undefined;
+     } while (snapshot !== editor.state.doc);
+     if (base !== documents.current()) return;
+     const { range } = overlay();
+@@ -207,6 +215,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render:
++    if (editor.state.selection.from < range.from || editor.state.selection.to > range.to) typedElsewhere = true;
+     const shown = state._tag === "pending" ? state : "attempt" in state && state.attempt.previous?._tag === "pending" ? state.attempt.previous : null;
+     if (!shown) return;
+     // Untouched blocks keep their identity, so typing elsewhere, even just above, renders no other block.
+@@ -219,39 +228,43 @@ export function connectSuggestion(editor: Editor, documents: Documents, render:
+-  function reveal(prompting: boolean) {
+-    const { range } = overlay(), controls = bar.querySelector(".action-bar");
+-    if (!range || !controls) return;
+-    const docked = getComputedStyle(controls).position === "fixed";
+-    if (prompting && !docked) return;
+-    const line = ((prompting && editor.view.dom.querySelector("[data-selection-focus]")) || editor.view.dom.querySelector(prompting ? "mark" : "del, ins"))?.getClientRects()[0];
+-    if (!line) return;
+-    const top = Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
+-    const bottom = Math.min(window.innerHeight, controls.getBoundingClientRect().top);
+-    const start = Math.min(editor.view.coordsAtPos(range.from).top, line.top);
+-    const end = prompting ? editor.view.coordsAtPos(range.to, -1).bottom : line.bottom;
+-    // Show the whole passage when it fits; otherwise prioritize the first changed line.
+-    const fits = end - start <= bottom - top;
+-    const y = fits ? start : line.top;
+-    if (y < top || (fits ? end : line.bottom) > bottom) window.scrollBy(0, Math.floor(y - top));
+-    if (session.current()._tag !== "pending") return;
+-    // A whole pending change that fits between the header and the bar also brings its last line above the bar,
+-    // measured where the bar comes to rest once its arrival animation ends.
+-    const clearLastLine = () => void Promise.allSettled(controls.getAnimations().map(animation => animation.finished)).then(() => {
+-      if (!controls.isConnected) return;
++  function reveal(prompting: boolean, asked = false) {
++    const controls = bar.querySelector(".action-bar"), shown = session.current();
++    if (!controls || (prompting && getComputedStyle(controls).position !== "fixed")) return;
++    if (!asked && "suggestion" in shown && quiet.has(shown.suggestion)) return;
++    const scroll = () => {
++      const { range } = overlay();
++      const line = ((prompting && editor.view.dom.querySelector("[data-selection-focus]")) || editor.view.dom.querySelector(prompting ? "mark" : "del, ins"))?.getClientRects()[0];
++      if (!range || !line || !controls.isConnected) return;
++      const top = Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
++      const bottom = Math.min(window.innerHeight, controls.getBoundingClientRect().top);
++      const start = Math.min(editor.view.coordsAtPos(range.from).top, line.top);
++      const end = prompting ? editor.view.coordsAtPos(range.to, -1).bottom : line.bottom;
++      // Show the whole passage when it fits; otherwise prioritize the first changed line.
++      const fits = end - start <= bottom - top;
++      const y = fits ? start : line.top;
++      if (y < top || (fits ? end : line.bottom) > bottom) window.scrollBy(0, Math.floor(y - top));
++      if (session.current()._tag !== "pending") return;
++      // A whole pending change that fits between the header and the bar also brings its last line above the bar.
+       const changes = Array.from(editor.view.dom.querySelectorAll("del, ins"), change => change.getBoundingClientRect());
+       const first = Math.min(...changes.map(change => change.top)), last = Math.max(...changes.map(change => change.bottom));
+       const barTop = Math.min(window.innerHeight, controls.getBoundingClientRect().top);
+       // Past the overlap, the bar's own gap lets it rest in the page below the passage, where its slip edge meets it.
+       const gap = parseFloat(getComputedStyle(bar).marginBlockStart) || 0;
+       if (last > barTop && last - first <= barTop - top) window.scrollBy(0, Math.min(Math.ceil(last - barTop + gap), Math.floor(first - top)));
+-    });
+-    // The bar takes its final shape when Tiptap applies the editor's state attribute, after this layout effect.
+-    if (editor.view.dom.getAttribute("data-session-state") === "pending") return clearLastLine();
+-    const settled = new MutationObserver(() => { settled.disconnect(); clearLastLine(); });
++    };
++    if (prompting) return scroll();
++    // Measure a suggestion's bar where it comes to rest: in the shape Tiptap gives it with the editor's state attribute,
++    // after this layout effect, and once its arrival animation ends.
++    const settle = () => void Promise.allSettled(controls.getAnimations().map(animation => animation.finished)).then(scroll);
++    if (editor.view.dom.getAttribute("data-session-state") === shown._tag) return settle();
++    const settled = new MutationObserver(() => { settled.disconnect(); settle(); });
+     settled.observe(editor.view.dom, { attributeFilter: ["data-session-state"] });
+   }
+-  return { bar, ask, close, request, accept: () => void accept(), reveal, current: session.current };
++  return {
++    bar, ask, close, request, accept: () => void accept(), reveal, current: session.current,
++    show: () => reveal(false, true), arrivedQuietly: (suggestion: Suggestion) => quiet.has(suggestion),
++  };
+ }
+ 
+ export type SuggestionFlow = ReturnType<typeof connectSuggestion>;
+  +42 -29

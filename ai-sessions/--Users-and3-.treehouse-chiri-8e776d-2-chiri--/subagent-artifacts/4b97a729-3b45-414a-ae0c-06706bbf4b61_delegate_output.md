@@ -1,0 +1,4 @@
+**Request changes: two reproducible blockers.**
+
+1. **Shorten can destroy a valid link.** `src/adapters/outbound/suggestion/fake.ts:24` treats `)` inside a quoted link title as the end of the link. Put the cursor in `Read [agenda](/workshop "1) Take a handful. Share the seeds.").` and choose **Shorten**. The proposal ends at `handful.`; the editor’s Markdown parser confirms it no longer contains a link. **Fix tone** instead edits the hidden title while leaving the visible prose unchanged. The protection test at `tests/adapters/fake.test.ts:138` covers a title without `)`.
+2. **Fix tone can change meaning rather than register.** `src/adapters/outbound/suggestion/fake.ts:17` changes `This may take a handful of minutes.` to `This may collect a handful of minutes.` and reports “used more formal wording” at `src/adapters/outbound/suggestion/fake.ts:127`. The rule needs enough context to distinguish collecting seeds from elapsed time.

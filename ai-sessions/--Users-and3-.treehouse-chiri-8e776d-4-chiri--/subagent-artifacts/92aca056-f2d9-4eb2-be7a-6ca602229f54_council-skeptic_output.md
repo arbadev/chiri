@@ -1,0 +1,5 @@
+**Approve `1983943`. Neither issue blocks PRD-1.** “Select a few words” accurately describes how to open Ask, but may imply that only those words will change (`src/content/starter.md:3–4`). The specified target is the touched paragraph (`SPEC.md:77,396`), and the writer sees the proposed changes before accepting. Both advertised routes produce a visible diff (`gate.log:38–39`). For clarity, I’d say: “To improve the whole paragraph, select a few words in it and choose **Ask**.”
+
+The final **325 unit / 11 browser** passes are recorded. The **323 / 9** baseline is consistent with the two added fixture cases and two browser cases, but was inferred, not measured (`report.md:9`). Keep that caveat; an actual dropped, skipped or loosened test would change my recommendation.
+
+No rerun or file changes. The remaining user risk is surprise at the breadth of the preview, not a silent edit.

@@ -1,0 +1,221 @@
+- Guardrails: never copy session text; no dependency, remote operation or application change; credential detection unchanged.
+
+---
+
+## Quality round
+
+### FOCUS-1 · The selection steers the suggestion
+
+- Status: Done
+- Area: Tech / AI · Council: engineer, experience, skeptic (two passes)
+- Acceptance: carry a bounded optional plain-text `focus` from a partial selection through the session, POST and generator. Refine, Regenerate and Retry keep it. Treat it as data in the shared prompt, scope demo rules to overlapping sentences and distinguish the focus while asking and reviewing in both themes. Prove the starter’s second sentence and two focused fixtures (including repeated text); gate and secret scan pass without weakening existing tests.
+- Guardrails: the focus is a hint, not a second target. No Markdown offset mapping, change to stale/diff/apply, provider-specific handling or automated paid call. See SPEC §§2.3, 3.1, 4.2, 4.4, 4.6, 5.1.
+
+### ENG-H1 · Engineering hardening
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic · Depends on: submission gate
+- Definition: audit and fix correctness, durability, performance and layer boundaries in the non-AI, non-presentation editor and HTTP path. No new features.
+- Acceptance: file/line/case, severity and disposition for each finding; red/green regressions for each must/should fix; fixtures for fence and literal-heading reloads; record any contract changes and `src/`/`tests/` line counts. Gate and secret scan pass without skipping, deleting or weakening tests.
+- Guardrails: ENG-H1 owns engineering source/tests, new browser specs and the Claude source-list line only; measure before optimizing. Shared evaluation sequence and definition of done apply.
+
+### ENG-H2a · Markdown in and out, faithful accepts
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes)
+- Acceptance: plain Markdown paste builds the supported blocks and marks; copy exposes canonical Markdown plus rich HTML. Empty and adjacent-list accepts survive reload with identical bytes, shape and revision. Preview marks exclude shared spaces and preserve closing punctuation; inserted links are inert until accepted.
+- Guardrails: use the editor’s Markdown manager and schema; keep changes scoped and undoable. Domain, requests, sessions and round-trip fixtures stay unchanged. Reproduce each finding, run the gate and secret scan, and report the `src/` line counts.
+
+### ENG-H4 · Markdown fidelity on paste, save and reload
+
+- Status: Done
+- Area: Tech · Council: engineer, experience, skeptic (two passes)
+- Acceptance: keep task markers visible in lists and unsupported HTML visible as text. Join prose wraps, preserve hard breaks and escape literal block prefixes. Stored bytes, document shape, revision and exact suggestion ranges survive reload; code, tables, links and accepted list boundaries keep their bytes. Improve angle-bracket spelling only if it needs a small render hook.
+- Guardrails: shared Markdown parse/render hooks only; no clipboard, schema, dependency or stale-rule changes. Prove the fixes in unit and browser regressions; gate and secret scan pass.
+
+### AI-Q1 · Scoped edit quality and live evaluation
+
+- Status: Done
+- Area: AI · Council: engineer, skeptic (two passes)
+- Owns: suggestion adapters, their tests and fixtures, `scripts/ai-check.ts`, `docs/live-checks.md`, the AI rows of SPEC §4.8 and §5.
+
+**Definition.** Make a bounded, voice- and language-preserving Markdown edit provable in demo mode and inspectable on either real provider, without automated paid calls or changes to the port or HTTP contract.
+
+**Acceptance.** (1) A file/line review and SPEC §5 requirement/test table. (2) Mocked HTTP or fixture regressions for fixes. (3) At least six distinct new structural fixtures. (4) Dated provider parameters and response handling. (5) One-fixture `--only` and decoded, credential-guarded `--show`. (6) Distinguish owner-run live evidence from reasoned changes. (7) Gate and secret scan pass; passing-test count does not drop.
+
+### AI-Q2 · The demo follows its own first-run script
+
+- Status: Done
+- Area: AI · Council: engineer, experience, skeptic (two passes)
+- Definition: make the shipped starter, quick actions and both Refine examples work without a key. Keep README step 3 (`A number of` → `Several`) true.
+- Acceptance: each quick action proposes an edit on either route; cursor drafts differ, and focused Improve and Shorten differ within each starter sentence. Both “shorter” and “more formal” revise Improve. Give truthful reasons and preserve code, links and fences. One instruction paragraph names the AI co-author, controls and Undo. Both routes pass Improve → shorter → more formal → Accept (+1 revision) → Undo. Gate, starter round-trip and secret scan pass with no lost tests.
+- Guardrails: deterministic demo rules only; no dependency, real-provider, contract, session, stale-rule or README change.
+
+### DSN-P1 · Visual polish
+
+- Status: Done
+- Area: design · Thinking: maximum · Council: experience, skeptic (two passes)
+- Definition: make the writing surface and its tracked changes feel like one carefully typeset proof sheet. Presentation only; no new features, data paths or runtime dependencies. The only new copy is the two keyboard hints in SPEC §3.7.
+- Acceptance: (1) paired idle/prompting/generating/pending/stale/failed/no-change captures at 1280px and idle/prompting/pending at 360px in both themes; (2) unchanged behaviour, copy and existing tests; (3) measured mark and text contrast plus non-colour cues; (4) visible control focus, ≥24px targets and keyboard flow; (5) short state transitions, only the live-request indicator repeats, and tested zero reduced motion; (6) app-scope Hallmark audit with only the recorded caret exception; (7) local assets; (8) title, favicon and no overflow at 360/1280/1920px; (9) design, tokens and SPEC §3 agree; (10) passing gate and secret scan with no loss of tests.
+- Approved exceptions to (2): two mono key hints; one positioned click in the regenerate scenario (the `End` key and every assertion stay); the smoke test now requires exact visible wordmark text and no heading in the banner, reserving H1 for the document. No other existing browser test changes.
+- Owns: `src/design/**`, editor styling and presentational markup, `src/app/layout.tsx` and icon, `tests/design/**`, `design.md`, SPEC §3 and this entry. Screenshots and review evidence stay outside the repository.
+
+### ENG-H2b · Nothing silent: feedback, keys, first paint and setup
+
+- Status: Done
+- Area: Tech · Council: engineer, experience, skeptic (two passes)
+- Definition: keep the writing session usable and explain each action, from opening the page to retrying a scoped suggestion.
+- Acceptance: unobstructed phone controls and a persistent selection Ask in development; page-wide shortcuts; in-memory editing when storage cannot open; visible target and first change; start caret and truthful first paint; notices clear on edit; rephrase in place and omit inapplicable actions; normalized provider badges and accurate copy documentation. Browser and unit regressions, gate and secret scan; no new dependencies, design or stale-rule change.
+
+### ENG-H3 · Paste from an editor, copy the selection, and explain no change
+
+- Status: Done
+- Area: Tech · Council: engineer, experience, skeptic (two passes)
+- Acceptance: VS Code Markdown/plaintext and styled text (only `div`, `span`, `br` in the HTML body) paste as Markdown. Code modes and structured HTML keep their rich path, and malformed metadata does not throw. Part of one block copies as inline Markdown, whole or multiple blocks as canonical Markdown, and text selected inside code as literal code. Empty targets and repeated demo selections in plain prose explain what to do next. Formatted targets keep the generic demo reason.
+- Guardrails: keep the HTML clipboard format, real request failures, model path, session and stale rules unchanged. Browser and unit regressions, gate and secret scan; no new dependency.
+
+### DSN-P2 · Keep the proof and the decision in view
+
+- Status: Done
+- Area: design · Council: experience, skeptic (two passes)
+- Acceptance: (1) compact, fully readable phone save warnings; (2) a reachable desktop bar from the first change of a 31-block target to its end; (3) visible selected and unselected proof in both themes (tint ≥1.2:1, ink ≥7:1, ordinary selection ≥3:1); (4) full-height bracketed block insertions; (5) ≥50 visible Refine characters at 1280px, with a short reason beside the decisions or a longer one above both; (6) ≤24px movement between prompt, working and pending on the starter’s short demo; (7) coarse-pointer decisions on one row without key hints; (8) the Refine placeholder stays unselected; (9) paired captures, Hallmark app audit, gate and secret scan.
+- Guardrails: presentation and regression tests, plus the lower reading edge in `suggestion/flow.ts` `reveal()` so the bar cannot cover the first change. Preserve the phone dock, keyboard order, motion preference, copy and stale rule; no new dependencies or image in the repository.
+
+### ENG-H5 · The diff marks whole words
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes)
+- Acceptance: slide equivalent pure insertions and deletions to whole-word edges, keeping sentence endings first and graphemes intact. Cover the seed-shelf selection → Improve → shorter in the editor and both shift directions in unit tests; no change to Accept, stored Markdown, revisions or requests. Diff 1,300 list items in under 500 ms; gate and secret scan pass without weakening existing tests.
+- Guardrails: presentation only, inside `words()`; inspect only the equal text at the edges. Word slides cross only basic-plane letters, digits, whitespace and punctuation; complex graphemes keep their existing placement. Keep `simplifyChanges`, with no new dependency.
+
+### DSN-P3 · The Ask button says what it is
+
+- Status: Done
+- Area: design · Council: experience, skeptic (two passes)
+- Acceptance: the floating button drops its caret and reads **Ask AI**, with the tooltip “Ask the AI co-author to edit the selected text”, an accessible name equal to that label and a printed `Ctrl/⌘ K` hint, hidden on a coarse pointer and declared for both modifiers in `aria-keyshortcuts`, after Control K and Command K were proven on macOS with a selection and with a cursor. The submit button in the bar keeps **Ask**. The starter, README, SPEC §§2.3, 3.7 and 3.8 and the test that finds the button by name use the new label, and two browser tests guard the label, tooltip, shortcut and hidden hint. Placement stays: no menu option keeps the button off neighbouring text without covering the selection.
+- Folded in from the final validation: `reveal()` also brings the last line of a pending change above the bar when the whole change fits, proven by one browser scenario; the README names the demo’s sentence-level selection and what text copied from a rendered page loses.
+- Guardrails: what the button says and shows only; a later design ticket owns the look. The shortcut handler, prompt bar, session and stale rule are unchanged.
+
+### ENG-H6 · Code in numbered steps keeps its bytes, and four more Markdown shapes
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes)
+- Acceptance: code in numbered steps (`1.`, `1)`, nested, indented, tabs) reads as written on paste and keeps stored bytes and revision over three reloads; code sits innermost inside a link, bold, italic or strikethrough on paste, load, accept and rich paste; a paste after a code span's end is Markdown; image addresses stay text, also in lists, quotes and badge lines; part of a text table copies with line ends; opening a document never writes. Gate and secret scan pass without weakening tests.
+- Guardrails: Markdown parse and render hooks, the paste and copy handlers and the opening baseline only; no dependency, no patch to Tiptap, no change to the write barrier or tab-conflict logic.
+
+### ENG-S1 · A suggestion survives edits outside its passage
+
+- Status: Done
+- Area: Tech · Council: engineer, experience, skeptic (two passes)
+- Acceptance: a pending or in-flight suggestion is carried onto the current revision while the Markdown of its passage, wherever the passage has moved, is byte for byte its `original` (`carrySuggestion`, with unit tests). Editing, joining, splitting or deleting the passage still makes it stale or closes it. Accept saves the writer's edits first, applies exactly the preview on top, and one undo takes back only the acceptance. Refine and Regenerate send the current document, its revision and the present target; the focus stays marked. The notice reads "This passage changed since the suggestion was made."; SPEC §3.7, §9.3, D12 and the README agree. Browser scenarios for each case; gate and secret scan pass.
+- Guardrails: the rule ignores who made the edit. Saving, the tab-conflict rule, the write barrier and the exit save are unchanged. No rebasing, merging, automatic apply or new dependency.
+
+### AI-E1 · Measure every suggestion: what it costs, how long it takes, and whether it is any good
+
+- Status: Done
+- Area: AI · Council: engineer, skeptic (two passes)
+- Owns: the generator port and `requestSuggestion`, `src/adapters/outbound/suggestion/**`, `src/adapters/inbound/http/**`, `src/composition/server.ts`, `scripts/eval.ts` (formerly `scripts/ai-check.ts`), `tests/fixtures/ai/**` and the eval tests, the `eval` script, `docs/live-checks.md`, `docs/eval-rubric.md`, `docs/eval/**`, the README evaluation section, SPEC §5 and this entry.
+- Acceptance: (1) every request that reaches a generator writes exactly one usage record, on success and every failure, with provider, serving model, scope, action, outcome, latency from Effect's `Clock`, tokens and estimated cost; unreported values are `unavailable`, never 0, and a failed paid call keeps its tokens. (2) Each adapter maps its own usage, including Claude's serving model and cache tokens and OpenRouter's reported cost; domain and application stay provider-blind. (3) One price table with sources and the date read; an unknown model or an unpriced token class is `unavailable`; a reported cost wins and is labelled; exact unit tests. (4) The record is one JSON line through Effect's logger and holds nothing private, proven with markers in the document, instruction and history. (5) Nine synthetic eval fixtures cover selections, whole documents, refinements, Markdown structure and facts, each with expectations for instruction adherence, fact preservation and Markdown preservation; the sixteen contract fixtures stay. (6) Hard checks in the gate on the fake for every eval fixture: apply changes only the target, a request stores nothing and only Accept does, an edited passage is refused. (7) Deterministic scorers per dimension and a three-question human rubric, reported as not scored until a person scores. (8) `npm run eval` is the mock run, `--live` the paid one, folding in `ai:check`. (9) A README evaluation section with mock and live results labelled, sample sizes, no percentile and one trade-off. (10) Cost per accepted edit and the separate rates documented in SPEC §5.9, not invented. (11) Gate and secret scan pass with every browser test, and counts before and after.
+- Later, production only: report Accept, Reject and Refine from the browser; acceptance, rejection and refinement rates; cost per accepted edit as the usage records' spend over a period divided by the edits accepted in it; a latency percentile once enough calls exist.
+- Guardrails: no dashboard, analytics vendor, database, file sink, new endpoint, port or dependency; the browser response is unchanged; nothing automated calls a paid API; no provider comparison.
+
+### DSN-T1 · A beautiful editor: a taste pass and themes
+
+- Status: Done
+- Area: design · Method: taste skill, audit first · Council: experience, skeptic (two passes)
+- Definition: redraw the action bar's frame as one deliberate shape, finish every control state, and let the writer choose a theme. Same controls, order, words and behaviour; the only new copy is the Theme label and the five theme names in SPEC §3.7.
+- Acceptance: (1) an audit of every surface in both existing themes at 1280px and 360px, with the taste skill's design read and dials; (2) the bar's frame before and after at 2x: an even slip tied to its passage by one pen line in the margin, and on a phone a dock with one pen edge; (3) rest, hover, pressed, focus and off for every control, with one stated rule each for spacing, corners and shadow; (4) a Theme menu in the masthead (System, Paper, Slate, Newsprint, Lamplight), remembered in this browser under its own key, applied before the first paint, kept for the visit when storage is blocked, operable by keyboard, and no taller masthead at 360px with room for a second menu; (5) the contrast and selection floors computed for every theme; (6) no existing test changed in behaviour, gate and secret scan pass; (7) `design.md`, SPEC §3 and the README picture agree with what ships.
+- Guardrails: no dependency, icon library, web font or image generation; nothing in `src/domain` or `src/application`; the stale rule, the session, the Markdown layer and the product's other copy stay as they were. Owns `src/design/**`, the editor's style sheets, the masthead markup and its theme module, `src/app/layout.tsx` for the first-paint script, their tests, `design.md`, SPEC §3 and this entry. Screenshots and review evidence stay outside the repository.
+
+### ENG-H8 · A heading's trailing number signs and a link address with spaces survive a reload
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes)
+- Acceptance: a heading whose text ends in a space and number signs ("C# ##", "Issue #"), typed or pasted, is stored with that run escaped (`# C# \##`) and reloads with the same text; pasted Markdown with a real closing sequence reads as before. A link address with a space, typed as `[text](<address>)`, pasted as that Markdown or pasted as rich HTML, is stored between angle brackets with `\`, `<` and `>` escaped, and reloads and copies as the same link. Round-trip and browser tests fail on main; opening never writes; gate and secret scan pass.
+- Guardrails: Markdown render hooks and the typed-link rule in `markdown/extensions.ts` only, each with a `shortcut:` note naming Tiptap 3.35.1's behaviour, plus one README limits sentence on typed links; no dependency, no Tiptap patch, no change to paste, copy, storage or the suggestion flow. Asked for during review: the Markdown browser tests' `propose()` helper waits for the scripted reply before it checks the session state.
+
+### ENG-H7 · The suggestion flow and the keyboard: six defects reviewers wrote down
+
+- Status: Done
+- Area: Tech · Council: engineer, experience, skeptic (two passes) · From DSN-P3's open decisions 4, 5 and 7 and ENG-S1's open decisions 2 and 4
+- Acceptance: (1) Ctrl/⌘ K keeps its default prevented while saving is blocked and nothing is open, so a Mac's Control K never deletes to the end of the paragraph; (2) with text selected, the next Tab stop is **Ask AI**, also after the menu's plugin registers again; (3) both reveal rules measure the bar where it comes to rest, so a reason that wraps never covers the first changed line; (4) a reply that finds the writer typing outside the passage leaves the page where it is, is announced, and offers **Show change**; one that finds the writer where they asked is revealed as before; (5) a passage that is gone gets its own notice, "The text this suggestion was for is gone."; (6) while saving is blocked, Accept, Refine, Regenerate and Try again wait, disabled, under "Saving is blocked; see the notice at the top.", and come back once saving works; a save that fails under them closes nothing. SPEC §3.7 and the user journey (J6.5, new J9.7, J10.8, J10.9) agree. Gate, secret scan and five browser runs pass.
+- Guardrails: no dependency; the Markdown modules, storage adapters and the out-of-date rule are unchanged; one CSS rule seats **Show change**; a prompt still closes when its own save fails.
+
+### ENG-R1 · Readability pass: the code a reviewer meets
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes) · From VAL-7 section 4
+- Acceptance: each attempt in `domain/session.ts` has one property per line; in both provider adapters the `return` after a long condition gets its own line, one comment names the threat behind refusing a draft that holds the key, and one says why usage comes back with the draft; `suggestion/flow.ts` gains a header giving the flow's order and what each piece of its state is for, and Accept's range-and-save computation becomes `suggestionToSave`; the demo generator gains a four-line header and declares `offset` before the closure that reads it; `words()` in `decorations.ts` gains a header; every owned source and script line over 160 characters is wrapped by hand (44 to 9; the rest are prompt text, GUIDE.md lines and patterns). No behaviour change: unit and browser counts equal before and after, gate and secret scan pass, three browser runs in a row.
+- Guardrails: comments, line breaks and the one extraction only, in `src/domain`, the outbound adapters, the editor's `suggestion/` and `markdown/` folders, the HTTP adapter and `scripts/`; no formatter, lint rule, renamed export, moved file or test change.
+
+### PRD-R1 · The README a reviewer reads, and every document telling the truth
+
+- Status: Done
+- Area: Product · Council: experience, skeptic (two passes) · From the reviewer's-eye read (VAL-7)
+- Acceptance: the README says what the owner decided and when, what the agents did and how to check both, and glosses Pi, ponytail, hallmark, the taste skill, the council, Firstmate and the worktree pool; a short reflection and a map of what to read replace the roadmap; three risks are named, not fixed; the history and time statement rest on `git log` and the session guide; the gate's runtime, demo mode's `noop` and `fail:` instructions and the Markdown limits ENG-H6 and ENG-H8 left are stated, and `engines` and `.nvmrc` back Node.js 24. SPEC and KANBAN lines made false by the narrowed out-of-date rule, the release archive or landed work are corrected. The README stays within about ten per cent of its length, its links resolve (the session guide's once publishing generates it), and gate and secret scan pass.
+- Guardrails: owns README.md, SPEC.md, KANBAN.md, `ai-sessions/README.md` (only a false sentence), package.json's `engines` and `.nvmrc`. No source, test or generated session file; SPEC 9.3, 9.4 and card 4's tickets change only for the out-of-date rule; nothing private is quoted; history is never rewritten.
+
+### DSN-P4 · The controls around a suggestion, placed with care
+
+- Status: Done
+- Area: design · Method: taste skill, audit first · Council: experience, skeptic (two passes) · From DSN-P3's open decision 6, DSN-T1's open decision 3 and ENG-H7's open decisions 2 and 3
+- Acceptance: (1) **Ask AI** floats in the margin level with the first selected line (on the desk past the sheet's edge, in the sheet's own margin as the window narrows) and covers none of the document's glyphs at 1280px in every theme, for the owner's selection, README's "A number of", a heading and a list; on a phone it stays in reach, below the selection when the masthead is in the way, and covers none of the selected words; one Tab stop, name, tooltip and hint unchanged. (2) **Show change** leads the decisions on their row and is offered only while a quiet reply's change is out of view, judged as the bar takes its shape, after each scroll and after it is pressed, and goes once the change has been in view; keyboard focus on it returns to the Refine field, a pointer's to the bar. (3) A field that is off is its paper veiled in ink, greyed in light and dark themes alike, its words at 4.5:1 in every theme. (4) Captures before and after in six looks at 1280 and 360px, contrast, keyboard walk-through; J3.1 and J10.8 and their walk. (5) Gate, secret scan, three browser runs, counts before and after.
+- Guardrails: `suggestion/controls.tsx`, `suggestion/suggestion.module.css`, the off-field rule in `base.css`, design.md, the journey and the browser tests they change; no dependency, icon library or web font; `flow.ts` and `editor-surface.tsx` untouched; at the landing check, the two order rules in `editor-surface.module.css` that the decisions group left matching nothing were deleted.
+
+### ENG-H10 · The editor shell reads in one pass, Stay keeps the tab's history, and the guide credits each commit to its session
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes) · From VAL-REV-2's S2, S3, S4, N1, N2, N3, N6 and N7, and PRD-4's findings 2, 4, 5 and 6
+- Acceptance: Stay after Forward returns the tab to the shown document's own history entry, so Back and Forward lead where they did; while the leave question is up the page stays where the writer was (`history.scrollRestoration = "manual"`); the wordmark is `aria-current="page"` where it leads nowhere. `EditorSurface` gains a header for the order of a move and its refs, the paste and copy handlers move unchanged into `markdown/clipboard.ts`, the lines over 160 characters are wrapped, and composition's storage readers move into the local-storage adapter. `npm run guide-sessions` lists each commit under the session whose own `git commit` line holds its subject, by time only when none does, and says so. From PRD-4: routine saves are not announced, a refused store names its own reason in the header and the tab, the page title takes a hyphen and a description, and the missing sheet's heading takes the title weight. Each behaviour has a test that fails on main; gate, secret scan and three browser runs pass.
+- Guardrails: no dependency; `suggestion/controls.tsx`, the scanner, README, SPEC and docs untouched; the documentation ticket takes risk 2's new line counts from the report.
+
+---
+
+## Card 3 — Later: multiple documents (in progress)
+
+- **Depends on:** the submission gate in the plan; the owner started the card before the gate ran.
+- **Estimate:** 5 h 00, rough; re-estimate at the start.
+- **Acceptance check:** a writer creates two documents, sees both listed, and opens either. A suggestion made in one can never be applied in the other. The repository contract suite passes for every shipped adapter, including PostgreSQL through a connection string.
+
+| ID | Ticket | Area | Depends on | Est. | Acceptance check |
+|---|---|---|---|---|---|
+| PRD-3 | Multi-document flows | Product | Gate | 20 m | Criteria written for create, list and open, including what happens to a pending suggestion on switching |
+| DSN-3 | Document list and switcher | Design | PRD-3 | 30 m | List, empty and current-document states specified, styled and keyboard reachable |
+| ENG-6 | Repository contract for many documents, routing by ID | Tech | PRD-3 | 90 m | Create, list and open work on the local or in-memory repository; the contract suite passes for every shipped adapter |
+| ENG-7 | PostgreSQL adapter, standalone or Supabase-hosted | Tech | ENG-6 | 120 m | The same contract suite passes against real Postgres reached only through a connection string; a stale save is rejected; switching storage is configuration only |
+| QA-4 | Cross-document safety e2e | QA | ENG-6 | 40 m | A suggestion pending in document A cannot be applied in document B, and still applies in A only while its passage in A is unchanged |
+
+### ENG-6a · Many documents: repository contract and use cases
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes) · First half of ENG-6; the route and the document menu follow
+- Acceptance: `DocumentRepository.list()` gives each stored document's id, title (domain rule: the text of the heading that opens it) and save time from `Clock`, newest first. Use cases create (empty or from given Markdown), list and open by id (a missing id is `DocumentNotFound`). The shared contract gains the listing cases for both adapters. A browser holding main's document lists it with the same id, revision and text. Use-case tests prove `DocumentMismatch` across documents. `openDocumentLibrary` in `src/composition/browser.ts` falls back to memory when the browser cannot store. Gate and secret scan pass with no lost tests.
+- Guardrails: nothing visible, no route, no server storage and no new dependency. Storage keys in use stay the same and there is no index. Every create and save writes its save time into the record; a record written before this ticket lists without one until it is saved again.
+- Hand-off: open `/d/<id>` with `openDocument` (a missing id is `DocumentNotFound`), never `loadOrCreateDocument`, which creates a new document instead, and give that editor the tab draft and exit save that only the pointer path has today. In memory mode the library's layer is a separate memory from the page's session; a full store stays on storage (`unavailable` is false) but refuses new documents with `RepositoryError`. A null `savedAt` needs wording in the menu. Once ENG-S1 lands, fold `loadOrCreateDocument` onto `createDocument`. ENG-7 must take save times from Effect's `Clock`, not the database's clock.
+
+### ENG-6b1 · Documents by address: the rules every card 3 direction shares
+
+- Status: Done
+- Area: Tech · Council: engineer, experience, skeptic (two passes) · The route half of ENG-6; the documents surface waits for the owner's pick on DSN-X1's board
+- Acceptance: (1) `/d/<documentId>` opens through `openDocument`, never `loadOrCreateDocument`, and the tab reads the header's name, then Chiri. (2) `/` opens the document this browser had open last, at its own address, and a first visit creates the starter; existing browser tests that open `/` pass. (3) An address with no document shows a sheet that says so, that documents are kept in the browser that wrote them, and New document; nothing is created without it. (4) At an address the tab draft, the exit save, the write barrier and the tab-conflict rule are the pointer path's; the page chooses storage or memory once, shared with the library; `loadOrCreateDocument` creates through `createDocument`. (5) Back, Forward and the wordmark wait for a save in flight; when saving has failed each asks first in one header row (Stay, Esc; Leave without saving), Esc reaching it before a pending suggestion, and leaving anyway is announced. (6) Leaving closes a pending suggestion and says so; a suggestion for A never applies in B, and A's applies while its passage is unchanged, in one tab and in two. (7) Within a tab, a document reopens with its caret and scroll; undo starts fresh. (8) Journey stage 12 and its walk. (9) Gate, secret scan and five green browser runs, with counts before and after.
+- Guardrails: no documents surface, `Ctrl/⌘ O`, list or title line; no server storage or co-editing. The suggestion bar and its keys (ENG-H7), the Markdown modules (ENG-H8) and the design pass's style sheets (DSN-T1) are untouched but for a few rules from existing tokens for the guard row, the missing sheet and the wordmark link. Switching documents uses the native History API, so the page decides when a document has been left.
+- Hand-off: every way to another document must go through the shell's `move` and the document's `leave` in `editor-surface.tsx`, so it waits for a save in flight and asks when saving has failed; a documents surface or `Ctrl/⌘ O` should take a Link's `onNavigate` interception as the wordmark does, never a plain Link or `router.push`, and the shell should then expose one `open(to)`. The generic open-failure branch registers no leave, so text typed there leaves without a question; it cannot be reached with browser storage. ENG-7: a server adapter must not report a network failure as `DocumentNotFound`, and the sheet's reading of `RepositoryError` as a refused browser store (a `shortcut:` note) and `missing.why` must change with it. `readableAt`, `lastOpened` and `strandedDraft` in `src/composition/browser.ts` know the local-storage keys; fold them into `lastReadable(storage, getTab, id?)` in the adapter. On a full store, a document New document keeps in memory is not in the library's layer, so a list leaves it out. Outside this ticket's paths: for PRD-R1, SPEC §3.6 has no row for Esc on the guard row (Stay), and §4.3 says `loadOrCreateDocument` needs only `DocumentRepository` (it also needs `SecureRandom`); for the documents surface, Control/⌘ K is swallowed on the sheet by ENG-H7's key handler.
+
+## Card 4 — Later: real-time co-editing (waits for card 3 and the owner's sync choices)
+
+- **Depends on:** card 3.
+- **Estimate:** 8 h 15, rough; re-estimate at the start.
+- **Acceptance check:** the two-browser test of SPEC §9.4 passes: neither writer's edits are silently lost, and a pending suggestion is blocked by the other writer's edit to its passage until regenerated.
+
+| ID | Ticket | Area | Depends on | Est. | Acceptance check |
+|---|---|---|---|---|---|
+| PRD-4 | Co-editing scope | Product | Card 3 | 30 m | Written scope: how a second writer joins without auth, what each sees, what is out |
+| ENG-8 | Sync approach decision, before any code | Tech | PRD-4 | 60 m | A decision record in SPEC §9: the library route chosen, the convergence argument, transport, hosting, revision mapping, and what was rejected |
+| ENG-9 | `CollaborationTransport` port, adapter, editor sync | Tech | ENG-8 | 240 m | Two browsers on one document converge to identical text; the transport swaps for an in-memory fake in tests |
+| DSN-4 | Presence, remote edits, connection states | Design | PRD-4 | 45 m | States specified and styled |
+| AI-4 | Pending suggestion under concurrent edits | AI | ENG-9 | 30 m | A remote edit to the passage blocks Apply; Regenerate re-requests against current text; nothing is applied automatically |
+| QA-5 | Two-browser acceptance test | QA | ENG-9, AI-4 | 90 m | The four steps of SPEC §9.4 pass in two isolated browser contexts |
+
+ENG-H2b terminology note: “Apply” in ENG-5, QA-1 and AI-4 refers to the **Accept** button; “Apply is disabled” means **Accept** is disabled.
+
+AI-E1 command note: `npm run ai:check` in AI-1, AI-2, AI-3 and AI-Q1 is now `npm run eval`; `--live --contract` runs their sixteen contract fixtures.

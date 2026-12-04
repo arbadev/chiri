@@ -1,0 +1,126 @@
+{
+  "runId": "c6d49d25-b9e9-488e-ae14-51f42efa0590",
+  "parentSessionId": "01a23284-311a-71c5-9dba-1d7985c4abc4",
+  "agent": "delegate",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 246035,
+    "output": 31169,
+    "cacheRead": 1362048,
+    "cacheWrite": 0,
+    "cost": 3.7598592,
+    "turns": 37
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Reviewed all nine criteria against the pinned diff and supplied three source-traced reproductions."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git diff --stat 0814680bb81589ed9bf177f12192e7260a8c6698 8acc40bb22e1c475c7d948c0b446eaeb71f6d1fc",
+          "result": "passed",
+          "summary": "24 files; 309 insertions, 40 deletions."
+        },
+        {
+          "command": "git diff --no-ext-diff --exit-code --cached --stat",
+          "result": "passed",
+          "summary": "No staged changes."
+        }
+      ],
+      "validationOutput": [
+        "Initial gate.log: 431 unit and 40 browser tests passed; baseline 422 unit and 37 browser cases.",
+        "secret-scan.log: Secret scan: 0 hit(s)."
+      ],
+      "residualRisks": [
+        "No tests, servers or paid calls were run during this review; reproductions were traced statically."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; existing browser test edits were limited to the two authorized selection setups.",
+      "reviewFindings": [
+        "blocker: src/adapters/outbound/suggestion/fake.ts:51 - hard-break serialization can make the wrong occurrence the only raw match.",
+        "blocker: src/adapters/inbound/editor/suggestion/flow.ts:66 - a remembered quote can target different text from the mapped underline.",
+        "blocker: src/adapters/inbound/editor/suggestion/focus.ts:10 - text equality drops a partial focus when the target also contains a horizontal rule."
+      ],
+      "manualNotes": "The worktree and gate.log advanced during review. Findings are pinned to 8acc40bb; the later 432-unit log was not attributed to it."
+    }
+  },
+  "launchContractDigest": "56cbe27b653067b81eb47919c9a857789442e994c5358ea9d5b78f128e341f5e",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/c6d49d25-b9e9-488e-ae14-51f42efa0590_delegate_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796146120618
+}

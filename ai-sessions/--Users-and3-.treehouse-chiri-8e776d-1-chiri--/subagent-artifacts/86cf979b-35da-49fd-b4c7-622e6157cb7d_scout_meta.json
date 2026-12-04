@@ -1,0 +1,129 @@
+{
+  "runId": "86cf979b-35da-49fd-b4c7-622e6157cb7d",
+  "parentSessionId": "01a2322b-072a-71e6-b3cd-94fae18fda49",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 168215,
+    "output": 30828,
+    "cacheRead": 1560064,
+    "cacheWrite": 0,
+    "cost": 3.202865600000001,
+    "turns": 34
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "The report includes five findings with reproduction steps, source lines, minimal fixes and regression tests, plus disproven races."
+        }
+      ],
+      "changedFiles": [
+        "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/outputs/07018938-5b2f-41d2-8e68-621e9009ba6b/task-2.md"
+      ],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --input-type=module",
+          "result": "passed",
+          "summary": "In-memory probes exercised production suggestion flow, ProseMirror transactions and mocked response streams."
+        },
+        {
+          "command": "git --no-optional-locks -C /Users/and3/.treehouse/chiri-8e776d/1/chiri diff --cached --name-only",
+          "result": "passed",
+          "summary": "No staged files."
+        }
+      ],
+      "validationOutput": [
+        "Post-Accept mismatch: four flushes, zero subsequent POSTs before a test-only stop.",
+        "Delete/undo during generation: pending, zero decorations, Accept changed the text.",
+        "Interrupted body: InvalidGeneratorOutput after headers versus GeneratorUnavailable before headers."
+      ],
+      "residualRisks": [
+        "Browser timing and performance were not measured; stale refinement history was verified by source trace."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Report only; no repository edits.",
+      "reviewFindings": [
+        "Accept validates pre-plugin bytes; an appended autolink transaction can invalidate that snapshot.",
+        "Mapping a fresh result through deletion and undo can erase its visible changes.",
+        "Regenerate and Retry can reuse an obsolete refinement draft after an edit."
+      ],
+      "manualNotes": "No browser, gate, benchmark or provider calls."
+    }
+  },
+  "launchContractDigest": "62d985d66894bfff441e88f00b92489e86d5d60513a895538ade063758bac702",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/86cf979b-35da-49fd-b4c7-622e6157cb7d_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796138896605
+}

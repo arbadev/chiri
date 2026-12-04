@@ -1,0 +1,53 @@
+[MASKED-PATH]
+[MASKED-PATH]
+[MASKED-PATH]
+[MASKED-PATH]
+[MASKED-PATH]
+[MASKED-PATH]
+[MASKED-PATH]
+[MASKED-PATH]
+[MASKED-PATH]
+[MASKED-PATH]
+/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-5-chiri--/subagent-artifacts/7977535e-b4fb-4b0e-8bdd-6e4afd047ef3_council-engineer_meta.json
+/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-5-chiri--/subagent-artifacts/218e8df9-1c70-4bf4-bbd4-09f8be766e80_council-experience_meta.json
+---
+  "defaultModel": "gpt-5.6-sol",
+  "enabledModels": [
+    "openai-codex/gpt-6.2-sol",
+    "openai-codex/gpt-6.2-astra"
+  ],
+  "packages": [
+    "npm:@signalridge/pi-files-widget",
+    "npm:@companion-ai/feynman",
+    "npm:pi-mcp-adapter",
+      },
+      {
+        "id": "gpt-6.2-sol",
+        "name": "GPT-6.2 Sol",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "baseUrl": "https://chatgpt.com/backend-api",
+        "reasoning": true,
+        "input": [
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]
+[MASKED-PRIVATE]

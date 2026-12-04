@@ -1,0 +1,119 @@
+{
+  "runId": "d369e227-04fa-49c9-ac1c-cc161e5147e2",
+  "parentSessionId": "01a23da1-abd0-7557-82e7-52e0fefe5198",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:low",
+  "usage": {
+    "input": 83536,
+    "output": 2536,
+    "cacheRead": 269696,
+    "cacheWrite": 0,
+    "cost": 0.8776064,
+    "turns": 11
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Three line-cited candidates with input order, outcome, remedy and test references in task-1.md."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git -C /Users/and3/.treehouse/chiri-8e776d/2/chiri rev-parse --short main",
+          "result": "passed",
+          "summary": "1b72d36"
+        }
+      ],
+      "validationOutput": [
+        "Static source and test inspection only."
+      ],
+      "residualRisks": [
+        "No runtime reproduction; disk-merge caret behavior needs verification."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Output artifact only; no repository edits.",
+      "reviewFindings": [
+        "Batched deletions can clear the target instead of marking it stale.",
+        "Sync-backed reload does not independently validate Markdown.",
+        "Disk-merge caret ordering lacks a targeted test."
+      ],
+      "manualNotes": "Excluded the documented unique-copy mapping limit. No tests, servers or browsers run."
+    }
+  },
+  "launchContractDigest": "ce460bdbea628f805704c7997836ce7b1d8ec6a0b346fc6626fae4722dbe6fd4",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/d369e227-04fa-49c9-ac1c-cc161e5147e2_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796330473046
+}

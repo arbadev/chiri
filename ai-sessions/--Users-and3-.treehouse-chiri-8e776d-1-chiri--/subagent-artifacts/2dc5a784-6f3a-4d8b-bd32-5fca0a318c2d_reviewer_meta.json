@@ -1,0 +1,117 @@
+{
+  "runId": "2dc5a784-6f3a-4d8b-bd32-5fca0a318c2d",
+  "parentSessionId": "01a23058-baa3-7516-9a49-0acfa356de05",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 55327,
+    "output": 1942,
+    "cacheRead": 97920,
+    "cacheWrite": 0,
+    "cost": 0.5594640000000002,
+    "turns": 7
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Traced request validation and provider-layer acquisition; identified a status-precedence gap absent from the route tests."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git diff, git show, git grep, and read-only source inspection",
+          "result": "passed",
+          "summary": "Reviewed the seven changed files, their relevant dependencies, and the ENG-3 criteria."
+        }
+      ],
+      "validationOutput": [
+        "Reported gate: 129/129 plus one smoke test; not rerun."
+      ],
+      "residualRisks": [
+        "Future provider layers that fail during setup would also mask invalid fields if acquisition still precedes validation."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no changes made.",
+      "reviewFindings": [
+        "src/adapters/inbound/http/handler.ts:22 — failing provider acquisition masks request-schema errors."
+      ],
+      "manualNotes": "Finding verified by source tracing, not runtime reproduction. No environment values or env files inspected."
+    }
+  },
+  "launchContractDigest": "06ec3566f4c1aa9288e26e68d0372f06a652c4357cb9b5906cf6cfe7d641c803",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/2dc5a784-6f3a-4d8b-bd32-5fca0a318c2d_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796107763002
+}

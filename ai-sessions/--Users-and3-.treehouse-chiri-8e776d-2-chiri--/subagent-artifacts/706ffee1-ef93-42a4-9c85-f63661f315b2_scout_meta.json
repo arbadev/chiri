@@ -1,0 +1,125 @@
+{
+  "runId": "706ffee1-ef93-42a4-9c85-f63661f315b2",
+  "parentSessionId": "01a2337e-2f78-7323-92a6-06dc0bef956f",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 322622,
+    "output": 29106,
+    "cacheRead": 1279360,
+    "cacheWrite": 0,
+    "cost": 4.25696,
+    "turns": 35
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "The artifact maps README lines 1–66 and all nine links to baseline evidence, distinguishes runtime and historical claims, and identifies exact starter and SPEC pins."
+        }
+      ],
+      "changedFiles": [
+        "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/outputs/706ffee1-ef93-42a4-9c85-f63661f315b2/context.md"
+      ],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git -C /Users/and3/.treehouse/chiri-8e776d/2/chiri ls-tree ff3e8a620ce4e28f6ba54bbdb9a58f4321a20e1b:ai-sessions",
+          "result": "passed",
+          "summary": "Only README.md and SOURCES.md; no transcript or checksum manifest."
+        },
+        {
+          "command": "git -C [MASKED-PATH] | grep -c '\\.json$'",
+          "result": "passed",
+          "summary": "16 regular fixtures at baseline; the same count on the parent of the focus commit was 14."
+        }
+      ],
+      "validationOutput": [
+        "Nine README link destinations accounted for; pinned PNG checked against starter text and alt text."
+      ],
+      "residualRisks": [
+        "Browser behavior, CLI execution, paid results, timings and historical review activity were not independently reproduced."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Wrote the requested audit artifact only; no repository edits.",
+      "reviewFindings": [
+        "Documentation discrepancies and their exact source references are listed in the matrix."
+      ],
+      "manualNotes": "No servers, tests, paid calls, private environment files or raw sessions were used."
+    }
+  },
+  "launchContractDigest": "11c2bda77d1ab0551bd11f0e7d196ffba0eb465929900a8e7840fae6ebb494b5",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/706ffee1-ef93-42a4-9c85-f63661f315b2_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796160965993
+}

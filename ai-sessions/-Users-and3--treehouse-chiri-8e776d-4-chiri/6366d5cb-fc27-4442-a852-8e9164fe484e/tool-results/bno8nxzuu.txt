@@ -1,0 +1,233 @@
+diff -ruN -x node_modules -x .next -x test-results -x playwright-report -x tsconfig.tsbuildinfo -x .hallmark -x next-env.d.ts a/KANBAN.md b/KANBAN.md
+--- a/KANBAN.md	2026-12-03 00:49:25
++++ b/KANBAN.md	2026-12-03 01:05:06
+@@ -884,7 +884,7 @@
+ 
+ ### DSN-4 · Presence and connection states
+ 
+-- Status: To do
++- Status: Done
+ - Area: Design · Depends on: PRD-4, ENG-9c · Estimate: 60 m
+ - Owns: `src/design/**`, `src/adapters/inbound/editor/copy.ts` and presentation-only edits in `src/adapters/inbound/editor/**`, outside `suggestion/`. Add the new copy to the copy list in `docs/user-journey.md`.
+ - Acceptance: style the five states in SPEC §§3.7 and 3.9 from tokens in light and dark, and meet the contrast floors in every theme. Keep save and connection separate. Show names as well as colours. The remote caret and its label stay out of assistive technology, selection and copy. The journey copy check stays green.
+diff -ruN -x node_modules -x .next -x test-results -x playwright-report -x tsconfig.tsbuildinfo -x .hallmark -x next-env.d.ts a/SPEC.md b/SPEC.md
+--- a/SPEC.md	2026-12-03 00:49:25
++++ b/SPEC.md	2026-12-03 01:04:38
+@@ -327,7 +327,7 @@
+   - **Started separately:** the relay has a different edit history. Back up this writer's copy before opening the shared one and showing `collab.startedSeparately`. If the backup fails, leave the local text on screen to copy and show `save.unavailable` instead.
+ 
+   Keep the connection and save indicators separate. If saving fails, keep the save warning; connection copy never promises that unsaved text was kept.
+-  - **How it looks (DSN-4):** another writer's caret is a 2px line in their ink that takes no room, so no word moves. Their name hangs in the sheet's right margin level with that line, never over the words; where the margin is narrow (under 48rem) it is their initial. Their selection takes a light tint in their colour with a 1px line under it in their ink, so its extent never rests on colour alone; on struck words only the line shows, and inside it this writer's own selection is three fifths of its usual wash. All of it is drawn by CSS from the editor's `render` and `selectionRender` attributes (`data-writer`, `data-initial`, `data-tone`) and the tokens `--writer-blue`, `--writer-blue-wash`, `--writer-green` and `--writer-green-wash`; nothing of theirs blinks, slides or animates, and while the connection is down their caret and tint are hidden rather than left stale. In the masthead, one line apart from the save state, before the provider badge (on a phone, a line of its own under the title), says who is here, each name in that writer's ink, followed by the invitation on a document's own address; it says reconnecting in muted ink and offline in warning ink and weight, and nothing over a waiting or refused sheet. A polite region outside the masthead says each arrival, departure and connection change once, without the invitation. Floors, from the tokens of every theme (`tests/design/writers.test.ts`): names and caret 4.5:1 on the paper, the caret 3:1 on a marked passage and on both washes, the tint 1.2:1 from the paper with body text 7:1 on it and this writer's own selected text 4.5:1 over it.
++  - **How it looks (DSN-4):** another writer's caret is a 2px line in their ink that takes no room, so no word moves. Their name hangs in the sheet's right margin level with that line, never over the words; where the margin is narrow (under 48rem) it is their initial. Their selection takes a light tint in their colour with a 1px line under it in their ink (a border, which forced colours keep), so its extent never rests on colour alone; on struck words only the line shows, and inside it this writer's own selection is three fifths of its usual wash. All of it is drawn by CSS from the editor's `render` and `selectionRender` attributes (`data-writer`, `data-initial`, `data-tone`) and the tokens `--writer-blue`, `--writer-blue-wash`, `--writer-green` and `--writer-green-wash`; nothing of theirs blinks, slides or animates, and while the connection is down their caret and tint are hidden rather than left stale. The masthead gains a folio line under its first row (on a phone, two lines under the title), apart from the save state: it says who is here, each name in that writer's ink, followed by the invitation on a document's own address; it says reconnecting in muted ink and offline in warning ink and weight, and nothing over a waiting or refused sheet. Its height is held from the moment the shared manuscript opens, so connecting never moves the page; on a phone a save warning, the more urgent, takes its place until saving works, so the masthead keeps its height. A polite region outside the masthead says each arrival, departure and connection change once, without the invitation. Floors, from the tokens of every theme (`tests/design/writers.test.ts`): names and caret 4.5:1 on the paper, the caret 3:1 on a marked passage and on both washes, the tint 1.2:1 from the paper with body text 7:1 on it and this writer's own selected text 4.5:1 over it.
+ 
+ ## 4. Architecture
+ 
+diff -ruN -x node_modules -x .next -x test-results -x playwright-report -x tsconfig.tsbuildinfo -x .hallmark -x next-env.d.ts a/design.md b/design.md
+--- a/design.md	2026-12-03 00:49:25
++++ b/design.md	2026-12-03 01:04:47
+@@ -14,7 +14,7 @@
+ | Pen | One accent per theme: primary action, target wash, focus and the margin line. On ordinary prose the selection contrasts with its ground by at least 3:1 and its ink by at least 4.5:1. On a live insertion or deletion, one fifth of that wash lets green or clay show through. The changed words keep their own ink and decoration. Dimmed proof keeps the ordinary selection on its transparent ground. The pen never means insert or delete. |
+ | Insert / delete | A full green wash and underline mark new words; a clay wash (wine by lamplight) and strike mark old ones. Each tint differs from paper by at least 1.2:1, with at least 7:1 for its ink, also under selection. Whole blocks carry the wash from first line to last. Insertions have a double margin line, deletions a single one. List rails sit in the margin without moving bullets. Stale ink uses dashed decorations on a transparent ground so the target wash survives refinement; no blanket opacity on readable text. |
+ | Danger / warning | Failure and save warnings use the danger ink; a stale notice, in the slip or at the head of the sheet, uses warning ink. The words, the blank Accept and the changed actions convey the state without colour. Reject is neutral. |
+-| Other writers | Blue and Green each have an ink and a translucent wash per theme (`--writer-blue`, `--writer-green` and their `-wash`). The ink draws their caret, their name and a 1px line under their selection; the wash tints that selection. The ink is at least 4.5:1 on the paper and 3:1 on a marked passage and both proof washes; the wash differs from the paper by at least 1.2:1 and keeps body text at 7:1 and this writer's own selected text at 4.5:1. Struck words keep their own wash. The name is always printed, so colour is never alone. |
++| Other writers | Blue and Green each have an ink and a translucent wash per theme (`--writer-blue`, `--writer-green` and their `-wash`). The ink draws their caret, their name and a 1px line under their selection (a border, which forced colours keep); the wash tints that selection. The ink is at least 4.5:1 on the paper and 3:1 on a marked passage and both proof washes; the wash differs from the paper by at least 1.2:1 and keeps body text at 7:1 and this writer's own selected text at 4.5:1. Struck words keep their own wash. The name is always printed, so colour is never alone. |
+ 
+ ## Themes
+ 
+@@ -46,6 +46,6 @@
+ - The action bar is a slip with one even frame. One pen line in the margin runs beside the passage’s changed blocks (all of its blocks while asking), across the gaps, and on to the foot of the slip; neighbouring marked blocks share the stroke, on one axis whatever rule a block has of its own, and an unchanged block inside the passage is left without it. Lists and quotations keep what they hold inside them (`flow-root`), and a fence wraps its code rather than scrolling, so nothing escapes or clips the stroke. Above phone width the slip stays within reach at the foot of a long passage, then rests below the last block. Prompt and submit share a row; quick actions follow. Working keeps those two rows: the status where the field was, Cancel where Cancel was. Refine has a full row. Beneath it a short italic reason sits beside Accept and Reject; a longer sentence gets the full measure, with both decisions together at the right on the row below. When a reply finds the writer typing elsewhere and its change is out of view, Show change leads the decisions on their row until the change has been in view, then goes. It is judged as the bar takes its shape, so a reply whose change is already in view leaves the bar as it would be. Out of date, the decisions stay at the right under the notice. On a phone the slip is a bottom dock, and its top edge is the pen line. Mono shortcut hints accompany buttons on a fine pointer only; the names and shortcuts do not change. This is the Chiri control group: Accept and Refine reference the reason. The tab order stays the same.
+ - A masthead menu is a labelled button and its short list, for a choice that belongs to the whole page: `Menu` in `src/adapters/inbound/editor/menu.tsx`, styled by `.menu-button` and `.menu`. The button is compact (28px to the eye, the full target to the hand) and never sets the masthead’s height; at phone width it is its mark alone and keeps its name for assistive technology. The list is a native popover anchored under its button, in the slip’s material with the one shadow. It scrolls past 70% of the window. It takes radios (a choice: arrows move and choose one step per press, the chosen row is bold and ticked; the list stays open so each look can be tried), links or buttons (commands; a list of them should close once one is chosen). Enter or Space opens it on the current choice (`:checked` or `[aria-current]`), else its first item. Enter on a radio keeps that choice and closes it; Esc closes it too; both put focus back where it was when the list opened (its button, when opened from the keyboard) without touching a pending suggestion; a click elsewhere, or focus moving anywhere outside the list, including the browser's controls, also closes it without changing the chosen theme, so the next Esc reaches what has focus. Theme is the first such menu; the phone masthead keeps room for a second.
+ - The document's title in the masthead is the documents control: compact like a masthead menu's button and a full target to the hand, the title in the interface face at full ink (italic and muted while untitled) beside a chevron, drawn as the saved tick is, that turns over while it is open; on a phone it keeps the second line's height. Until the document has a name it is not shown. It opens the documents slip under it, 27rem wide, in a menu's material and shadow: a label above one field, the open document headed by a 3px pen stroke and the words This document, a pen-ruled line when leaving would close a suggestion, a muted line when there is something to say, then the other documents, names in the manuscript face on one line and save times at the right in muted tabular figures, ten and a half rows before the list scrolls, and New document last as a paper key. The marked row wears the target wash inside a pen-coloured edge, as a passage does; a slow list shows three still rows and marks nothing until it is in. On a phone the slip is the dock's shape, a pen rule over the page with the desk veiling the page behind it, and holds focus; opened by a tap it leaves the field and the marks alone, so the keyboard stays down. It arrives in 140ms, like the other slips, and leaves at once.
+-- Another writer is a marginal note, not a sticker on the text. Their caret is a 2px line in their ink that takes no room, so no word moves; their name, in the interface face at 13px and their ink, hangs in the sheet's right margin level with that line, where it never covers words, and a narrow sheet's margin (under 48rem) holds their initial. Their selection is a light tint with a hairline under it. Caret, name and tint are hidden from assistive technology and left out of selection and copy; nothing of theirs moves, blinks or fades, and while the connection is down they are hidden rather than left where they were. In the masthead, one line apart from the save state, before the badge (on a phone, a whole line under the title), says who is here with each name in its ink, then the invitation on a document's own address; reconnecting is muted ink, offline warning ink and weight. Over a waiting or refused sheet it says nothing, so nobody is told to keep writing where they cannot. A polite region outside the masthead says each arrival, departure and connection change once.
++- Another writer is a marginal note, not a sticker on the text. Their caret is a 2px line in their ink that takes no room, so no word moves; their name, in the interface face at 13px and their ink, hangs in the sheet's right margin level with that line, where it never covers words, and a narrow sheet's margin (under 48rem) holds their initial. Their selection is a light tint with a hairline under it. Caret, name and tint are hidden from assistive technology and left out of selection and copy; nothing of theirs moves, blinks or fades, and while the connection is down they are hidden rather than left where they were. The masthead gains a folio line under its first row (two lines under the title on a phone), apart from the save state: who is here, each name in its ink, then the invitation on a document's own address; reconnecting is muted ink, offline warning ink and weight. Its height is held from the moment the shared manuscript opens, so connecting never moves the page; on a phone a save warning takes its place until saving works, so the masthead keeps its height. Over a waiting or refused sheet it says nothing, so nobody is told to keep writing where they cannot. A polite region outside the masthead says each arrival, departure and connection change once.
+ - The sheet precedes the masthead in the page, so the first Tab reaches the manuscript and masthead menus follow it; the body is a column and the masthead is drawn first. A screen reader therefore meets the document before the banner. In prose the caret marks focus, echoed by the sheet’s headrule rather than a rectangle around the draft.
+ - Proof paint arrives in 140ms, ease-out. On departure the pen line fades back into the margin. Removed content and controls are removed immediately, never left as ghost text or clickable during a fade. Only a live request loops: one 1.4s underline breath beneath the working label signals that the wait is ongoing. No page arrival animation; reduced motion disables animation, transitions and press displacement entirely.
+diff -ruN -x node_modules -x .next -x test-results -x playwright-report -x tsconfig.tsbuildinfo -x .hallmark -x next-env.d.ts a/docs/user-journey.md b/docs/user-journey.md
+--- a/docs/user-journey.md	2026-12-03 00:49:25
++++ b/docs/user-journey.md	2026-12-03 01:04:47
+@@ -168,7 +168,7 @@
+ 
+ In browser mode a note's address lets another browser write in it with you, at the same time. Each browser is named Blue or Green automatically, and two never share a name.
+ 
+-- **J14.1** Open the page. The header, apart from “Saved”, says “Only you here.” and “Share this link to invite a writer. Anyone with it can edit.”; on a phone this takes a line of its own under the title.
++- **J14.1** Open the page. Under the header's first row, apart from “Saved”, a line says “Only you here.” and “Share this link to invite a writer. Anyone with it can edit.”; on a phone it takes two lines under the title.
+ - **J14.2** Open the note's address in a private window, which keeps no copy. The same note opens there, and each header names the other writer, for example “Editing with Green.” in this window and “Editing with Blue.” in the private one. A screen reader hears it once.
+ - **J14.3** In the private window, click at the start of the seed-shelf paragraph and select a few words with Shift and the arrow keys. In this window those words take a light tint with a fine line under them, a thin caret in the same colour stands where the other writer is, and the name “Green” sits in the right margin on that line, clear of the words (on a phone, just its first letter). Type there: the caret follows, and nothing blinks or slides.
+ - **J14.4** In this window, select everything with Ctrl/⌘ A and copy. What you copy holds the words only, without the other writer's name, and a screen reader reading the text does not meet it either.
+diff -ruN -x node_modules -x .next -x test-results -x playwright-report -x tsconfig.tsbuildinfo -x .hallmark -x next-env.d.ts a/e2e/presence.spec.ts b/e2e/presence.spec.ts
+--- a/e2e/presence.spec.ts	2026-12-03 00:49:25
++++ b/e2e/presence.spec.ts	2026-12-03 01:08:12
+@@ -163,6 +163,29 @@
+   } finally { await guest.close(); }
+ });
+ 
++test("a refused sheet with the writer's words to copy is never told to keep writing, while the room reports the drop", async ({ browser, baseURL }) => {
++  const id = randomUUID(), url = `${baseURL}/d/${id}`, holder = await browser.newContext(), apart = await browser.newContext();
++  try {
++    await seed(holder, id);
++    const a = await holder.newPage(); await a.goto(url); await connected(a);
++    // This browser started the same address on its own, and cannot keep a backup of it: it may not switch to the shared copy.
++    await apart.addInitScript(({ id }) => {
++      localStorage.setItem(`chiri:document:${id}`, JSON.stringify({ id, markdown: "Private words.", revision: 0 }));
++      const put = Storage.prototype.setItem;
++      Storage.prototype.setItem = function(key, value) { if (key.includes(":backup:")) throw new DOMException("Full", "QuotaExceededError"); put.call(this, key, value); };
++    }, { id });
++    const page = await apart.newPage(); await page.goto(url);
++    await expect(page.getByRole("heading", { name: copy["save.unavailable"] })).toBeVisible();
++    // The room has taken the refusal as a lost connection, the state that would otherwise say "Keep writing".
++    await expect(page.locator("[data-collab]")).toHaveAttribute("data-collab", /reconnecting|offline/);
++    await page.keyboard.press("Tab");
++    await expect(page.getByRole("textbox")).toHaveValue("Private words.");
++    await expect(line(page)).toHaveCount(0);
++    await expect(presence(page)).toHaveText("");
++    await expect(page.getByText(/Keep writing/)).toHaveCount(0);
++  } finally { await holder.close(); await apart.close(); }
++});
++
+ test("at the app's root address, where no link finds the document, there is no invitation", async ({ browser, baseURL }) => {
+   const context = await browser.newContext();
+   try {
+@@ -185,14 +208,25 @@
+     await editor(b).getByRole("paragraph").last().click();
+     await b.keyboard.press("ArrowDown");
+     const caret = editor(a).locator(".writer-caret");
+-    const sample = () => caret.evaluate(mark => ({
+-      animated: document.getAnimations().filter(animation => {
+-        const target = (animation.effect as KeyframeEffect).target;
+-        return target?.matches(".writer-caret, .writer-selection") || target === document.querySelector("header p");
+-      }).length,
+-      label: [getComputedStyle(mark, "::after").top, getComputedStyle(mark, "::after").left],
+-      moving: [getComputedStyle(mark).transitionDuration, getComputedStyle(mark, "::after").transitionDuration, getComputedStyle(mark, "::after").animationName],
+-    }));
++    // The caret is rebuilt at each remote key and can be missing for a moment between the edit and the other writer's
++    // new position: read the one in the page, in one synchronous evaluation, once there is one.
++    const read = () => editor(a).evaluate(root => {
++      const mark = root.querySelector(".writer-caret");
++      if (!mark) return null;
++      return {
++        animated: document.getAnimations().filter(animation => {
++          const target = (animation.effect as KeyframeEffect).target;
++          return target?.matches(".writer-caret, .writer-selection") || target === document.querySelector("header [data-connection]");
++        }).length,
++        label: [getComputedStyle(mark, "::after").top, getComputedStyle(mark, "::after").left],
++        moving: [getComputedStyle(mark).transitionDuration, getComputedStyle(mark, "::after").transitionDuration, getComputedStyle(mark, "::after").animationName],
++      };
++    });
++    const sample = async () => {
++      let now: Awaited<ReturnType<typeof read>> = null;
++      await expect.poll(async () => (now = await read()) !== null).toBe(true);
++      return now!;
++    };
+     await expect(caret).toHaveCount(1);
+     const before = await sample();
+     let typed = "";
+diff -ruN -x node_modules -x .next -x test-results -x playwright-report -x tsconfig.tsbuildinfo -x .hallmark -x next-env.d.ts a/src/adapters/inbound/editor/editor-surface.module.css b/src/adapters/inbound/editor/editor-surface.module.css
+--- a/src/adapters/inbound/editor/editor-surface.module.css	2026-12-03 00:49:25
++++ b/src/adapters/inbound/editor/editor-surface.module.css	2026-12-03 00:58:59
+@@ -22,9 +22,14 @@
+   border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: rotate(-45deg);
+ }
+ .save:is([data-save="conflict"], [data-save="unavailable"]) { color: var(--danger); }
+-/* Who is here and whether the connection holds: a cell of its own before the badge, apart from the save state. Offline
+-   says so in warning ink and weight; the other states in muted ink. */
+-.connection { justify-self: end; max-inline-size: 72ch; color: var(--text-muted); font: var(--text-size-small)/var(--line-height-ui) var(--font-ui); }
++/* Who is here and whether the connection holds: a folio line under the masthead's first row, apart from the save state.
++   Its line is held from the moment the shared manuscript opens, so connecting never moves the page. Offline says so in
++   warning ink and weight; the other states in muted ink. */
++.connection {
++  grid-column: 1 / -1; grid-row: 2; margin-block-start: calc(var(--space-2) - var(--space-4));
++  min-block-size: calc(var(--text-size-small) * var(--line-height-ui));
++  color: var(--text-muted); font: var(--text-size-small)/var(--line-height-ui) var(--font-ui);
++}
+ .connection[data-connection="offline"] { color: var(--warning); font-weight: 550; }
+ /* Masthead menus sit together at the end, their marks and words on the page margin. They speak at the masthead's
+    size and never set the row's height: compact to the eye, a full target to the hand. */
+@@ -125,7 +130,7 @@
+ /* Where the others are is shown only while the connection holds; a dropped one would leave a stale caret. Their name hangs
+    in the right margin of the positioned block that holds their caret (base.css). */
+ .writing:not([data-collab="connected"], [data-collab="separate"]) :global(.writer-caret) { display: none; }
+-.writing:not([data-collab="connected"], [data-collab="separate"]) :global(.writer-selection) { background: none; box-shadow: none; }
++.writing:not([data-collab="connected"], [data-collab="separate"]) :global(.writer-selection) { background: none; border-block-end-color: transparent; }
+ /* A block with a rule of its own keeps the pen line on the same axis: a quotation, a fence or a proof mark (2px), an insertion (4px). */
+ .writing > :is(blockquote, pre, del, mark)::before { left: calc(-1 * var(--space-4) - 2px); }
+ .writing > ins::before { left: calc(-1 * var(--space-4) - 4px); }
+@@ -150,8 +155,6 @@
+ p.notice { margin-block-end: var(--space-4); color: var(--warning); }
+ 
+ @media (width > 40rem) {
+-  /* With the connection cell, the title keeps its own width and the free space sits before the status cells. */
+-  .header:has(> .connection) { grid-template-columns: auto minmax(0, max-content) minmax(20ch, 1fr) fit-content(36ch) fit-content(46ch) auto; }
+   .writing > :global(.ProseMirror-widget):has(:global(.action-bar)) { position: sticky; bottom: var(--space-4); }
+   /* The same line carries on from the passage, across the gap, to the foot of the slip. */
+   .writing :global(.action-bar) { position: relative; }
+@@ -189,8 +192,10 @@
+   .title { grid-column: 1 / 3; grid-row: 2; }
+   .save { grid-column: 3; grid-row: 2; justify-self: end; }
+   .save:is([data-save="conflict"], [data-save="unavailable"]) { grid-column: 1 / -1; grid-row: auto; justify-self: start; }
+-  /* The connection takes the line under the title, whole: its sentences wrap there rather than crowd the title. */
+-  .connection { grid-column: 1 / -1; grid-row: 3; justify-self: start; }
++  /* The connection takes two held lines under the title; a save warning, the more urgent, takes its place until saving
++     works, so the masthead keeps its height. */
++  .connection { grid-row: 3; margin-block-start: 0; min-block-size: calc(2 * var(--text-size-small) * var(--line-height-ui)); }
++  .header:has(> .save:is([data-save="conflict"], [data-save="unavailable"])) > .connection { display: none; }
+   .tools { grid-column: 3; grid-row: 1; justify-self: end; }
+   /* The two choices stay together, under the sentence. */
+   .guard p { flex-basis: 100%; }
+diff -ruN -x node_modules -x .next -x test-results -x playwright-report -x tsconfig.tsbuildinfo -x .hallmark -x next-env.d.ts a/src/adapters/inbound/editor/editor-surface.tsx b/src/adapters/inbound/editor/editor-surface.tsx
+--- a/src/adapters/inbound/editor/editor-surface.tsx	2026-12-03 00:49:25
++++ b/src/adapters/inbound/editor/editor-surface.tsx	2026-12-03 01:09:14
+@@ -548,7 +548,7 @@
+         describe={describe} titled={name => titledMarkdown(name, editor!.schema, editor!.markdown!)} drops={holdsSuggestion(session)} asking={guard !== null}
+         focusWriting={() => editor?.view.focus()} />
+       {/* Apart from the save state. The invitation only where a link finds the document: its own address, not the root. */}
+-      {shown && <p className={styles.connection} data-connection={shown}>
++      {live && !missing && <p className={styles.connection} data-connection={shown ?? undefined}>
+         {shown === "connected" && others.length ? <>{joinedBefore}{writersHere(others)}{joinedAfter}</> : said}
+         {shown === "connected" && at !== null && <> {copy["collab.connected.invite"]}</>}
+       </p>}
+diff -ruN -x node_modules -x .next -x test-results -x playwright-report -x tsconfig.tsbuildinfo -x .hallmark -x next-env.d.ts a/src/design/base.css b/src/design/base.css
+--- a/src/design/base.css	2026-12-03 00:49:25
++++ b/src/design/base.css	2026-12-03 00:54:30
+@@ -75,7 +75,8 @@
+ /* Within their selection this writer's own selection is three fifths of its wash: the tint shows through, the words stay legible. */
+ .writer-selection {
+   --proof-wash: color-mix(in srgb, var(--selection-wash) 60%, transparent);
+-  background: var(--writer-wash); box-shadow: inset 0 -1px var(--writer); box-decoration-break: clone;
++  /* A border, not a shadow: forced colours keep it. */
++  background: var(--writer-wash); border-block-end: 1px solid var(--writer); box-decoration-break: clone;
+ }
+ /* Proof marks keep their own wash and selection: on struck words the hairline alone marks the other writer's selection. */
+ :is(ins, del) .writer-selection { --proof-wash: inherit; background: none; }
+diff -ruN -x node_modules -x .next -x test-results -x playwright-report -x tsconfig.tsbuildinfo -x .hallmark -x next-env.d.ts a/tests/design/writer-marks.test.ts b/tests/design/writer-marks.test.ts
+--- a/tests/design/writer-marks.test.ts	2026-12-03 00:49:25
++++ b/tests/design/writer-marks.test.ts	2026-12-03 00:54:30
+@@ -32,8 +32,8 @@
+         })(),
+         caret: { colour: style.borderInlineStartColor, select: style.userSelect, pointer: style.pointerEvents },
+         label: { content: label.content, colour: label.color },
+-        tint: { background: getComputedStyle(tint).backgroundColor, hairline: getComputedStyle(tint).boxShadow },
+-        struck: { background: getComputedStyle(struck).backgroundColor, hairline: getComputedStyle(struck).boxShadow },
++        tint: { background: getComputedStyle(tint).backgroundColor, hairline: getComputedStyle(tint).borderBlockEnd },
++        struck: { background: getComputedStyle(struck).backgroundColor, hairline: getComputedStyle(struck).borderBlockEnd },
+         name: getComputedStyle(document.getElementById("name")!).color,
+         // The struck words' own arrival (ink-in) is the proof mark's, not the other writer's.
+         animations: document.getAnimations().filter(animation => (animation.effect as KeyframeEffect).target?.matches(".writer-caret, .writer-selection, .writer-name")).length,
+@@ -50,12 +50,16 @@
+       expect(marks.caret).toEqual({ colour: "rgb(39, 106, 64)", select: "none", pointer: "none" }); // Paper's --writer-green
+       expect(marks.label).toEqual({ content: '"Green"', colour: "rgb(39, 106, 64)" });
+       expect(marks.tint.background).toBe("rgba(47, 99, 184, 0.18)"); // Paper's --writer-blue-wash, #2f63b82e
+-      expect(marks.tint.hairline).toBe("rgb(36, 86, 163) 0px -1px 0px 0px inset"); // and its ink
+-      expect(marks.struck).toEqual({ background: "rgba(0, 0, 0, 0)", hairline: "rgb(36, 86, 163) 0px -1px 0px 0px inset" });
++      expect(marks.tint.hairline).toBe("1px solid rgb(36, 86, 163)"); // and its ink
++      expect(marks.struck).toEqual({ background: "rgba(0, 0, 0, 0)", hairline: "1px solid rgb(36, 86, 163)" });
+       expect(marks.name).toBe("rgb(36, 86, 163)");
+       expect(marks.animations, motion).toBe(0);
+       expect(marks.moving.every(value => value === "none" || value === "0s"), `${motion}: ${marks.moving.join()}`).toBe(true);
+     }
++    // Forced colours drop backgrounds and shadows: the caret's line and the hairline under the selection stay, in system ink.
++    await page.emulateMedia({ forcedColors: "active" });
++    expect(await page.evaluate(() => [getComputedStyle(document.querySelector(".writer-caret")!).borderInlineStartStyle,
++      getComputedStyle(document.getElementById("tint")!).borderBlockEndStyle, getComputedStyle(document.getElementById("tint")!).borderBlockEndWidth])).toEqual(["solid", "solid", "1px"]);
+   } finally {
+     await browser.close();
+   }

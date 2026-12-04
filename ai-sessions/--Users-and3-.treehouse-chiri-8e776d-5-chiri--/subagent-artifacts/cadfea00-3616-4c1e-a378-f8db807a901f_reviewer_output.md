@@ -1,0 +1,1 @@
+**Clean at `d0b7843`.** [README.md:52](./README.md#how-i-used-ai) now says, “I required two passes by a council of read-only advisors before a ticket could merge.” That matches the ticket contract without claiming unfinished tickets were reviewed. No blocker remains.

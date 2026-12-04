@@ -1,0 +1,118 @@
+{
+  "runId": "215263f1-c61b-4bc2-818c-de889a74e676",
+  "parentSessionId": "01a2322b-072a-71e6-b3cd-94fae18fda49",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 104527,
+    "output": 17135,
+    "cacheRead": 1196416,
+    "cacheWrite": 0,
+    "cost": 2.0001824,
+    "turns": 19
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Three Markdown fidelity cases traced from parser and serializer through preview, save and reload; rendering boundaries and residual risks documented."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git --no-optional-locks -C /Users/and3/.treehouse/chiri-8e776d/1/chiri rev-parse --verify HEAD",
+          "result": "passed",
+          "summary": "Confirmed baseline 7fed06b97366de98cb2e100a06a88220693da95e."
+        }
+      ],
+      "validationOutput": [
+        "Verified the requested artifact exists (35 lines); no staged files."
+      ],
+      "residualRisks": [
+        "Static review only; browser behavior was not tested. Existing ambiguous Markdown cannot reliably reveal the writer’s original block type."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Only the requested off-repository report was written.",
+      "reviewFindings": [
+        "Fixed-width code fences, unescaped literal headings and rejected indented fences can compromise document fidelity."
+      ],
+      "manualNotes": "Inspected pinned local sources without running fixtures, a gate, a browser or provider traffic."
+    }
+  },
+  "launchContractDigest": "46cb2a42620e87b30dddbb8cd380ed28c94b8d2c3cd67d210b2734c7f332aabf",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/215263f1-c61b-4bc2-818c-de889a74e676_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796138509777
+}

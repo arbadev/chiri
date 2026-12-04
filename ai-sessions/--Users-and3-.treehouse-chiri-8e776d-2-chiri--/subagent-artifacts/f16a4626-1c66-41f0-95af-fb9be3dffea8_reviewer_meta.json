@@ -1,0 +1,122 @@
+{
+  "runId": "f16a4626-1c66-41f0-95af-fb9be3dffea8",
+  "parentSessionId": "01a23205-197a-76a1-897f-e76b958667d3",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 17664,
+    "output": 1714,
+    "cacheRead": 78208,
+    "cacheWrite": 0,
+    "cost": 0.24115520000000001,
+    "turns": 7
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Reviewed the commit diff and checked contained, outside, and terminal-node selections."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git show; git diff",
+          "result": "passed",
+          "summary": "Reviewed the three changed files at the requested HEAD."
+        },
+        {
+          "command": "node --input-type=module (read-only assertions)",
+          "result": "passed",
+          "summary": "Confirmed the ordinary text behavior and reproduced the horizontal-rule case."
+        }
+      ],
+      "validationOutput": [
+        "Contained range collapsed at 9; outside caret mapped to 12; horizontal rule produced a node selection."
+      ],
+      "residualRisks": [
+        "The reported 325 unit + 23 e2e gate was not independently rerun."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Review only; no edits.",
+      "reviewFindings": [
+        "No blocker for text replacements; terminal selectable nodes remain an open decision."
+      ],
+      "manualNotes": "The e2e checks typing destination, not just editor focus."
+    }
+  },
+  "launchContractDigest": "14582445c5c770d46562f4ea643459f1c82d81bd2045b191de20e2a9867d1e9e",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/f16a4626-1c66-41f0-95af-fb9be3dffea8_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796136901563
+}

@@ -1,0 +1,124 @@
+{
+  "runId": "90ece20b-4274-4c11-a8ac-c0a0db646c1f",
+  "parentSessionId": "01a2392a-5ece-7453-aaa2-4badc7c756f0",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-sol:high",
+  "usage": {
+    "input": 170219,
+    "output": 8324,
+    "cacheRead": 685312,
+    "cacheWrite": 0,
+    "cost": 0.49220920000000007,
+    "turns": 23
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Reviewed ENG-S3 against the specified baseline and reported two blockers and one optional issue with source locations, reproduction steps, and validation limits."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git -C /Users/and3/.treehouse/chiri-8e776d/1/chiri diff --name-only e02702668c21085e2d47e19ed106699a9f33c6fa e2e2c6f593de193a4e9ab2409e8e42daa06b1ae6",
+          "result": "passed",
+          "summary": "Confirmed the ten-file review scope."
+        },
+        {
+          "command": "git -C /Users/and3/.treehouse/chiri-8e776d/1/chiri status --short",
+          "result": "passed",
+          "summary": "Working tree and index were clean."
+        }
+      ],
+      "validationOutput": [
+        "Traced pointer focus ordering, held-Enter capture, bar remounts, save recovery, mobile clipping, and changed test assertions."
+      ],
+      "residualRisks": [
+        "Browser behavior and test results were not independently reproduced."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no changes.",
+      "reviewFindings": [
+        "blocker: src/adapters/inbound/editor/suggestion/flow.ts:257-262 - focus changes the Shift-click anchor before the pointer handler reads it",
+        "blocker: src/adapters/inbound/editor/suggestion/controls.tsx:129-135 - automatically focused Refine can be clipped in the mobile dock",
+        "optional: src/adapters/inbound/editor/suggestion/controls.tsx:187 - save recovery can remove the focused explanation without rehoming focus"
+      ],
+      "manualNotes": "Reviewed the pinned diff, connected code, and tests statically. No browser, server, or gate was run."
+    }
+  },
+  "launchContractDigest": "70200bccc48217c5b91dcc7d04f9009c2fa215d7045d9e47e2bc6fc0336b7436",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/90ece20b-4274-4c11-a8ac-c0a0db646c1f_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796256733457
+}

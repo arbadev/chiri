@@ -1,0 +1,117 @@
+{
+  "runId": "f9fa2336-32cb-4e28-a11f-a6f7a9a6f01b",
+  "parentSessionId": "01a23d0f-0eef-75ab-bd05-5ca8fdde6cb6",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 76271,
+    "output": 4169,
+    "cacheRead": 329216,
+    "cacheWrite": 0,
+    "cost": 0.9086143999999999,
+    "turns": 10
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Line-anchored dispositions for W1–W6; one remaining wrong-field path distinguished from recorded browser results."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git rev-parse HEAD; git diff; git show; rg; nl; ls",
+          "result": "passed",
+          "summary": "Read-only comparison of both commit ranges, connected source, tests and external receipts."
+        }
+      ],
+      "validationOutput": [
+        "Recorded: 1019/1019 unit, 393/393 browser, zero scan hits, build success, four separate 20/20 repeats, 7/7 edges, unchanged redraw counts."
+      ],
+      "residualRisks": [
+        "W1 was traced statically; the specific mixed pointer/keyboard sequence was not rerun."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no edits.",
+      "reviewFindings": [
+        "blocker: src/adapters/inbound/editor/collaboration/presence.tsx:90–98 — keyboard Go can restore an obsolete, still-mounted prompt."
+      ],
+      "manualNotes": "Inspected existing evidence only. No tests, daemon or external API calls."
+    }
+  },
+  "launchContractDigest": "3e98e869a4647cae9ee4f622bed140896f47720a81f4747cfa7ee49ebb48cd71",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/f9fa2336-32cb-4e28-a11f-a6f7a9a6f01b_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796325059617
+}

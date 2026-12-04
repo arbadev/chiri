@@ -1,0 +1,118 @@
+{
+  "runId": "d04d9c6a-3610-4ddb-9725-f5bcd22968f0",
+  "parentSessionId": "01a23301-bf3f-743a-8261-c70a67373bd7",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 68050,
+    "output": 31037,
+    "cacheRead": 876544,
+    "cacheWrite": 0,
+    "cost": 2.1364975999999998,
+    "turns": 19
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Artifact records baseline file:line evidence, recommended branches and regression cases."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "Read-only Node assertions against installed Tiptap and ProseMirror",
+          "result": "passed",
+          "summary": "Confirmed malformed and non-string metadata failures, native mode fencing, marked nested offsets and code-selection boundaries."
+        }
+      ],
+      "validationOutput": [
+        "No repository edits by this scout."
+      ],
+      "residualRisks": [
+        "Browser clipboard integration was not run; no server was started."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Only the requested external findings artifact was written.",
+      "reviewFindings": [
+        "Malformed metadata must never reach the stock VS Code handler unguarded."
+      ],
+      "manualNotes": "Inspected fm/chiri-eng-h3 at 435ed81 with @tiptap/extension-code-block 3.35.1."
+    }
+  },
+  "launchContractDigest": "69232724170b137d0d0f7279e323e7d4ae496b1f0ae45a02eb5a5c281c2d9911",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/d04d9c6a-3610-4ddb-9725-f5bcd22968f0_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796152795989
+}

@@ -1,0 +1,1 @@
+**Approve `58e3026`. Both protection bugs are closed.** Shorten and more formal preserved the code after an escaped backtick and the numbered continuation inside a link title, for both whole-block and partial targets. Fix tone also edited prose after a closed title without changing the link.

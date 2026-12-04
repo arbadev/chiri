@@ -1,0 +1,5 @@
+**Confirmed: the QA-3 landing finding is closed.** `scripts/secret-scan.mjs:10-12` prevents all three `sk-` patterns from matching immediately after an ASCII letter, digit, hyphen or underscore. The generic pattern requires at least 32 suffix characters. `scripts/secret-scan.mjs:13-16,69-75` accepts a bearer or assignment value only if the entire captured value contains at least 20 ASCII letters, digits, underscores, hyphens or dots and is not a recognized placeholder.
+
+`tests/scripts/submission.test.mjs:42-57` requires a clean scan and compares the file after masking with the original buffer, covering every listed example. `tests/scripts/submission.test.mjs:60-72` requires genuine-shaped fixtures to trigger the correct pattern on the correct line without disclosing their values.
+
+Read-only review; the reported red/green regression, 218 passing unit tests, one passing browser test and zero repo-scan findings were not independently rerun.

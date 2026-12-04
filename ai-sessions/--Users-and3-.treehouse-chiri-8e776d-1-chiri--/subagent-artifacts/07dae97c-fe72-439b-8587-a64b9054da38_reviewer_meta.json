@@ -1,0 +1,118 @@
+{
+  "runId": "07dae97c-fe72-439b-8587-a64b9054da38",
+  "parentSessionId": "01a2311d-5daf-7780-83ac-8b3c8d7cf7cd",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 53050,
+    "output": 4803,
+    "cacheRead": 456448,
+    "cacheWrite": 0,
+    "cost": 0.7990991999999999,
+    "turns": 15
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Reviewed the requested commit range, pinned SDK behavior and four AI-2 evidence files; no code blockers, two optional findings."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git diff --check on the requested range",
+          "result": "passed",
+          "summary": "No whitespace findings."
+        }
+      ],
+      "validationOutput": [
+        "Supplied evidence: 214/214 unit, 1/1 browser, 33/33 AI-2 tests; fake evaluation 3 pass and 4 fail."
+      ],
+      "residualRisks": [
+        "No live API verification by design. Top-level usage does not account for all fallback attempts."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no changes.",
+      "reviewFindings": [
+        "No blockers.",
+        "Optional: clarify fallback usage scope and assert a known fake-fixture failure."
+      ],
+      "manualNotes": "Did not run the gate, browser or paid API. Gate counts are attributed to the supplied artifacts."
+    }
+  },
+  "launchContractDigest": "11801e5bbbee3312323374b7273e43e0d05e1284b3ca42b90eefaf0da601f1d5",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/07dae97c-fe72-439b-8587-a64b9054da38_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796131761438
+}

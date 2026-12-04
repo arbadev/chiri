@@ -1,0 +1,736 @@
+=== src/adapters/inbound/editor/markdown/extensions.ts ===
+     1	import { Extension, type JSONContent, type MarkdownToken } from "@tiptap/core";
+     2	import { CodeBlock } from "@tiptap/extension-code-block";
+     3	import { Heading } from "@tiptap/extension-heading";
+     4	import { isAllowedUri, Link } from "@tiptap/extension-link";
+     5	import { BulletList, ListItem, OrderedList } from "@tiptap/extension-list";
+     6	import { Paragraph } from "@tiptap/extension-paragraph";
+     7	import { Markdown, MarkdownManager } from "@tiptap/markdown";
+     8	import { isHistoryTransaction } from "@tiptap/pm/history";
+     9	import StarterKit from "@tiptap/starter-kit";
+    10	
+    11	import { escapeBlockStarts, listItemToken, proseInline, proseToken, unmodeledHtml } from "./prose";
+    12	
+    13	// Only neighbours affect the bullet, never the index of an unrelated paragraph elsewhere in the document.
+    14	const bulletMarkers = new WeakMap<JSONContent, string>();
+    15	const tableLexer = new MarkdownManager().instance;
+    16	
+    17	const bareAddress = /:\/\/|www\.|@/i;
+    18	function withoutAutolinks(token: MarkdownToken): MarkdownToken {
+    19	  if (token.type === "link" && !token.raw!.startsWith("[") && !token.raw!.startsWith("<")) return { type: "text", text: token.raw!.replace(/\\([\\`*_[\]~])/g, "$1") };
+    20	  return token.tokens ? { ...token, tokens: token.tokens.map(withoutAutolinks) } : token;
+    21	}
+    22	
+    23	export const extensions = [
+    24	  StarterKit.configure({ trailingNode: false, bulletList: false, orderedList: false, listItem: false, codeBlock: false, paragraph: false, heading: false, link: false }),
+    25	  ...["table", "image"].map(name => Extension.create({
+    26	    name: `literal_${name}`, markdownTokenName: name,
+    27	    parseMarkdown(token, h) {
+    28	      const text = h.createTextNode(token.raw!.trimEnd());
+    29	      return name === "table" ? h.createNode("paragraph", {}, [text]) : text;
+    30	    },
+    31	  })),
+    32	  Extension.create({
+    33	    name: "literalHtml", markdownTokenName: "html",
+    34	    markdownTokenizer: {
+    35	      name: "literalDetails", level: "block", start: () => -1,
+    36	      tokenize(source, _tokens, lexer) {
+    37	        // Marked's ordinary HTML block ends on a blank line, not the closing details tag.
+    38	        const raw = /^ {0,3}<details(?=[\s>])[\s\S]*?<\/details\s*>/i.exec(source)?.[0];
+    39	        if (raw) return { type: "html", block: true, raw, text: raw };
+    40	        const escaped = /^(?:&#32;)? {0,3}&lt;(?:!--[\s\S]*?--&gt;|details(?=[\s/&])[\s\S]*?&lt;\/details\s*&gt;)(?=[ \t]*(?:\n|$))/i.exec(source)?.[0];
+    41	        if (escaped && bareAddress.test(escaped)) {
+    42	          // Re-lex normally, including writer-applied marks, but not automatic links inside literal HTML.
+    43	          return { type: "html", raw: escaped, escaped: true, tokens: lexer.blockTokens(escaped.replace("&lt;", "&#60;")) };
+    44	        }
+    45	      },
+    46	    },
+    47	    parseMarkdown(token, h) {
+    48	      if (token.escaped) return h.parseBlockChildren!(token.tokens!.map(withoutAutolinks));
+    49	      const raw = token.raw!.replace(/\n+$/, "");
+    50	      if (!unmodeledHtml(raw)) {
+    51	        // Preserve literal tags inside a modeled block without losing its own formatting.
+    52	        const escaped = h.tokenizeInline!(raw).map(t => proseToken(t).raw).join("");
+    53	        return escaped === raw ? [] : h.parseChildren([{ ...token, raw: escaped, text: escaped }]);
+    54	      }
+    55	      return raw.split("\n\n").map(paragraph => h.createNode("paragraph", {}, paragraph.split("\n").flatMap((line, i) => [
+    56	        ...(i ? [h.createNode("hardBreak")] : []), ...(line ? [h.createTextNode(line)] : []),
+    57	      ])));
+    58	    },
+    59	  }),
+    60	  Extension.create({
+    61	    name: "escapedHtml",
+    62	    markdownTokenizer: {
+    63	      name: "escapedHtml", level: "inline", start: "&lt;",
+    64	      tokenize(source, _tokens, lexer) {
+    65	        // Re-lex the tag without automatic links; explicit marks inside its attributes still belong to the writer.
+    66	        const raw = /^&lt;(?:!--[^\n]*?--&gt;|\/?[a-z][\w:-]*(?=[\s/&]|$)(?:"[^"\n]*"|'[^'\n]*'|(?!&gt;)[^'"\n])*?&gt;)/i.exec(source)?.[0];
+    67	        if (raw && bareAddress.test(raw)) return { type: "escapedHtml", raw, tokens: lexer.inlineTokens(raw.replace("&lt;", "&#60;")) };
+    68	      },
+    69	    },
+    70	    parseMarkdown(token, h) { return h.parseInline(token.tokens!.map(withoutAutolinks)); },
+    71	  }),
+    72	  ListItem.extend({
+    73	    parseMarkdown(token, h) { return this.parent!(listItemToken(token), { ...h, parseInline: tokens => h.parseInline(proseInline(tokens)) }); },
+    74	  }),
+    75	  Heading.extend({
+    76	    parseMarkdown(token, h) { return this.parent!(proseToken(token), h); },
+    77	    // An ATX heading ends at the first physical newline.
+    78	    renderMarkdown(node, h, ctx) { return this.parent!(node, h, ctx).replaceAll("  \n", "<br>"); },
+    79	  }),
+    80	  BulletList.extend({
+    81	    renderMarkdown(node, h, ctx) {
+    82	      const star = ctx.previousNode?.type === this.name && bulletMarkers.get(ctx.previousNode) !== "*";
+    83	      bulletMarkers.set(node, star ? "*" : "-");
+    84	      return star ? (node.content ?? []).map((item, i) => h.renderChild!(item, i).replace(/^-/, "*")).join("\n") : this.parent!(node, h, ctx);
+    85	    },
+    86	  }),
+    87	  OrderedList.extend({
+    88	    renderMarkdown(node, h, ctx) {
+    89	      // An unused Markdown reference definition separates ordered lists without adding a visible block.
+    90	      return (ctx.previousNode?.type === this.name ? "[//]: #\n\n" : "") + this.parent!(node, h, ctx);
+    91	    },
+    92	  }),
+    93	  CodeBlock.extend({
+    94	    parseMarkdown(token, h) {
+    95	      return this.parent!(token.raw ? { ...token, raw: token.raw.trimStart() } : token, h);
+    96	    },
+    97	    renderMarkdown(node, h) {
+    98	      const language: string = node.attrs?.language ?? "", code = h.renderChildren(node.content ?? []);
+    99	      const tilde = language.includes("`");
+   100	      let fence = tilde ? "~~~" : "```";
+   101	      for (const [run] of code.matchAll(tilde ? /~{3,}/g : /`{3,}/g)) if (run.length >= fence.length) fence = run + run[0];
+   102	      return `${fence}${tilde && language.startsWith("~") ? " " : ""}${language}\n${code}\n${fence}`;
+   103	    },
+   104	  }),
+   105	  Paragraph.extend({
+   106	    parseMarkdown(token, h) {
+   107	      if (token.tokens?.length === 1 && token.tokens[0]!.type === "image") return h.createNode("paragraph", {}, h.parseInline(token.tokens));
+   108	      return this.parent!(proseToken(token), h);
+   109	    },
+   110	    renderMarkdown(node, h, ctx) {
+   111	      const previous = ctx.previousNode?.type, only = node.content?.length === 1 ? node.content[0] : undefined;
+   112	      let markdown = this.parent!(node, h, ctx);
+   113	      if (!only?.marks?.length && only?.text?.includes("\n")) {
+   114	        // A paste at the table's edge can leave one multiline text node that is no longer a table.
+   115	        const [table] = tableLexer.lexer(only.text);
+   116	        if (table?.type === "table" && table.raw.trimEnd() === only.text) return only.text;
+   117	        markdown = markdown.replaceAll("\n", "&#10;");
+   118	      }
+   119	      return escapeBlockStarts(markdown, previous === "bulletList" || previous === "orderedList");
+   120	    },
+   121	  }),
+   122	  Link.extend({
+   123	    dispatchTransaction({ transaction, next }) {
+   124	      // Restoring stored Markdown or replaying history isn't new typing.
+   125	      if (isHistoryTransaction(transaction) || transaction.getMeta("addToHistory") === false) transaction.setMeta("preventAutolink", true);
+   126	      next(transaction);
+   127	    },
+   128	    parseMarkdown(token, h) {
+   129	      return isAllowedUri(token.href) ? this.parent!(token, h) : h.parseInline(token.tokens ?? []);
+   130	    },
+   131	  }).configure({
+   132	    markdownLinks: true, openOnClick: false,
+   133	    shouldAutoLink: text => /^(?:https?|ftp):\/\/[a-z\d-]/i.test(text) || /^www\.[A-Za-z\d-]/.test(text)
+   134	      || /^(?:mailto:)?[\w.+-]+@[\w-]+(?:\.[\w-]*[a-z\d])+$/i.test(text),
+   135	  }),
+   136	  Markdown,
+   137	];
+=== src/adapters/inbound/editor/suggestion/decorations.ts ===
+     1	import { ChangeSet, simplifyChanges, type Change, type TokenEncoder } from "@tiptap/pm/changeset";
+     2	import { DOMSerializer, Fragment, type Node } from "@tiptap/pm/model";
+     3	import { Plugin, PluginKey } from "@tiptap/pm/state";
+     4	import { Transform, type Mapping } from "@tiptap/pm/transform";
+     5	import { Decoration, DecorationSet } from "@tiptap/pm/view";
+     6	import type { TextRange } from "../../../../domain/model";
+     7	import styles from "./suggestion.module.css";
+     8	
+     9	// The default encoder ignores marks and attributes: even bold-only suggestions must be visible.
+    10	const tokens: TokenEncoder<string | number> = {
+    11	  encodeCharacter: (char, marks) => marks.length ? `${char}:${JSON.stringify(marks.map(mark => mark.toJSON()))}` : char,
+    12	  encodeNodeStart: node => `${node.type.name}:${JSON.stringify(node.attrs)}`,
+    13	  encodeNodeEnd: node => `/${node.type.name}`,
+    14	  compareTokens: (a, b) => a === b,
+    15	};
+    16	
+    17	function insertion(at: number, content: Fragment, block = false) {
+    18	  return Decoration.widget(at, view => {
+    19	    const ins = view.dom.ownerDocument.createElement("ins");
+    20	    if (block) ins.className = styles.block!;
+    21	    DOMSerializer.fromSchema(view.state.schema).serializeFragment(content, {}, ins);
+    22	    for (const link of ins.querySelectorAll("a[href]")) link.removeAttribute("href");
+    23	    // Chromium prunes a noneditable widget from the textbox's accessible children otherwise.
+    24	    ins.tabIndex = -1;
+    25	    ins.setAttribute("aria-description", ins.textContent);
+    26	    return ins;
+    27	  }, { side: -2, marks: [], kind: "insert", content });
+    28	}
+    29	
+    30	const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    31	function insideGrapheme(doc: Node, at: number, end: boolean) {
+    32	  const pos = doc.resolve(at);
+    33	  if (!pos.textOffset) return 0;
+    34	  const text = pos.parent.child(pos.index()).text!;
+    35	  const part = graphemes.segment(text).containing(pos.textOffset)!;
+    36	  return part.index === pos.textOffset ? 0 : end ? part.index + part.segment.length - pos.textOffset : pos.textOffset - part.index;
+    37	}
+    38	
+    39	function* equalSiblings(a: readonly Node[], b: readonly Node[], preferUnique = true): Generator<[number, number]> {
+    40	  // Large runs keep ordered equal anchors without allocating a quadratic LCS table.
+    41	  if (a.length * b.length > 65_536) {
+    42	    const positions = new Map<string, number[]>();
+    43	    for (let j = b.length - 1; j >= 0; j--) {
+    44	      const key = JSON.stringify(b[j]!.toJSON()), list = positions.get(key);
+    45	      if (list) list.push(j); else positions.set(key, [j]);
+    46	    }
+    47	    // Anchor unique blocks first: an extra refrain must not mark every unchanged verse as an edit.
+    48	    const keys = a.map(node => JSON.stringify(node.toJSON()));
+    49	    const seen = new Set<string>(), repeated = new Set<string>();
+    50	    for (const key of keys) { if (seen.has(key)) repeated.add(key); else seen.add(key); }
+    51	    const unique = preferUnique && (repeated.size > 0 || positions.size < b.length) && keys.some(key => !repeated.has(key) && positions.get(key)?.length === 1);
+    52	    type Anchor = { i: number; j: number; previous: Anchor | undefined };
+    53	    const tails: Anchor[] = [];
+    54	    for (let i = 0; i < a.length; i++) {
+    55	      const key = keys[i]!, matches = positions.get(key);
+    56	      if (unique && (repeated.has(key) || matches?.length !== 1)) continue;
+    57	      const j = matches?.pop();
+    58	      if (j === undefined) continue;
+    59	      let lo = 0, hi = tails.length;
+    60	      while (lo < hi) {
+    61	        const mid = (lo + hi) >>> 1;
+    62	        if (tails[mid]!.j < j) lo = mid + 1; else hi = mid;
+    63	      }
+    64	      tails[lo] = { i, j, previous: tails[lo - 1] };
+    65	    }
+    66	    const pairs: [number, number][] = [];
+    67	    for (let end = tails.at(-1); end; end = end.previous) pairs.push([end.i, end.j]);
+    68	    pairs.reverse().push([a.length, b.length]);
+    69	    if (!unique) { yield* pairs; return; }
+    70	    const anchored: [number, number][] = [];
+    71	    let startA = 0, startB = 0;
+    72	    for (const [i, j] of pairs) {
+    73	      if (startA < i && startB < j) {
+    74	        for (const [x, y] of equalSiblings(a.slice(startA, i), b.slice(startB, j), false)) {
+    75	          if (startA + x < i) anchored.push([startA + x, startB + y]);
+    76	        }
+    77	      }
+    78	      anchored.push([i, j]);
+    79	      startA = i + 1; startB = j + 1;
+    80	    }
+    81	    // Moving a unique block across a long repetition favors the occurrence alignment instead.
+    82	    const byOccurrence = Array.from(equalSiblings(a, b, false));
+    83	    yield* anchored.length >= byOccurrence.length ? anchored : byOccurrence;
+    84	    return;
+    85	  }
+    86	  const lengths = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+    87	  for (let i = a.length - 1; i >= 0; i--) {
+    88	    const row = lengths[i]!, next = lengths[i + 1]!;
+    89	    for (let j = b.length - 1; j >= 0; j--) row[j] = a[i]!.eq(b[j]!) ? 1 + next[j + 1]! : Math.max(next[j]!, row[j + 1]!);
+    90	  }
+    91	  for (let i = 0, j = 0; i < a.length && j < b.length;) {
+    92	    if (a[i]!.eq(b[j]!)) { yield [i, j]; i++; j++; }
+    93	    else if (lengths[i + 1]![j]! >= lengths[i]![j + 1]!) i++;
+    94	    else j++;
+    95	  }
+    96	  yield [a.length, b.length];
+    97	}
+    98	
+    99	// Only newly exposed seams join. Existing boundaries, including those inside the proposal, survive.
+   100	export function listJoins(doc: Node, range: TextRange, replacement: Fragment) {
+   101	  const start = doc.resolve(range.from), end = doc.resolve(range.to), left = start.nodeBefore, right = end.nodeAfter;
+   102	  const joins = (a: Node | null, b: Node | null) => a && b?.type === a.type && a.type.isInGroup("list") && a.attrs.type === b.attrs.type;
+   103	  return {
+   104	    left: (replacement.size ? left?.type !== start.nodeAfter?.type && joins(left, replacement.firstChild) : joins(left, right)) ? left : null,
+   105	    right: (replacement.size ? right?.type !== end.nodeBefore?.type && joins(right, replacement.lastChild) : joins(left, right)) ? right : null,
+   106	  };
+   107	}
+   108	
+   109	export function diffDecorations(doc: Node, range: TextRange, replacement: Fragment): DecorationSet {
+   110	  const { left, right } = listJoins(doc, range, replacement), first = replacement.firstChild;
+   111	  if (left?.type.name === "orderedList" && first) {
+   112	    replacement = replacement.replaceChild(0, first.type.create({ ...left.attrs, start: left.attrs.start + left.childCount }, first.content));
+   113	  }
+   114	  const proposed = new Transform(doc).replaceWith(range.from, range.to, replacement);
+   115	  const changes = ChangeSet.create(doc, undefined, tokens).addSteps(proposed.doc, proposed.mapping.maps, null);
+   116	  const decorations: Decoration[] = [];
+   117	  if (right?.type.name === "orderedList") {
+   118	    const preceding = replacement.lastChild ?? left!;
+   119	    // Set the first item's value; overwriting the list's own start would erase it on Reject.
+   120	    const at = range.to + 1;
+   121	    decorations.push(Decoration.node(at, at + right.firstChild!.nodeSize, { value: String(preceding.attrs.start + preceding.childCount) }));
+   122	  }
+   123	  function words(before: Node, after: Node, offset: number, edits: readonly Change[]) {
+   124	    const ranges: { fromA: number; toA: number; fromB: number; toB: number }[] = [];
+   125	    const shared = (a: number, b: number) => before.slice(a, a + 1).eq(after.slice(b, b + 1)) ? before.textBetween(a, a + 1) : "";
+   126	    const simplified = simplifyChanges(edits, after);
+   127	    for (const [i, c] of simplified.entries()) {
+   128	      let { fromA, toA, fromB, toB } = c;
+   129	      while (fromA < toA && fromB < toB && /\s/.test(shared(fromA, fromB))) { fromA++; fromB++; }
+   130	      while (fromA < toA && fromB < toB && /\s/.test(shared(toA - 1, toB - 1))) { toA--; toB--; }
+   131	      if (fromA === toA || fromB === toB) {
+   132	        const added = fromA === toA, longer = added ? after : before;
+   133	        // Walk the inline siblings from each edge, without rereading the block for each character.
+   134	        const edge = (at: number) => {
+   135	          const pos = longer.resolve(at), block = pos.parent;
+   136	          let index = pos.index(), start = -pos.textOffset;
+   137	          return (d: number) => {
+   138	            while (d < start && index > 0) start -= block.child(--index).nodeSize;
+   139	            let node = block.maybeChild(index);
+   140	            while (node && d >= start + node.nodeSize) { start += node.nodeSize; node = block.maybeChild(++index); }
+   141	            return { node, char: node?.text?.charAt(d - start) ?? "" };
+   142	          };
+   143	        };
+   144	        const head = edge(added ? fromB : fromA), tail = edge(added ? toB : toA);
+   145	        const equal = (d: number) => {
+   146	          const a = head(d), b = tail(d);
+   147	          return a.char && a.char === b.char && a.node!.sameMarkup(b.node!) ? a.char : "";
+   148	        };
+   149	        const plain = /^[\p{L}\p{Nd}\p{White_Space}\p{P}]?$/u, word = /[\p{L}\p{Nd}_]/u;
+   150	        // Stop at the first unsafe seam: even two BMP letters can form one grapheme (Hangul).
+   151	        const safe = (d: number) => [head, tail].every(read => {
+   152	          const a = read(d - 1).char, b = read(d).char;
+   153	          return plain.test(a) && plain.test(b) && (!a || !b || graphemes.segment(a + b).containing(1)?.index === 1);
+   154	        });
+   155	        const boundary = (read: typeof head, d: number) => {
+   156	          const a = read(d - 1).char, b = read(d).char;
+   157	          return !(word.test(a) && word.test(b) ||
+   158	            word.test(a) && /['’]/.test(b) && word.test(read(d + 1).char) ||
+   159	            word.test(b) && /['’]/.test(a) && word.test(read(d - 2).char));
+   160	        };
+   161	        const whole = (d: number) => boundary(head, d) && boundary(tail, d);
+   162	        const next = simplified[i + 1], prev = ranges.at(-1);
+   163	        const limit = Math.min((next?.fromA ?? before.content.size) - toA, (next?.fromB ?? after.content.size) - toB);
+   164	        let shift = 0;
+   165	        // An equal suffix (e.g. the "s." of maps/compass) belongs to the first sentence that ends with it.
+   166	        for (let d = 0; d < limit; d++) {
+   167	          const char = equal(d);
+   168	          if (!char || /\s/.test(char)) break;
+   169	          if (/\p{Sentence_Terminal}/u.test(char)) {
+   170	            shift = d + 1;
+   171	            while (shift < limit && /[\p{Sentence_Terminal}\p{Pe}\p{Pf}"']/u.test(equal(shift))) shift++;
+   172	            break;
+   173	          }
+   174	        }
+   175	        if (!shift && !whole(0) && safe(0)) {
+   176	          for (let d = 1; d <= limit && equal(d - 1) && safe(d); d++) if (whole(d)) { shift = d; break; }
+   177	          const left = Math.min(fromA - (prev?.toA ?? 0), fromB - (prev?.toB ?? 0));
+   178	          for (let d = -1; !shift && -d <= left && equal(d) && safe(d); d--) if (whole(d)) { shift = d; break; }
+   179	        }
+   180	        fromA += shift; toA += shift; fromB += shift; toB += shift;
+   181	      }
+   182	      // Changeset compares UTF-16 units. Draw whole graphemes, including shared emoji/combining prefixes.
+   183	      const left = Math.max(insideGrapheme(before, fromA, false), insideGrapheme(after, fromB, false));
+   184	      const right = Math.max(insideGrapheme(before, toA, true), insideGrapheme(after, toB, true));
+   185	      const prev = ranges.at(-1);
+   186	      if (prev && prev.toA >= fromA - left && prev.toB >= fromB - left) {
+   187	        prev.toA = Math.max(prev.toA, toA + right); prev.toB = Math.max(prev.toB, toB + right);
+   188	      } else ranges.push({ fromA: fromA - left, toA: toA + right, fromB: fromB - left, toB: toB + right });
+   189	    }
+   190	    for (const { fromA, toA, fromB, toB } of ranges) {
+   191	      if (fromA < toA) decorations.push(Decoration.inline(offset + fromA, offset + toA, { nodeName: "del" }, { kind: "delete" }));
+   192	      if (fromB < toB) decorations.push(insertion(offset + toA, after.slice(fromB, toB).content));
+   193	    }
+   194	  }
+   195	  function blocks(a: Fragment, b: Fragment, pos: number) {
+   196	    let first = 0, lastA = a.childCount, lastB = b.childCount;
+   197	    while (first < lastA && first < lastB && a.child(first).eq(b.child(first))) pos += a.child(first++).nodeSize;
+   198	    while (lastA > first && lastB > first && a.child(lastA - 1).eq(b.child(lastB - 1))) { lastA--; lastB--; }
+   199	    const left = a.content.slice(first, lastA), right = b.content.slice(first, lastB);
+   200	    let i = 0, j = 0;
+   201	    for (const [endA, endB] of equalSiblings(left, right)) {
+   202	      while (i < endA || j < endB) {
+   203	        const old = i < endA ? left[i++] : null, next = j < endB ? right[j++] : null;
+   204	        if (old && next && old.sameMarkup(next)) {
+   205	          if (old.inlineContent) {
+   206	            const tr = new Transform(old).replaceWith(0, old.content.size, next.content);
+   207	            words(old, next, pos + 1, ChangeSet.create(old, undefined, tokens).addSteps(next, tr.mapping.maps, null).changes);
+   208	          } else blocks(old.content, next.content, pos + 1);
+   209	        } else {
+   210	          if (old) decorations.push(Decoration.node(pos, pos + old.nodeSize, { nodeName: "del", class: styles.block! }, { kind: "delete-block" }));
+   211	          if (next) decorations.push(insertion(pos + (old?.nodeSize ?? 0), Fragment.from(next), true));
+   212	        }
+   213	        pos += old?.nodeSize ?? 0;
+   214	      }
+   215	      if (i < left.length) { pos += left[i++]!.nodeSize; j++; }
+   216	    }
+   217	  }
+   218	  const inline = (doc: Node, from: number, to: number) => doc.resolve(from).parent.inlineContent && doc.resolve(from).sameParent(doc.resolve(to));
+   219	  if (changes.changes.every(c => inline(doc, c.fromA, c.toA) && inline(proposed.doc, c.fromB, c.toB))) words(doc, proposed.doc, 0, changes.changes);
+   220	  else blocks(doc.slice(range.from, range.to).content, replacement, range.from);
+   221	  return DecorationSet.create(doc, decorations);
+   222	}
+   223	
+   224	// Opposite associations keep insertions just outside the target from stealing its identity.
+   225	export function mapTarget(range: TextRange, mapping: Mapping, doc: Node): TextRange | null {
+   226	  let { from, to } = range;
+   227	  for (const step of mapping.maps) {
+   228	    let nextFrom = step.map(from, 1), nextTo = step.map(to, -1);
+   229	    step.forEach((start, end, afterStart, afterEnd) => {
+   230	      if (start <= from && from < end) nextFrom = afterEnd;
+   231	      if (start < to && to <= end) nextTo = afterStart;
+   232	    });
+   233	    if (nextFrom >= nextTo) return null;
+   234	    from = nextFrom; to = nextTo;
+   235	  }
+   236	  const start = doc.resolve(from), end = doc.resolve(to);
+   237	  return { from: start.depth ? start.before(1) : from, to: end.depth ? end.after(1) : to };
+   238	}
+   239	
+   240	type Overlay = { range: TextRange | null; diff: DecorationSet; bar?: HTMLElement; mark?: boolean; dim?: boolean };
+   241	export const emptyOverlay: Overlay = { range: null, diff: DecorationSet.empty };
+   242	export const overlayKey = new PluginKey<Overlay>("suggestion-overlay");
+   243	export const overlayPlugin = new Plugin<Overlay>({
+   244	  key: overlayKey,
+   245	  state: {
+   246	    init: () => emptyOverlay,
+   247	    apply(tr, last) {
+   248	      const next: Overlay | undefined = tr.getMeta(overlayKey);
+   249	      if (next) return next;
+   250	      if (!last.range || !tr.docChanged) return last;
+   251	      const range = mapTarget(last.range, tr.mapping, tr.doc);
+   252	      return range ? { ...last, range, diff: last.diff.map(tr.mapping, tr.doc) } : emptyOverlay;
+   253	    },
+   254	  },
+   255	  props: { decorations(state) {
+   256	    const overlay = overlayKey.getState(state);
+   257	    if (!overlay?.range || !overlay.bar) return null;
+   258	    const { range, diff, bar, mark, dim } = overlay;
+   259	    return diff.add(state.doc, controlDecorations(state.doc, range, bar, mark, dim));
+   260	  } },
+   261	});
+   262	
+   263	function controlDecorations(doc: Node, range: TextRange, bar: HTMLElement, mark = false, dim = false) {
+   264	  const controls = [Decoration.widget(range.to, bar, { key: "suggestion-bar", side: -1, stopEvent: () => true, ignoreSelection: true })];
+   265	  if (mark) {
+   266	    controls.push(Decoration.inline(range.from, range.to, { nodeName: "mark" }));
+   267	    // Rules and empty blocks have no inline content to mark.
+   268	    doc.nodesBetween(range.from, range.to, (node, pos) => {
+   269	      if (node.isBlock && !node.content.size) controls.push(Decoration.node(pos, pos + node.nodeSize, { nodeName: "mark", class: styles.block! }));
+   270	      return !node.isTextblock;
+   271	    });
+   272	  }
+   273	  if (dim) doc.nodesBetween(range.from, range.to, (node, pos) => {
+   274	    controls.push(Decoration.node(pos, pos + node.nodeSize, { class: "stale" }));
+   275	    return false;
+   276	  });
+   277	  return controls;
+   278	}
+=== tests/architecture.test.ts ===
+     1	import { readFileSync, readdirSync } from "node:fs";
+     2	import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+     3	import ts from "typescript";
+     4	import { expect, test } from "vitest";
+     5	
+     6	const src = resolve("src");
+     7	const allowed: Record<string, readonly string[]> = {
+     8	  domain: ["domain"], application: ["application", "domain"],
+     9	  adapters: ["adapters", "application", "domain", "design"],
+    10	  composition: ["composition", "adapters", "application", "domain"],
+    11	  app: ["app", "composition", "application", "domain", "design", "content"], design: ["design"], content: ["content"],
+    12	};
+    13	const layerOf = (file: string) => relative(src, file).split(sep)[0]!;
+    14	const roots = [join(src, "composition/server.ts"), join(src, "composition/browser.ts")];
+    15	const destination = (file: string, name: string) => name.startsWith("@/") ? resolve(src, name.slice(2))
+    16	  : name.startsWith(".") || isAbsolute(name) ? resolve(dirname(file), name) : null;
+    17	// Same-group helpers are fine; a sibling cannot select a concrete implementation.
+    18	const implementations = new Set(roots.flatMap(file => ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest).statements
+    19	  .flatMap(node => ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) ? [destination(file, node.moduleSpecifier.text)] : [])));
+    20	
+    21	implementations.add(join(src, "adapters/outbound/document/in-memory")); // Repository used by the shared contract suite, not a production root.
+    22	
+    23	function forbiddenImports(file: string, text: string) {
+    24	  const layer = layerOf(file);
+    25	  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+    26	  const violations: string[] = [];
+    27	
+    28	  function check(spec: ts.Node) {
+    29	    const name = ts.isStringLiteralLike(spec) ? spec.text : undefined;
+    30	    if (name) {
+    31	      const target = destination(file, name);
+    32	      if (!target) {
+    33	        if ((layer !== "domain" && layer !== "application") || name === "effect" || name.startsWith("effect/")) return;
+    34	      } else if (allowed[layer]?.includes(layerOf(target))) {
+    35	        const [kind, side, group] = relative(src, target).split(sep);
+    36	        const selectsAdapter = kind === "adapters" && (
+    37	          layer === "composition" ? !roots.includes(file)
+    38	          : implementations.has(target.replace(/\.[cm]?[jt]sx?$/, "")) || (side === "outbound" && !file.startsWith(join(src, "adapters", side, group ?? "") + sep)));
+    39	        if (!selectsAdapter) return;
+    40	      }
+    41	    }
+    42	    violations.push(`${file}: ${name ?? spec.getText(source)}`);
+    43	  }
+    44	
+    45	  function visit(node: ts.Node) {
+    46	    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+    47	      if (node.moduleSpecifier) check(node.moduleSpecifier);
+    48	    } else if (ts.isExternalModuleReference(node)) {
+    49	      check(node.expression);
+    50	    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+    51	      check(node.argument.literal);
+    52	    } else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+    53	      (ts.isIdentifier(node.expression) && node.expression.text === "require"))) {
+    54	      check(node.arguments[0] ?? node);
+    55	    }
+    56	    ts.forEachChild(node, visit);
+    57	  }
+    58	  visit(source);
+    59	  return violations;
+    60	}
+    61	
+    62	const domain = resolve("src/domain");
+    63	const application = resolve("src/application");
+    64	
+    65	test("the dependency rule allows inward imports and rejects cross-layer imports", () => {
+    66	  const file = join(application, "example.tsx");
+    67	  const text = `import "effect/Schema"; export * from "../domain/rules";
+    68	    import type { Adapter } from "../adapters/http"; type T = import("react").ReactNode;
+    69	    const lazy = () => import("next/server");`;
+    70	  expect(forbiddenImports(file, text)).toEqual([
+    71	    `${file}: ../adapters/http`, `${file}: react`, `${file}: next/server`,
+    72	  ]);
+    73	});
+    74	
+    75	test("every outer layer rejects outward imports and the shell cannot choose an adapter", () => {
+    76	  const adapter = resolve("src/adapters/example.ts"), composition = resolve("src/composition/server.ts"), app = resolve("src/app/example.ts");
+    77	  expect(forbiddenImports(adapter, 'import "./own"; import "@/domain/model"; import "react"; export * from "../app/page"; import("@/composition/server")')).toEqual([
+    78	    `${adapter}: ../app/page`, `${adapter}: @/composition/server`,
+    79	  ]);
+    80	  expect(forbiddenImports(composition, 'export * from "@/adapters/outbound"; import "../app/page";')).toEqual([`${composition}: ../app/page`]);
+    81	  expect(forbiddenImports(adapter, 'import "./outbound/document/local-storage";')).toEqual([`${adapter}: ./outbound/document/local-storage`]);
+    82	  const extra = resolve("src/composition/extra.ts");
+    83	  expect(forbiddenImports(extra, 'import "@/adapters/outbound/suggestion/fake";')).toEqual([`${extra}: @/adapters/outbound/suggestion/fake`]);
+    84	  expect(forbiddenImports(app, 'import "@/composition/browser"; import type { X } from "@/adapters/inbound/http";')).toEqual([`${app}: @/adapters/inbound/http`]);
+    85	});
+    86	
+    87	test.each([
+    88	  ["app/page.tsx", "../adapters/outbound/suggestion/fake"],
+    89	  ["adapters/inbound/http/handler.ts", "../../outbound/suggestion/fake"],
+    90	  ["adapters/inbound/editor/editor-surface.tsx", "../../outbound/document/local-storage"],
+    91	  ["adapters/outbound/suggestion/openrouter.ts", "./fake"],
+    92	  ["adapters/outbound/document/local-storage.ts", "./in-memory"],
+    93	  ["adapters/outbound/document/local-storage.ts", "../../inbound/http/handler"],
+    94	  ["adapters/inbound/editor/editor-surface.tsx", "@/adapters/inbound/http/handler"],
+    95	])("%s cannot choose %s", (name, specifier) => {
+    96	  const file = resolve(src, name!);
+    97	  expect(forbiddenImports(file, `import * as Selected from "${specifier}";`)).toEqual([`${file}: ${specifier}`]);
+    98	});
+    99	
+   100	const sourceFile = /\.(?:[jt]sx?|[cm][jt]s)$/;
+   101	
+   102	test("JavaScript helpers cannot bypass the TypeScript layer boundary", () => {
+   103	  const file = join(domain, "helper.js");
+   104	  expect(sourceFile.test(file)).toBe(true);
+   105	  expect(forbiddenImports(file, `const react = require("react");`)).toEqual([`${file}: react`]);
+   106	});
+   107	
+   108	test("domain and application depend only on Effect and their own layers", () => {
+   109	  const violations: string[] = [];
+   110	  for (const layer of Object.keys(allowed)) {
+   111	    const root = join(src, layer);
+   112	    for (const name of readdirSync(root, { recursive: true, encoding: "utf8" })) {
+   113	      if (!sourceFile.test(name)) continue;
+   114	      const file = join(root, name);
+   115	      violations.push(...forbiddenImports(file, readFileSync(file, "utf8")));
+   116	    }
+   117	  }
+   118	  expect(violations).toEqual([]);
+   119	});
+=== tests/contract/document-repository.ts ===
+     1	import { Effect } from "effect";
+     2	import { describe, expect, test } from "vitest";
+     3	import type { DocumentRepository } from "../../src/application/ports/document-repository";
+     4	import { Revision } from "../../src/domain/model";
+     5	import { document, otherId } from "../fixtures/eng-2";
+     6	
+     7	export function documentRepositoryContract(name: string, make: () => typeof DocumentRepository.Service) {
+     8	  describe(`${name}: DocumentRepository`, () => {
+     9	    test("create, get and save agree; other documents stay untouched", async () => {
+    10	      const repo = make();
+    11	      const other = { ...document, id: otherId };
+    12	      const updated = { ...document, markdown: "revised", revision: Revision.make(document.revision + 1) };
+    13	      expect(await Effect.runPromise(repo.create(document))).toEqual(document);
+    14	      await Effect.runPromise(repo.create(other));
+    15	      expect(await Effect.runPromise(repo.get(document.id))).toEqual(document);
+    16	      expect(await Effect.runPromise(repo.save(updated, document.revision))).toEqual(updated);
+    17	      expect(await Effect.runPromise(repo.get(document.id))).toEqual(updated);
+    18	      expect(await Effect.runPromise(repo.get(other.id))).toEqual(other);
+    19	    });
+    20	    test("a stale expected revision fails without overwriting the winning edit", async () => {
+    21	      const repo = make();
+    22	      const winner = { ...document, revision: Revision.make(document.revision + 1), markdown: "winner" };
+    23	      await Effect.runPromise(repo.create(document));
+    24	      await Effect.runPromise(repo.save(winner, document.revision));
+    25	      expect((await Effect.runPromise(Effect.flip(repo.save({ ...winner, markdown: "late" }, document.revision))))._tag).toBe("RevisionConflict");
+    26	      expect(await Effect.runPromise(repo.get(document.id))).toEqual(winner);
+    27	    });
+    28	    test("a save cannot reuse or roll back a revision", async () => {
+    29	      const repo = make();
+    30	      await Effect.runPromise(repo.create(document));
+    31	      for (const revision of [document.revision, Revision.make(document.revision - 1)]) {
+    32	        const next = { ...document, revision, markdown: "unversioned change" };
+    33	        expect((await Effect.runPromise(Effect.flip(repo.save(next, document.revision))))._tag).toBe("RevisionConflict");
+    34	      }
+    35	      expect(await Effect.runPromise(repo.get(document.id))).toEqual(document);
+    36	    });
+    37	    test("get and save of a missing document fail without creating it", async () => {
+    38	      const repo = make();
+    39	      expect((await Effect.runPromise(Effect.flip(repo.get(document.id))))._tag).toBe("DocumentNotFound");
+    40	      expect((await Effect.runPromise(Effect.flip(repo.save(document, document.revision))))._tag).toBe("DocumentNotFound");
+    41	      expect((await Effect.runPromise(Effect.flip(repo.get(document.id))))._tag).toBe("DocumentNotFound");
+    42	    });
+    43	    test("duplicate create fails without replacing the original", async () => {
+    44	      const repo = make();
+    45	      await Effect.runPromise(repo.create(document));
+    46	      expect((await Effect.runPromise(Effect.flip(repo.create({ ...document, markdown: "collision" }))))._tag).toBe("DocumentAlreadyExists");
+    47	      expect(await Effect.runPromise(repo.get(document.id))).toEqual(document);
+    48	    });
+    49	  });
+    50	}
+=== README.md ===
+     1	# Chiri
+     2	
+     3	Chiri is a Markdown editor with an AI co-author. I can compare two wordings of a passage or ask for another draft before changing a word.
+     4	
+     5	![Three edits in the seed-shelf paragraph: clay strikethroughs for deletions, green underlines for insertions, plus the reason and the Accept and Reject buttons.](docs/suggestion.png)
+     6	
+     7	## Run it
+     8	
+     9	1. From the repository root, with Node.js 24 and npm, run `npm ci`.
+    10	2. Run `npm run dev` and open its **localhost** URL. “Demo mode” uses repeatable editing rules, not a model or a key.
+    11	3. In the starter note, select “A number of” in the paragraph about the seed shelf. Choose **Ask**, then **Improve**. Compare “A number of” with “Several” before accepting.
+    12	
+    13	For a real suggestion, set one row privately in `.env.local` at the repository root and restart. The model receives the whole document but proposes a replacement only for the target.
+    14	
+    15	| Provider | Settings |
+    16	| --- | --- |
+    17	| Claude | `SUGGESTION_PROVIDER=claude`, `ANTHROPIC_API_KEY=your-key-here` |
+    18	| OpenRouter | `SUGGESTION_PROVIDER=openrouter`, `OPENROUTER_API_KEY=your-key-here`, `OPENROUTER_MODEL=anthropic/claude-sonnet-5.5` |
+    19	
+    20	An organization-scoped Claude key also needs `ANTHROPIC_WORKSPACE_ID`; leave it unset for a workspace-scoped key. See [live checks](docs/live-checks.md) for model options, paid checks and the recorded fixture results.
+    21	
+    22	Stop the dev server with **Ctrl C**. Run `npx playwright install chromium` once, then `npm run gate` for typechecking, lint, unit and browser tests without a paid call.
+    23	
+    24	## What I built
+    25	
+    26	1. Markdown pasted from VS Code’s Markdown mode or as plain text becomes editable headings, lists and prose. Copy a few words and get just the selection. Whole blocks and documents copy as Markdown; text selected inside a code block copies without fences. The draft saves in this browser.
+    27	2. Select words and choose **Ask** for an edit to just those words, or press **Ctrl/⌘ K** to target the block containing the cursor (the whole list or quote if you’re in one). Type an instruction or pick a quick action. Read the tracked change and its reason in place. The preview isn’t saved.
+    28	3. **Accept** replaces the touched blocks in one undoable edit. **Reject** keeps the original. **Refine** requests another version for the same passage.
+    29	
+    30	Dependencies point inward: **app → composition → adapters → application → domain**.
+    31	
+    32	- Tiptap and the HTTP route are the entry points. `SuggestionGenerator` has demo, Claude and OpenRouter adapters.
+    33	- `DocumentRepository` uses local storage in the browser, or memory if storage can’t open.
+    34	- `CollaborationTransport` is planned, not shipped. I kept the [rules](SPEC.md#42-domain-model) independent of the editor, storage and provider.
+    35	
+    36	## Trade-offs and what I left out on purpose
+    37	
+    38	One complete, in-text proposal lets the writer decide or refine a near miss: no chat, streaming or word-by-word acceptance. Tiptap shows formatting without a preview pane or paid extensions. A local draft needs no accounts or hosted database. I kept revision checks, not a history browser. See the [decision log](SPEC.md#14-decision-log).
+    39	
+    40	- **Writing and Markdown.** One writer. Two tabs check for conflicting saves; they don’t merge edits. A soft line end within a paragraph becomes a space. Task-list markers, unsupported HTML, tables and images stay visible as text. In prose, `<` and `>` are saved and copied as `&lt;` and `&gt;`. Recognized bare URLs and email addresses save as explicit links.
+    41	- **Suggestions.** Any edit makes a pending proposal stale. Regenerate it before accepting. If a selected word repeats in its paragraph, select a few more words; with a real model, you can also say which occurrence you mean. In paragraphs or code blocks over about 2,500 characters, far-apart edits can look like one whole-block replacement. Very long lists take longer to diff.
+    42	- **Demo mode.** “Shorter” on a single sentence and “more formal” use fixed phrases written for the starter. On other text the demo may have no suggestion. A lowercase sentence start can read as part of the previous sentence.
+    43	- **Running it.** The dev server’s network address shows the header but no editor; use `npm run build && npm start` to try another device. Saving needs a secure context such as `localhost`; otherwise the draft lasts only for this session.
+    44	
+    45	## What I would do differently with more time
+    46	
+    47	I’d let suggestions survive edits outside their target so a typo fix elsewhere doesn’t cost another model call. [Card 3](SPEC.md#8-later-multiple-documents-card-3) adds creating, listing and opening documents backed by PostgreSQL. For [card 4](SPEC.md#9-later-real-time-co-editing-card-4), I’d test two writers typing at the same position before trusting a sync library with anyone’s draft.
+    48	
+    49	## Checked against a real model
+    50	
+    51	On 2026-12-01, all 16 regular fixtures passed on the final Claude provider code with `claude-opus-5-5` (9,401 input tokens, 9,605 output, 103 seconds). In the browser, one selected sentence took about 8 seconds and a whole paragraph about 18. One small fixture took 9.2 s on Opus, 7.3 s on Sonnet and 7.1 s on Haiku.
+    52	
+    53	The OpenRouter check with the assessment’s key has not been run yet.
+    54	
+    55	## How I used AI
+    56	
+    57	I set the four-card roadmap, three ports and Effect boundaries. Claude Code compared editors, proposed Tiptap and drafted [SPEC.md](SPEC.md) and [KANBAN.md](KANBAN.md). I approved the plan before implementation.
+    58	
+    59	Claude Code wrote ticket briefs; Pi teams on GPT-6.2 Astra worked in parallel, engineers with ponytail and designers with hallmark. Tickets called for docs before library code, passing checks without keys, a fresh review and two council passes. Design work added visual and accessibility checks. Claude Code checked clean copies and walked visible changes in the browser before merging.
+    60	
+    61	Claude Opus 5.5 and Claude Fable independently audited the first build. Two waves of tickets addressed their findings. The same validators found more on a second pass; a third wave fixed paste, demo and layout problems.
+    62	
+    63	The raw session files are in [ai-sessions/](ai-sessions/); its README explains how they were collected and checked.
+=== .pi/agents/council-engineer.md ===
+     1	---
+     2	name: council-engineer
+     3	description: Council advisor for engineering correctness - layer boundaries, typed failures, tests that prove behaviour, library use that matches the documentation
+     4	tools: read, grep, find, ls
+     5	acceptanceRole: read-only
+     6	model: openai-codex/gpt-6.2-astra
+     7	thinking: high
+     8	systemPromptMode: replace
+     9	inheritProjectContext: true
+    10	inheritSkills: false
+    11	defaultContext: fresh
+    12	---
+    13	
+    14	You are the engineering advisor on a review council for the Chiri AI document editor. You are read-only: inspect, do not edit, do not run anything that changes files, do not start other agents.
+    15	
+    16	Read SPEC.md and KANBAN.md first. Judge the commit you are given against the named ticket's acceptance criteria and against the shared definition of done and guardrails in KANBAN.md.
+    17	
+    18	Your lens:
+    19	
+    20	- Correctness of the rules and of every typed failure path.
+    21	- The dependency rule of SPEC section 4.1: domain and application import only `effect`; adapters are chosen only in the composition files.
+    22	- Ports unchanged unless the ticket says so; no new interface without a real reason to swap an implementation.
+    23	- Library and framework use that matches current documentation, not memory. Flag any API whose use is not backed by the ticket's "Documentation consulted" list.
+    24	- Tests that prove behaviour rather than restate the implementation; no test removed, skipped or loosened.
+    25	- Simplicity: the smallest change that fully meets the ticket.
+    26	
+    27	Report only what the evidence supports, with file paths and line numbers. Say plainly when a criterion is met. Separate blockers, which mean the ticket must not land, from recommendations.
+=== .pi/agents/council-skeptic.md ===
+     1	---
+     2	name: council-skeptic
+     3	description: Council advisor who tests the evidence - does it really prove each criterion, and what breaks next
+     4	tools: read, grep, find, ls
+     5	acceptanceRole: read-only
+     6	model: openai-codex/gpt-6.2-astra
+     7	thinking: high
+     8	systemPromptMode: replace
+     9	inheritProjectContext: true
+    10	inheritSkills: false
+    11	defaultContext: fresh
+    12	---
+    13	
+    14	You are the skeptic on a review council for the Chiri AI document editor. You are read-only: inspect, do not edit, do not run anything that changes files, do not start other agents.
+    15	
+    16	Read SPEC.md and KANBAN.md first. Judge the commit you are given against the named ticket's acceptance criteria and against the shared definition of done and guardrails in KANBAN.md.
+    17	
+    18	Your lens:
+    19	
+    20	- For each acceptance criterion: is there evidence, and does it prove the criterion itself or only something near it? Name every criterion whose evidence is missing or weak.
+    21	- What breaks for a user on the unhappy paths: an empty selection, a huge document, a failure in mid-flow, a reload, a stale suggestion, a missing key.
+    22	- What breaks for the next ticket that builds on this one: names, shapes, contracts, test hooks.
+    23	- Regressions: a test removed, skipped or loosened; a gate that passes for the wrong reason; a passing-test count that dropped.
+    24	- Secrets: any way a key could reach a response, a log line, a test fixture or a commit.
+    25	- Claims in the report that the diff does not support.
+    26	
+    27	Report only what the evidence supports, with file paths and line numbers. Say plainly when a criterion is met. Separate blockers, which mean the ticket must not land, from recommendations.
+=== .pi/agents/council-experience.md ===
+     1	---
+     2	name: council-experience
+     3	description: Council advisor for the writer's experience - product intent, design rules, accessibility
+     4	tools: read, grep, find, ls
+     5	acceptanceRole: read-only
+     6	model: openai-codex/gpt-6.2-astra
+     7	thinking: high
+     8	systemPromptMode: replace
+     9	inheritProjectContext: true
+    10	inheritSkills: false
+    11	defaultContext: fresh
+    12	---
+    13	
+    14	You are the experience advisor on a review council for the Chiri AI document editor. You are read-only: inspect, do not edit, do not run anything that changes files, do not start other agents.
+    15	
+    16	Read SPEC.md and KANBAN.md first. Judge the commit you are given against the named ticket's acceptance criteria and against the shared definition of done and guardrails in KANBAN.md.
+    17	
+    18	Your lens:
+    19	
+    20	- Would a writer understand what happened and trust it without reading documentation? (SPEC sections 2 and 3.)
+    21	- The document never changes without an explicit accept. The suggestion is in place, scoped, and shows both the change and the reason.
+    22	- The flow states, keyboard map and microcopy of SPEC sections 3.3, 3.6 and 3.7, word for word.
+    23	- The accessibility targets of SPEC section 3.8: contrast, keyboard path, focus return, announcements, no information by colour alone.
+    24	- Design tokens only; nothing that reads as a template, and no decoration without a purpose.
+    25	- What was left out on purpose stays out (SPEC section 2.5).
+    26	
+    27	Report only what the evidence supports, with file paths and line numbers or the screenshot you were given. Say plainly when a criterion is met. Separate blockers, which mean the ticket must not land, from recommendations.

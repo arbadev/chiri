@@ -1,0 +1,115 @@
+{
+  "runId": "ab0e4893-58a6-446d-ad48-5c1737aedaea",
+  "parentSessionId": "01a23cd7-841f-76c7-bfc3-0e4be24b8cfa",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:low",
+  "usage": {
+    "input": 43672,
+    "output": 2554,
+    "cacheRead": 145664,
+    "cacheWrite": 0,
+    "cost": 0.5098016,
+    "turns": 11
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Traced the real-key assertion through native selection, PM state, Y capture/restore, and deferred awareness; supplied distinguishing probes and conditional fixes."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git rev-parse --short HEAD (scoped with -C)",
+          "result": "passed",
+          "summary": "c2f0381"
+        }
+      ],
+      "validationOutput": [
+        "Static source inspection only; no tests, servers, or probes run."
+      ],
+      "residualRisks": [
+        "No runtime event ordering was observed. Presence redraw, focus, and document restore are distinguishable candidates, not confirmed causes."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "No changes.",
+      "reviewFindings": [],
+      "manualNotes": "Do not treat the 30 ms batch or text-equality check as proof a late document update caused the jump."
+    }
+  },
+  "launchContractDigest": "5bd96e94515fbed5a209d6343a8315d9a9d4e84d7b389d4cecab9d2d2e5c991b",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/ab0e4893-58a6-446d-ad48-5c1737aedaea_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796317173639
+}

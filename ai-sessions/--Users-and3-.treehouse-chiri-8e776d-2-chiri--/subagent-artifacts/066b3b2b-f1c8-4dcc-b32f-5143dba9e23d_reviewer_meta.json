@@ -1,0 +1,123 @@
+{
+  "runId": "066b3b2b-f1c8-4dcc-b32f-5143dba9e23d",
+  "parentSessionId": "01a23205-197a-76a1-897f-e76b958667d3",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 66339,
+    "output": 4477,
+    "cacheRead": 485632,
+    "cacheWrite": 0,
+    "cost": 0.9040448000000001,
+    "turns": 15
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Reviewed the specified diff and supplied artifacts; reproduced an accept-selection failure with exact positions and supplied a regression fixture."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git diff --check 06eeb85..538dc28",
+          "result": "passed",
+          "summary": "No whitespace errors."
+        },
+        {
+          "command": "Read-only inline Node probe of ChangeSet and StepMap",
+          "result": "passed",
+          "summary": "Confirmed defect: caret position 13 mapped to 2722 instead of 9."
+        }
+      ],
+      "validationOutput": [
+        "Recorded gate: 323 unit and 10 e2e passed; baseline 323 and 9."
+      ],
+      "residualRisks": [
+        "No live screen-reader or mobile soft-keyboard check; screenshots and AX trees do not establish those behaviors."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no edits.",
+      "reviewFindings": [
+        "Blocker: src/adapters/inbound/editor/suggestion/flow.ts:132–134 loses the interior caret for separated edits.",
+        "Nonblocking: action-bar text is included in the accessible document value."
+      ],
+      "manualNotes": "Inspected the supplied mobile screenshots and keyboard-caret waiver evidence. Did not start a browser or rerun the gate."
+    }
+  },
+  "launchContractDigest": "010f2787a4f1bb2c1323612985f029f545b09130d3fb570ed49cb587cc9ff91e",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/066b3b2b-f1c8-4dcc-b32f-5143dba9e23d_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796136388161
+}

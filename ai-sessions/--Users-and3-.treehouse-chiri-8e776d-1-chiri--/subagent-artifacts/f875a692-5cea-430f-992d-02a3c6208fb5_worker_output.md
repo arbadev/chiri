@@ -1,0 +1,30 @@
+# Chiri QA-6 — cold README review
+
+**No blockers in the README for this closing pass.** All five selected numeric claims match the available evidence. This is not acceptance of the archive that is scheduled for a later commit.
+
+## Reading it as an assessor
+
+- **What it is:** `README.md:3–23` sells one clear action: ask for a Markdown change, see the tracked edit in place, and decide whether to accept it. The screenshot and starter-note instruction make that concrete. Multiple drafts, co-editing and model selection read as extras, not prerequisites.
+- **How to run it:** `README.md:7–15` gives a Node/OpenRouter route, a keyless deterministic demo and a Claude alternative. The setup matches `package.json:6–10`, `.env.example:1–18`, and the default in `src/composition/server.ts:33–44`; the starter text and expected fake result are supported by `src/content/starter.md:5` and `tests/adapters/suggestion/starter.test.ts:26,79`. `README.md:31–38,55–59` distinguishes browser storage, optional Compose/PostgreSQL, and checks that are outside the normal gate. `compose.yaml:4–14,21–30` supports the optional config file, loopback binding and named database volume. This is static corroboration, not a launch test.
+- **What the author would do differently:** `README.md:33,123–125` names a real change in priority: get writing and one live edit in front of a new writer sooner, spend less time on fake rules, judge edits against voice and facts, and simplify save/review/Undo after watching an actual two-device outage. This is more informative than a feature wish list.
+- **Honesty about limits:** `README.md:25–53,65–94,102,113–125` calls out selection scope, Markdown fidelity, unauthenticated sharing, a concrete concurrent-edit loss case, Undo and recovery limits, unscored human quality, known failures and untracked author hours. `README.md:104–109,121` distinguishes raw sessions from the generated guide, links checksums, offers a way to avoid checking out the archive, and qualifies size as a historical measurement. `KANBAN.md:595–603` documents why the archive is not part of this pass. I did not inspect archive files, masking, checksums or size.
+
+## Five independent numeric checks
+
+Commands below use `P=/Users/and3/.treehouse/chiri-8e776d/1/chiri` and `git -C "$P"`. All source counts use `bbd099a`; the Haiku number is from the historical report tracked at that snapshot, not a fresh provider call.
+
+| README claim | Read-only command and evidence | Result |
+| --- | --- | --- |
+| `README.md:115` — 324 reachable commits | `git -C "$P" rev-list --count bbd099a` | **Matches:** `324`. Reachable history, not a first-parent count. |
+| `README.md:115` — 73 of 77 tickets Done | `git -C "$P" show bbd099a:KANBAN.md` piped to `awk '/^- Status: / {total++} /^- Status: Done([[:space:]]|$)/ {done++} /^- Status: To do$/ {todo++} END {print total, done, todo}'` | **Matches:** `77 73 4`. Includes the Done line with a note at `KANBAN.md:589`. The bold `Status` prose at `KANBAN.md:396` is a card-level note, not a ticket status. The four open statuses are at `KANBAN.md:1023,1027,1031,1035` in the snapshot. |
+| `README.md:115` — shared-suite split: 45 regular plus five opt-in stop-and-start cases | `git -C "$P" grep -n -E '^test\(|^  test\(|^for ' bbd099a -- tests/shared/documents.browser.ts tests/shared/restart.proof.ts`; then expand the parameter lists. `tests/shared/documents.browser.ts:181–182,226–227,356–357,411–412,477–478,662–667,751,843` define the variants. `tests/shared/playwright.config.ts:3–6` selects one file or the other. | **Matches:** `18 + 5 + 5 + 6 + 3 + 2 + 2 + 2 + 2 = 45`; `tests/shared/restart.proof.ts:23–24,54` adds `2 × 2 + 1 = 5` separately. This counts registrations, not passes. |
+| `README.md:120` — 850-line editor surface | `git -C "$P" show bbd099a:src/adapters/inbound/editor/editor-surface.tsx \| wc -l` | **Matches:** `850` physical lines. |
+| `README.md:94` — Haiku mean latency of 1,860 ms | `git -C "$P" show bbd099a:docs/eval/claude-haiku-5-5-low-k1-final.json` piped to `python3 -B -c 'import json,sys; c=json.load(sys.stdin)["cases"]; s=sum(r["latencyMs"] for r in c); print(s,len(c),s/len(c))'`. This uses case records rather than the reported totals at line 459. `docs/live-checks.md:77` identifies `d5aca70` as the run revision; path history (`git log bbd099a --follow -- …`) shows the report landed later in `e11b096`. | **Matches:** `29,754 / 16 = 1,859.625 ms`, rounded to `1,860 ms`. This verifies the report arithmetic and documented provenance, not a new measurement. |
+
+## Non-blocking improvements
+
+- **`README.md:9–15,27` — mention what leaves the app before the first live click.** Keep OpenRouter first, but label it as paid and put the whole-document disclosure beside the first live instruction. The text at line 27 is candid; it arrives after the reader is told to try the provider.
+- **`README.md:104–109` — say what “masking” includes and when the links apply.** For example: “The publication commit includes the raw project sessions, unchanged except for masking credentials and unrelated private details, with a generated index and post-mask checksums.” This aligns with `SPEC.md:684` and `KANBAN.md:600`; it does not imply that the current closing snapshot already contains the archive. The separate publication commit is expected, not a blocker.
+- **`README.md:121` — name the measured size metric.** If the earlier measurement was compressed Git objects/transfer, say that explicitly rather than using “full clone” alone; it can be read as total disk use after checkout. Keep the existing historical qualifier, and do not present that measurement as the final archive size.
+
+**Review boundary:** No repository edits or staged files (`git -C "$P" diff --cached --quiet`, exit 0). This report is the only artifact written. No test/build/browser or clone rehearsal ran; no remote, paid API, raw sessions, private lists, environment contents, or `.env` file other than the allowed example was accessed. Other numeric claims, including the unit/Chromium pass totals and archive-size estimate, were outside the five selected checks.

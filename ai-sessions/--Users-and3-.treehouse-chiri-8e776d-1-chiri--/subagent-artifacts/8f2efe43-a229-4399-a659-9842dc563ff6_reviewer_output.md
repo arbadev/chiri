@@ -1,0 +1,3 @@
+**Approve ENG-1 at `4c82d3103b123ea40a5dc4a35001785bf98e9fe5`. W1 is resolved.** [The exact-commit gate](file:///Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/data/chiri-eng-1/clean-gate.log) passed without `.env.local`: 2/2 unit tests and 1/1 browser test. The production build also prerendered `/` successfully.
+
+**Inline annotation — `tests/architecture.test.ts:55`:** `if (!/\.(?:tsx?|mts|cts)$/.test(name)) continue;` now includes `.mts`. Both negative logs identify `next/server` in the offending probe (`.mts` and `.ts`, respectively); after removal, both architecture tests passed.

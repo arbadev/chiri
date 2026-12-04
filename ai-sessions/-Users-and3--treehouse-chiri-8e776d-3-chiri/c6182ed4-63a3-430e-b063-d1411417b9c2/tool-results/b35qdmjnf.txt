@@ -1,0 +1,560 @@
+.gitignore                        |  11 +++
+ KANBAN.md                         |   8 ++
+ README.md                         |   2 +-
+ ai-sessions/README.md             |  51 ++++++++++-
+ ai-sessions/SOURCES.md            |  12 +++
+ package.json                      |   4 +-
+ scripts/collect-ai-sessions.mjs   |  10 +--
+ scripts/guide-ai-sessions.mjs     |  72 +++++++++++++++
+ scripts/pack-ai-sessions.mjs      |  27 ++++++
+ scripts/secret-scan.mjs           |  85 ++++++++++++++----
+ tests/scripts/sessions.test.mjs   | 179 ++++++++++++++++++++++++++++++++++++++
+ tests/scripts/submission.test.mjs |   2 +-
+ 12 files changed, 431 insertions(+), 32 deletions(-)
+
+Changes:
+
+.gitignore
+@@ -17,6 +17,17 @@ test-results/
+ playwright-report/
+ blob-report/
+ 
++# AI sessions ship as one release file; only the folder's notes are tracked. The private list never leaves this machine.
++/ai-sessions/*
++!/ai-sessions/README.md
++!/ai-sessions/SOURCES.md
++!/ai-sessions/CHECKSUMS.txt
++!/ai-sessions/MASKED.md
++!/ai-sessions/GUIDE.md
++!/ai-sessions/ai-sessions.tar.gz.sha256
++/ai-sessions.tar.gz
++/ai-sessions.private
++
+ # Tooling
+ *.tsbuildinfo
+ next-env.d.ts
+  +11 -0
+
+KANBAN.md
+@@ -498,6 +498,14 @@ Final verification, run by the project lead:
+ - Acceptance: (1) test all eight token kinds in JSONL and plain output, including nested escapes; (2) mask only the key bytes, preserving valid JSON; (3) keep ordinary embedded generic `sk-` runs quiet, but accept both provider prefixes anywhere; (4) leave the other five token matchers unchanged; (5) keep streaming, within 2× baseline on 100 MB of long base64url lines; (6) gate and secret scan pass without weakening tests; (7) cover command-output, URL-percent and terminal escapes, detect armored PGP private key blocks, bound incomplete blocks to their JSON string or plain-text body, and document that masking replaces every reported match.
+ - Guardrails: synthetic data only; never inspect real sessions or print matched text. No dependencies, collection or application changes.
+ 
++### SUB-1 · The session archive: what it shows, where it lives, how to read it
++
++- Status: Done
++- Area: QA · Depends on: QA-3e · Council: skeptic, engineer (two passes)
++- Owns: `scripts/**`, `tests/scripts/**`, `ai-sessions/README.md`, `ai-sessions/SOURCES.md`, the script entries in `package.json`, `.gitignore`, the README's sentence on the sessions and this entry.
++- Acceptance: (1) masking also replaces home paths outside the project's folders, account and organization identifiers and the lead's private list, with kinds and counts in `MASKED.md`; (2) `npm run pack-sessions` packs the masked folder into one release file, verified against the manifest, and git tracks only the folder's notes; (3) `npm run guide-sessions` writes `GUIDE.md`: where to start, the owner's own messages, and every session in order with its task and commits; (4) made-up data only, in throwaway folders; gate and secret scan pass.
++- Guardrails: never copy session text; no dependency, remote operation or application change; credential detection unchanged.
++
+ ---
+ 
+ ## Quality round
+  +8 -0
+
+README.md
+@@ -60,4 +60,4 @@ Claude Code wrote ticket briefs; Pi teams on GPT-6.2 Astra worked in parallel, e
+ 
+ Claude Opus 5.5 and Claude Fable independently audited the first build. Two waves of tickets addressed their findings. The same validators found more on a second pass; a third wave fixed paste, demo and layout problems.
+ 
+-The raw session files are in [ai-sessions/](ai-sessions/); its README explains how they were collected and checked.
++The raw session files are in `ai-sessions.tar.gz`, attached to this repository's GitHub release; [ai-sessions/](ai-sessions/) explains how they were collected, masked and can be verified, and its guide lists my own messages.
+  +1 -1
+
+ai-sessions/README.md
+@@ -1,9 +1,52 @@
+ # Raw AI sessions
+ 
+-At submission, each named source directory from [SOURCES.md](SOURCES.md) has a subfolder here with the same name and file layout. Individually listed files are archived under their parent folder's name without collecting siblings. These are the files the tools saved, not a reconstructed log. Masking is the only change permitted to their contents.
++The raw session files are published as one file, `ai-sessions.tar.gz`, attached to this repository's GitHub release. The lead session alone is over 40 MB and the whole set over 500 MB, too much to clone. Extracted, it is this folder with one subfolder per source directory in [SOURCES.md](SOURCES.md), with the same name and file layout; individually listed files sit under their parent folder's name without their siblings. These are the files the tools saved, not a reconstructed log, and masking is the only change to their contents.
+ 
+-**Project lead, after every session has ended:** run `npm run collect-sessions` from the repository root. It expands `~` and `*`, copies files including nested transcripts, compares the SHA-256 of each copy with its source, writes `CHECKSUMS.txt`, then runs `npm run secret-scan`. It never deletes sources or overwrites a differing copy. A missing source, unreadable or protected file, unsupported link, or differing copy is an error, not a successful collection.
++This folder in the repository keeps what a reader needs to trust and navigate them:
+ 
+-Verify the archived bytes from this directory with `shasum -a 256 -c CHECKSUMS.txt` (Linux: `sha256sum -c CHECKSUMS.txt`). Each line names one collected file, relative to this directory.
++- `GUIDE.md`: where to start, the owner's own messages by line, and every session in order with its task and the commits that followed.
++- `CHECKSUMS.txt`: the SHA-256 of every archived file, after masking.
++- `MASKED.md`: each masked file with the kinds and counts of what was masked, never the text.
++- `ai-sessions.tar.gz.sha256`: the release file's own SHA-256.
++- [SOURCES.md](SOURCES.md): what was collected, and this project's own folders.
+ 
+-**Masking is the only permitted edit.** A scan reports file, line and pattern, never the matched text. Review the hits locally before deciding whether to run `node scripts/secret-scan.mjs --mask ai-sessions` from the repository root; never quote a credential in an issue. A successful run replaces every reported archive match, real or look-alike, with `[MASKED-SECRET]`, lists each affected file and kind in `MASKED.md`, and updates the affected manifest entries. A private key block without a footer is masked through the end of its JSON string, or in plain text through the last body line before unrelated text or the end of the file; scanning then continues. Source files are untouched. Do not recollect over masked copies. For findings outside the archive, fix the tracked file separately. Rerun `npm run secret-scan` and verify the manifest before committing the files themselves. No session is created or rewritten after the fact.
++## Verify
++
++With `ai-sessions.tar.gz` downloaded to the repository root:
++
++```sh
++shasum -a 256 -c ai-sessions/ai-sessions.tar.gz.sha256
++tar -xzf ai-sessions.tar.gz
++(cd ai-sessions && shasum -a 256 -c CHECKSUMS.txt)
++```
++
++On Linux, use `sha256sum -c` in place of `shasum -a 256 -c`. The extracted files land beside these notes, and git ignores them.
++
++## What masking replaced
++
++- `[MASKED-SECRET]`: credentials and private keys, real or look-alike. Every reported match is masked and listed, including key-shaped chance matches in opaque model data and made-up values in the scanner's own test output. A private key block without a footer is masked through the end of its JSON string, or in plain text through the last body line before unrelated text or the end of the file.
++- `[MASKED-PATH]`: a path in the home folder outside this project's folders listed in SOURCES.md, whether written in full, with `~` or `$HOME`, or as the folder name a tool derives from it (`-Users-…`); also any top-level home folder whose name contains a space, by name.
++- `[MASKED-ID]`: the account and organization identifiers that Claude Code records in every session, wherever they appear.
++- `[MASKED-PRIVATE]`: each line of the project lead's private list.
++
++## Project lead: at the end, in this order
++
++After every session has ended, from the repository root:
++
++```sh
++npm run collect-sessions
++npm run secret-scan
++node scripts/secret-scan.mjs --mask ai-sessions
++npm run guide-sessions
++npm run pack-sessions
++shasum -a 256 -c ai-sessions/ai-sessions.tar.gz.sha256
++```
++
++1. **Collect** expands `~` and `*`, copies files including nested transcripts, compares the SHA-256 of each copy with its source, writes `CHECKSUMS.txt`, then runs the scan, which fails until step 3. It never deletes sources or overwrites a differing copy. A missing source, unreadable or protected file, unsupported link, or differing copy is an error, not a successful collection.
++2. **Scan** reports file, line and kind, never the matched text, and fails until the archive is masked. Path and identifier hits run to thousands of lines; `npm run secret-scan | grep -v -e 'home path' -e 'account identifier' -e 'private name'` shows the rest. Review the hits locally and never quote a credential in an issue.
++3. **Mask.** First write the names of other projects, people, accounts and services that must not be published to `ai-sessions.private` at the repository root, one per line. Matching is exact and case-sensitive, so list each spelling. Git ignores that file and the scan fails if it is ever committed. Masking lists each affected file in `MASKED.md` and updates `CHECKSUMS.txt`; sources are untouched. Do not recollect over masked copies; to start over, delete the collected folders, `CHECKSUMS.txt` and `MASKED.md`.
++4. **Guide** builds `GUIDE.md` from the masked files and refuses while the scan finds anything. Read it; if an excerpt shows something private, add it to the private list and repeat from step 3.
++5. **Pack** refuses unless the scan is clean, the guide exists and every file matches `CHECKSUMS.txt`. It writes `ai-sessions.tar.gz`, extracts it into a temporary folder to compare every file, and records its SHA-256.
++6. **Verify** the pack against that record. Then commit these notes, not the collected files, which git ignores, and attach `ai-sessions.tar.gz` to the release.
++
++For findings outside the archive, fix the tracked file separately. No session is created or rewritten after the fact.
+  +47 -4
+
+ai-sessions/SOURCES.md
+@@ -10,3 +10,15 @@ One directory, file or glob per line. The `-Users-and3-src-firstmate` folder is
+ ~/.claude/projects/-Users-and3-src-firstmate/d3570354-5f2e-499d-bfa0-b4caf4cddbc8.jsonl
+ ~/.claude/projects/-Users-and3-src-firstmate/94383d98-610c-4024-8419-e5b5c2b25e97.jsonl
+ ```
++
++## Project folders
++
++This project's folders in the home folder: the lead's folder, the worker copies, the orchestrator's code and its folder for this project, and that folder's checkout. Masking keeps a path inside one of them, and a tool's folder named after one; every other home path in a collected file becomes `[MASKED-PATH]`.
++
++```text
++~/And3/working/chiri
++~/.treehouse/chiri-8e776d/*/chiri
++~/src/firstmate
++~/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b
++~/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/projects/chiri
++```
+  +12 -0
+
+package.json
+@@ -15,7 +15,9 @@
+     "check": "npm run typecheck && npm run lint && npm test",
+     "gate": "npm run check && npm run e2e",
+     "secret-scan": "node scripts/secret-scan.mjs",
+-    "collect-sessions": "node scripts/collect-ai-sessions.mjs"
++    "collect-sessions": "node scripts/collect-ai-sessions.mjs",
++    "guide-sessions": "node scripts/guide-ai-sessions.mjs",
++    "pack-sessions": "node scripts/pack-ai-sessions.mjs"
+   },
+   "dependencies": {
+     "@anthropic-ai/sdk": "1.15.0",
+  +3 -1
+
+scripts/collect-ai-sessions.mjs
+@@ -1,9 +1,7 @@
+ import { constants, copyFileSync, existsSync, globSync, lstatSync, mkdirSync, readFileSync, realpathSync, unlinkSync } from 'node:fs';
+ import { homedir } from 'node:os';
+ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+-import { archive, atomicWrite, files, regular, scan, sha256 } from './secret-scan.mjs';
+-
+-const metadata = ['README.md', 'SOURCES.md', 'CHECKSUMS.txt', 'MASKED.md'];
++import { archive, atomicWrite, files, metadata, regular, scan, sha256, sourceLists } from './secret-scan.mjs';
+ 
+ // Check each ancestor before an error about a missing child could expose its name.
+ function checkParents(path) {
+@@ -15,11 +13,7 @@ function checkParents(path) {
+ 
+ async function collect() {
+   regular(archive, true);
+-  const sources = join(archive, 'SOURCES.md');
+-  regular(sources);
+-  const blocks = [...readFileSync(sources, 'utf8').matchAll(/^```[^`\r\n]*\r?\n([\s\S]*?)^```[ \t]*\r?$/gm)];
+-  if (blocks.length !== 1) throw new Error('SOURCES.md must contain exactly one fenced block');
+-  const patterns = blocks[0][1].split(/\r?\n/).map(s => s.trim()).filter(Boolean);
++  const [patterns] = sourceLists();
+   if (!patterns.length) throw new Error('SOURCES.md has no source paths');
+   const folders = new Map();
+   const output = realpathSync(archive);
+  +2 -8
+
+scripts/guide-ai-sessions.mjs
+@@ -0,0 +1,72 @@
++import { execFileSync } from 'node:child_process';
++import { readFileSync, statSync } from 'node:fs';
++import { join, relative } from 'node:path';
++import { archive, atomicWrite, files, scan } from './secret-scan.mjs';
++
++const local = time => new Date(Date.parse(time) - new Date(time).getTimezoneOffset() * 6e4).toISOString().slice(0, 16).replace('T', ' ');
++// The first 80 characters, cut at a word boundary so no path is cut in half; safe inside a table cell.
++const excerpt = text => {
++  const s = text.replace(/\s+/g, ' ').trim();
++  return (s.length > 80 ? s.slice(0, 81).replace(/\s*\S*$/, '') + '…' : s).replaceAll('|', '\\|').replaceAll('<', '&lt;');
++};
++// The owner's own words: a prompt typed at the terminal, or one queued while the agent worked. Tool results,
++// task notifications, meta records, compact summaries and hook output carry no human origin.
++const said = r => r.type === 'user' && r.origin?.kind === 'human' ? r.message?.content
++  : r.type === 'attachment' && r.attachment?.type === 'queued_command' && r.attachment.origin?.kind === 'human'
++    ? r.attachment.prompt : undefined;
++const kinds = [
++  [/^[^/]+\/[^/]+\.jsonl$/, 'A session, one per top-level file: Claude Code folders start with `-`, Pi folders with `--`'],
++  [/\/subagents\//, 'A Claude Code helper agent (scout, reviewer or council advisor) and its settings'],
++  [/\/tool-results\/hook-[^/]*-stdout\.txt$/, 'Output of a session-start hook'],
++  [/\/tool-results\//, 'Tool output too long to keep inline'],
++  [/\/run-\d+\/session\.jsonl$/, 'A Pi subagent run'],
++  [/\/forks\//, 'A forked Pi run'],
++  [/\/subagent-artifacts\//, "A Pi subagent's input, output, transcript or settings"],
++  [/./, 'Other'],
++];
++
++function read(path) {
++  const text = readFileSync(join(archive, path), 'utf8'), lines = text.split('\n');
++  const session = { path, own: [], commits: [], lines: lines.filter(Boolean).length };
++  lines.forEach((line, i) => {
++    let r; try { r = JSON.parse(line); } catch { return; }
++    if (typeof r?.timestamp === 'string') { session.start ??= r.timestamp; session.end = r.timestamp; }
++    const words = r && said(r);
++    if (typeof words !== 'string' && !Array.isArray(words)) return;
++    const message = typeof words === 'string' ? words : words.map(block => block?.text ?? '').join(' ');
++    session.own.push(`| ${i + 1} | ${local(r.timestamp)} | ${excerpt(message)} |`);
++  });
++  session.task = text.match(/\/state\/([a-z0-9]+(?:-[a-z0-9]+)*)\.(?:status|inbox)\b/)?.[1] ?? '';
++  return session;
++}
++
++try {
++  if (await scan()) throw new Error('Mask the archive before building the guide; nothing was written');
++  const paths = [...files(archive)].map(file => relative(archive, file)).filter(path => path.includes('/'));
++  const counts = kinds.map(([, what]) => [what, 0]);
++  for (const path of paths) counts[kinds.findIndex(([pattern]) => pattern.test(path))][1]++;
++  const sessions = paths.filter(path => kinds[0][0].test(path)).map(read).filter(s => s.start)
++    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || a.path.localeCompare(b.path));
++  if (!sessions.length) throw new Error('No session with a timestamp to guide');
++  const lead = sessions.reduce((best, s) => s.own.length > best.own.length ? s : best);
++  for (const line of execFileSync('git', ['log', '--reverse', '--format=%h %cI'], { encoding: 'utf8' }).split('\n').filter(Boolean)) {
++    const [hash, date] = line.split(' ');
++    (sessions.findLast(s => Date.parse(s.start) <= Date.parse(date)) ?? sessions[0]).commits.push(hash);
++  }
++  const commits = c => c.length ? `${c.length} (\`${c[0]}\`${c.length > 1 ? ` … \`${c.at(-1)}\`` : ''})` : '';
++  const size = (statSync(join(archive, lead.path)).size / 1e6).toFixed(1);
++  await atomicWrite(join(archive, 'GUIDE.md'), [
++    '# Session guide', '',
++    `Generated by \`npm run guide-sessions\` from the masked archive; not written by hand. Times are local: the lead session began at ${local(lead.start)}, which is ${new Date(lead.start).toISOString().slice(0, 16).replace('T', ' ')} UTC. Line numbers count lines of the \`.jsonl\` file.`, '',
++    '## Start here', '',
++    `The lead session is \`${lead.path}\`: ${size} MB, ${lead.lines} lines, ${local(lead.start)} to ${local(lead.end)}. The owner's messages in it are listed below.`, '',
++    '| Files | What each one is |', '| --- | --- |', ...counts.filter(([, n]) => n).map(([what, n]) => `| ${n} | ${what} |`), '',
++    "## The owner's messages in the lead session", '',
++    '| Line | Local time | First 80 characters |', '| --- | --- | --- |', ...lead.own, '',
++    '## Sessions in order', '',
++    'The task is the first status file a session names; commits are those on this branch dated from its start to the next.', '',
++    '| Local start | Task | Session | Commits |', '| --- | --- | --- | --- |',
++    ...sessions.map(s => `| ${local(s.start)} | ${s === lead ? 'lead' : s.task} | \`${s.path}\` | ${commits(s.commits)} |`), '',
++  ].join('\n'));
++  console.log(`Wrote ${join(archive, 'GUIDE.md')}: ${lead.own.length} owner message(s), ${sessions.length} session(s).`);
++} catch (e) { console.error(e.message); process.exitCode = 1; }
+  +72 -0
+
+scripts/pack-ai-sessions.mjs
+@@ -0,0 +1,27 @@
++import { execFileSync } from 'node:child_process';
++import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join, relative } from 'node:path';
++import { archive, atomicWrite, files, metadata, scan, sha256 } from './secret-scan.mjs';
++
++const pack = 'ai-sessions.tar.gz', record = join(archive, `${pack}.sha256`);
++
++try {
++  if (!existsSync(join(archive, 'GUIDE.md'))) throw new Error('Run npm run guide-sessions before packing');
++  if (await scan()) throw new Error('Mask the archive before packing; nothing was packed');
++  rmSync(record, { force: true }); // The record of the pack's hash is never inside the pack.
++  const lines = readFileSync(join(archive, 'CHECKSUMS.txt'), 'utf8').split('\n').filter(Boolean);
++  const manifest = new Map(lines.map(line => [line.slice(66), line.slice(0, 64)]));
++  // System tar, no dependency; without extended attributes, which GNU tar would warn about on extraction.
++  execFileSync('tar', ['--no-xattrs', '-czf', pack, archive]);
++  const copy = mkdtempSync(join(tmpdir(), 'ai-sessions-')), root = join(copy, archive);
++  try {
++    execFileSync('tar', ['-xzf', pack, '-C', copy]);
++    const packed = new Map();
++    for (const file of files(root)) packed.set(relative(root, file), await sha256(file));
++    for (const [path, hash] of manifest) if (packed.get(path) !== hash) throw new Error(`Not as recorded in CHECKSUMS.txt: ${path}`);
++    for (const path of packed.keys()) if (!manifest.has(path) && !metadata.includes(path)) throw new Error(`Not in CHECKSUMS.txt: ${path}`);
++    console.log(`Packed ${packed.size} file(s) into ${pack}; every one matches CHECKSUMS.txt or is a note of this folder.`);
++  } catch (e) { rmSync(pack, { force: true }); throw e; } finally { rmSync(copy, { recursive: true, force: true }); }
++  await atomicWrite(record, `${await sha256(pack)}  ${pack}\n`);
++} catch (e) { console.error(e.message); process.exitCode = 1; }
+  +27 -0
+
+scripts/secret-scan.mjs
+@@ -1,10 +1,14 @@
+ import { execFileSync } from 'node:child_process';
+ import { createHash, randomUUID } from 'node:crypto';
+-import { createReadStream, existsSync, lstatSync, readdirSync, realpathSync, renameSync, rmSync } from 'node:fs';
++import { createReadStream, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
+ import { readFile, writeFile } from 'node:fs/promises';
+-import { basename, dirname, join, relative, resolve } from 'node:path';
++import { homedir } from 'node:os';
++import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+ 
+ export const archive = 'ai-sessions';
++// The folder's own notes, written by hand or from masked files; never collected, checked for credentials only.
++export const metadata = ['README.md', 'SOURCES.md', 'CHECKSUMS.txt', 'MASKED.md', 'GUIDE.md', 'ai-sessions.tar.gz.sha256'];
++const privateList = 'ai-sessions.private';
+ const marker = '[MASKED-SECRET]';
+ const skBoundary = /(?<![A-Za-z0-9_-])|\\[bfnrt]|\\u[\da-fA-F]{4}|%[\da-fA-F]{2}/;
+ // At the first slash of a run, check at most three preceding octal bytes; JSON nesting doubles their slashes.
+@@ -26,6 +30,49 @@ const patterns = [
+ ];
+ const placeholder = /^(?:\[MASKED-SECRET\]|<[^>]+>|\$\{?[A-Z_][A-Z_0-9]*\}?|(?:your[-_])?(?:(?:anthropic|openrouter)[-_])?(?:api[-_])?key[-_]here|your[-_](?:(?:anthropic|openrouter)[-_])?(?:api[-_])?key|placeholder|changeme|example|redacted|undefined|null)$/i;
+ const beginPem = /-----BEGIN (PGP PRIVATE KEY BLOCK|(?:[A-Z0-9]+ )*PRIVATE KEY)-----/;
++const pathChar = `[^\\s"'\`<>|;,:()[\\]{}\\\\]`, wordChar = `[^\\s"'\`<>|;,:()[\\]{}\\\\/]`;
++// A space continues a path only when the words after it reach a slash: folder names with spaces.
++const pathTail = `${pathChar}+(?:(?: (?![~$])${wordChar}+)+(?=/)${pathChar}*)*`;
++const literal = list => new RegExp(list.sort((a, b) => b.length - a.length).map(s => RegExp.escape(s)).join('|'), 'g');
++const idField = /\\*"(?:accountUuid|organizationUuid)\\*"\s*:\s*\\*"([^"\\]+)/g;
++// Claude Code and Pi name a session folder after the folder it ran in, every other character as '-'.
++const encode = path => path.replace(/[^A-Za-z0-9*]+/g, '-').replace(/^-|-$/g, '');
++
++// SOURCES.md holds one fenced block of session sources and, optionally, one of this project's folders.
++export function sourceLists() {
++  const path = join(archive, 'SOURCES.md');
++  regular(path);
++  const blocks = [...readFileSync(path, 'utf8').matchAll(/^```[^`\r\n]*\r?\n([\s\S]*?)^```[ \t]*\r?$/gm)];
++  if (!blocks.length || blocks.length > 2) throw new Error('SOURCES.md must contain one or two fenced blocks');
++  return blocks.map(block => block[1].split(/\r?\n/).map(s => s.trim()).filter(Boolean));
++}
++
++// Private but not credentials: home paths outside this project, account identifiers and the lead's private list.
++async function privacy(collected) {
++  const home = homedir();
++  const roots = (existsSync(join(archive, 'SOURCES.md')) ? sourceLists()[1] ?? [] : []).map(root => root.replace(/^~(?=\/)/, home));
++  const under = new RegExp(`^(?:${roots.map(root => RegExp.escape(root).replaceAll('\\*', '[^/]*')).join('|')})(?:/|[.!?]*$)`);
++  const named = new RegExp(`^(?:${roots.map(root => RegExp.escape(encode(root)).replaceAll('\\*', '.*')).join('|')})$`);
++  const keep = path => roots.length > 0 && (under.test(path.replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/)/, home))
++    || path.split('/').some(part => named.test(encode(part))));
++  const ids = new Set();
++  for (const path of collected) for await (const line of lines(path)) {
++    for (const [, id] of line.matchAll(idField)) if (/^[A-Za-z0-9._-]{20,}$/.test(id) && !placeholder.test(id)) ids.add(id);
++  }
++  const encodedHome = [...home].map(c => /[A-Za-z0-9]/.test(c) ? c : '[^A-Za-z0-9/\\s]').join('');
++  // No left boundary: a path right after a JSON escape such as \n, or glued to other text, is still private.
++  const kinds = [
++    ['home path', new RegExp(`(?:${RegExp.escape(home)}|~|\\$HOME|\\$\\{HOME\\})/${pathTail}`, 'g'), '[MASKED-PATH]', keep],
++    ['home path', new RegExp(`${encodedHome}[^A-Za-z0-9/\\s]${pathTail}`, 'g'), '[MASKED-PATH]', keep],
++  ];
++  const names = existsSync(privateList) ? readFileSync(privateList, 'utf8').split(/\r?\n/).map(s => s.trim()).filter(Boolean) : [];
++  // A home folder named with a space is masked by name too, so no word of it survives a cut path.
++  for (const [name, list, mark] of [['home path', readdirSync(home).filter(n => n.includes(' ')), '[MASKED-PATH]'],
++    ['account identifier', [...ids], '[MASKED-ID]'], ['private name', names, '[MASKED-PRIVATE]']]) {
++    if (list.length) kinds.push([name, literal(list.map(s => Buffer.from(s).toString('latin1'))), mark]);
++  }
++  return kinds;
++}
+ 
+ // Refuse rather than follow links or silently omit a protected file.
+ export function regular(path, directory = false) {
+@@ -80,20 +127,21 @@ async function* lines(path, start = 0, firstLine = '') {
+   if (tail) yield tail;
+ }
+ 
+-function redact(text, hit) {
++function redact(text, hit, kinds = patterns) {
+   const spans = [];
+-  for (const [name, regex] of patterns) {
++  for (const [name, regex, mark = marker, keep] of kinds) {
+     for (const m of text.matchAll(regex)) {
+       const value = m.slice(1).find(v => v !== undefined) ?? m[0];
+       if (m.length > 1 && (!/^[A-Za-z0-9._-]{20,}$/.test(value) || placeholder.test(value))) continue;
++      if (keep?.(value)) continue;
+       const start = m.index + m[0].lastIndexOf(value);
+-      spans.push([start, start + value.length]);
++      spans.push([start, start + value.length, mark]);
+       hit(name);
+     }
+   }
+   let result = '', end = 0;
+-  for (const [a, b] of spans.sort((x, y) => x[0] - y[0])) {
+-    if (a >= end) result += text.slice(end, a) + marker;
++  for (const [a, b, mark] of spans.sort((x, y) => x[0] - y[0])) {
++    if (a >= end) result += text.slice(end, a) + mark;
+     end = Math.max(end, b);
+   }
+   return result + text.slice(end);
+@@ -156,7 +204,7 @@ async function plainArmorEnd(path, start, suffix, footer) {
+   return inBody ? offset : bodyEnd;
+ }
+ 
+-async function* inspect(path, report) {
++async function* inspect(path, report, kinds) {
+   let offset = 0, skipTo = 0, number = 0, depth = 0;
+   for await (const record of lines(path)) {
+     number++;
+@@ -166,8 +214,8 @@ async function* inspect(path, report) {
+     let at = Math.max(0, skipTo - offset), result = '';
+     while (at < record.length) {
+       const line = record.slice(at), pem = beginPem.exec(line);
+-      if (!pem) { result += redact(line, hit); break; }
+-      result += redact(line.slice(0, pem.index), hit) + marker;
++      if (!pem) { result += redact(line, hit, kinds); break; }
++      result += redact(line.slice(0, pem.index), hit, kinds) + marker;
+       hit('private key block');
+       at += pem.index;
+       const footer = `-----END ${pem[1]}-----`, start = at + pem[0].length;
+@@ -188,24 +236,27 @@ async function* inspect(path, report) {
+ export async function scan(mask = false) {
+   const paths = new Set(!mask && !lstatSync(archive, { throwIfNoEntry: false }) ? [] : files(archive));
+   if (!mask) {
+-    const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+-    for (const path of tracked.split('\0').filter(Boolean)) paths.add(path);
++    const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
++    if (tracked.includes(privateList)) throw new Error(`${privateList} must never be committed`);
++    for (const path of tracked) paths.add(path);
+   }
++  const collected = path => path.startsWith(archive + sep) && !metadata.includes(relative(archive, path));
++  const all = [...patterns, ...await privacy([...paths].filter(collected))];
+   const audit = join(archive, 'MASKED.md'), sums = join(archive, 'CHECKSUMS.txt');
+   let count = 0;
+   for (const path of paths) {
+     regular(path);
+     if (realpathSync(path) !== resolve(path)) throw new Error(`Refusing linked path: ${path}`);
+-    const names = new Set();
++    const kinds = collected(path) ? all : patterns, names = new Map();
+     for await (const chunk of inspect(path, (line, name) => {
+       count++;
+       console.log(`${path}:${line}: ${name}`);
+-      names.add(name);
+-    })) { void chunk; }
++      names.set(name, (names.get(name) ?? 0) + 1);
++    }, kinds)) { void chunk; }
+     if (!mask || !names.size) continue;
+-    await atomicWrite(path, inspect(path, () => {}));
++    await atomicWrite(path, inspect(path, () => {}, kinds));
+     const log = existsSync(audit) ? await readFile(audit) : Buffer.alloc(0);
+-    await atomicWrite(audit, Buffer.concat([log, Buffer.from([...names].map(n => `${path}: ${n}\n`).join(''))]));
++    await atomicWrite(audit, Buffer.concat([log, Buffer.from([...names].map(([n, c]) => `${path}: ${n} (${c})\n`).join(''))]));
+     if (existsSync(sums) && path !== sums) {
+       const suffix = `  ${relative(archive, path)}`;
+       const hash = await sha256(path);
+  +68 -17
+
+tests/scripts/sessions.test.mjs
+@@ -0,0 +1,179 @@
++import { execFileSync, spawnSync } from 'node:child_process';
++import { createHash, randomUUID } from 'node:crypto';
++import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { dirname, join, relative, resolve } from 'node:path';
++import { afterEach, beforeEach, expect, test } from 'vitest';
++
++// Every path, identifier and name below is made up at run time inside a throwaway home folder.
++const scripts = resolve(import.meta.dirname, '../../scripts');
++let home, repo;
++const env = () => ({ HOME: home, PATH: '/usr/bin:/bin', TZ: 'America/Bogota' });
++const put = (path, data) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, data); };
++const at = (...parts) => join(repo, 'ai-sessions', ...parts);
++const sha = data => createHash('sha256').update(data).digest('hex');
++const tree = dir => readdirSync(dir, { recursive: true, withFileTypes: true }).filter(d => d.isFile()).map(d => relative(dir, join(d.parentPath, d.name))).sort();
++const claude = path => path.replace(/[^A-Za-z0-9]/g, '-'); // how Claude Code names a session folder
++const pi = path => `--${path.slice(1).replaceAll('/', '-')}--`; // how Pi does
++function run(script, ...args) {
++  const r = spawnSync(process.execPath, [join(scripts, script + '.mjs'), ...args], { cwd: repo, encoding: 'utf8', env: env() });
++  if (r.error) throw r.error;
++  return { code: r.status, output: r.stdout + r.stderr };
++}
++const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', ...args], { encoding: 'utf8', env: env() });
++const commit = date => execFileSync('git', ['-C', repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '--allow-empty', '-m', date],
++  { env: { ...env(), GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } });
++// SOURCES.md: the session sources, then this made-up project's own folders.
++const sources = (...lines) => put(at('SOURCES.md'), ['```text', ...lines, '```', '', '```text', '[MASKED-PATH] '```', ''].join('\n'));
++
++beforeEach(() => {
++  home = mkdtempSync(join(realpathSync(tmpdir()), 'sub1-'));
++  repo = join(home, 'repo');
++  mkdirSync(at(), { recursive: true });
++  execFileSync('git', ['init', '-q', repo], { env: env() });
++});
++afterEach(() => rmSync(home, { recursive: true, force: true }));
++
++test('masks home paths outside the project, account identifiers and listed names, byte for byte', () => {
++  const [account, org] = [randomUUID(), randomUUID()];
++  const listed = 'Project ' + 'Nightjar';
++  put(join(repo, 'ai-sessions.private'), `\n  ${listed}  \n\n`);
++  mkdirSync(join(home, 'My Drive'));
++  const hide = (masked, kind, value) => masked ? `[MASKED-${kind}]` : value;
++  const session = m => [
++    // Kept: the project's folders, the tools' folders named after them, and text that only resembles a home path.
++    { cwd: `${home}/work/chiri`, text: `see ${home}/work/chiri/src/a.ts, [MASKED-PATH] and ${home}/pool/3/chiri/x.` },
++    { tmp: `/private/tmp/t/${claude(`${home}/pool/3/chiri`)}/scratch/a.md`, pi: `${pi(`${home}/pool/3/chiri`)}/run.jsonl` },
++    { text: `${home.slice(1)}/x, ${home}2/notes and ${home} itself are not home paths` },
++    // Masked: every other home path, written in full, with ~, $HOME or ${HOME}, with spaces, or as a tool's folder name,
++    // including one that follows a JSON escape or other text directly.
++    { text: `compare ${hide(m, 'PATH', `${home}/other/plan.md`)} with ${hide(m, 'PATH', '[MASKED-PATH] ${hide(m, 'PATH', '[MASKED-PATH] and ${hide(m, 'PATH', '[MASKED-PATH]`,
++      link: `file://${hide(m, 'PATH', `${home}/other/f.html`)}`, list: `found:\n${hide(m, 'PATH', `${home}/other/a`)}\n~${hide(m, 'PATH', '[MASKED-PATH]` },
++    { text: `open ${hide(m, 'PATH', `${home}/My Drive/secret/plan.md`)} now; ${hide(m, 'PATH', '[MASKED-PATH] Drive')}` },
++    { tmp: `/private/tmp/t/${hide(m, 'PATH', `${claude(`${home}/other/app`)}/scratch/spec.html`)}`, pi: `-${hide(m, 'PATH', `${pi(`${home}/other/app`).slice(1)}/run.jsonl`)}` },
++    { type: 'session-owner', accountUuid: hide(m, 'ID', account), organizationUuid: hide(m, 'ID', org) },
++    { type: 'session-owner', accountUuid: '<account-uuid>', organizationUuid: null },
++    { text: JSON.stringify({ accountUuid: hide(m, 'ID', account) }) },
++    { text: `the ${hide(m, 'PRIVATE', listed)} plan, not project nightjar` },
++  ].map(row => JSON.stringify(row)).join('\r\n') + '\r\n';
++  const other = m => `the organization ${hide(m, 'ID', org)} again`;
++  sources('[MASKED-PATH]
++  put(join(home, 'lane/s.jsonl'), session(false));
++  put(join(home, 'lane/other.txt'), other(false));
++  const values = [account, org, listed, 'My Drive', '/other/'];
++  const hits = [
++    ...[4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6].map(n => `ai-sessions/lane/s.jsonl:${n}: home path`),
++    ...[7, 7, 9].map(n => `ai-sessions/lane/s.jsonl:${n}: account identifier`),
++    'ai-sessions/lane/s.jsonl:10: private name', 'ai-sessions/lane/other.txt:1: account identifier',
++  ].sort();
++  for (const result of [run('collect-ai-sessions'), run('secret-scan')]) {
++    expect(result.code).toBe(1);
++    expect(values.filter(v => result.output.includes(v))).toEqual([]);
++    expect(result.output.split('\n').filter(l => l.startsWith('ai-sessions/')).sort()).toEqual(hits);
++  }
++  const masking = run('secret-scan', '--mask', 'ai-sessions');
++  expect(masking.code).toBe(0);
++  expect(masking.output).toContain(`Secret scan: ${hits.length} hit(s) masked.`);
++  expect(readFileSync(at('lane/s.jsonl')).equals(Buffer.from(session(true)))).toBe(true);
++  expect(readFileSync(at('lane/other.txt'), 'utf8') === other(true)).toBe(true);
++  for (const line of session(true).trimEnd().split('\r\n')) expect(() => JSON.parse(line)).not.toThrow();
++  expect(readFileSync(at('CHECKSUMS.txt'), 'utf8')).toBe(`${sha(other(true))}  lane/other.txt\n${sha(session(true))}  lane/s.jsonl\n`);
++  const audit = readFileSync(at('MASKED.md'), 'utf8');
++  expect(audit.trimEnd().split('\n').sort()).toEqual([
++    'ai-sessions/lane/other.txt: account identifier (1)', 'ai-sessions/lane/s.jsonl: account identifier (3)',
++    'ai-sessions/lane/s.jsonl: home path (13)', 'ai-sessions/lane/s.jsonl: private name (1)',
++  ]);
++  expect(values.filter(v => audit.includes(v))).toEqual([]);
++  expect(run('secret-scan')).toEqual({ code: 0, output: 'Secret scan: 0 hit(s).\n' });
++  expect(readFileSync(join(home, 'lane/s.jsonl'), 'utf8') === session(false)).toBe(true);
++  git('add', '-f', 'ai-sessions.private');
++  expect(run('secret-scan')).toEqual({ code: 1, output: 'ai-sessions.private must never be committed\n' });
++});
++
++test('the guide lists the owner\'s typed and queued messages, not tool results or notices, and every session in order', () => {
++  const t = minutes => new Date(Date.UTC(2026, 10, 30, 3, 20) + minutes * 6e4).toISOString().replace('.000', '');
++  // The 81st character falls inside "reasons", so the excerpt stops before that word.
++  const typed = 'Keep the plan small | use <b>bold</b> only where it helps\nand write every reasons down before any merge.';
++  const lead = [
++    { type: 'queue-operation', operation: 'enqueue', timestamp: t(0), content: 'queued words' },
++    { type: 'user', origin: { kind: 'human' }, promptSource: 'typed', timestamp: t(1), message: { role: 'user', content: typed } },
++    { type: 'user', toolUseResult: { stdout: 'x' }, timestamp: t(2), message: { role: 'user', content: [{ type: 'tool_result', content: 'tool output words' }] } },
+  ... (79 additions truncated)
+  +179 -0
+
+tests/scripts/submission.test.mjs
+@@ -193,7 +193,7 @@ test('private armor stops at its JSON string, plain body boundary or EOF; subseq
+   }
+   expect(fixtures.filter(([name, , expected]) => !readFileSync(join(session(), name)).equals(Buffer.from(expected))).map(([name]) => name)).toEqual([]);
+   expect(readFileSync(join(session(), 'CHECKSUMS.txt'), 'utf8') === manifest(2)).toBe(true);
+-  expect(readFileSync(join(session(), 'MASKED.md'), 'utf8').trimEnd().split('\n').sort()).toEqual(fixtures.map(([name]) => `ai-sessions/${name}: private key block`).sort());
++  expect(readFileSync(join(session(), 'MASKED.md'), 'utf8').trimEnd().split('\n').sort()).toEqual(fixtures.map(([name, , , numbers]) => `ai-sessions/${name}: private key block (${numbers.length})`).sort());
+   expect(scan().code).toBe(0);
+ });
+ 
+  +1 -1
+[full diff: rtk git diff --no-compact]

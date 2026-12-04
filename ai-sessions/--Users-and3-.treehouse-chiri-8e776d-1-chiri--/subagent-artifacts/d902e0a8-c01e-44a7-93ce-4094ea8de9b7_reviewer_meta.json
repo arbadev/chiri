@@ -1,0 +1,118 @@
+{
+  "runId": "d902e0a8-c01e-44a7-93ce-4094ea8de9b7",
+  "parentSessionId": "01a2300c-435a-773a-a0fe-d4b69bd04c7c",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "requestedModel": "openai-codex/gpt-6.2-astra",
+  "usage": {
+    "input": 58470,
+    "output": 1681,
+    "cacheRead": 66432,
+    "cacheWrite": 0,
+    "cost": 0.5615728,
+    "turns": 5
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Classified AC4 coverage and ENG-4 smoke compatibility separately from tooling risks."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "Read SPEC/KANBAN, exact git diff and lock metadata, report and four supplied logs",
+          "result": "passed",
+          "summary": "Read-only evidence inspection."
+        }
+      ],
+      "validationOutput": [
+        "Supplied clean gate: 2 unit, 1 Chromium; supplied negative probes failed as intended."
+      ],
+      "residualRisks": [
+        "Version drift and alias false positives."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "No edits.",
+      "reviewFindings": [
+        "Blockers: tests/architecture.test.ts:55; e2e/smoke.spec.ts:13."
+      ],
+      "manualNotes": "Did not run tests, inspect peers or perform lifecycle actions. Historical checks are attributed to supplied artifacts."
+    }
+  },
+  "launchContractDigest": "eaeafdbd72a6419497cb8995cd5f398010a64cfae7f61bce8e6acb4b26af34ea",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/d902e0a8-c01e-44a7-93ce-4094ea8de9b7_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796102893427
+}

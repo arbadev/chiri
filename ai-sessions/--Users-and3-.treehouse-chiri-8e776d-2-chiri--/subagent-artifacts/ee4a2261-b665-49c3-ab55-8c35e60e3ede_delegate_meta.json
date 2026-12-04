@@ -1,0 +1,94 @@
+{
+  "runId": "ee4a2261-b665-49c3-ab55-8c35e60e3ede",
+  "parentSessionId": "01a23cb0-8c78-72f8-83a4-31febff9af82",
+  "agent": "delegate",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-sol",
+  "usage": {
+    "input": 31806,
+    "output": 3556,
+    "cacheRead": 179456,
+    "cacheWrite": 0,
+    "cost": 0.1171176,
+    "turns": 10
+  },
+  "acceptance": {
+    "status": "rejected",
+    "evidenceStatus": "rejected",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [
+      {
+        "id": "attestation",
+        "status": "failed",
+        "message": "Failed to parse acceptance-report: Invalid acceptance-report: commandsRun[0].summary: expected non-empty string; got missing; commandsRun[1].summary: expected non-empty string; got missing"
+      }
+    ],
+    "verifyRuns": [],
+    "childReportParseError": "Failed to parse acceptance-report: Invalid acceptance-report: commandsRun[0].summary: expected non-empty string; got missing; commandsRun[1].summary: expected non-empty string; got missing"
+  },
+  "launchContractDigest": "f1171eed59aeeaa49c5fdbf38e448e183051e3c9e99629f4dfaff362f9ea6fed",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/ee4a2261-b665-49c3-ab55-8c35e60e3ede_delegate_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796315696041
+}

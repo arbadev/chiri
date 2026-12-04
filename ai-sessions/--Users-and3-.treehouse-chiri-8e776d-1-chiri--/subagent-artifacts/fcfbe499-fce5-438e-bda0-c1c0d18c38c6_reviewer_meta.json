@@ -1,0 +1,117 @@
+{
+  "runId": "fcfbe499-fce5-438e-bda0-c1c0d18c38c6",
+  "parentSessionId": "01a23204-bb98-752a-8111-740bc758ec78",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 7018,
+    "output": 606,
+    "cacheRead": 22144,
+    "cacheWrite": 0,
+    "cost": 0.0892416,
+    "turns": 3
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Both guards and regression assertions inspected."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git diff; git show",
+          "result": "passed",
+          "summary": "Read-only revision inspection."
+        }
+      ],
+      "validationOutput": [
+        "Reported gate: 323 unit and 12 browser tests green."
+      ],
+      "residualRisks": [
+        "No scheme-specific Unicode fixture."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "No edits.",
+      "reviewFindings": [
+        "No W2 blocker."
+      ],
+      "manualNotes": "Gate not rerun."
+    }
+  },
+  "launchContractDigest": "2487ffc98f8245bb3bedf6e7749629d759c165b1db1ee29276231e4f1507f38c",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/fcfbe499-fce5-438e-bda0-c1c0d18c38c6_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796136269642
+}

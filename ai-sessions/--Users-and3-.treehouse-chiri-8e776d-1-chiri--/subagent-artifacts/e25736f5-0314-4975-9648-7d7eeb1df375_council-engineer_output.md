@@ -1,0 +1,9 @@
+**Blocker — AC2: a scrolled blank line can put Ask AI behind the sticky header.** In `src/adapters/inbound/editor/suggestion/controls.tsx:86–106`, the last fallback returns `level` without checking header or viewport clearance. On a 360px touch viewport, scroll a middle blank paragraph to 1px below the header, with a full line of text immediately below it. The 28.8px paragraph centers the 44px button **6.6px behind the header**, before counting its 5px focus ring. Above is blocked, the sibling-gap test fails, and below intersects the following text. `e2e/editor-polish.spec.ts:420–459` checks glyph hits and computed outline styles, but never scrolls the blank or checks whether the ring is exposed.
+
+**Smallest correction:** keep selection placement untouched. Replace the unchecked fallback with a position validated against the sticky header, viewport and neighbouring ink. Extend the phone test with the existing edge-scroll and ring-bounds check from `e2e/editor-polish.spec.ts:192–217`; check both edges after Tab.
+
+**Verified:** The soft-break cue change is covered by real keys (`e2e/editor-polish.spec.ts:24–53`). Theme focus exit, retained choice, a second tap closing rather than reopening, and separate masthead hit areas have behavioural tests (`e2e/themes.spec.ts:368–441`). The supplied production patch touches only owned editor paths, not ports, composition or selection placement. The focused regressions passed 12/12; the relevant suite passed 108/108; the secret scan reported zero hits.
+
+**Landing evidence:** `logs/gate.log:25–26,34–44` records 937 unit passes, then a Next dev-server lock collision before E2E. That is not an application failure, but it is not a green final gate.
+
+Read-only review: the scroll finding is derived from code and dimensions, not a browser replay. I did not reassess screenshot fades or independently verify the full commit diff.

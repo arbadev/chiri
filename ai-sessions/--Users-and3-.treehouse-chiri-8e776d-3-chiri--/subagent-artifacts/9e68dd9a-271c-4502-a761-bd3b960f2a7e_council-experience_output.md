@@ -1,0 +1,2 @@
+
+📦 [ACP] Compressed m00002–m00005, m00011–m00012 → 2 block(s), ~20761 tokens saved. Excluded 4 protected message(s) m00006, m00009, m00010, m00013 from compression range (recent/last-user zone) — they stay visible outside the new block; do not target them in another compress call. Last-user anchor (historical quote, NOT a new user message): m00001 "Task: Does commit 901510ff8d96994c300625".] folded at 2026-12-02 21:39:27

@@ -1,0 +1,25 @@
+# Code Context — ENG-H3 (`fm/chiri-eng-h3` @ `435ed81`)
+
+**Finding:** The demo explanation fits in `fake.ts`. The no-target notice cannot use a new copy key under the literal allowlist: the header hard-codes both the old discriminator and the old displayed text. Do not change the shared `error.invalidRequest` string.
+
+## Files Retrieved
+
+1. `src/adapters/inbound/editor/markdown/blocks.ts:31–44`, `src/adapters/inbound/editor/suggestion/focus.ts:6–19`, `src/adapters/inbound/editor/suggestion/flow.ts:26–37,90–97,163–165,194–202` — target, focus and local notice lifecycle.
+2. `src/adapters/inbound/editor/editor-surface.tsx:221–230`, `src/adapters/inbound/editor/suggestion/controls.tsx:12–24,101–106`, `src/adapters/inbound/editor/copy.ts:19–27`, `SPEC.md:178–182,199–207` — header status vs. failed request bar; rationales are content, not UI copy.
+3. `src/adapters/outbound/suggestion/fake.ts:17–19,50–76,179–192`, `src/application/request-suggestion.ts:9–16`, `src/adapters/inbound/http/handler.ts:10–12`, `src/adapters/inbound/editor/suggestion/client.ts:6–10`, `src/composition/server.ts:4–8` — fake reason reaches the existing bar without changing HTTP, the UI or either real provider.
+
+## Key Code
+
+- **Local Ask:** `!selection` covers the empty document and empty paragraphs (including storage markers); `focus === ""` covers a textless partial selection such as a nested horizontal rule. Both return before dispatch: stay idle, no POST. `undefined` is *not* empty focus; it means cursor/whole block. A literal partial Tiptap `hardBreak` is `"\n"`, not `""`: if break-only includes this case, check newline-only partial focus at line 95. A whole top-level horizontal rule is deliberately a valid target; do not reject every block with empty `textContent`.
+- **Guardrail:** `flow.ts:35` admits only `"stale.notice" | "error.invalidRequest" | null`; `flow.ts:199` clears only the latter on a selection change. `editor-surface.tsx:226` both compares and displays `"error.invalidRequest"`. If a new key must travel through `notice(...)` at lines 93/95, authorize those three additional wiring lines. The smallest *display-only* exception is just `editor-surface.tsx:226`: keep the private discriminator/clearing logic and change the header's copy lookup. Either approach needs one new copy entry and matching §3.7 row. Genuine HTTP `InvalidRequest` remains the old failed-bar message (`markdown` retains its existing too-long special case).
+- **Demo:** `focusedSentences` currently returns `undefined` for a missing quote, compact duplicate, unsafe surrounding markup or failed refinement anchors. `draft` gives *all* missing spans the same generic reason. Distinguish **confirmed repeated prose** (the repeated `utilize` case) from those other exits, returning the unchanged `original` with a reason such as “That wording appears more than once. Select a few more words so demo mode can tell which occurrence you mean.” Do not relabel all `!span` outcomes or infer visible prose repetition solely by counting raw/compacted Markdown: code and link destinations can repeat the word too. Leave generic no-rule/protected, missing and scripted `noop` responses alone.
+
+## Architecture / test evidence
+
+- An unchanged draft becomes `NoChangeSuggested({ rationale })`; the HTTP envelope and client preserve it. The bar already renders `No change suggested.` as its `status` label and the rationale as its accessible description. No second copy key, editor-side duplicate check or prompt/schema change is needed.
+- Update old no-target expectations at `e2e/editor-polish.spec.ts:83–113` (clear on edit/selection, caret, zero POSTs), `e2e/markdown-io.spec.ts:217–226` (empty markers) and `e2e/selection-focus.spec.ts:69–82` (nested rule). Keep `e2e/suggestion-flow.spec.ts:199–220` (whole rule sends `---`). To prove separation, assert a submitted non-markdown `InvalidRequest`, e.g. `Invalid target.`, still shows the old bar text; HTTP 400 coverage exists at `tests/adapters/http/suggestions.test.ts:35–38`.
+- `tests/adapters/suggestion/focus.test.ts:12–14,23–45` currently discards the rationale. Assert the full repeated draft using `tests/fixtures/ai/focus-repeated.json:2–10`; contrast missing/protected inputs. Add the no-overwrite demo case beside `e2e/selection-focus.spec.ts:43–67` (that existing test covers a **stale**, overwritten quote). Keep generic no-change coverage at `e2e/suggestion-flow.spec.ts:79–86` and the real-provider second-occurrence expectation at `tests/adapters/suggestion/fixture-cases.ts:18–22`.
+
+## Start Here
+
+Open `src/adapters/inbound/editor/editor-surface.tsx:226` first: decide the smallest authorized header exception before implementing no-target wording. The fake reason is independent. Static inspection only; no implementation, tests, servers or provider calls.

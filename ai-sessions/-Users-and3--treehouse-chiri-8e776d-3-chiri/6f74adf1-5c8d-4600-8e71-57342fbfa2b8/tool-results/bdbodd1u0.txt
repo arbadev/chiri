@@ -1,0 +1,399 @@
+  1 │ import { GapCursor } from "@tiptap/pm/gapcursor";
+  2 │ import { closeHistory } from "@tiptap/pm/history";
+  3 │ import type { Fragment, Node } from "@tiptap/pm/model";
+  4 │ import { Selection, type Transaction } from "@tiptap/pm/state";
+  5 │ import { Mapping, Transform } from "@tiptap/pm/transform";
+  6 │ import { DecorationSet } from "@tiptap/pm/view";
+  7 │ import type { Editor } from "@tiptap/react";
+  8 │ import { Effect, Result } from "effect";
+  9 │ import { useState } from "react";
+ 10 │ import { applySuggestion, carrySuggestion } from "../../../../domain/document";
+ 11 │ import { InvalidGeneratorOutput, NoChangeSuggested } from "../../../../domain/errors";
+ 12 │ import { insertionLimit, MAX_MARKDOWN_LENGTH } from "../../../../domain/limits";
+ 13 │ import type { Document, Suggestion, TextRange } from "../../../../domain/model";
+ 14 │ import type { Session } from "../../../../domain/session";
+ 15 │ import { remoteTransaction } from "../collaboration/binding";
+ 16 │ import { plainKey } from "../keys";
+ 17 │ import { blockRange, canonicalMarkdown, markdownBlocks } from "../markdown/blocks";
+ 18 │ import { postSuggestion } from "./client";
+ 19 │ import { diffDecorations, emptyOverlay, listJoins, overlayKey, overlayPlugin } from "./decorations";
+ 20 │ import { focusKey, focusPlugin, selectionFocus } from "./focus";
+ 21 │ import { transactionMapping } from "./mapping";
+ 22 │ import { wireSession } from "./session";
+ 23 │ 
+ 24 │ export const acceptedEdit = "chiri-accept";
+ 25 │ type Documents = {
+ 26 │   current(): Document;
+ 27 │   flush(): Promise<Document | null>;
+ 28 │   dismissed(): void;
+ 29 │   localEdits?: () => number;
+ 30 │   accept(suggestion: Suggestion, stillCurrent: () => boolean, show: (dispatch?: (tr: Transaction) => void) => void, tr: Transaction): void;
+ 31 │ };
+ 32 │ 
+ 33 │ // A top-level block's Markdown reads only the type of the block before it, whether that one is empty and, back through
+ 34 │ // adjacent bullet lists, their alternating markers. Equal keys mean the block at `index` renders the same.
+ 35 │ export function precedingKey(doc: Node, index: number) {
+ 36 │   let start = Math.max(0, index - 1);
+ 37 │   while (start > 0 && doc.child(start).type.name === "bulletList") start--;
+ 38 │   return doc.content.content.slice(start, index).map(node => `${node.type.name}:${node.content.size > 0}`);
+ 39 │ }
+ 40 │ 
+ 41 │ export function selectionTarget(editor: Editor, mapped?: TextRange) {
+ 42 │   const selection = mapped ?? editor.state.selection, blocks = markdownBlocks(editor.state.doc, editor.markdown!);
+ 43 │   // Only a caret starts a writing request. Later the mapped span identifies that same paragraph, even at zero Markdown width.
+ 44 │   const blank = blocks.find(b => b.node.type.name === "paragraph" && !b.node.content.size && (mapped
+ 45 │     ? mapped.from === b.editorFrom && mapped.to === b.editorTo
+ 46 │     : selection.from === selection.to && selection.from === b.editorFrom + 1));
+ 47 │   if (blank) return { target: { from: blank.from, to: blank.to, emptyLine: true as const }, range: { from: blank.editorFrom, to: blank.editorTo } };
+ 48 │   const target = blockRange(blocks, selection);
+ 49 │   if (!target) return null;
+ 50 │   const from = blocks.find(block => block.from === target.from)!.editorFrom;
+ 51 │   const to = blocks.find(block => block.to === target.to)!.editorTo;
+ 52 │   return { target, range: { from, to } };
+ 53 │ }
+ 54 │ 
+ 55 │ // What Accept saves: the suggestion re-cut so that applying it to the stored Markdown gives exactly the Markdown the
+ 56 │ // transaction leaves. It reaches past its own target only as far as the transaction changed bytes there, such as a
+ 57 │ // separator or the list numbering beside the passage.
+ 58 │ function suggestionToSave(suggestion: Suggestion, markdown: string, accepted: string): Suggestion {
+ 59 │   let start = 0, oldEnd = markdown.length, end = accepted.length;
+ 60 │   while (start < suggestion.target.from && markdown[start] === accepted[start]) start++;
+ 61 │   while (oldEnd > suggestion.target.to && end > start && markdown[oldEnd - 1] === accepted[end - 1]) { oldEnd--; end--; }
+ 62 │   const target = start === suggestion.target.from && oldEnd === suggestion.target.to ? suggestion.target : { from: start, to: oldEnd };
+ 63 │   return { ...suggestion, target, original: markdown.slice(start, oldEnd), replacement: accepted.slice(start, end) };
+ 64 │ }
+ 65 │ 
+ 66 │ type Notice = "stale.gone" | "ask.nothingToEdit" | null;
+ 67 │ 
+ 68 │ // In order: ask() opens the prompt on the target blocks; request() lets pending saves finish, keeps its starting point in
+ 69 │ // `submitted` and moves the session to generating; the session's generate callback below posts the stored document and
+ 70 │ // dispatches the reply as received or as a failure; on arrival, and after every edit while it is shown, a suggestion is
+ 71 │ // carried onto the current revision while its passage reads the same, else it goes stale (or closes when the passage is
+ 72 │ // gone); accept() saves the writer's edits, carries the proposal, then shows its preview only after the write succeeds.
+ 73 │ // Other state: `mapping` collects the edits made since the request, to draw a reply that could not be carried on the
+ 74 │ // current text; `previews` keeps each suggestion's parsed replacement, which Accept inserts as drawn; `outsideEdits`
+ 75 │ // counts edits outside the passage so a reply knows whether the writer kept writing since Send, even during a save;
+ 76 │ // `carriedBlocks` and `drawnSeams` say when the shown diff must be carried or drawn again; `requestNumber` lets the
+ 77 │ // session ignore a reply it has moved past.
+ 78 │ export function connectSuggestion(editor: Editor, documents: Documents, render: (session: Session) => void, notice: (message: Notice) => void) {
+ 79 │   editor.registerPlugin(overlayPlugin);
+ 80 │   editor.registerPlugin(focusPlugin);
+ 81 │   const overlay = () => overlayKey.getState(editor.state)!;
+ 82 │   const bar = document.createElement("div");
+ 83 │   bar.contentEditable = "false";
+ 84 │   const holdBar = () => bar.querySelector<HTMLElement>('[role="group"]')?.focus({ preventScroll: true, focusVisible: true });
+ 85 │   let inheritedSelection = false;
+ 86 │   const previews = new WeakMap<Suggestion, Fragment>();
+ 87 │   // Suggestions that arrived or came back while the writer typed outside the passage: the page does not scroll to
+ 88 │   // them, and their bar offers to show them.
+ 89 │   const quiet = new WeakSet<Suggestion>();
+ 90 │   let outsideEdits = 0, sentAfter = 0;
+ 91 │   let requestNumber = 0, decision = 0;
+ 92 │   // Typing or submitting a refinement also supersedes a waiting Accept; it must not close the field.
+ 93 │   bar.addEventListener("input", () => decision++);
+ 94 │   let submitted: { base: Document; target: TextRange; range: TextRange };
+ 95 │   let mapping: Mapping | undefined;
+ 96 │   // The passage's blocks, and what their Markdown reads of the blocks before them, when the shown diff was last carried.
+ 97 │   let carriedBlocks: ReadonlyArray<Node | string> = [];
+ 98 │   // The ordered lists a drawn preview would join, and how far they number: Accept numbers the proposal from them.
+ 99 │   let drawnSeams = "";
+100 │   const parse = (markdown: string) => editor.schema.nodeFromJSON(editor.markdown!.parse(markdown));
+101 │   const insertionFits = ({ from, to }: TextRange, preview: Fragment) =>
+102 │     canonicalMarkdown(new Transform(editor.state.doc).replaceWith(from, to, preview).doc, editor.markdown!).length <= MAX_MARKDOWN_LENGTH;
+103 │   const around = ({ from, to }: TextRange) => {
+104 │     const { doc } = editor.state, first = doc.resolve(from).index();
+105 │     return [...precedingKey(doc, first), ...doc.content.content.slice(first, doc.resolve(to).index())];
+106 │   };
+107 │   const seams = (range: TextRange, preview: Fragment) => {
+108 │     const { left, right } = listJoins(editor.state.doc, range, preview);
+109 │     return [left, right].map(list => list?.type.name === "orderedList" ? `${list.attrs.start}:${list.childCount}` : "").join("|");
+110 │   };
+111 │   // Who edited elsewhere doesn't matter: only the Markdown of the passage, wherever the mapping put it.
+112 │   // The session keeps a suggestion as it last carried; whatever applies one carries it again first, as Accept does.
+113 │   function carry(suggestion: Suggestion, document: Document, range: TextRange) {
+114 │     const live = selectionTarget(editor, range);
+115 │     const carried = live && Effect.runSync(Effect.result(carrySuggestion(suggestion, document, live.target)));
+116 │     if (!carried || Result.isFailure(carried)) return null;
+117 │     carriedBlocks = around(range);
+118 │     return carried.success;
+119 │   }
+120 │   const session = wireSession((state, event, drawing) => {
+121 │     const { range = overlay().range, diff = overlay().diff } = drawing ?? {};
+122 │     const attempting = state._tag === "generating" || state._tag === "failed";
+123 │     const dim = state._tag === "stale" || (attempting && !!state.attempt.previous &&
+124 │       (state._tag === "generating" || state.attempt.previous._tag === "stale"));
+125 │     bar.classList.toggle("stale", dim);
+126 │     // Park focus on the group that outlives its controls, but only if the writer is still in the bar. The Refine field
+127 │     // outlives a change to out of date: a writer typing there keeps the words, the caret and the keyboard.
+128 │     if (state._tag !== "idle" && bar.contains(document.activeElement) &&
+129 │         !(event._tag === "documentChanged" && document.activeElement instanceof HTMLInputElement)) holdBar();
+130 │     const tr = editor.state.tr;
+131 │     if (event._tag === "ask" || state._tag === "idle") {
+132 │       tr.setMeta(focusKey, event._tag === "ask" && range && event.focus ? { block: range, focus: event.focus } : false);
+133 │     }
+134 │     tr.setMeta(overlayKey, range && state._tag !== "idle" ? {
+135 │       range, diff: attempting && !state.attempt.previous ? DecorationSet.empty : diff,
+136 │       bar, mark: state._tag === "prompting" || state._tag === "generating", dim,
+137 │     } : emptyOverlay);
+138 │     // Fence subsequent typing out of the accept undo step too.
+139 │     editor.view.dispatch(event._tag === "accept" ? closeHistory(tr) : tr);
+140 │     render(state);
+141 │   }, async ({ requestId, instruction, history, focus }, signal) => {
+142 │     const { base, range, target } = submitted;
+143 │     if (focus && !focusKey.getState(editor.state)?.find().length) return targetGone();
+144 │     const input = { documentId: base.id, baseRevision: base.revision, markdown: base.markdown, target, instruction, history, ...(focus && { focus }) };
+145 │     const source = editor.state.doc;
+146 │     const sinceRequest = mapping = new Mapping();
+147 │     const result = await Effect.runPromise(Effect.result(postSuggestion(input, signal)));
+148 │     if (mapping === sinceRequest) mapping = undefined;
+149 │     if (signal.aborted || editor.isDestroyed) return;
+150 │     if (Result.isFailure(result)) return session.dispatch({ _tag: "failure", requestId, error: result.failure });
+151 │     const raw = result.success;
+152 │     try {
+153 │       const parsed = parse(raw.replacement);
+154 │       const replacement = canonicalMarkdown(parsed, editor.markdown!);
+155 │       if (raw.target.emptyLine && replacement.length > insertionLimit(base.markdown.length, raw.original.length)) {
+156 │         return session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
+157 │       }
+158 │       if (replacement === raw.original || (raw.target.emptyLine && !replacement) || parsed.content.eq(source.slice(range.from, range.to).content)) {
+159 │         return session.dispatch({ _tag: "failure", requestId, error: new NoChangeSuggested({ rationale: raw.rationale }) });
+160 │       }
+161 │       const current = documents.current(), liveRange = overlay().range;
+162 │       if (!liveRange) return targetGone();
+163 │       const made = { ...raw, replacement };
+164 │       let carried = carry(made, current, liveRange);
+165 │       if (carried && target.emptyLine && !insertionFits(liveRange, parsed.content)) {
+166 │         if (current.revision === base.revision) return session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
+167 │         carried = null; // Changes since asking consumed the room. Keep the original revision so this reply arrives stale.
+168 │       }
+169 │       const diff = carried
+170 │         ? diffDecorations(editor.state.doc, liveRange, parsed.content)
+171 │         : diffDecorations(source, range, parsed.content).map(sinceRequest, editor.state.doc);
+172 │       if (carried) drawnSeams = seams(liveRange, parsed.content);
+173 │       const suggestion = carried ?? made;
+174 │       previews.set(suggestion, parsed.content);
+175 │       if (outsideEdits > sentAfter) quiet.add(suggestion);
+176 │       session.dispatch({ _tag: "received", requestId, suggestion, document: current }, { diff });
+177 │     } catch {
+178 │       session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
+179 │     }
+180 │   });
+181 │   function ask() {
+182 │     const selection = selectionTarget(editor);
+183 │     if (session.current()._tag !== "idle") return;
+184 │     if (!selection) return notice("ask.nothingToEdit");
+185 │     const focus = selectionFocus(editor.state.doc, editor.state.selection, selection.range);
+186 │     if (focus === "") return notice("ask.nothingToEdit");
+187 │     inheritedSelection = !editor.state.selection.empty;
+188 │     notice(null);
+189 │     session.dispatch({ _tag: "ask", target: selection.target, focus }, { range: selection.range });
+190 │   }
+191 │   function close() {
+192 │     const state = session.current(), tag = state._tag;
+193 │     // A suggestion this brings back after the writer typed elsewhere must not pull them to it either.
+194 │     if (outsideEdits > sentAfter && "attempt" in state && state.attempt.previous) quiet.add(state.attempt.previous.suggestion);
+195 │     if (tag === "pending" || tag === "stale") documents.dismissed();
+196 │     session.dispatch({ _tag: tag === "pending" ? "reject" : tag === "stale" || tag === "failed" ? "dismiss" : "cancel" });
+197 │     editor.view.focus();
+198 │   }
+199 │   function closeAll() {
+200 │     // Closing a failed refinement restores its old diff; dismiss that too.
+201 │     while (session.current()._tag !== "idle") close();
+202 │   }
+203 │   function targetGone() {
+204 │     closeAll();
+205 │     notice("stale.gone");
+206 │   }
+207 │   // Another writer may never stop typing: wait for this writer's save, or for their next edit, then take the live text.
+208 │   const savedOrLive = () => new Promise<Document | null>(resolve => {
+209 │     const arrived = ({ transaction }: { transaction: Transaction }) => { if (transaction.docChanged && remoteTransaction(transaction)) done(documents.current()); };
+210 │     const done = (base: Document | null) => { editor.off("transaction", arrived); resolve(base); };
+211 │     editor.on("transaction", arrived);
+212 │     void documents.flush().then(done);
+213 │   });
+214 │   // Start from a committed revision with no write in flight, and from the passage where it is now. Co-editing starts from
+215 │   // the live text instead: a reply is carried onto the current text anyway.
+216 │   async function flushed(before: Session) {
+217 │     const coEditing = !!documents.localEdits, own = () => documents.localEdits?.() ?? editor.state.doc;
+218 │     let base: Document | null, snapshot: Node | number;
+219 │     do {
+220 │       snapshot = own();
+221 │       base = await (coEditing ? savedOrLive() : documents.flush());
+222 │       if (editor.isDestroyed || session.current() !== before) return;
+223 │       // Saving is blocked: a prompt closes as before; a suggestion or a failed request stays, and its bar says why.
+224 │       if (!base) return before._tag === "prompting" ? closeAll() : undefined;
+225 │     } while (snapshot !== own());
+226 │     if (coEditing) return atPassage(documents.current());
+227 │     if (base !== documents.current()) return;
+228 │     return atPassage(base);
+229 │   }
+230 │   function atPassage(base: Document) {
+231 │     const { range } = overlay();
+232 │     const live = range && selectionTarget(editor, range);
+233 │     if (!live) return targetGone();
+234 │     return { base, ...live };
+235 │   }
+236 │   async function request(action: "submit" | "refine" | "retry" | "regenerate", instruction = ""): Promise<void> {
+237 │     decision++;
+238 │     // A clicked button does not receive focus in every browser. Take ownership before waiting for saves.
+239 │     if (!bar.contains(document.activeElement)) holdBar();
+240 │     const before = session.current(), atSend = outsideEdits, ready = await flushed(before);
+241 │     if (!ready || session.current() !== before) return;
+242 │     const requestId = String(++requestNumber);
+243 │     const original = before._tag === "stale" ? before.suggestion.original : before._tag === "failed"
+244 │       ? submitted.base.markdown.slice(submitted.target.from, submitted.target.to) : undefined;
+245 │     const previousTarget = before._tag === "stale" ? before.suggestion.target : submitted?.target;
+246 │     const resetHistory = original !== undefined && !(previousTarget?.emptyLine && ready.target.emptyLine) &&
+247 │       original !== ready.base.markdown.slice(ready.target.from, ready.target.to);
+248 │     submitted = ready;
+249 │     sentAfter = atSend;
+250 │     // Regenerate asks with the field's words, or with the suggestion's own instruction when the field is empty.
+251 │     session.dispatch(action === "regenerate" ? { _tag: action, requestId, target: ready.target, resetHistory, ...(instruction && { instruction }) }
+252 │       : { _tag: action, requestId, target: ready.target, instruction, resetHistory });
+253 │   }
+254 │   async function accept() {
+255 │     const before = session.current();
+256 │     if (before._tag !== "pending") return;
+257 │     const source = editor.state.doc, edits = documents.localEdits?.(), intent = decision, focus = document.activeElement;
+258 │     const stillCurrent = () => !editor.isDestroyed && !editor.view.composing && session.current() === before && decision === intent &&
+259 │       (documents.localEdits ? documents.localEdits() === edits : editor.state.doc === source);
+260 │     // A sync save includes unsaved text. It needn't wait for the other writer to stop typing.
+261 │     const ready = documents.localEdits ? atPassage(documents.current()) : await flushed(before);
+262 │     if (!ready || !stillCurrent()) return;
+263 │     const { base, range } = ready, carried = Effect.runSync(Effect.result(carrySuggestion(before.suggestion, base, ready.target)));
+264 │     if (Result.isFailure(carried)) return session.dispatch({ _tag: "documentChanged" });
+265 │     const tr = closeHistory(editor.state.tr).setMeta("preventAutolink", true);
+266 │     const replacement = previews.get(before.suggestion)!;
+267 │     const joins = listJoins(tr.doc, range, replacement);
+268 │     tr.replaceWith(range.from, range.to, replacement);
+269 │     if (joins.right) tr.join(tr.mapping.map(range.to));
+270 │     if (joins.left && replacement.size) tr.join(tr.mapping.map(range.from));
+271 │     const markdown = canonicalMarkdown(tr.doc, editor.markdown!);
+272 │     // Context-sensitive storage markers can change bytes across a seam, never the neighbouring editor blocks.
+273 │     if (ready.target.emptyLine && (markdown.length > MAX_MARKDOWN_LENGTH ||
+274 │         !tr.doc.content.cut(0, range.from).eq(tr.before.content.cut(0, range.from)) ||
+275 │         !tr.doc.content.cut(range.from + replacement.size).eq(tr.before.content.cut(range.to)))) {
+276 │       return session.dispatch({ _tag: "documentChanged" });
+277 │     }
+278 │     const suggestion = suggestionToSave(carried.success, base.markdown, markdown);
+279 │     const applied = Effect.runSync(Effect.result(applySuggestion(base, suggestion)));
+280 │     if (Result.isFailure(applied) || applied.success.markdown !== markdown) return session.dispatch({ _tag: "documentChanged" });
+281 │     documents.accept(suggestion, stillCurrent, (dispatch = tr => editor.view.dispatch(tr)) => {
+282 │       const selection = editor.state.selection, refocus = document.activeElement === focus || editor.view.dom.contains(document.activeElement);
+283 │       if (editor.state.doc === source) tr.setSelection(selection.from >= range.from && selection.to <= range.to
+284 │         ? Selection.near(tr.doc.resolve(tr.mapping.map(range.to)), -1) : selection.map(tr.doc, tr.mapping));
+285 │       dispatch(tr.setMeta(acceptedEdit, true));
+286 │       session.dispatch({ _tag: "accept" });
+287 │       if (refocus) editor.view.focus();
+288 │     }, tr);
+289 │   }
+290 │   editor.on("transaction", ({ transaction, appendedTransactions }) => {
+291 │     if (!mapping) return;
+292 │     for (const tr of [transaction, ...appendedTransactions]) mapping.appendMapping(transactionMapping(tr));
+293 │   });
+294 │   editor.on("update", ({ transaction }) => {
+295 │     notice(null);
+296 │     const state = session.current();
+297 │     if (transaction.getMeta(acceptedEdit) || state._tag === "idle") return;
+298 │     const { range } = overlay();
+299 │     const first = range && editor.state.doc.nodeAt(range.from);
+300 │     const target = "target" in state ? state.target : "attempt" in state ? state.attempt.target : state.suggestion.target;
+301 │     // An empty writing line still exists; an edit whose last block has been emptied no longer does.
+302 │     if (!range || !first || (range.to - range.from === first.nodeSize && !(target.emptyLine && first.type.name === "paragraph") &&
+303 │         !editor.markdown!.serialize(first.toJSON()))) return targetGone();
+304 │     // If the writer starts filling the line themselves, don't silently turn an unsent idea into a passage edit.
+305 │     if (state._tag === "prompting" && target.emptyLine && (first.content.size || first.nodeSize !== range.to - range.from)) return closeAll();
+306 │     if (editor.state.selection.from < range.from || editor.state.selection.to > range.to) outsideEdits++;
+307 │     const shown = state._tag === "pending" ? state : "attempt" in state && state.attempt.previous?._tag === "pending" ? state.attempt.previous : null;
+308 │     if (!shown) return;
+309 │     // An unchanged passage needs no recheck, but a writing draft must still fit after typing elsewhere.
+310 │     const blocks = around(range);
+311 │     const unchanged = blocks.length === carriedBlocks.length && blocks.every((block, i) => block === carriedBlocks[i]);
+312 │     if ((!unchanged || shown.suggestion.target.emptyLine) && !carry(shown.suggestion, documents.current(), range)) return session.dispatch({ _tag: "documentChanged" });
+313 │     const preview = previews.get(shown.suggestion)!;
+314 │     if (shown.suggestion.target.emptyLine && !insertionFits(range, preview)) return session.dispatch({ _tag: "documentChanged" });
+315 │     const seam = seams(range, preview);
+316 │     if (seam === drawnSeams) return;
+317 │     drawnSeams = seam;
+318 │     editor.view.dispatch(editor.state.tr.setMeta(overlayKey, { ...overlay(), diff: diffDecorations(editor.state.doc, range, preview) }));
+319 │   });
+320 │   editor.on("selectionUpdate", () => { inheritedSelection = false; });
+321 │   // Let ProseMirror record a Shift-click's anchor before dropping an inherited selection.
+322 │   editor.on("focus", () => queueMicrotask(() => {
+323 │     if (!inheritedSelection || session.current()._tag === "idle" || editor.isDestroyed || !editor.view.hasFocus()) return;
+324 │     const { view, state } = editor, { $head } = state.selection;
+325 │     const caret = Selection.findFrom($head, -1, true) ?? Selection.findFrom($head, 1, true) ?? new GapCursor($head);
+326 │     view.dispatch(state.tr.setSelection(caret));
+327 │   }));
+328 │   // Claim Enter on the bar's non-controls before the document listener records ownership of held keys.
+329 │   const claimEnter = (event: KeyboardEvent) => {
+330 │     if (event.key === "Enter" && plainKey(event) && !event.isComposing && event.keyCode !== 229 &&
+331 │         event.target instanceof HTMLElement && event.target.tabIndex === -1 && bar.contains(event.target)) event.preventDefault();
+332 │   };
+333 │   window.addEventListener("keydown", claimEnter, true);
+334 │   editor.on("destroy", () => { window.removeEventListener("keydown", claimEnter, true); session.destroy(); });
+335 │   function reveal(prompting: boolean, asked = false) {
+336 │     const controls = bar.querySelector(".action-bar"), shown = session.current();
+337 │     if (!controls || (prompting && getComputedStyle(controls).position !== "fixed")) return;
+338 │     if (!asked && "suggestion" in shown && quiet.has(shown.suggestion)) return;
+339 │     const scroll = () => {
+340 │       const { range } = overlay();
+341 │       const line = ((prompting && editor.view.dom.querySelector("[data-selection-focus]")) ||
+342 │         editor.view.dom.querySelector(prompting ? "mark" : "del, ins"))?.getClientRects()[0];
+343 │       if (!range || !line || !controls.isConnected) return;
+344 │       const top = Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
+345 │       const bottom = Math.min(window.innerHeight, controls.getBoundingClientRect().top);
+346 │       const start = Math.min(editor.view.coordsAtPos(range.from).top, line.top);
+347 │       const end = prompting ? editor.view.coordsAtPos(range.to, -1).bottom : line.bottom;
+348 │       // Past the overlap, the bar's own gap lets it rest in the page below the passage, where its slip edge meets it.
+349 │       const gap = parseFloat(getComputedStyle(bar).marginBlockStart) || 0;
+350 │       // Where the pending change runs: from its first line to its last, or on to the passage's end, which lies one gap
+351 │       // above the bar's empty place in the page.
+352 │       const extent = (toPassageEnd: boolean) => {
+353 │         const changes = Array.from(editor.view.dom.querySelectorAll("del, ins"), change => change.getBoundingClientRect());
+354 │         return { first: Math.min(...changes.map(change => change.top)),
+355 │           last: Math.max(...changes.map(change => change.bottom), toPassageEnd ? bar.getBoundingClientRect().top - gap : -Infinity) };
+356 │       };
+357 │       // A docked bar stands over the page instead, and a reply can lengthen both, a long reason the bar most. A pending
+358 │       // passage whose first change starts on screen, below the header, and fits from there to its end is only lifted above
+359 │       // the bar, by the overlap.
+360 │       const span = getComputedStyle(controls).position === "fixed" && session.current()._tag === "pending" && extent(true);
+361 │       const lift = !!span && span.first >= top && span.first < window.innerHeight && span.last - span.first <= bottom - top;
+362 │       // Show the whole passage when it fits; otherwise prioritize the first changed line.
+363 │       const fits = end - start <= bottom - top;
+364 │       const y = fits ? start : line.top;
+365 │       if (y < top || (!lift && (fits ? end : line.bottom) > bottom)) window.scrollBy(0, Math.floor(y - top));
+366 │       if (session.current()._tag !== "pending") return;
+367 │       // A whole pending change that fits between the header and the bar also brings its last line above the bar.
+368 │       const { first, last } = extent(lift);
+369 │       const barTop = Math.min(window.innerHeight, controls.getBoundingClientRect().top);
+370 │       if (last > barTop && last - first <= barTop - top) window.scrollBy(0, Math.min(Math.ceil(last - barTop + (lift ? 0 : gap)), Math.floor(first - top)));
+371 │     };
+372 │     if (prompting) return scroll();
+373 │     // Measure a suggestion's bar where it comes to rest: in the shape Tiptap gives it with the editor's state attribute,
+374 │     // after this layout effect, and once its arrival animation ends.
+375 │     const settle = () => void Promise.allSettled(controls.getAnimations().map(animation => animation.finished)).then(scroll);
+376 │     if (editor.view.dom.getAttribute("data-session-state") === shown._tag) return settle();
+377 │     const settled = new MutationObserver(() => { settled.disconnect(); settle(); });
+378 │     settled.observe(editor.view.dom, { attributeFilter: ["data-session-state"] });
+379 │   }
+380 │   return {
+381 │     bar, ask, close, request, accept: () => void accept(), reveal, current: session.current,
+382 │     focusText: () => editor.view.focus(),
+383 │     show: () => reveal(false, true), arrivedQuietly: (suggestion: Suggestion) => quiet.has(suggestion),
+384 │   };
+385 │ }
+386 │ 
+387 │ export type SuggestionFlow = ReturnType<typeof connectSuggestion>;
+388 │ 
+389 │ export function useSuggestionSession() {
+390 │   const [session, setSession] = useState<Session>({ _tag: "idle" });
+391 │   const [flow, setFlow] = useState<SuggestionFlow | null>(null);
+392 │   const [notice, setNotice] = useState<Notice>(null);
+393 │   function connect(editor: Editor, documents: Documents) {
+394 │     editor.on("selectionUpdate", () => setNotice(message => message === "ask.nothingToEdit" ? null : message));
+395 │     setSession({ _tag: "idle" }); setNotice(null);
+396 │     setFlow(connectSuggestion(editor, documents, setSession, setNotice));
+397 │   }
+398 │   return { session, flow, notice, connect };
+399 │ }

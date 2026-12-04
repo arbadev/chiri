@@ -1,0 +1,123 @@
+{
+  "runId": "a1f76688-6dfa-451f-ac40-a1878cc3babd",
+  "parentSessionId": "01a23887-7acf-76e1-b434-193018b1d26d",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 144687,
+    "output": 11166,
+    "cacheRead": 548480,
+    "cacheWrite": 0,
+    "cost": 1.823528,
+    "turns": 15
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Five ranked sequences cite the expected SPEC behavior, relevant handlers, and nearest existing tests."
+        }
+      ],
+      "changedFiles": [
+        "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/outputs/a1f76688-6dfa-451f-ac40-a1878cc3babd/context.md"
+      ],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git -C /Users/and3/.treehouse/chiri-8e776d/1/chiri rev-parse --short=8 HEAD",
+          "result": "passed",
+          "summary": "6f7a2c63"
+        },
+        {
+          "command": "git -C /Users/and3/.treehouse/chiri-8e776d/1/chiri diff --cached --name-only",
+          "result": "passed",
+          "summary": "No staged files."
+        }
+      ],
+      "validationOutput": [
+        "Compared each candidate against SPEC §§2–3 and existing e2e coverage."
+      ],
+      "residualRisks": [
+        "Static candidates, not observed failures. Native touch selection and actual screen-reader speech need device verification."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "External scout report only; no repository edits.",
+      "reviewFindings": [],
+      "manualNotes": "No browser, build, or tests were run."
+    }
+  },
+  "launchContractDigest": "05eafd6360f09633b05268905ec50ba2b1aec78e9cc7fbdf40039ab4d22275dc",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/a1f76688-6dfa-451f-ac40-a1878cc3babd_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796245013541
+}

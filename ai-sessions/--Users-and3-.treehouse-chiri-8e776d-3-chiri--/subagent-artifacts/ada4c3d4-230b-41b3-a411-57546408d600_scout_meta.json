@@ -1,0 +1,123 @@
+{
+  "runId": "ada4c3d4-230b-41b3-a411-57546408d600",
+  "parentSessionId": "01a2322b-971b-7668-b795-1103f1d615e9",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 82516,
+    "output": 28169,
+    "cacheRead": 610688,
+    "cacheWrite": 0,
+    "cost": 2.0311632,
+    "turns": 14
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "The requested artifact identifies selectors, teardown timing, minimum motion techniques, and fake-only verification."
+        }
+      ],
+      "changedFiles": [
+        "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-3-chiri--/subagent-artifacts/outputs/6da75cbd-42da-4435-8939-0d3b6270e6f1/task-2.md"
+      ],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git branch --show-current; git rev-parse --short HEAD",
+          "result": "passed",
+          "summary": "Verified fm/chiri-dsn-p1 at 7fed06b."
+        },
+        {
+          "command": "python3 -B (read-only contrast calculation)",
+          "result": "passed",
+          "summary": "Existing insert, delete and stale ink pairs exceed 4.5:1 in both themes."
+        }
+      ],
+      "validationOutput": [
+        "Verified the findings file at the requested path."
+      ],
+      "residualRisks": [
+        "Rendered wrapping, exit timing and assistive-technology behavior were not tested."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Findings artifact only; no repository edits.",
+      "reviewFindings": [],
+      "manualNotes": "Static inspection only. No browser, server, test suite or provider was run."
+    }
+  },
+  "launchContractDigest": "3ddf25c765ee52e23780d5d4ef19ec20482e57bb89dcf9956bbe249e0843d59e",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-3-chiri--/subagent-artifacts/ada4c3d4-230b-41b3-a411-57546408d600_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796138853412
+}

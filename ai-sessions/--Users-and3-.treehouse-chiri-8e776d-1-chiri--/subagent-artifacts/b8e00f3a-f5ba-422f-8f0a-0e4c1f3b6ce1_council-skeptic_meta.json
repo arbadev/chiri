@@ -1,0 +1,65 @@
+{
+  "runId": "b8e00f3a-f5ba-422f-8f0a-0e4c1f3b6ce1",
+  "parentSessionId": "01a23ca8-fcfd-7176-9034-093e27998510",
+  "agent": "council-skeptic",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "requestedModel": "openai-codex/gpt-6.2-astra",
+  "usage": {
+    "input": 232404,
+    "output": 8057,
+    "cacheRead": 984960,
+    "cacheWrite": 0,
+    "cost": 2.5754959999999993,
+    "turns": 23
+  },
+  "acceptance": {
+    "status": "not-required",
+    "evidenceStatus": "not-required",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "none",
+      "explicit": false,
+      "inferredReason": [
+        "declared read-only acceptance role"
+      ],
+      "criteria": [],
+      "evidence": [],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "declared read-only acceptance role"
+    ],
+    "criteria": [],
+    "runtimeChecks": [],
+    "verifyRuns": []
+  },
+  "launchContractDigest": "c4e84ef351d9b74959ba9c9598e5922e7a7b05606505e636a52b48d195900fdc",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/b8e00f3a-f5ba-422f-8f0a-0e4c1f3b6ce1_council-skeptic_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796322103897
+}

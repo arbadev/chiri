@@ -1,0 +1,123 @@
+{
+  "runId": "eff22b6d-c14b-4bca-ab6a-15194121663a",
+  "parentSessionId": "01a23284-311a-71c5-9dba-1d7985c4abc4",
+  "agent": "delegate",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 102170,
+    "output": 10481,
+    "cacheRead": 446208,
+    "cacheWrite": 0,
+    "cost": 1.4150831999999998,
+    "turns": 15
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Verified all three reported fixes and identified a remaining scope violation in the changed sentence matcher."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git diff dc03b27c aa9dcd69 | cmp against supplied change.diff",
+          "result": "passed",
+          "summary": "Byte-for-byte match."
+        },
+        {
+          "command": "node -e (read-only sentence-boundary probe)",
+          "result": "passed",
+          "summary": "Unique quote; uncertain=false; chosen span contains both sentences."
+        }
+      ],
+      "validationOutput": [
+        "Supplied gate.log: 437 unit and 41 browser tests passed. Supplied secret-scan.log: 0 hits."
+      ],
+      "residualRisks": [
+        "The demo can rewrite the sentence following the selection when it starts with a lowercase name such as iOS."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no edits.",
+      "reviewFindings": [
+        "blocker: src/adapters/outbound/suggestion/fake.ts:61–63 misses a sentence boundary at the end of the quote."
+      ],
+      "manualNotes": "Used the supplied gate and scan logs; neither was rerun and no provider was invoked."
+    }
+  },
+  "launchContractDigest": "fd388680344af7d5fff667ce3c09c12a997a93b5899eb57ab4017419a74d48ef",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/eff22b6d-c14b-4bca-ab6a-15194121663a_delegate_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796146881610
+}

@@ -1,0 +1,480 @@
+  1 │ "use client";
+  2 │ 
+  3 │ import { Slice, type Node } from "@tiptap/pm/model";
+  4 │ import { Selection, TextSelection } from "@tiptap/pm/state";
+  5 │ import { Transform } from "@tiptap/pm/transform";
+  6 │ import { type Editor, type EditorEvents, EditorContent, useEditor } from "@tiptap/react";
+  7 │ import { Effect, type Layer, Result } from "effect";
+  8 │ import Link from "next/link";
+  9 │ import { useEffect, useLayoutEffect, useRef, useState } from "react";
+ 10 │ import { acceptSuggestion, recordEdit } from "../../../application/documents";
+ 11 │ import { applySuggestion, editDocument } from "../../../domain/document";
+ 12 │ import type { DocumentRepository } from "../../../application/ports/document-repository";
+ 13 │ import type { Document } from "../../../domain/model";
+ 14 │ import { copy } from "./copy";
+ 15 │ import styles from "./editor-surface.module.css";
+ 16 │ import { canonicalMarkdown } from "./markdown/blocks";
+ 17 │ import { extensions } from "./markdown/extensions";
+ 18 │ import { SuggestionControls, shortcut } from "./suggestion/controls";
+ 19 │ import { acceptedEdit, useSuggestionSession } from "./suggestion/flow";
+ 20 │ import { ThemeMenu } from "./theme-menu";
+ 21 │ 
+ 22 │ const saveDelay = 300;
+ 23 │ 
+ 24 │ // `at` is the document's address, or null at the root, which opens the document this browser had open last.
+ 25 │ type OpenDocument = (starter: string, at: string | null) => Effect.Effect<{
+ 26 │   document: Document; recovered: boolean; unavailable: boolean; repository: Layer.Layer<DocumentRepository>;
+ 27 │   saveOnLeave?: (next: Document, expected: Document["revision"]) => Effect.Effect<Document, { readonly _tag: string }>;
+ 28 │   draft: Document | null; checkpoint: (draft: Document | null) => Effect.Effect<void, { readonly _tag: string }>;
+ 29 │   // Where the document opens from now on: its own address, or null to keep the root's.
+ 30 │   address: string | null;
+ 31 │ }, { readonly _tag: string }>;
+ 32 │ type SaveState = "opening" | "saved" | "saving" | "memory" | "unavailable" | "conflict";
+ 33 │ // A document that was left: its title, whether the writer left it without saving (drop then lets its edits go), and
+ 34 │ // whether a suggestion closed with it.
+ 35 │ type Left = { readonly title: string; readonly unsaved: boolean; readonly suggestion: boolean; readonly drop?: () => void };
+ 36 │ // scroll: where the page stood in this document, when the browser has already moved it (Back, Forward).
+ 37 │ type Leave = (scroll?: number) => Promise<Left | null>;
+ 38 │ // id is null for an address with no document; serial tells the document on screen from one already left.
+ 39 │ type Opened = { readonly serial: number; readonly id: string | null; readonly address: string | null; readonly title: string; readonly leave?: Leave };
+ 40 │ 
+ 41 │ const nothingLeft: Left = { title: "", unsaved: false, suggestion: false };
+ 42 │ // Where the writer was in each document this tab has left; back there on return, for as long as the page lives.
+ 43 │ const places = new Map<string, { readonly anchor: number; readonly head: number; readonly scroll: number }>();
+ 44 │ const tabTitle = (title: string) => copy["tab.title"].replace("{title}", () => title);
+ 45 │ 
+ 46 │ function DocumentView({ starterMarkdown, openDocument, provider, at, serial, home, create, onOpened, onTitle }: {
+ 47 │   starterMarkdown: string; openDocument: OpenDocument; provider: string | null; at: string | null; serial: number;
+ 48 │   home: () => void; create: () => void; onOpened: (opened: Opened) => void; onTitle: (serial: number, title: string) => void;
+ 49 │ }) {
+ 50 │   const suggestions = useSuggestionSession();
+ 51 │   const { session } = suggestions;
+ 52 │   const [saveState, setSaveState] = useState<SaveState>("opening");
+ 53 │   const displaySaveState = saveState === "memory" ? "unavailable" : saveState;
+ 54 │   const flow = session._tag === "idle" && (saveState === "conflict" || saveState === "unavailable") ? null : suggestions.flow;
+ 55 │   const [revision, setRevision] = useState<number | null>(null);
+ 56 │   const [title, setTitle] = useState("");
+ 57 │   const [recovered, setRecovered] = useState(false);
+ 58 │   const [missing, setMissing] = useState(false);
+ 59 │   // While set, the masthead asks before leaving a draft whose edits are not saved.
+ 60 │   const [guard, setGuard] = useState<{ stay: () => void; leave: () => void } | null>(null);
+ 61 │   const sessionNow = useRef(session);
+ 62 │   useLayoutEffect(() => { sessionNow.current = session; }, [session]);
+ 63 │   const editor = useEditor({
+ 64 │     immediatelyRender: false, editable: false, extensions, content: starterMarkdown, contentType: "markdown",
+ 65 │     onCreate: ({ editor }) => connect(editor),
+ 66 │     editorProps: { attributes: {
+ 67 │       class: styles.writing!, role: "textbox", "aria-multiline": "true", "aria-label": copy["document.label"],
+ 68 │       "data-testid": "editor", "data-revision": revision?.toString() ?? "", "data-save-state": displaySaveState,
+ 69 │       "data-session-state": session._tag,
+ 70 │     } },
+ 71 │   });
+ 72 │ 
+ 73 │   useEffect(() => {
+ 74 │     if (!flow) return;
+ 75 │     const keydown = (event: KeyboardEvent) => shortcut(event, flow);
+ 76 │     document.addEventListener("keydown", keydown, true);
+ 77 │     return () => document.removeEventListener("keydown", keydown, true);
+ 78 │   }, [flow]);
+ 79 │ 
+ 80 │   useEffect(() => {
+ 81 │     if (!guard) return;
+ 82 │     // Esc answers the guard before a pending suggestion: the suggestion keys listen on the document, after the window.
+ 83 │     const escape = (event: KeyboardEvent) => {
+ 84 │       if (event.key !== "Escape" || event.isComposing) return;
+ 85 │       event.preventDefault();
+ 86 │       event.stopPropagation();
+ 87 │       guard.stay();
+ 88 │     };
+ 89 │     window.addEventListener("keydown", escape, true);
+ 90 │     return () => window.removeEventListener("keydown", escape, true);
+ 91 │   }, [guard]);
+ 92 │ 
+ 93 │   async function connect(editor: Editor) {
+ 94 │     const manager = editor.markdown!;
+ 95 │     editor.view.setProps({
+ 96 │       handlePaste(view, event) {
+ 97 │         const data = event.clipboardData, text = data?.getData("text/plain");
+ 98 │         const fence = editor.isActive("codeBlock"), { empty, $from } = view.state.selection;
+ 99 │         // At a code span's edge, or on the line after one, code is only the mark that typing would continue.
+100 │         const coded = (node: Node | null) => !!node && !!editor.schema.marks.code!.isInSet(node.marks);
+101 │         if (text && (fence || (empty ? coded($from.nodeBefore) && coded($from.nodeAfter) : editor.isActive("code")))) {
+102 │           view.dispatch(view.state.tr.insertText(text.replace(/\r\n?|\n/g, fence ? "\n" : " ")).setMeta("preventAutolink", true).scrollIntoView());
+103 │           return true;
+104 │         }
+105 │         const html = data?.getData("text/html"), vscode = data?.getData("vscode-editor-data");
+106 │         let mode: unknown;
+107 │         if (vscode) {
+108 │           try { mode = JSON.parse(vscode)?.mode; } catch { /* Treat malformed metadata like a missing mode. */ }
+109 │         }
+110 │         const invalidMode = !!vscode && typeof mode !== "string", prose = mode === "markdown" || mode === "plaintext";
+111 │         if (typeof mode === "string" && mode && !prose) return false; // CodeBlock needs only the source text and language.
+112 │         if (html && !prose) {
+113 │           const doc = document.implementation.createHTMLDocument();
+114 │           doc.documentElement.innerHTML = html;
+115 │           // Only styling wrappers? Use the source text. Never pass malformed metadata to CodeBlock.
+116 │           if (!text || doc.body.querySelector(":not(div, span, br)")) return invalidMode ? view.pasteHTML(html) : false;
+117 │         }
+118 │         if (!text) return invalidMode;
+119 │         const plainFallback = () => html || invalidMode || prose ? view.pasteText(text) : false;
+120 │         let parsed: Node;
+121 │         try { parsed = editor.schema.nodeFromJSON(manager.parse(text)); parsed.check(); }
+122 │         catch { return plainFallback(); }
+123 │         const inline = parsed.childCount === 1 && parsed.firstChild!.type === editor.schema.nodes.paragraph;
+124 │         const only = inline && parsed.firstChild!.childCount === 1 ? parsed.firstChild!.firstChild : null;
+125 │         if (!view.state.selection.empty && only?.text === text && only.marks.some(mark => mark.type.name === "link")) return plainFallback();
+126 │         const slice = inline ? Slice.maxOpen(parsed.content) : new Slice(parsed.content, 0, 0);
+127 │         // Already parsed: Tiptap's external paste rules would interpret escaped markup a second time.
+128 │         view.dispatch(view.state.tr.replaceSelection(slice).setMeta("paste", true).setMeta("preventAutolink", true).scrollIntoView());
+129 │         return true;
+130 │       },
+131 │       clipboardTextSerializer(slice, view) {
+132 │         const { $from, $to, to, empty } = view.state.selection;
+133 │         if (!empty && $from.sameParent($to) && $from.parent.isTextblock) {
+134 │           const block = $from.parent, start = $from.parentOffset, end = $to.parentOffset;
+135 │           if (block.type.spec.code) return block.textBetween(start, end);
+136 │           if (start > 0 || end < block.content.size) {
+137 │             const content = block.content.cut(start, end), only = content.childCount === 1 ? content.firstChild! : null;
+138 │             // Part of a table kept as text copies as that text, with its line ends.
+139 │             if (only?.isText && !only.marks.length && only.text!.includes("\n")) return only.text!;
+140 │             return manager.renderNodeToMarkdown({ type: "paragraph", content: content.toJSON() });
+141 │           }
+142 │         }
+143 │         // Set numbering on the intact tree: an open slice may omit a list item's required first paragraph.
+144 │         const copy = new Transform(view.state.doc);
+145 │         let root = 0;
+146 │         for (let depth = 1; depth <= slice.openStart; depth++) {
+147 │           const node = $from.node(depth), index = $from.index(depth);
+148 │           if (node.type.name === "orderedList" && index) copy.setNodeAttribute($from.before(depth), "start", node.attrs.start + index);
+149 │           if (node.type.name === "listItem" && index && to <= $from.end(depth)) root = depth;
+150 │         }
+151 │         const pos = copy.doc.resolve($from.pos), offset = pos.start(root);
+152 │         const content = root || copy.docChanged ? pos.node(root).content.cut(pos.pos - offset, to - offset) : slice.content;
+153 │         return canonicalMarkdown(editor.schema.topNodeType.create(null, content), manager);
+154 │       },
+155 │     });
+156 │     const titleNow = () => {
+157 │       const first = editor.state.doc.firstChild;
+158 │       return (first?.type.name === "heading" && first.textContent) || copy["document.untitled"];
+159 │     };
+160 │     const updateTitle = () => {
+161 │       const name = titleNow();
+162 │       setTitle(name);
+163 │       onTitle(serial, name);
+164 │     };
+165 │     const loaded = await Effect.runPromise(Effect.result(openDocument(canonicalMarkdown(editor.state.doc, manager), at)));
+166 │     if (editor.isDestroyed) return;
+167 │     if (Result.isFailure(loaded) && loaded.failure._tag === "DocumentNotFound") {
+168 │       setMissing(true);
+169 │       setTitle(copy["missing.short"]);
+170 │       onTitle(serial, copy["missing.short"]);
+171 │       return onOpened({ serial, id: null, address: at, title: copy["missing.short"] });
+172 │     }
+173 │     editor.setEditable(true, false);
+174 │     let finishBeforeClose = () => false;
+175 │     const warn = (event: BeforeUnloadEvent) => { if (!finishBeforeClose()) { event.preventDefault(); event.returnValue = true; } };
+176 │     const protect = () => window.addEventListener("beforeunload", warn);
+177 │     const release = () => window.removeEventListener("beforeunload", warn);
+178 │     if (Result.isFailure(loaded)) {
+179 │       editor.on("destroy", release);
+180 │       setSaveState("unavailable");
+181 │       updateTitle();
+182 │       editor.on("update", () => { updateTitle(); protect(); });
+183 │       return;
+184 │     }
+185 │     const { repository, document: initial, draft, checkpoint, saveOnLeave, unavailable: memory, address } = loaded.success;
+186 │     // Text only this page holds keeps its warning for the tab's close, even after the writer moves to another document.
+187 │     if (!memory) editor.on("destroy", release);
+188 │     const unsaved = draft && draft.markdown !== initial.markdown ? draft : null;
+189 │     let conflict = unsaved !== null && unsaved.revision !== initial.revision;
+190 │     let saved = conflict && unsaved ? unsaved : initial;
+191 │     // After a switch, the writing takes the caret: where the writer was in this document in this tab, or its start.
+192 │     const focus = serial > 0, place = focus ? places.get(initial.id) : undefined;
+193 │     editor.chain().setMeta("addToHistory", false).setContent(unsaved?.markdown ?? saved.markdown, { contentType: "markdown", emitUpdate: false })
+194 │       .command(({ tr }) => {
+195 │         const near = (position: number) => tr.doc.resolve(Math.min(position, tr.doc.content.size));
+196 │         tr.setSelection(place ? TextSelection.between(near(place.anchor), near(place.head)) : Selection.atStart(tr.doc));
+197 │         return true;
+198 │       }).run();
+199 │     updateTitle();
+200 │     if (focus) {
+201 │       editor.view.focus();
+202 │       window.scrollTo(0, place?.scroll ?? 0);
+203 │     }
+204 │     let dirty = unsaved !== null;
+205 │     // Opening never writes: what the editor would save is the stored revision's baseline until the first edit saves it.
+206 │     if (!dirty) saved = { ...saved, markdown: canonicalMarkdown(editor.state.doc, manager) };
+207 │     setRevision(saved.revision);
+208 │     setSaveState(memory ? "memory" : conflict ? "conflict" : dirty ? "saving" : "saved");
+209 │     setRecovered(loaded.success.recovered);
+210 │     if (dirty || (memory && draft)) protect();
+211 │     let checkpointed = !!draft;
+212 │     const stash = (draft: Document | null) => {
+213 │       checkpointed = draft !== null;
+214 │       if (Result.isFailure(Effect.runSync(Effect.result(checkpoint(draft)))) && !conflict) setSaveState("unavailable");
+215 │     };
+216 │     const stashDraft = () => stash({ ...saved, markdown: canonicalMarkdown(editor.state.doc, manager) });
+217 │     if (draft && !unsaved) stash(null);
+218 │ 
+219 │     let timer: ReturnType<typeof setTimeout> | undefined;
+220 │     let writing: Promise<boolean> | null = null, exited = false;
+221 │     function commit(operation: ReturnType<typeof recordEdit> | ReturnType<typeof acceptSuggestion>) {
+222 │       protect();
+223 │       writing = Effect.runPromise(operation.pipe(Effect.provide(repository), Effect.result)).then(result => {
+224 │         if (exited) return true;
+225 │         if (Result.isFailure(result)) {
+226 │           conflict = result.failure._tag === "RevisionConflict";
+227 │           dirty = true;
+228 │           setSaveState(conflict ? "conflict" : "unavailable");
+229 │           stashDraft();
+230 │           return false;
+231 │         }
+232 │         saved = result.success;
+233 │         setRevision(saved.revision);
+234 │         if (!dirty) {
+235 │           if (!memory) { release(); setSaveState("saved"); }
+236 │           if (checkpointed) stash(null);
+237 │         } else if (checkpointed) stashDraft();
+238 │         return true;
+239 │       }).finally(() => { writing = null; });
+240 │     }
+241 │     async function flush(): Promise<Document | null> {
+242 │       clearTimeout(timer);
+243 │       for (;;) {
+244 │         if (writing) { if (!await writing) return null; continue; }
+245 │         if (conflict) return null;
+246 │         if (!dirty) return saved;
+247 │         dirty = false;
+248 │         commit(recordEdit(saved, canonicalMarkdown(editor.state.doc, manager)));
+249 │       }
+250 │     }
+251 │     const current = () => editDocument(saved, canonicalMarkdown(editor.state.doc, manager));
+252 │     const changed = ({ transaction }: EditorEvents["update"]) => {
+253 │       updateTitle();
+254 │       if (transaction.getMeta(acceptedEdit)) return;
+255 │       protect();
+256 │       dirty = true;
+257 │       if (conflict) return;
+258 │       if (!memory) setSaveState("saving");
+259 │       clearTimeout(timer);
+260 │       timer = setTimeout(flush, saveDelay);
+261 │     };
+262 │     function finish() {
+263 │       if (conflict || !saveOnLeave) return false;
+264 │       const next = current();
+265 │       stash({ ...saved, markdown: next.markdown });
+266 │       if (next !== saved) {
+267 │         // A closing page cannot wait for a Web Lock. Never replace a different committed revision.
+268 │         const result = Effect.runSync(Effect.result(saveOnLeave(next, saved.revision)));
+269 │         if (Result.isFailure(result)) {
+270 │           conflict = result.failure._tag === "RevisionConflict";
+271 │           setSaveState(conflict ? "conflict" : "unavailable");
+272 │           return false;
+273 │         }
+274 │       } else if (writing) return false; // No confirmed write superseded the queued one.
+275 │       saved = next; dirty = false; release();
+276 │       setRevision(saved.revision); setSaveState("saved");
+277 │       stash(null); // These bytes were committed even if an obsolete lock request is still queued.
+278 │       return true;
+279 │     }
+280 │     finishBeforeClose = () => !writing && finish();
+281 │     const leaving = (event?: PageTransitionEvent) => {
+282 │       if (exited || (!dirty && !writing)) return;
+283 │       if (event?.persisted === false && finish()) { exited = true; return; }
+284 │       stashDraft();
+285 │       void flush();
+286 │     };
+287 │     if (dirty && !conflict) void flush();
+288 │     const onVisibility = () => { if (document.visibilityState === "hidden") leaving(); };
+289 │     editor.on("update", changed);
+290 │     suggestions.connect(editor, { current, flush, accept(suggestion, tr) {
+291 │       if (dirty || writing || conflict) return false;
+292 │       const applied = Effect.runSync(Effect.result(applySuggestion(saved, suggestion)));
+293 │       if (Result.isFailure(applied) || canonicalMarkdown(tr.doc, manager) !== applied.success.markdown) return false;
+294 │       if (!memory) setSaveState("saving");
+295 │       commit(acceptSuggestion(saved, suggestion));
+296 │       editor.view.dispatch(tr);
+297 │       return true;
+298 │     } });
+299 │     document.addEventListener("visibilitychange", onVisibility);
+300 │     window.addEventListener("pagehide", leaving);
+301 │     editor.on("destroy", () => {
+302 │       leaving();
+303 │       document.removeEventListener("visibilitychange", onVisibility);
+304 │       window.removeEventListener("pagehide", leaving);
+305 │     });
+306 │     const suggestionOpen = () => {
+307 │       const now = sessionNow.current;
+308 │       return "suggestion" in now || ("attempt" in now && !!now.attempt.previous);
+309 │     };
+310 │     let departing: Promise<Left | null> | null = null;
+311 │     // The way out of this document: it waits for a save in flight and, when saving has failed, asks the writer first.
+312 │     const leave: Leave = (scroll = window.scrollY) => departing ??= (async () => {
+313 │       const { anchor, head } = editor.state.selection;
+314 │       places.set(initial.id, { anchor, head, scroll });
+315 │       const left = (unsaved: boolean): Left => ({ title: titleNow(), unsaved, suggestion: suggestionOpen() });
+316 │       if (await flush()) return left(false);
+317 │       return new Promise<Left | null>(resolve => setGuard({
+318 │         stay: () => {
+319 │           setGuard(null);
+320 │           resolve(null);
+321 │           editor.view.focus();
+322 │           window.scrollTo(0, scroll);
+323 │         },
+324 │         leave: () => {
+325 │           setGuard(null);
+326 │           resolve({ ...left(true), drop() {
+327 │             // The writer chose to let these edits go: this tab's copy goes too, so coming back opens the saved draft.
+328 │             clearTimeout(timer);
+329 │             dirty = false;
+330 │             stash(null);
+331 │           } });
+332 │         },
+333 │       }));
+334 │     })().finally(() => { departing = null; });
+335 │     onOpened({ serial, id: initial.id, address, title: titleNow(), leave });
+336 │   }
+337 │ 
+338 │   // The sheet precedes the masthead in the page so that the first Tab reaches the manuscript; CSS draws the masthead on top.
+339 │   return <>
+340 │     <main className={styles.sheet}>
+341 │       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
+342 │       {suggestions.notice === "stale.notice" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.notice"]}</p>}
+343 │       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
+344 │         {session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => session.suggestion.rationale)}
+345 │       </span>
+346 │       {missing ? <div className={styles.missing}>
+347 │         <h1>{copy["missing.title"]}</h1>
+348 │         {/* shortcut: true while documents are kept in browser storage; reword or drop it when ENG-7 stores them on a server. */}
+349 │         <p>{copy["missing.why"]}</p>
+350 │         <button type="button" className="primary" onClick={create}>{copy["documents.new"]}</button>
+351 │       </div> : <EditorContent editor={editor} />}
+352 │       {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} />}
+353 │     </main>
+354 │     <header className={styles.header}>
+355 │       {/* The root opens the document this browser had open last; leaving this one comes first. */}
+356 │       <Link href="/" className="wordmark" onNavigate={event => { event.preventDefault(); home(); }}>{copy.wordmark}</Link>
+357 │       <span className={`caption ${styles.title}`}>{title}</span>
+358 │       <span className={`caption ${styles.provider}`}>{provider === "fake" ? copy["demo.badge"] : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`] : copy["provider.unconfigured"]}</span>
+359 │       <span className={`state-name ${styles.save}`} data-save={displaySaveState} role={displaySaveState === "conflict" || displaySaveState === "unavailable" ? "alert" : "status"}>{displaySaveState !== "opening" && copy[`save.${displaySaveState}`]}</span>
+360 │       <div className={styles.tools}><ThemeMenu /></div>
+361 │       {suggestions.notice === "ask.nothingToEdit" && <span className="caption" style={{ gridColumn: "1 / -1", contain: "inline-size" }} role="status">{copy["ask.nothingToEdit"]}</span>}
+362 │       {guard && <div className={styles.guard} role="group" aria-labelledby="leave-unsaved">
+363 │         <p id="leave-unsaved" role="alert">{copy["leave.unsaved"]}</p>
+364 │         <button type="button" className="primary" aria-keyshortcuts="Escape" autoFocus onClick={guard.stay}>
+365 │           {copy["leave.stay"]}<kbd aria-hidden="true">{copy["key.escape"]}</kbd>
+366 │         </button>
+367 │         <button type="button" onClick={guard.leave}>{copy["leave.leave"]}</button>
+368 │       </div>}
+369 │     </header>
+370 │   </>;
+371 │ }
+372 │ 
+373 │ /** The documents of this page, one on screen at a time, each at its own address. */
+374 │ export function EditorSurface({ address, here, go, lastOpened, createDocument, ...view }: {
+375 │   starterMarkdown: string; openDocument: OpenDocument; provider: string | null;
+376 │   // The address the router renders, and the one in the location bar now: a document's, or null for the root.
+377 │   address: string | null; here: () => string | null;
+378 │   go: (to: string | null, replace: boolean) => void; lastOpened: () => string | null;
+379 │   createDocument: () => Effect.Effect<Document, { readonly _tag: string }>;
+380 │ }) {
+381 │   // The location bar can run ahead of the document on screen (Back, Forward): that one is left first, which may ask the writer.
+382 │   const [shown, setShown] = useState({ key: 0, address });
+383 │   const [announcement, setAnnouncement] = useState("");
+384 │   const now = useRef(shown), wanted = useRef(address), exit = useRef<Leave | null>(null), opened = useRef<string | null>(null);
+385 │   const parting = useRef<Left | null>(null), creating = useRef(false), title = useRef(""), product = useRef("");
+386 │   // Goes to an address once the document on screen is left; the effect below sets it.
+387 │   const move = useRef<(to: string | null, left?: Left) => void>(() => {});
+388 │   useLayoutEffect(() => { now.current = shown; }, [shown]);
+389 │ 
+390 │   useLayoutEffect(() => {
+391 │     // Next's route announcer reads the tab's title as the router's address changes. Between two documents the title is the
+392 │     // product's own, so that it never names the document being left; the next document, or Stay, sets it again.
+393 │     product.current ||= document.title;
+394 │     if (address !== now.current.address) document.title = product.current;
+395 │   }, [address]);
+396 │ 
+397 │   useEffect(() => {
+398 │     const leaveShown = (scroll?: number) => exit.current?.(scroll) ?? Promise.resolve(nothingLeft);
+399 │     // Navigation events, not the router's renders, drive this: a Stay that puts an address back and a quick Back must
+400 │     // both be seen, even when the router renders only the last of them.
+401 │     const settle = (to: string | null, leaving: Promise<Left | null>) => {
+402 │       wanted.current = to;
+403 │       void leaving.then(left => {
+404 │         if (wanted.current !== to) return; // The location has moved on; its own move decides.
+405 │         if (!left) {
+406 │           // Stay: the document on screen takes its address and its title back.
+407 │           wanted.current = now.current.address;
+408 │           if (title.current) document.title = tabTitle(title.current);
+409 │           return go(now.current.address, false);
+410 │         }
+411 │         left.drop?.();
+412 │         parting.current = left;
+413 │         exit.current = null;
+414 │         opened.current = null;
+415 │         title.current = "";
+416 │         document.title = product.current;
+417 │         setShown(({ key }) => ({ key: key + 1, address: to }));
+418 │       });
+419 │     };
+420 │     move.current = (to, left) => {
+421 │       go(to, false);
+422 │       settle(to, left ? Promise.resolve(left) : leaveShown());
+423 │     };
+424 │     // Right after popstate the browser restores the scroll of the entry it returns to, while the document being left is
+425 │     // still on screen: keep where that document stood.
+426 │     const pop = () => {
+427 │       const to = here();
+428 │       if (to === now.current.address) wanted.current = to;
+429 │       else settle(to, leaveShown(window.scrollY));
+430 │     };
+431 │     window.addEventListener("popstate", pop, true);
+432 │     return () => window.removeEventListener("popstate", pop, true);
+433 │   }, [go, here]);
+434 │ 
+435 │   const opens = ({ serial: key, id, address: to, title: name, leave }: Opened) => {
+436 │     if (key !== now.current.key) return;
+437 │     exit.current = leave ?? null;
+438 │     opened.current = id;
+439 │     const left = parting.current;
+440 │     parting.current = null;
+441 │     if (key > 0) setAnnouncement([
+442 │       left?.unsaved ? copy["announce.leftUnsaved"].replace("{title}", () => left.title) : "",
+443 │       left?.suggestion ? copy["announce.suggestionClosed"].replace("{title}", () => left.title) : "",
+444 │       id === null ? copy["missing.title"] : copy["announce.opened"].replace("{title}", () => name),
+445 │     ].filter(Boolean).join(" "));
+446 │     if (to === now.current.address) return;
+447 │     // The root opened the last document, or a damaged one was replaced: show the address of the document on screen.
+448 │     now.current = { key, address: to };
+449 │     wanted.current = to;
+450 │     setShown({ key, address: to });
+451 │     go(to, true);
+452 │   };
+453 │   const titles = (key: number, name: string) => {
+454 │     if (key !== now.current.key) return;
+455 │     title.current = name;
+456 │     document.title = tabTitle(name);
+457 │   };
+458 │   const home = () => {
+459 │     // From the document this browser had open last, the mark leads nowhere.
+460 │     if (now.current.address === null || (opened.current !== null && lastOpened() === opened.current)) return;
+461 │     const from = wanted.current;
+462 │     void (exit.current?.() ?? Promise.resolve(nothingLeft)).then(left => {
+463 │       if (left && wanted.current === from) move.current(null, left);
+464 │     });
+465 │   };
+466 │   const create = () => {
+467 │     if (creating.current) return;
+468 │     creating.current = true;
+469 │     void Effect.runPromise(Effect.result(createDocument())).then(result => {
+470 │       creating.current = false;
+471 │       if (Result.isSuccess(result)) move.current(result.success.id);
+472 │     });
+473 │   };
+474 │ 
+475 │   return <>
+476 │     <DocumentView key={shown.key} {...view} at={shown.address} serial={shown.key} home={home} create={create} onOpened={opens} onTitle={titles} />
+477 │     {/* Outside the manuscript and its masthead, so that it lasts from one document to the next. */}
+478 │     <p className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">{announcement}</p>
+479 │   </>;
+480 │ }

@@ -1,0 +1,113 @@
+{
+  "runId": "ef1c0b3a-ddf8-4793-af4e-9342165acac2",
+  "parentSessionId": "01a232eb-6fb2-7461-9da1-deb97ba00d7c",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:low",
+  "usage": {
+    "input": 14540,
+    "output": 736,
+    "cacheRead": 20992,
+    "cacheWrite": 0,
+    "cost": 0.15415679999999998,
+    "turns": 3
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Mapped matching, replacement, diagnostics and filename effects; identified serialized separator cases and negative controls."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "Baseline git object reads and scoped source lookups",
+          "result": "passed",
+          "summary": "Static inspection only."
+        }
+      ],
+      "validationOutput": [],
+      "residualRisks": [
+        "Literal escape-like text can mimic encoded separators; performance was not measured."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "No changes made.",
+      "reviewFindings": [],
+      "manualNotes": "No validation runs or real session, environment, or home-state inspection."
+    }
+  },
+  "launchContractDigest": "f1d83aa52bc8c4d6429f1350e1d3f2a7bffba5281efd9bd0b9aba264c09d16e8",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-3-chiri--/subagent-artifacts/ef1c0b3a-ddf8-4793-af4e-9342165acac2_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796150675620
+}

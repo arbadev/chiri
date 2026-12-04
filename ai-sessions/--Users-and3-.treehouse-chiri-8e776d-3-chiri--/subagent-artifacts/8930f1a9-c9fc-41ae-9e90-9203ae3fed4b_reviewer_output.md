@@ -1,0 +1,1 @@
+**Confirmed: W1 is resolved at `abeaa87`.** I reran both original reproductions in memory against that commit. The missing-footer case masked through the string’s closing boundary; the sibling-footer case preserved the unrelated `keep` field and the footer. Both outputs matched the expected bytes and reported one hit on line 2. The mixed plain→pretty case also matched exactly.

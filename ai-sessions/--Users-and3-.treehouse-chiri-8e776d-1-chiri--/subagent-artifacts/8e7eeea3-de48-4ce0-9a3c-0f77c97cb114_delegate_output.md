@@ -1,0 +1,3 @@
+**P2 — `src/adapters/outbound/suggestion/fake.ts:77-78`: the repeat warning counts Markdown, not visible text.** Selecting `amp` in “Use an amp & a speaker.” falsely reports two occurrences because `&` serializes as `&amp;`. Conversely, `We uti**liz**e paper. We utilize ink.` displays `utilize` twice but gives the generic demo message. Both reproduced with the project’s serializer and fake generator. Neither changes the document.
+
+No cut/copy regression found: numbering and HTML retain their existing paths. Genuine server `InvalidRequest` handling is unchanged.

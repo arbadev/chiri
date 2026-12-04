@@ -1,0 +1,3 @@
+**Pass — no scope-relevant blocker.** `src/adapters/outbound/suggestion/fake.ts:74–81` changes only the rationale after the fake has already declined to edit. It returns the original text, adds one shortcut comment, and introduces no parser, request, model, or README change.
+
+Five read-only checks against the actual fake passed. The plain `utilize` repeat got the specific reason; the supplied heading and quote got the exact generic reason. `e2e/selection-focus.spec.ts:43–56` selects the **second** `utilize` and checks the status label, reason, and unchanged paragraph. I inspected that browser test but did not run it or the gate.

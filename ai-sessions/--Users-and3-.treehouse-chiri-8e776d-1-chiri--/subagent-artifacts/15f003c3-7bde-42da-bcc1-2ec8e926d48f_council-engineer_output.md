@@ -1,0 +1,8 @@
+**Clean on both reported regressions. No engineering blocker found.**
+
+- **Ask AI:** The original 360px touch test failed specifically because the focused button’s ring crossed the sticky header (`logs/edge-red.log:13–33`). The correction reserves 6px for the 5px outline and offset, and returns focus to the editor before hiding Ask (`src/adapters/inbound/editor/suggestion/controls.tsx:104–119`). The passing test uses a real wheel at both viewport edges, checks glyph hits and ring clearance, then scrolls the caret offscreen. Tab reaches Chiri instead of the hidden Ask; after scrolling back, Tab and Enter open the idea field (`e2e/editor-polish.spec.ts:451–484`; `logs/edge-green.log:2–6`).
+- **Masthead:** The title’s invisible target is notched around Chiri and positioned inside the header (`src/adapters/inbound/editor/documents/documents.module.css:85–97`). The scan checks every CSS-pixel centre across the width through 12px below the header, including the reported y=83.5 point. It requires a separate 44×44 square for each control, zero overlaps and zero hits below the header. All three masthead tests passed (`e2e/themes.spec.ts:400–425`; `logs/masthead-green.log:2–8`).
+
+Recorded counts: 937 unit tests unchanged; browser tests rose from 316 to 327 passing (`logs/baseline-gate.log:26,356`; `logs/gate.log:26,43`).
+
+Read-only review of source and recorded runs; I did not independently rerun the browser or certify an exact-commit landing gate.

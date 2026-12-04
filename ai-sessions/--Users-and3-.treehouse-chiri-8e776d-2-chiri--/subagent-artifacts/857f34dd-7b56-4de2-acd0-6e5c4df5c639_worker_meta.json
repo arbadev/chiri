@@ -1,0 +1,223 @@
+{
+  "runId": "857f34dd-7b56-4de2-acd0-6e5c4df5c639",
+  "parentSessionId": "01a23888-7dc1-7141-b875-424748c36eb6",
+  "agent": "worker",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 122854,
+    "output": 13994,
+    "cacheRead": 467072,
+    "cacheWrite": 0,
+    "cost": 1.7294208000000002,
+    "turns": 14
+  },
+  "acceptance": {
+    "status": "review-required",
+    "evidenceStatus": "checked",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "checked",
+      "explicit": false,
+      "inferredReason": [
+        "async declared writer"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Implement the requested change without widening scope",
+          "evidence": [
+            "changed-files",
+            "tests-added",
+            "commands-run",
+            "residual-risks",
+            "no-staged-files"
+          ],
+          "severity": "required"
+        },
+        {
+          "id": "criterion-2",
+          "must": "Return evidence sufficient for an independent acceptance review",
+          "evidence": [
+            "changed-files",
+            "tests-added",
+            "commands-run",
+            "residual-risks",
+            "no-staged-files"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "changed-files",
+        "tests-added",
+        "commands-run",
+        "residual-risks",
+        "no-staged-files"
+      ],
+      "verify": [],
+      "review": {
+        "agent": "reviewer",
+        "required": true
+      },
+      "stopRules": []
+    },
+    "inferredReason": [
+      "async declared writer"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Implement the requested change without widening scope",
+        "evidence": [
+          "changed-files",
+          "tests-added",
+          "commands-run",
+          "residual-risks",
+          "no-staged-files"
+        ],
+        "severity": "required"
+      },
+      {
+        "id": "criterion-2",
+        "must": "Return evidence sufficient for an independent acceptance review",
+        "evidence": [
+          "changed-files",
+          "tests-added",
+          "commands-run",
+          "residual-risks",
+          "no-staged-files"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [
+      {
+        "id": "criterion:criterion-1",
+        "status": "passed",
+        "message": "Required criterion 'criterion-1' satisfied."
+      },
+      {
+        "id": "criterion:criterion-2",
+        "status": "passed",
+        "message": "Required criterion 'criterion-2' satisfied."
+      },
+      {
+        "id": "evidence:changed-files",
+        "status": "not-applicable",
+        "message": "changed-files evidence explicitly reported as not applicable."
+      },
+      {
+        "id": "evidence:tests-added",
+        "status": "not-applicable",
+        "message": "tests-added evidence explicitly reported as not applicable."
+      },
+      {
+        "id": "evidence:commands-run",
+        "status": "passed",
+        "message": "commands-run evidence present."
+      },
+      {
+        "id": "evidence:residual-risks",
+        "status": "passed",
+        "message": "residual-risks evidence present."
+      },
+      {
+        "id": "evidence:no-staged-files",
+        "status": "passed",
+        "message": "no-staged-files evidence present."
+      },
+      {
+        "id": "no-staged-files",
+        "status": "passed",
+        "message": "No staged files detected."
+      }
+    ],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Completed the requested read-only review of 70ee702..981d785; no files changed."
+        },
+        {
+          "id": "criterion-2",
+          "status": "satisfied",
+          "evidence": "Compared both failures against base, verified the five prior reproductions, and independently rescored the archives."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "NODE_DISABLE_COMPILE_CACHE=1 node --input-type=module",
+          "result": "passed",
+          "summary": "In-memory base/HEAD fake comparison, regression probes, archive rescoring, totals and prompt comparison."
+        },
+        {
+          "command": "/usr/bin/env -i NODE_DISABLE_COMPILE_CACHE=1 [MASKED-PATH] --input-type=module",
+          "result": "passed",
+          "summary": "Confirmed both broken proposals pass application accept checks; mocked direct HTTP confirmed Haiku default and Opus override, both low."
+        },
+        {
+          "command": "git diff --cached --exit-code --quiet; git status --porcelain=v1",
+          "result": "passed",
+          "summary": "Clean worktree and index."
+        }
+      ],
+      "validationOutput": [
+        "Haiku: 12/13 → 13/13; shorter refinement 184 → 163 against latest 180. Revised: 9,367/1,872 tokens, $0.0018727 estimated, mean 1,761 ms.",
+        "Opus: 13/13; all 13 system and user messages byte-identical to the measured candidate. 9,109/1,538 tokens, $0.067196 estimated, mean 2,263 ms.",
+        "Supplied gate: 784 → 825 unit, 271 → 271 browser; secret scan 0 hits."
+      ],
+      "residualRisks": [
+        "The two demo regressions above remain at 981d785."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Review only; no edits.",
+      "reviewFindings": [
+        "blocker: src/adapters/outbound/suggestion/fake.ts:18,23 — both new substitutions rewrite valid prose into broken English."
+      ],
+      "manualNotes": "Used fake and mocked HTTP only. No gate, build, server, paid request, private env inspection or human scoring."
+    },
+    "reviewResult": {
+      "status": "review-required",
+      "findings": [
+        {
+          "severity": "non-blocking",
+          "issue": "Independent review has not been supplied.",
+          "rationale": "The run cannot be marked reviewed from child evidence alone."
+        }
+      ]
+    }
+  },
+  "launchContractDigest": "c3f22ede9431aced25d1bc092e09189c561af235a98bccbe62728adb2db65eee",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/857f34dd-7b56-4de2-acd0-6e5c4df5c639_worker_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796247391808
+}

@@ -1,0 +1,123 @@
+{
+  "runId": "57af7760-ffa9-4e31-9e04-6651f5cdffa0",
+  "parentSessionId": "01a231da-790d-7533-943b-cf84dc44fb13",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 49243,
+    "output": 3657,
+    "cacheRead": 224256,
+    "cacheWrite": 0,
+    "cost": 0.6299264,
+    "turns": 9
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Reviewed the full 11-file diff against QA-2 and revised step 7; reproduced the safe-output blocker on the named head."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git diff --check (specified range, via git -C)",
+          "result": "passed",
+          "summary": "No whitespace errors."
+        },
+        {
+          "command": "Isolated Node subprocess invoking scripts/ai-check.ts with synthetic settings and mocked fetch",
+          "result": "passed",
+          "summary": "Reproduction confirmed that the CLI emitted the synthetic credential; no output containing it was forwarded."
+        }
+      ],
+      "validationOutput": [
+        "Mocked CLI: exit=1, fixtureLines=7, echoedCredentialInModel=true, stderrEmpty=true."
+      ],
+      "residualRisks": [
+        "Until W1 is fixed, live-check output cannot be promised safe to paste."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no changes.",
+      "reviewFindings": [
+        "blocker: scripts/ai-check.ts:13 — normalized wire credential bypasses the model-label redaction.",
+        "optional: scripts/ai-check.ts:21 — whitespace-only workspace setting is reported as missing."
+      ],
+      "manualNotes": "Inspected the existing gate log; did not rerun the gate, start servers, inspect private env files, or call paid providers."
+    }
+  },
+  "launchContractDigest": "0e44dc4524ae0556106a8acc0dbf02a76645a165935530595a46d3ab47363418",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-5-chiri--/subagent-artifacts/57af7760-ffa9-4e31-9e04-6651f5cdffa0_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796133558817
+}

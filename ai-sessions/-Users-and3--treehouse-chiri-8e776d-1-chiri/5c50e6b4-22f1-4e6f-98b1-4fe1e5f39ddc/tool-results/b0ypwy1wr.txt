@@ -1,0 +1,444 @@
+.../inbound/editor/collaboration/manuscript.ts     |  7 +++
+ src/adapters/inbound/editor/editor-surface.tsx     | 23 +++++--
+ src/adapters/inbound/http/document-contract.ts     |  8 ++-
+ src/adapters/inbound/http/documents.ts             | 11 +++-
+ src/adapters/outbound/document/http.ts             | 13 +++-
+ src/adapters/outbound/document/in-memory.ts        | 25 ++++++--
+ src/adapters/outbound/document/local-storage.ts    | 17 ++++++
+ src/adapters/outbound/document/postgres.ts         | 35 +++++++++--
+ src/application/ports/document-repository.ts       |  8 +++
+ src/composition/browser.ts                         | 71 +++++++++++++++++++---
+ 10 files changed, 185 insertions(+), 33 deletions(-)
+
+Changes:
+
+src/adapters/inbound/editor/collaboration/manuscript.ts
+@@ -56,6 +56,13 @@ export class Manuscript {
+     return true;
+   }
+ 
++  // Steps a server may have stored after the writer let them go: kept in the history, so a later merge cannot bring
++  // them back, and taken out of the text at once.
++  retract(update: Uint8Array) {
++    const origin = Symbol("retracted"), steps = new Y.UndoManager(this.doc.getXmlFragment(field), { trackedOrigins: new Set([origin]) });
++    try { Y.applyUpdate(this.doc, update, origin); steps.undo(); } finally { steps.destroy(); }
++  }
++
+   // Keep a competing tab's merge private until the write succeeds. Refusal must leave the live draft alone.
+   save(store: SyncStore, base: Document, current: () => boolean, exit: boolean) {
+     const fork = Manuscript.fromBytes(this.held.state);
+  +7 -0
+
+src/adapters/inbound/editor/editor-surface.tsx
+@@ -111,8 +111,8 @@ function DocumentView({
+     if (!editor || editor.isDestroyed) return;
+     const { dataset } = editor.view.dom;
+     dataset.revision = revision?.toString() ?? ""; dataset.saveState = displaySaveState; dataset.sessionState = session._tag;
+-    if (!shared) dataset.collab = separate && connection === "connected" ? "separate" : connection;
+-  }, [editor, revision, displaySaveState, session._tag, shared, connection, separate]);
++    dataset.collab = separate && connection === "connected" ? "separate" : connection;
++  }, [editor, revision, displaySaveState, session._tag, connection, separate]);
+ 
+   useEffect(() => {
+     const keydown = (event: KeyboardEvent) => {
+@@ -298,6 +298,8 @@ function DocumentView({
+     let timer: ReturnType<typeof setTimeout> | undefined;
+     let writing: Promise<boolean> | null = null, accepting: (() => boolean) | null = null, exited = false;
+     let preparing = false, acceptRefusal: "refused" | "unconfirmed" | undefined;
++    // A shared Accept whose write may have landed unconfirmed: letting its proposal go takes those steps back out.
++    let landed: Uint8Array | null = null;
+     const current = () => editDocument(saved, canonicalMarkdown(editor.state.doc, manager));
+     // Only real edits need recovery for a queued local Accept; a dismissed, unconfirmed PUT may have committed.
+     function needsDraft(unconfirmed: boolean) {
+@@ -311,7 +313,7 @@ function DocumentView({
+         if (Result.isSuccess(result)) {
+           saved = result.success;
+           setRevision(saved.revision);
+-          acceptRefusal = undefined;
++          acceptRefusal = undefined; landed = null;
+           onSaved?.();
+         } else if (result.failure._tag !== "StaleSuggestion") {
+           conflict = result.failure._tag === "RevisionConflict";
+@@ -356,7 +358,8 @@ function DocumentView({
+       timer = setTimeout(flush, saveDelay);
+     };
+     function finish() {
+-      if (memory || retiring || conflict || (!saveOnLeave && !sync)) return false;
++      // A shared page cannot wait for the server as it closes; leaving keeps the tab's draft and the page warns.
++      if (memory || retiring || conflict || shared || (!saveOnLeave && !sync)) return false;
+       let next = current();
+       if (next === saved && (acceptRefusal || writing)) return false;
+       stash({ ...saved, markdown: next.markdown });
+@@ -388,6 +391,7 @@ function DocumentView({
+     editor.on("update", changed);
+     suggestions.connect(editor, { current, flush, ...(binding && { localEdits: () => localEdits }),
+       dismissed() {
++        if (landed && binding) { binding.copy.retract(landed); landed = null; }
+         if (acceptRefusal === "unconfirmed") { dirty = true; protect(); stashDraft(); }
+       },
+       accept(suggestion, stillCurrent, show, tr) {
+@@ -405,11 +409,18 @@ function DocumentView({
+               mergeRecord: record => staged.copy.mergeRecord(record) && staged.copy.merge(binding.copy.held),
+               snapshot: () => staged.copy.snapshot(),
+               confirmed() {
+-                show(transaction => binding.confirm(editor, staged.update, transaction));
++                // Only a server write can land after the writer moved on; its steps then stay in the history, not the text.
++                if (valid()) show(transaction => binding.confirm(editor, staged.update, transaction));
++                else binding.copy.retract(staged.update);
+                 binding.copy.merge(staged.copy.held, fromDisk);
+               },
+             }, valid, false);
+             commit(operation);
++            // An unknown outcome: take the steps back out now if the writer already let the proposal go, else when they do.
++            if (shared) void writing!.then(() => {
++              if (acceptRefusal !== "unconfirmed") return;
++              if (holdsSuggestion(sessionNow.current)) landed = staged.update; else binding.copy.retract(staged.update);
++            });
+             void writing!.finally(() => staged.copy.doc.destroy());
+             void flush();
+           };
+@@ -503,7 +514,7 @@ function DocumentView({
+       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
+         {session._tag === "stale" ? copy["stale.notice"] : session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => session.suggestion.rationale)}
+       </span>
+-      {missing ? <div className={styles.missing} data-collab={shared ? undefined : connection}>
++      {missing ? <div className={styles.missing} data-collab={connection}>
+         <h1 ref={sheetHeading} tabIndex={-1}>{missing}</h1>
+         {missing === copy["missing.title"] && <p>{copy[shared ? "missing.shared" : "missing.why"]}</p>}
+         {copyable !== null && <label>{copy["save.copyDraft"]}<textarea readOnly value={copyable} /></label>}
+  +17 -6
+
+src/adapters/inbound/http/document-contract.ts
+@@ -5,7 +5,13 @@ import { Document, DocumentId, Revision } from "../../../domain/model";
+ export const StoredDocument = Schema.Struct({ ...Document.fields, markdown: Schema.String.check(
+   Schema.isMaxLength(MAX_MARKDOWN_LENGTH), Schema.makeFilter(text => text.isWellFormed() && !text.includes("\0")),
+ ) });
+-export const SaveDocument = Schema.Struct({ document: StoredDocument, expectedRevision: Revision });
++// A co-editing history, opaque here: base64 of at most the 2 MiB a relay room holds, so a save with the longest
++// Markdown still fits the 4 MiB body.
++const historyBytes = 2 * 1024 * 1024;
++export const SyncRecord = Schema.NonEmptyString.check(Schema.isMaxLength(4 * Math.ceil(historyBytes / 3)), Schema.isBase64());
++export const StoredEntry = Schema.Struct({ ...StoredDocument.fields, sync: Schema.NullOr(SyncRecord) });
++// With `sync`, the text and its history are written together (DocumentRepository.saveEntry).
++export const SaveDocument = Schema.Struct({ document: StoredDocument, expectedRevision: Revision, sync: Schema.optionalKey(SyncRecord) });
+ export const Summaries = Schema.Array(Schema.Struct({ id: DocumentId, title: Schema.NullOr(Schema.String),
+   opening: Schema.String, savedAt: Schema.NullOr(Schema.Number) }));
+ export const documentStatus = { InvalidRequest: 400, DocumentNotFound: 404, DocumentAlreadyExists: 409, RevisionConflict: 409, RepositoryError: 503 } as const;
+  +7 -1
+
+src/adapters/inbound/http/documents.ts
+@@ -25,8 +25,12 @@ export function makeDocumentHandlers(source: Effect.Effect<typeof DocumentReposi
+   };
+   return {
+     list: (request: Request) => respond(request, Effect.flatMap(DocumentRepository, repo => repo.list())),
++    // `?history` asks for the text with its co-editing history, read together.
+     get: (request: Request, address: Address) => respond(request, Effect.gen(function*() {
+-      return yield* (yield* DocumentRepository).get(yield* idAt(address));
++      const repository = yield* DocumentRepository, id = yield* idAt(address);
++      if (!new URL(request.url).searchParams.has("history")) return yield* repository.get(id);
++      const { document, sync } = yield* repository.getEntry(id);
++      return { ...document, sync };
+     })),
+     create: (request: Request) => respond(request, Effect.gen(function*() {
+       const document = yield* Schema.decodeUnknownEffect(StoredDocument)(yield* body(request)).pipe(Effect.mapError(invalid));
+@@ -34,9 +38,10 @@ export function makeDocumentHandlers(source: Effect.Effect<typeof DocumentReposi
+     }), 201),
+     save: (request: Request, address: Address) => respond(request, Effect.gen(function*() {
+       const id = yield* idAt(address);
+-      const { document, expectedRevision } = yield* Schema.decodeUnknownEffect(SaveDocument)(yield* body(request)).pipe(Effect.mapError(invalid));
++      const { document, expectedRevision, sync } = yield* Schema.decodeUnknownEffect(SaveDocument)(yield* body(request)).pipe(Effect.mapError(invalid));
+       if (document.id !== id) return yield* Effect.fail(new InvalidRequest({ field: "documentId" }));
+-      return yield* (yield* DocumentRepository).save(document, expectedRevision);
++      const repository = yield* DocumentRepository;
++      return yield* (sync === undefined ? repository.save(document, expectedRevision) : repository.saveEntry(document, sync, expectedRevision));
+     })),
+   };
+ }
+  +8 -3
+
+src/adapters/outbound/document/http.ts
+@@ -2,7 +2,7 @@ import { Effect, Option, Schema } from "effect";
+ import type { DocumentRepository } from "../../../application/ports/document-repository";
+ import { DocumentAlreadyExists, DocumentNotFound, RepositoryError, RevisionConflict } from "../../../domain/errors";
+ import type { DocumentId } from "../../../domain/model";
+-import { DocumentFailure, documentStatus, StoredDocument, Summaries } from "../../inbound/http/document-contract";
++import { DocumentFailure, documentStatus, StoredDocument, StoredEntry, Summaries } from "../../inbound/http/document-contract";
+ 
+ const unavailable = () => new RepositoryError();
+ const responseFailure = Schema.decodeUnknownOption(DocumentFailure);
+@@ -25,6 +25,7 @@ export function makeHttpRepository(send: typeof fetch = (...args) => fetch(...ar
+   const documentAt = (id: DocumentId) => (json: unknown) => Schema.decodeUnknownEffect(StoredDocument)(json).pipe(
+     Effect.mapError(unavailable), Effect.filterOrFail(doc => doc.id.toLowerCase() === id.toLowerCase(), unavailable),
+   );
++  const conflict = (tag: string) => tag === "RevisionConflict" ? new RevisionConflict() : missing(tag);
+   return {
+     list: () => request("/api/documents", "GET", undefined, unavailable).pipe(
+       Effect.flatMap(json => Schema.decodeUnknownEffect(Summaries)(json).pipe(Effect.mapError(unavailable))),
+@@ -33,7 +34,13 @@ export function makeHttpRepository(send: typeof fetch = (...args) => fetch(...ar
+     create: document => request("/api/documents", "POST", document, tag => tag === "DocumentAlreadyExists" ? new DocumentAlreadyExists() : unavailable())
+       .pipe(Effect.flatMap(documentAt(document.id))),
+     save: (document, expectedRevision, beforeWrite = Effect.void) => Effect.andThen(beforeWrite,
+-      request(address(document.id), "PUT", { document, expectedRevision }, tag => tag === "RevisionConflict" ? new RevisionConflict() : missing(tag))
+-        .pipe(Effect.flatMap(documentAt(document.id)))),
++      request(address(document.id), "PUT", { document, expectedRevision }, conflict).pipe(Effect.flatMap(documentAt(document.id)))),
++    getEntry: id => request(`${address(id)}?history`, "GET", undefined, missing).pipe(
++      Effect.flatMap(json => Schema.decodeUnknownEffect(StoredEntry)(json).pipe(Effect.mapError(unavailable))),
++      Effect.filterOrFail(entry => entry.id.toLowerCase() === id.toLowerCase(), unavailable),
++      Effect.map(({ sync, ...document }) => ({ document, sync })),
++    ),
++    saveEntry: (document, sync, expectedRevision) => request(address(document.id), "PUT", { document, expectedRevision, sync }, conflict)
++      .pipe(Effect.flatMap(documentAt(document.id))),
+   };
+ }
+  +10 -3
+
+src/adapters/outbound/document/in-memory.ts
+@@ -5,25 +5,40 @@ import { DocumentAlreadyExists, DocumentNotFound, RevisionConflict } from "../..
+ import type { Document, DocumentId } from "../../../domain/model";
+ 
+ export function makeInMemoryRepository(): typeof DocumentRepository.Service {
+-  const documents = new Map<DocumentId, { readonly document: Document; readonly savedAt: number }>();
++  const documents = new Map<DocumentId, { readonly document: Document; readonly savedAt: number; readonly sync: string | null }>();
+   // The time is read first, so each check and its write stay one uninterrupted step.
+   return {
+     get: (id) => Effect.suspend(() => {
+       const stored = documents.get(id);
+       return stored ? Effect.succeed({ ...stored.document }) : Effect.fail(new DocumentNotFound());
+     }),
++    getEntry: (id) => Effect.suspend(() => {
++      const stored = documents.get(id);
++      return stored ? Effect.succeed({ document: { ...stored.document }, sync: stored.sync }) : Effect.fail(new DocumentNotFound());
++    }),
+     create: (document) => Effect.flatMap(Clock.currentTimeMillis, savedAt => {
+       if (documents.has(document.id)) return Effect.fail(new DocumentAlreadyExists());
+-      documents.set(document.id, { document: { ...document }, savedAt });
++      documents.set(document.id, { document: { ...document }, savedAt, sync: null });
+       return Effect.succeed(document);
+     }),
+     save: (document, expectedRevision, beforeWrite = Effect.void) => Effect.gen(function*() {
+       const savedAt = yield* Clock.currentTimeMillis;
+       yield* beforeWrite;
+-      const current = documents.get(document.id)?.document;
++      const current = documents.get(document.id);
++      if (!current) return yield* Effect.fail(new DocumentNotFound());
++      // Text alone never replaces a document that has a history.
++      if (current.document.revision !== expectedRevision || document.revision <= expectedRevision || current.sync !== null) {
++        return yield* Effect.fail(new RevisionConflict());
++      }
++      documents.set(document.id, { document: { ...document }, savedAt, sync: null });
++      return document;
++    }),
++    saveEntry: (document, sync, expectedRevision) => Effect.gen(function*() {
++      const now = yield* Clock.currentTimeMillis, current = documents.get(document.id);
+       if (!current) return yield* Effect.fail(new DocumentNotFound());
+-      if (current.revision !== expectedRevision || document.revision <= expectedRevision) return yield* Effect.fail(new RevisionConflict());
+-      documents.set(document.id, { document: { ...document }, savedAt });
++      const first = document.revision === expectedRevision && current.sync === null && document.markdown === current.document.markdown;
++      if (current.document.revision !== expectedRevision || (document.revision <= expectedRevision && !first)) return yield* Effect.fail(new RevisionConflict());
++      documents.set(document.id, { document: { ...document }, savedAt: first ? current.savedAt : now, sync });
+       return document;
+     }),
+     list: () => Effect.sync(() => Array.from(documents.values(), ({ document: { id, markdown }, savedAt }) => ({
+  +20 -5
+
+src/adapters/outbound/document/local-storage.ts
+@@ -341,5 +341,22 @@ export function makeLocalStorageRepository(storage: Storage, seed?: (text: strin
+     save: (document, expectedRevision, beforeWrite = Effect.void) => withStorageLock(documentKey(document.id),
+       Effect.andThen(beforeWrite, saveRecord(storage, document, expectedRevision))),
+     list: () => list(storage),
++    // The port's history pair, in the record format syncStorage keeps; the browser editor itself still saves through syncStorage.
++    getEntry: id => Effect.gen(function*() {
++      const raw = yield* storageIO(() => storage.getItem(documentKey(id)));
++      if (raw === null) return yield* Effect.fail(new DocumentNotFound());
++      const document = Option.getOrNull(decodeRecord(raw)), sync: unknown = document && JSON.parse(raw).sync;
++      if (document?.id !== id) return yield* Effect.fail(new RepositoryError());
++      return { document, sync: typeof sync === "string" ? sync : null };
++    }),
++    saveEntry: (document, sync, expectedRevision) => withStorageLock(documentKey(document.id), Effect.gen(function*() {
++      const current = yield* get(storage, document.id), key = documentKey(document.id);
++      const fields = yield* storageIO(() => JSON.parse(storage.getItem(key)!));
++      const first = document.revision === expectedRevision && typeof fields.sync !== "string" && document.markdown === current.markdown;
++      if (current.revision !== expectedRevision || (document.revision <= expectedRevision && !first)) return yield* Effect.fail(new RevisionConflict());
++      if (!first) return yield* write(storage, document, yield* Clock.currentTimeMillis, sync);
++      yield* storageIO(() => storage.setItem(key, JSON.stringify({ ...fields, sync })));
++      return document;
++    })),
+   };
+ }
+  +17 -0
+
+src/adapters/outbound/document/postgres.ts
+@@ -6,12 +6,18 @@ import { Document, type DocumentId } from "../../../domain/model";
+ 
+ const query = <A>(run: () => PromiseLike<A>) => Effect.tryPromise({ try: run, catch: () => new RepositoryError() });
++const decodeDocument = (row: unknown) => Schema.decodeUnknownEffect(Document)(row).pipe(Effect.mapError(() => new RepositoryError()));
++type Outcome = { saved: boolean; present: boolean }[];
++const settle = ([outcome]: Outcome) => outcome?.saved ? Effect.void : Effect.fail(outcome?.present ? new RevisionConflict() : new DocumentNotFound());
+ 
+ export function initializeDocuments(sql: postgres.Sql) {
+   return query(() => sql`CREATE TABLE IF NOT EXISTS documents (
+     id uuid PRIMARY KEY, markdown text NOT NULL, revision bigint NOT NULL CHECK (revision >= 0),
+     title text, opening text NOT NULL, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL
+-  )`);
++  )`).pipe(
++    // A table from before co-editing gains the history column; a nullable column without a default rewrites no row.
++    Effect.andThen(query(() => sql`ALTER TABLE documents ADD COLUMN IF NOT EXISTS sync text`)),
++  );
+ }
+ 
+ export function makePostgresRepository(sql: postgres.Sql): typeof DocumentRepository.Service {
+@@ -19,7 +25,12 @@ export function makePostgresRepository(sql: postgres.Sql): typeof DocumentReposi
+-      return yield* Schema.decodeUnknownEffect(Document)(row).pipe(Effect.mapError(() => new RepositoryError()));
++      return yield* decodeDocument(row);
++    }),
++    getEntry: id => Effect.gen(function*() {
++      const [row] = yield* query(() => sql<{ sync: string | null }[]>`SELECT id, markdown, revision::float8 AS revision, sync FROM documents WHERE id = ${id}`);
++      if (!row) return yield* Effect.fail(new DocumentNotFound());
++      return { document: yield* decodeDocument(row), sync: row.sync };
+     }),
+     create: document => Effect.gen(function*() {
+       const now = new Date(yield* Clock.currentTimeMillis), { id, markdown, revision } = document;
+@@ -33,12 +44,24 @@ export function makePostgresRepository(sql: postgres.Sql): typeof DocumentReposi
+-      const [outcome] = yield* query(() => sql<{ saved: boolean; present: boolean }[]>`WITH changed AS (
++      // Text alone never replaces a document that has a history: the stored history would no longer match it.
++      yield* settle(yield* query(() => sql<Outcome>`WITH changed AS (
+         UPDATE documents SET markdown = ${markdown}, revision = ${revision}, title = ${documentTitle(markdown)},
+           opening = ${documentOpening(markdown)}, updated_at = ${now}
+-        WHERE id = ${id} AND revision = ${expected} AND revision < ${revision} RETURNING id
+-      ) SELECT EXISTS (SELECT FROM changed) AS saved, EXISTS (SELECT FROM documents WHERE id = ${id}) AS present`);
+-      if (!outcome?.saved) return yield* Effect.fail(outcome?.present ? new RevisionConflict() : new DocumentNotFound());
++        WHERE id = ${id} AND revision = ${expected} AND revision < ${revision} AND sync IS NULL RETURNING id
++      ) SELECT EXISTS (SELECT FROM changed) AS saved, EXISTS (SELECT FROM documents WHERE id = ${id}) AS present`));
++      return document;
++    }),
++    saveEntry: (document, sync, expected) => Effect.gen(function*() {
++      const now = new Date(yield* Clock.currentTimeMillis), { id, markdown, revision } = document;
++      // One guarded statement: a new revision replaces text and history together; the same revision only adds a first
++      // history to the same text and keeps its save time.
++      yield* settle(yield* query(() => sql<Outcome>`WITH changed AS (
++        UPDATE documents SET markdown = ${markdown}, revision = ${revision}, sync = ${sync}, title = ${documentTitle(markdown)},
++          opening = ${documentOpening(markdown)}, updated_at = CASE WHEN revision < ${revision} THEN ${now} ELSE updated_at END
++        WHERE id = ${id} AND revision = ${expected}
++          AND (revision < ${revision} OR (revision = ${revision} AND sync IS NULL AND markdown = ${markdown})) RETURNING id
++      ) SELECT EXISTS (SELECT FROM changed) AS saved, EXISTS (SELECT FROM documents WHERE id = ${id}) AS present`));
+       return document;
+     }),
+     list: () => query(() => sql<{ id: DocumentId; title: string | null; opening: string; updated_at: Date }[]>`
+  +29 -6
+
+src/application/ports/document-repository.ts
+@@ -14,6 +14,9 @@ export interface DocumentSummary {
++// A document with its co-editing history: opaque bytes as text, null until one is stored. Never a field of Document.
++export interface DocumentEntry { readonly document: Document; readonly sync: string | null }
++
+ export class DocumentRepository extends Context.Service<DocumentRepository, {
+   readonly get: (id: DocumentId) => Effect.Effect<Document, DocumentNotFound | RepositoryError>;
+   readonly create: (document: Document) => Effect.Effect<Document, DocumentAlreadyExists | RepositoryError>;
+@@ -21,4 +24,9 @@ export class DocumentRepository extends Context.Service<DocumentRepository, {
++  // Card 4: the text and its history are read together and written together under save's revision check, so they never drift.
++  readonly getEntry: (id: DocumentId) => Effect.Effect<DocumentEntry, DocumentNotFound | RepositoryError>;
++  // The revision advances, or stays only to add a first history to the same text, which keeps its save time.
++  readonly saveEntry: (document: Document, sync: string, expectedRevision: Revision) =>
++    Effect.Effect<Document, RevisionConflict | DocumentNotFound | RepositoryError>;
+ }>()("chiri/DocumentRepository") {}
+  +8 -0
+
+src/composition/browser.ts
+@@ -14,7 +14,7 @@ import {
+-import { loadOrCreateDocument, saveMerged, type SyncStore } from "../application/documents";
++import { loadOrCreateDocument, saveMerged, type SyncEntry, type SyncStore } from "../application/documents";
+ import { DocumentRepository } from "../application/ports/document-repository";
+ import { DocumentNotFound, RepositoryError } from "../domain/errors";
+ import { Document, DocumentId, Revision } from "../domain/model";
+@@ -198,32 +198,85 @@ const go = (to: string | null, replace: boolean) => window.history[replace ? "re
+-const sharedLayer = withIds(makeHttpRepository());
++const sharedRepository = makeHttpRepository(), sharedLayer = withIds(sharedRepository);
+ const sharedKey = "chiri:shared-current";
+ const lastShared = () => lastOpened(undefined, sharedKey);
+ const sharedTab = (id: DocumentId) => storageIO(() => tabCheckpoint(window.sessionStorage, id, "chiri:shared-pending:"));
++// What this browser could not merge stays in this browser, beside its shared keys; the same text is never kept twice.
++const keepShared = (id: DocumentId, kept?: { markdown: string; sync?: string }) => kept === undefined ? Effect.void : storageIO(() => {
++  const storage = window.localStorage, prefix = `chiri:shared-backup:${id}:`, raw = JSON.stringify({ id, ...kept });
++  for (let i = 0; i < storage.length; i++) if (storage.key(i)?.startsWith(prefix) && storage.getItem(storage.key(i)!) === raw) return;
++  storage.setItem(prefix + Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(36)).join(""), raw);
++});
++// The server keeps each history beside its text. Past a document's first history every write advances the revision,
++// so the save check alone tells this browser whether another one wrote since it read.
++function sharedHistory(id: DocumentId): SyncStore {
++  const read = sharedRepository.getEntry(id).pipe(Effect.mapError(() => new RepositoryError()));
++  const write = (next: Document, sync: string, prior: SyncEntry) => sharedRepository.saveEntry(
++    next.revision > prior.document.revision ? next : { ...next, revision: Revision.make(prior.document.revision + 1) }, sync, prior.document.revision,
++  ).pipe(Effect.catchTag("DocumentNotFound", () => Effect.fail(new RepositoryError())));
++  return {
++    backup: kept => keepShared(id, kept),
++    // Adopt the relay's copy: merge the stored history when it is the same one, otherwise keep it here before replacing it.
++    adopt: (history, local, current) => Effect.gen(function*() {
++      if (local) yield* keepShared(id, local());
++      for (let attempt = 0; ; attempt++) {
++        const prior = yield* read;
++        if (!current()) return yield* Effect.fail(new RepositoryError());
++        if (prior.sync !== null && !history.mergeRecord(prior.sync)) yield* keepShared(id, { markdown: prior.document.markdown, sync: prior.sync });
++        const { markdown, sync } = history.snapshot();
++        const written = yield* Effect.result(write({ ...prior.document, markdown }, sync, prior));
++        if (written._tag === "Success") return written.success;
++        if (written.failure._tag !== "RevisionConflict" || attempt === 2) return yield* Effect.fail(new RepositoryError());
++      }
++    }),
++    // A closing page cannot wait for the server: the tab keeps its draft with its history, and the page warns.
++    save: (base, history, current, exit) => exit ? Effect.fail(new RepositoryError()) : Effect.suspend(() => {
++      let written: Document | undefined;
++      return saveMerged(base, history, read, (next, sync, prior) => Effect.map(write(next, sync, prior), document => { written = document; }), current)
++        .pipe(Effect.map(next => written ?? next));
++    }),
++  };
++}
++// A text-only entry gets its first history here, once: only one browser's can fill it at that revision, and every
++// other browser opens the stored one. The stored Markdown, revision and save time stay as they are.
++const sharedEntry = (id: DocumentId) => Effect.gen(function*() {
++  for (let attempt = 0; attempt < 3; attempt++) {
++    const entry = yield* sharedRepository.getEntry(id);
++    if (entry.sync !== null) return { document: entry.document, sync: entry.sync };
++    const sync = seedRecord(entry.document.markdown);
++    const seeded = yield* Effect.result(sharedRepository.saveEntry(entry.document, sync, entry.document.revision));
++    if (seeded._tag === "Success") return { document: entry.document, sync };
++    if (seeded.failure._tag !== "RevisionConflict") return yield* Effect.fail(seeded.failure);
++  }
++  return yield* Effect.fail(new RepositoryError());
++});
+ function openShared(starter: string, at: string | null, current: () => boolean) {
+   const open = Effect.gen(function*() {
+     const id = Option.getOrNull(decodeId((at ?? lastShared())?.toLowerCase()));
+     if (at !== null && !id) return yield* Effect.fail(new DocumentNotFound());
+     const empty = { draft: null, recovered: false };
+-    const { draft, recovered } = id ? yield* sharedTab(id).pipe(Effect.flatMap(tab => tab.read), Effect.orElseSucceed(() => empty)) : empty;
++    const pending = id ? yield* sharedTab(id).pipe(Effect.flatMap(tab => tab.read), Effect.orElseSucceed(() => empty)) : empty;
++    const { draft, recovered } = pending, draftRecord = "sync" in pending && typeof pending.sync === "string" ? pending.sync : null;
++    const unreadable = (error: { readonly _tag: string }) => ({ _tag: error._tag, draft: draft?.markdown ?? null });
+     // With a pending draft even the root must not replace a missing document with a starter.
+-    const document = id && (at !== null || draft) ? yield* openDocument(id).pipe(
+-      Effect.mapError(error => ({ _tag: error._tag, draft: draft?.markdown ?? null })),
+-    ) : yield* loadOrCreateDocument(id, starter);
++    const opened = id && (at !== null || draft) ? yield* openDocument(id).pipe(Effect.mapError(unreadable)) : yield* loadOrCreateDocument(id, starter);
++    const { document, sync: record } = yield* sharedEntry(opened.id).pipe(Effect.mapError(unreadable));
+     // The next address may already have opened while this response was on the wire.
+     if (current()) yield* storageIO(() => window.localStorage).pipe(Effect.flatMap(storage => rememberCurrentId(storage, document.id, sharedKey)), Effect.ignore);
+     return { document, draft, recovered, repository: sharedLayer, unavailable: false, address: document.id,
+-      checkpoint: (draft: Document | null) => Effect.flatMap(sharedTab(document.id), tab => tab.write(draft)) };
++      checkpoint: (draft: Document | null, sync?: string) => Effect.flatMap(sharedTab(document.id), tab => tab.write(draft, sync)),
++      sync: { store: sharedHistory(document.id), record, draftRecord, missing: false } };
+   }).pipe(Effect.provide(sharedLayer));
+   // Two first visits from the same browser should not both create a starter.
+   return at === null && navigator.locks ? withStorageLock(sharedKey, open) : open;
+ }
++// Both storage modes reach the other writers through the same relay.
++const transport = makeSseTransport(mergeUpdates);
+ const sharedDocuments = { lastOpened: lastShared, openDocument: openShared,
+   createDocument: (text?: string) => createDocument(text).pipe(Effect.provide(sharedLayer)),
+-  listDocuments: () => listDocuments().pipe(Effect.provide(sharedLayer)) };
+-const localDocuments = { lastOpened, openDocument: openAt, createDocument: newDocument, listDocuments: documents, transport: makeSseTransport(mergeUpdates) };
++  listDocuments: () => listDocuments().pipe(Effect.provide(sharedLayer)), transport };
++const localDocuments = { lastOpened, openDocument: openAt, createDocument: newDocument, listDocuments: documents, transport };
+ 
+ export function BrowserEditor(props: { starterMarkdown: string; provider: string | null; shared?: boolean }) {
+   const address = addressIn(usePathname() ?? "");
+  +62 -9

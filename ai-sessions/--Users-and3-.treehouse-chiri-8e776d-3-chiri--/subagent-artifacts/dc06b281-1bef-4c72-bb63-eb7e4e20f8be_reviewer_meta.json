@@ -1,0 +1,119 @@
+{
+  "runId": "dc06b281-1bef-4c72-bb63-eb7e4e20f8be",
+  "parentSessionId": "01a23de5-4591-7644-91d6-7f19973d8943",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 112515,
+    "output": 4146,
+    "cacheRead": 505088,
+    "cacheWrite": 0,
+    "cost": 1.2679951999999999,
+    "turns": 19
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Three user-visible backup retrieval failures traced to exact-HEAD branches, with reproduction conditions and regression targets."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "Read-only git revision/diff/status and numbered source/test inspection",
+          "result": "passed",
+          "summary": "Inspected the specified revision pair and traced backup creation, cleanup, owner checks, UI presentation, and fixture lifetime."
+        }
+      ],
+      "validationOutput": [
+        "The shared regression re-seeds on both navigations; the two local tests check stored backup bytes rather than writer retrieval."
+      ],
+      "residualRisks": [
+        "Static findings were not exercised live; final full-gate result was not checked."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "No review edits.",
+      "reviewFindings": [
+        "blocker: shared checkpoint consumed before owner opens",
+        "blocker: local tab-only backup omitted from refusal sheet",
+        "blocker: rejected same-address exit backup omitted from recovery UI"
+      ],
+      "manualNotes": "Reviewed the full ponytail skill. No files written or tests or servers started."
+    }
+  },
+  "launchContractDigest": "5484bbaa064aa6f73bc4ed02a13564ec306b41493ff9c6df4558dadddaf48377",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-3-chiri--/subagent-artifacts/dc06b281-1bef-4c72-bb63-eb7e4e20f8be_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796337351744
+}

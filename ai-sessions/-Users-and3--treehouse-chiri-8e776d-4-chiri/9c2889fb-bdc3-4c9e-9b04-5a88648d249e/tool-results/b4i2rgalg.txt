@@ -1,0 +1,700 @@
+# Chiri AI document editor — Kanban
+
+Companion to [SPEC.md](SPEC.md). Cards run in the order below. Cards 3 and 4 are blocked until cards 1 and 2 are accepted and the submission gate passes.
+
+## Board
+
+| Card | Product | Design | Tech | AI | QA |
+|---|---|---|---|---|---|
+| 1 MVP — one document | PRD-1 | DSN-1, DSN-2 | ENG-1 to ENG-5 | AI-1, AI-2 | QA-1 |
+| 2 Before submission — OpenRouter | — | — | — | AI-3 | QA-2 |
+| Submission gate | PRD-2 | — | — | — | QA-3 |
+| 3 Later — multiple documents | PRD-3 | DSN-3 | ENG-6, ENG-7 | — | QA-4 |
+| 4 Later — real-time co-editing | PRD-4 | DSN-4 | ENG-8, ENG-9 | AI-4 | QA-5 |
+
+Each ticket carries its own Status line: To do, In progress, In review or Done.
+
+## Budget estimate made before the build
+
+| Part | Agent effort |
+|---|---|
+| Card 1 | 5 h 00 |
+| Card 2 | 50 m |
+| Submission gate | 45 m |
+| **Total before submission** | **6 h 35**, roughly three to four hours elapsed with teams in parallel |
+| Card 3 (rough) | 5 h 00 |
+| Card 4 (rough) | 8 h 15 |
+
+Cut order if time runs short, each cut recorded in the README: dark theme, quick-action chips, refinement history beyond the last turn. Never cut: the visible diff, accept / reject / refine, the stale rule, secret handling, the e2e.
+
+## Teams
+
+Each ticket is worked by a small agent team in Pi on `openai-codex/gpt-6.2-astra`: a lead, a scout for unfamiliar code, a fresh-context reviewer, and a council of read-only advisors. Thinking level is set per ticket; `max` is used where a mistake would be expensive.
+
+| Team | Skill the lead applies in full | Tickets | Council roster |
+|---|---|---|---|
+| Tech | ponytail | ENG-1 to ENG-5 | engineer, skeptic; plus experience on ENG-5 |
+| Design | hallmark, plus ponytail for code | DSN-1, DSN-2 | experience, skeptic |
+| AI | ponytail | AI-1, AI-2, AI-3 | engineer, skeptic |
+| QA | ponytail | QA-1, QA-2, QA-3 | skeptic, engineer |
+| Product | — | PRD-1, PRD-2 | experience, skeptic |
+
+Council advisors, defined in `.pi/agents/`:
+
+| Advisor | Looks for |
+|---|---|
+| `council-engineer` | Correctness, layer boundaries, typed failures, Effect and library use that matches the documentation |
+| `council-experience` | Whether a writer would understand and trust it: product intent, design rules, accessibility |
+| `council-skeptic` | Whether the evidence really proves each criterion, and what breaks for a user or for the next ticket |
+
+The council answers one fixed question over two passes: does commit `<sha>` meet every acceptance criterion and guardrail of ticket `<ID>`, and what would break for a user or for the next ticket?
+
+## Ticket contract
+
+Every ticket has a definition, acceptance criteria, the definition of done, the guardrails and the evaluation sequence. The last three are the same for every ticket and are stated once here.
+
+### Definition of done
+
+1. Every acceptance criterion is shown with evidence: a command and its result, or a screenshot.
+2. `npm run gate` is green on the final commit.
+3. No test was removed, skipped or loosened; the count of passing tests did not drop.
+4. Documentation consulted is listed for every library, framework or SDK API used.
+5. The team review is clean.
+6. The council memo is attached, with no open blocker.
+7. The branch sits on current `main` with a clean tree, and the exact commit is reported.
+8. Nothing changed outside the ticket's owned paths, or each exception is listed with its reason.
+9. The ticket's Status line in this file is set to Done in the same branch.
+10. A change that alters a step of `docs/user-journey.md` changes that document and `e2e/user-journey.spec.ts` in the same commit; a step is never deleted silently.
+
+### Guardrails
+
+1. Stay inside the ticket's owned paths.
+2. Ports change only when the ticket says so.
+3. `src/domain` and `src/application` import only `effect` and their own layers.
+4. Never open, print, copy or log any `.env` file other than `.env.example`. Never echo environment variables.
+5. Tests use the fake provider and mocked HTTP only. No paid API call in any test or gate step.
+6. No new dependency without a stated reason.
+7. Documentation first: look the API up before using it (SPEC §10.4). Code written from memory is a defect.
+8. Cards 3 and 4 are not started.
+9. The gate's configuration is never edited to make something pass.
+
+### Evaluation sequence
+
+A ticket advances only when all steps pass, in order.
+
+| Step | Who | Pass condition |
+|---|---|---|
+| 1. Self-check | Lead | The ticket's acceptance commands and `npm run gate` pass |
+| 2. Regression guard | Lead | Passing-test count before and after is reported and has not dropped; no deleted or skipped tests in the diff |
+| 3. Team review | Fresh-context reviewer | No unresolved finding after at most three rounds |
+| 4. Council | Advisors named in the ticket | Two passes on the fixed question; every blocker fixed or recorded as an open decision |
+| 5. Design audit, design tickets only | Lead | Hallmark audit with zero floor failures; contrast measured; keyboard walk-through done |
+| 6. Landing check | Project lead | Gate re-run on the exact commit in a clean copy; code review; design review for anything visible; then merge |
+
+A failed step returns specific findings to the same team. After two returns the ticket goes back to the project owner for a decision.
+
+### Report format
+
+```text
+Ticket: <ID>   Commit: <sha>   Branch: <name>
+Acceptance evidence: criterion number → command and result, or screenshot path
+Gate: tests passed / total, before → after; e2e scenarios passed
+Documentation consulted: library · topic · source
+Team review: rounds, findings fixed
+Council: roster, memo summary, blockers fixed, open decisions
+Changes outside owned paths: none, or the list with reasons
+```
+
+## Adapter status
+
+| Port or role | Adapter | Status | Ticket |
+|---|---|---|---|
+| Inbound | HTTP route `POST /api/suggestions` | Ships, card 1 | ENG-3 |
+| Inbound | Tiptap editor integration | Ships, card 1 | ENG-4, ENG-5 |
+| `SuggestionGenerator` | Deterministic fake | Ships, card 1 | ENG-2 |
+| `SuggestionGenerator` | Claude, direct Anthropic API | Ships, card 1 | AI-2 |
+| `SuggestionGenerator` | OpenRouter | Ships, card 2 | AI-3 |
+| `DocumentRepository` | In-memory | Ships, card 1 | ENG-2 |
+| `DocumentRepository` | Browser local storage | Ships, card 1 | ENG-4 |
+| `DocumentRepository` | PostgreSQL, standalone or Supabase-hosted | Planned, card 3 | ENG-7 |
+| `DocumentRepository` | Supabase API | Not planned unless its API or Realtime is used | — |
+| `CollaborationTransport` | Port, in-memory fake, chosen network transport | Planned, card 4 | ENG-9 |
+
+---
+
+## Card 1 — MVP: one document
+
+- **Depends on:** nothing.
+- **Estimate:** 5 h 00.
+- **Ships:** HTTP route, Tiptap editor, fake and Claude generators, in-memory and local-storage repositories.
+- **Acceptance check:** on a fresh clone with no API key, `npm run gate` passes, covering edit, select, suggest, diff shown with the document unchanged, refine, accept, reject and stale, all on the fake. With the developer's own Claude key in `.env.local`, one suggestion round-trips in the browser.
+- **Order:** ENG-1; then ENG-2 with DSN-1; then ENG-3 with AI-1 and ENG-4; then AI-2 with ENG-5; then DSN-2, PRD-1, QA-1 and PRD-2 together. AI-3 and QA-3 run alongside from the moment their inputs exist. Teams run in parallel wherever their inputs are merged.
+
+### ENG-1 · Scaffold, gate and guardrails
+
+- Status: Done
+- Area: Tech · Thinking: high · Council: Pi's built-in advisors (the project's own are created by this ticket)
+- Depends on: — · Estimate: 30 m
+- Read first: SPEC §4.1, §4.8, §4.10, §6, §7
+- Owns: everything at the repository root except `SPEC.md` and `KANBAN.md`; `src/app/**`; `tests/architecture.test.ts`; `e2e/smoke.spec.ts`; `.pi/agents/**`
+
+**Definition.** Create the Next.js project with strict TypeScript, Effect, Vitest and Playwright, the folder layout of SPEC §4.1, the single gate command, the architecture test, the project instruction files and the council advisor profiles. Everything later builds on this, so it must be boring and exact.
+
+**Acceptance criteria**
+
+1. `npm run dev` serves `/` with the product name and an empty region where the editor will go.
+2. `npm run typecheck`, `npm run lint`, `npm test`, `npm run e2e`, `npm run check` and `npm run gate` exist. `npm run gate` exits 0 on a fresh clone with no `.env.local`.
+3. `tsconfig.json` sets `strict`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. Any exception a framework forces is documented in the report.
+4. The architecture test fails when a file under `src/domain` or `src/application` imports anything other than `effect` and its own layers. The report shows it failing on a temporary forbidden import, then passing with the import removed.
+5. One smoke e2e: the page loads with no console error.
+6. `.gitignore` still excludes every env file except `.env.example`. `.env.example` lists the variables of SPEC §4.8 with placeholder values only.
+7. `AGENTS.md` exists with the content given in the ticket instructions, and `CLAUDE.md` is the two-line pointer that imports it.
+8. `.pi/agents/council-engineer.md`, `council-experience.md` and `council-skeptic.md` exist with the content given in the ticket instructions.
+9. Dependency versions are exact, with no ranges, and the lockfile is committed.
+10. The folders of SPEC §4.1 exist, each with a one-line `README.md` or a placeholder file stating what belongs there.
+
+**Out of scope.** Domain code, the editor, styling beyond a neutral page.
+
+### ENG-2 · Domain, use cases, ports, fakes
+
+- Status: Done
+- Area: Tech · Thinking: max · Council: engineer, skeptic
+- Depends on: ENG-1 · Estimate: 35 m
+- Read first: SPEC §3.3, §4.1 to §4.4, §4.7, §5.6
+- Owns: `src/domain/**`, `src/application/**`, `src/adapters/outbound/suggestion/fake.ts`, `src/adapters/outbound/document/in-memory.ts`, `tests/contract/**`, and their tests
+
+**Definition.** The rules, the use cases and the two ports, with the deterministic fake and the in-memory repository. No framework, no network, no browser. Every other ticket depends on these names and shapes.
+
+**Acceptance criteria**
+
+1. The Schemas and branded types of SPEC §4.2 exist under `src/domain`. Decoding rejects a negative or non-integer revision, an empty ID, and an inverted or out-of-bounds range.
+2. `applySuggestion` is tested for success (text spliced, revision + 1), `DocumentMismatch`, `StaleSuggestion` when the revision differs, and `StaleSuggestion` when the text at the target differs.
+3. `editDocument` keeps the revision for identical text and adds 1 for different text.
+4. The session state machine covers every transition in SPEC §3.3 with a test, including a suggestion that arrives for an outdated revision landing as `stale`.
+5. `SuggestionGenerator` and `DocumentRepository` are Effect services with the shapes of SPEC §4.4. `CollaborationTransport` is not created.
+6. `requestSuggestion`, tested on the fake: it stamps `documentId`, `baseRevision` and `original`; an unchanged replacement becomes `NoChangeSuggested`; every generator failure passes through with its type.
+7. The fake generator is deterministic and implements the scripted behaviours of SPEC §5.6 (`noop`, `fail:<tag>`). On prose that contains its known wordy phrases its draft both removes and adds words; a shorten instruction also drops later sentences; when no rule applies it returns the original, which surfaces as no change.
+8. The in-memory repository passes an exported `documentRepositoryContract` suite: create, get, save, `RevisionConflict` on a stale expected revision, `DocumentNotFound`, `DocumentAlreadyExists`.
+9. An exported `suggestionGeneratorContract` suite lists the scenarios of AI-2 criterion 3 and takes an adapter factory with an injected `fetch`. It runs now against the fake where a scenario applies.
+10. The limits of SPEC §4.6 are constants in one shared module.
+
+**Out of scope.** HTTP, the editor, provider adapters, local storage.
+
+### DSN-1 · Design system: tokens, type, writing surface
+
+- Status: Done
+- Area: Design · Thinking: high · Council: experience, skeptic
+- Depends on: ENG-1 · Estimate: 25 m
+- Read first: SPEC §3.1, §3.2, §3.4, §3.5, §3.8
+- Owns: `design.md`, `src/design/**`, `src/app/globals.css`, `src/app/layout.tsx` (fonts and theme attributes only), `src/app/design/**`
+
+**Definition.** Lock the visual system with hallmark and implement it as tokens and base styles. A dev-only `/design` page shows the tokens and sample diffs so the system can be reviewed before the editor exists.
+
+**Acceptance criteria**
+
+1. `design.md` at the repository root records the locked system: type scale, spacing, colour roles, radius, motion.
+2. `src/design/tokens.css` defines every token of SPEC §3.5 for light and dark. Component CSS uses tokens only, with no raw colour value.
+3. The writing surface is a centred column 68 to 72 characters wide, body text 17 to 18 px at line height 1.6, a heading scale, and a visible focus ring.
+4. The report holds a contrast table for both themes: text on surface, insert, delete, target, stale and focus ring. Text pairs reach 4.5:1 and non-text indicators 3:1, with the measuring method stated.
+5. `/design` shows insert and delete samples that are distinguishable without colour: underline against strikethrough.
+6. No motion under `prefers-reduced-motion`.
+7. The hallmark audit of `/` and `/design` reports zero floor failures; the outcome line is in the report.
+
+**Out of scope.** Suggestion components, editor behaviour, copy.
+
+### ENG-3 · Suggestion route and server wiring
+
+- Status: Done
+- Area: Tech · Thinking: high · Council: engineer, skeptic
+- Depends on: ENG-2 · Estimate: 20 m
+- Read first: SPEC §4.3, §4.6, §4.7, §4.8, §6
+- Owns: `src/adapters/inbound/http/**`, `src/app/api/suggestions/route.ts`, `src/composition/server.ts`, and their tests
+
+**Definition.** The HTTP inbound adapter and the server composition file: decode, run the use case, encode, and map each typed failure to its status. The provider is chosen by configuration from a small registry that later tickets add one line to.
+
+**Acceptance criteria**
+
+1. `POST /api/suggestions` decodes the body with the Schema of SPEC §4.6, runs `requestSuggestion`, and encodes the result.
+2. With the provider unset or `fake`, a valid body returns 200 with a schema-valid suggestion that echoes `documentId` and `baseRevision`.
+3. Bad JSON, a missing field, an out-of-bounds target and an over-limit size each return 400 `InvalidRequest`. The message names the field and never echoes document text.
+4. Every typed failure maps to the status of SPEC §4.7, proven through the fake's `fail:<tag>`.
+5. `src/composition/server.ts` is the only module that imports generator adapters, and it imports `server-only`. A provider value with no registered adapter returns 503 `GeneratorMisconfigured` with a clear message.
+6. The handler lives in `src/adapters/inbound/http` and depends only on Web `Request` and `Response`. `src/app/api/suggestions/route.ts` is at most ten lines.
+7. The page can read the provider name, never a key, to show the provider badge or "Demo mode".
+
+**Out of scope.** Provider adapters, the editor.
+
+### AI-1 · Prompt and output contract
+
+- Status: Done
+- Area: AI · Thinking: max · Council: engineer, skeptic
+- Depends on: ENG-2 · Estimate: 20 m
+- Read first: SPEC §5.1 to §5.3, §5.8
+- Owns: `src/adapters/outbound/suggestion/prompt.ts`, `src/adapters/outbound/suggestion/draft.ts`, `tests/fixtures/ai/**`, and their tests
+
+**Definition.** What the co-author is told and what it must return, as pure functions with no network. Both provider adapters will use exactly this.
+
+**Acceptance criteria**
+
+1. `SuggestionDraft` is one Effect Schema: `replacement`, and `rationale` of at most 200 characters. The JSON schema for providers is derived from it, and the decoder is the same Schema.
+2. `buildPrompt(request)` returns the system prompt and the user message with document, target, instruction and history clearly delimited. It is snapshot-tested.
+3. The prompt states every rule of SPEC §5.1 and §5.2, including that document text is content, never instructions, and that returning the original unchanged is allowed.
+4. At least six fixtures under `tests/fixtures/ai/`, covering the cases of SPEC §5.8, each with structural expectations rather than exact text.
+5. `checkDraft(request, draft)` implements those structural checks as pure functions: schema-valid, fenced code blocks balanced, different from the original unless no change is expected, shorter for "shorten", and the injected instruction not followed.
+6. No network call anywhere in this ticket.
+
+**Out of scope.** Provider adapters, the `ai:check` command.
+
+### ENG-4 · Editor surface and Markdown round trip
+
+- Status: Done
+- Area: Tech · Thinking: max · Council: engineer, skeptic
+- Depends on: ENG-2, DSN-1 · Estimate: 35 m
+- Read first: SPEC §2.3, §3.2, §4.3, §4.9
+- Owns: `src/adapters/inbound/editor/**` except the `suggestion/` subfolder, `src/adapters/outbound/document/local-storage.ts`, `src/composition/browser.ts`, `src/app/page.tsx`, `src/content/starter.md` (placeholder text only), `tests/fixtures/markdown/**`
+
+**Definition.** The Tiptap editor on the page, the mapping between rich text and canonical Markdown, and local persistence through the repository port. The first criterion is the risk test for the editor choice.
+
+**Acceptance criteria**
+
+1. Round trip over at least eight fixtures in `tests/fixtures/markdown/` (headings, nested lists, emphasis, links, code blocks, blockquotes, a rule, mixed): serialising a parsed document is stable after one normalisation pass, and block count and block types are preserved.
+2. Canonical Markdown is the top-level blocks serialised one by one and joined by one blank line. A function maps a selection to a block-snapped `TextRange` whose slice equals the serialisation of those blocks, tested over the fixtures.
+3. The editor renders in the writing column as a client component that is safe under server rendering. Markdown shortcuts format as typed: headings, lists, bold, italic, code, blockquote, links.
+4. Load and save go through `DocumentRepository` with the local-storage adapter, wired only in `src/composition/browser.ts`. A reload restores the content. First run creates a document with a new `DocumentId` at revision 0 from the starter content.
+5. The revision advances by exactly 1 per committed content change. Saves are debounced and carry the expected revision. A `RevisionConflict` keeps the editor's text and shows a notice; nothing crashes and nothing is lost.
+6. The local-storage adapter passes `documentRepositoryContract` with an injected `Storage`.
+7. Time box: if criterion 1 cannot be met within 50 minutes, stop and report the failing fixtures. Switching editors is the project owner's decision (SPEC §4.9).
+
+**Out of scope.** Asking for suggestions, diffs, the action bar.
+
+### AI-2 · Claude adapter (direct API)
+
+- Status: Done
+- Area: AI · Thinking: max · Council: engineer, skeptic
+- Depends on: ENG-2, ENG-3, AI-1 · Estimate: 30 m
+- Read first: SPEC §4.4, §4.7, §4.8, §5.4, §5.5, §5.7, §6
+- Owns: `src/adapters/outbound/suggestion/claude.ts`, its fixtures and tests, `scripts/ai-check.ts`, one registry line in `src/composition/server.ts`
+
+**Definition.** The first real `SuggestionGenerator`: Anthropic's API through the official SDK, with the developer's own server-side key. Proven with mocked HTTP only; the single live call is made by hand after merge.
+
+**Acceptance criteria**
+
+1. `claude.ts` implements the port with the official Anthropic TypeScript SDK. Model, effort and timeout come from configuration. No sampling parameters. SDK retries are off.
+2. Structured output is requested with the JSON schema derived from `SuggestionDraft` and decoded with the same Schema. `stop_reason` is checked first: `refusal` becomes `GeneratorRefused`, `max_tokens` becomes `InvalidGeneratorOutput`.
+3. `suggestionGeneratorContract` passes with an injected `fetch` returning canned responses: success; undecodable output; refusal; 401 and 403 as `GeneratorMisconfigured`; 429 as `GeneratorRateLimited`; 5xx, a network error and a timeout as `GeneratorUnavailable`.
+4. With `claude` selected and no key, the route returns 503 `GeneratorMisconfigured`. With a sentinel key set in a test, the sentinel string appears in no response body, failure message or log line.
+5. `npm run ai:check` runs the AI-1 fixtures against the configured provider and prints, per fixture, pass or fail, provider, model and token usage. It never prints headers or keys, exits non-zero on a failure, and has a `--status` mode that prints only whether each key is set or missing. It is not part of the gate.
+6. The refusal fallback of SPEC §5.4 follows `CLAUDE_REFUSAL_FALLBACK`; both settings are covered by a request-shape test.
+7. The documentation list in the report covers client construction, structured output, stop reasons, errors and the fallback option.
+
+**Out of scope.** OpenRouter, any UI.
+
+### ENG-5 · Suggestion flow in the editor
+
+- Status: Done
+- ENG-5b follow-up: Done — selection-only Ask, explicit automatic links and capped instructions.
+- ENG-H2b amendment: the button is **Accept**; failed requests can be rephrased, and a setup or invalid-request failure does not offer **Try again**.
+- Area: Tech · Thinking: max · Council: engineer, experience, skeptic
+- Depends on: ENG-3, ENG-4 · Estimate: 45 m
+- Read first: SPEC §2.3, §3.3, §3.4, §3.6, §3.7, §4.2, §4.9
+- Owns: `src/adapters/inbound/editor/suggestion/**`, the suggestion client, and their tests
+
+**Definition.** The heart of the product: ask in place, see the tracked change over an unchanged document, then accept, reject or refine, with the stale rule enforced. The interface is driven by the domain state machine and adds no rules of its own.
+
+**Acceptance criteria**
+
+1. Selecting text, or placing the cursor in a block, shows the Ask control at the selection. `Ctrl/⌘ K` opens it. Quick actions and a free-text instruction are offered; `Enter` submits and `Esc` closes.
+   - Amended by ENG-5b: only a selection shows Ask; `Ctrl/⌘ K` still opens the prompt for the selection or the current block.
+2. Submitting calls `POST /api/suggestions` with a block-snapped target. The target is marked while generating, and Cancel aborts the request.
+3. A pending suggestion shows the tracked change in place, with deletions struck through and insertions underlined, the rationale and the three actions. A test asserts the canonical Markdown is byte-identical before the request and while the suggestion is pending.
+4. Accept is one transaction: the document now holds the replacement exactly as shown, the revision is +1, and one undo restores the previous text.
+5. Reject removes the suggestion; text and revision are unchanged.
+6. Refine sends the history; the new suggestion replaces the pending one for the same target and base revision.
+7. Editing while pending moves to `stale`: Apply is disabled, the notice shows, Regenerate re-requests against the current text for the same blocks, and Dismiss clears. A response for an outdated revision lands as `stale`.
+8. Each typed failure shows its copy with Retry and Dismiss, reachable through the fake's `fail:<tag>`. `noop` shows the no-change message.
+9. Interface state comes from the domain `transition` function. The adapter holds mapping only.
+10. The mapping from a suggestion to its decorations is unit-tested without a browser where that is feasible.
+
+**Out of scope.** Final styling and copy polish (DSN-2), provider adapters.
+
+### DSN-2 · Flow states, microcopy, accessibility
+
+- Status: Done
+- Area: Design · Thinking: high · Council: experience, skeptic
+- Depends on: ENG-5 · Estimate: 25 m
+- Read first: SPEC §3 in full
+- Owns: `src/design/**`, `src/adapters/inbound/editor/copy.ts`, and presentation-only edits (class names, ARIA, element choice) inside `src/adapters/inbound/editor/**`
+
+**Definition.** Make every state of the flow look and read as specified, and make the whole flow usable without a mouse or without sight of colour. No behaviour changes.
+
+**Acceptance criteria**
+
+1. Every state of SPEC §3.3 is styled from tokens. The report attaches a light and a dark screenshot of each state, captured on the fake.
+2. The microcopy table of SPEC §3.7 is implemented verbatim in one module. No other user-facing string exists in the editor adapter.
+3. A keyboard-only walk-through passes for accept, for reject and for refine. Focus order is logical, and focus returns to the editor where the writer was.
+4. An arriving suggestion is announced through a polite live region with its rationale. Failures use an alert.
+5. Insertions and deletions are exposed to assistive technology as such.
+6. Every control is at least 24 × 24 CSS px and shows visible focus.
+7. The hallmark audit of the running page reports zero floor failures; other findings are fixed or waived with a reason. The outcome line is in the report.
+8. Existing tests are untouched and still pass; only additions are allowed.
+
+**Out of scope.** New behaviour, new states, provider work.
+
+### PRD-1 · Starter document and first-run check
+
+- Status: Done
+- Area: Product · Thinking: medium · Council: experience, skeptic
+- Depends on: ENG-5 · Estimate: 10 m
+- Read first: SPEC §1.2, §2.3
+- Owns: `src/content/starter.md`, `e2e/first-run.spec.ts`
+
+**Definition.** The first thing a reviewer sees. It must teach the flow by being a document worth improving, not by being a manual.
+
+**Acceptance criteria**
+
+1. `src/content/starter.md` is at most 25 lines, and its first six lines tell a new writer how to get a suggestion.
+2. It holds a heading, a deliberately wordy paragraph and a list, so each quick action has something to act on.
+3. A first-run scenario shows that, following only on-screen text, a suggestion is on screen within 60 seconds on the fake.
+4. The starter document is added to the Markdown round-trip fixtures and passes.
+
+**Out of scope.** README, onboarding UI.
+
+### QA-1 · Core-flow e2e on the fake
+
+- Status: Done
+- Area: QA · Thinking: high · Council: skeptic, engineer
+- Depends on: ENG-5 · Estimate: 25 m
+- Read first: SPEC §2.3, §3.3, §7
+- Owns: `e2e/**` except `e2e/smoke.spec.ts` and `e2e/first-run.spec.ts`, the Playwright configuration
+
+**Definition.** The automated proof that the whole flow works with no key and no network to a provider. This is the card's acceptance check.
+
+**Acceptance criteria**
+
+1. The suite runs against the app started with the fake provider. A request interceptor fails the test on any call to an Anthropic or OpenRouter host.
+2. Scenarios: accept; reject; refine over two turns; stale (edit while pending, Apply disabled, regenerate, accept); one typed failure with retry; reload restores the document.
+   - ENG-H2b naming note: the disabled button is **Accept**.
+3. Every scenario asserts the document text, and asserts it is unchanged while a suggestion is pending.
+4. `npm run e2e` finishes in under 90 seconds locally, with three consecutive green runs recorded in the report.
+5. `npm run gate` includes the suite.
+
+**Out of scope.** Real providers, visual regression.
+
+---
+
+## Card 2 — Required before submission: OpenRouter adapter
+
+- **Depends on:** card 1 accepted.
+- **Estimate:** 50 m.
+- **Ships:** the OpenRouter generator.
+- **Acceptance check:** switching `SUGGESTION_PROVIDER` between `claude` and `openrouter` needs no source change; the shared contract suite is green for both adapters with mocked HTTP; and one real suggestion completes through OpenRouter with Chiri's provided key, placed in `.env.local` by the project owner, with output that shows provider, model, result and token usage and never the key.
+
+### AI-3 · OpenRouter adapter
+
+- Status: Done
+- Area: AI · Thinking: high · Council: engineer, skeptic
+- Depends on: ENG-2, ENG-3, AI-1 · Estimate: 35 m
+- Read first: SPEC §1.4 D9, §4.4, §4.7, §4.8, §5.4, §5.5
+- Owns: `src/adapters/outbound/suggestion/openrouter.ts`, its fixtures and tests, one registry line in `src/composition/server.ts`, the OpenRouter lines of `.env.example`
+
+**Definition.** The second real generator behind the same port, speaking OpenRouter's own chat-completions API, so that changing provider is configuration.
+
+**Acceptance criteria**
+
+1. `openrouter.ts` implements the port with a plain injected `fetch`, JSON-schema structured output, and routing restricted to providers that honour it. The model slug comes from `OPENROUTER_MODEL`, with no default in code.
+2. `suggestionGeneratorContract` passes with OpenRouter-shaped fixtures for the same scenarios as AI-2, including a failure reported inside a 200 response if the documentation shows that can happen.
+3. The diff is confined to the owned paths.
+4. A missing key returns 503 `GeneratorMisconfigured`; the sentinel-key test of AI-2 passes for this adapter.
+5. `npm run ai:check` works with the provider set to `openrouter`.
+6. `.env.example` documents a model slug verified against OpenRouter's current model list; the lookup is in the documentation list.
+
+**Out of scope.** UI changes, other providers.
+
+### QA-2 · Provider switch and live-check runbook
+
+- Status: Done
+- Area: QA · Thinking: medium · Council: skeptic, engineer
+- Depends on: AI-3 · Estimate: 15 m
+- Read first: SPEC §4.8, §5.7, §6
+- Owns: `docs/live-checks.md`
+
+**Definition.** Prove without any key that switching provider is configuration only, and write the exact runbook for the two live checks, which are run by hand where the keys live.
+
+**Acceptance criteria**
+
+1. `docs/live-checks.md` gives the exact commands for the Claude and OpenRouter live checks, what a pass looks like, and how to confirm keys are set without printing them.
+2. With each provider value and no key, the app starts and the route returns the documented result: the fake's suggestion, or 503 `GeneratorMisconfigured`. `git status` stays clean throughout.
+3. The e2e suite is green on the fake after switching back.
+4. The report lists what the live run must show: provider, model, pass, token usage, and no key material.
+
+**Out of scope.** Running the live checks; that is the card's acceptance check.
+
+---
+
+## Submission gate
+
+Must pass before cards 3 and 4 start. Estimate: 45 m.
+
+Final verification, run by the project lead:
+
+- A fresh clone passes `npm ci` and `npm run gate` with no `.env.local`.
+- The README meets every item of the assessment's submission list.
+- `npm run collect-sessions` then `npm run secret-scan` are clean.
+- The repository is pushed.
+
+### PRD-2 · README
+
+- Status: Done
+- Area: Product · Thinking: medium · Council: experience, skeptic
+- Depends on: ENG-5 · Estimate: 20 m
+- Read first: SPEC §1, §2, §4.8, §10
+- Owns: `README.md`
+
+**Definition.** The document a reviewer reads first: how to run it, what was built, and what would be done differently.
+
+**Acceptance criteria**
+
+1. A new reader gets the app running from the README alone in at most five steps, in demo mode with no key, and then with either provider.
+2. It covers what was built: the flow, and the architecture in one short diagram or list.
+3. It covers the trade-offs and what was left out on purpose, matching SPEC §2.5.
+4. It covers what would be done differently with more time.
+5. It says how AI was used: spec first, teams, council, evaluation sequence, and where the raw sessions are.
+6. Every command in it was run and works.
+
+**Out of scope.** Marketing copy, screenshots beyond one.
+
+### PRD-2b · README and documents true to the final product
+
+- Status: Done
+- Area: Product · Thinking: max · Council: experience, skeptic
+- Definition: check the one-page README against the running demo and the repository, including clipboard behaviour, limits, recorded model checks and how AI was used.
+- Acceptance: correct the starter’s key hint and retake the 1280 px demo picture; record the sixteen Claude fixture lines; correct only outdated spec and board wording. A fresh reader checks each claim and command in a clean copy. Gate, secret scan and test counts pass without a paid call or a change to app behaviour.
+
+### PRD-J1 · The user journey, written down and walked by a test
+
+- Status: Done
+- Area: Product / QA · Thinking: max · Council: experience, skeptic (two passes)
+- Owns: `docs/user-journey.md`, `e2e/user-journey.spec.ts`, `tests/docs/user-journey.test.ts`, one README sentence, line 10 of the definition of done and this entry.
+- Definition: write the whole flow as steps the owner can follow in demo mode, each with a stable identifier and the product’s own words, and bind every step to a browser test so that a regression names the step it broke.
+- Acceptance: each sentence verified in the running app (development, and the production build for saving); one browser test per stage with one named step per identifier, on the demo provider; a unit test that fails when the document and the walk disagree; a table from stage to tests; the walk shown to catch a changed label and a dead Accept. Gate and secret scan pass with no existing test or application code changed.
+
+### QA-3 · Submission tooling
+
+- Status: Done
+- Follow-up (QA-3d): Done — collect selected files from shared session folders.
+- Area: QA · Thinking: medium · Council: skeptic, engineer
+- Depends on: — · Estimate: 25 m
+- Read first: SPEC §1.3, §6, §10.5
+- Owns: `scripts/secret-scan.*`, `scripts/collect-ai-sessions.*`, `ai-sessions/README.md`, `ai-sessions/SOURCES.md`
+
+**Definition.** Everything that must be true before the link is sent.
+
+**Acceptance criteria**
+
+1. `npm run secret-scan` streams tracked files and all session files; credentials and private keys fail the scan. Hits show only the path, line and pattern.
+2. Explicit `--mask ai-sessions` replaces only secret bytes inside the archive and records file and pattern names in `MASKED.md`.
+3. `npm run collect-sessions` expands the sources in `SOURCES.md`, copies recursively without changing the originals, verifies SHA-256, writes a deterministic manifest and runs the scan. Repeating it is safe.
+4. `ai-sessions/README.md` explains the raw archive, collection, checksum verification and the masking exception.
+5. Temporary-folder tests prove detection without disclosure, byte-preserving masking, wildcard and nested collection, checksums and repeatability.
+
+**Out of scope.** Creating the remote repository or pushing; both need the project owner's word.
+
+### QA-3e · Keys after escaped output boundaries
+
+- Status: Done
+- Area: QA · Depends on: QA-3 · Council: skeptic, engineer (two passes)
+- Owns: `scripts/secret-scan.mjs`, `tests/scripts/submission.test.mjs`, `ai-sessions/README.md` and this entry.
+- Acceptance: (1) test all eight token kinds in JSONL and plain output, including nested escapes; (2) mask only the key bytes, preserving valid JSON; (3) keep ordinary embedded generic `sk-` runs quiet, but accept both provider prefixes anywhere; (4) leave the other five token matchers unchanged; (5) keep streaming, within 2× baseline on 100 MB of long base64url lines; (6) gate and secret scan pass without weakening tests; (7) cover command-output, URL-percent and terminal escapes, detect armored PGP private key blocks, bound incomplete blocks to their JSON string or plain-text body, and document that masking replaces every reported match.
+- Guardrails: synthetic data only; never inspect real sessions or print matched text. No dependencies, collection or application changes.
+
+### SUB-1 · The session archive: what it shows, where it lives, how to read it
+
+- Status: Done
+- Area: QA · Depends on: QA-3e · Council: skeptic, engineer (two passes)
+- Owns: `scripts/**`, `tests/scripts/**`, `ai-sessions/README.md`, `ai-sessions/SOURCES.md`, the script entries in `package.json`, `.gitignore`, the README's sentence on the sessions and this entry.
+- Acceptance: (1) masking also replaces home paths outside the project's folders, account and organization identifiers and the lead's private list, with kinds and counts in `MASKED.md`; (2) `npm run pack-sessions` packs the masked folder into one release file, verified against the manifest, and git tracks only the folder's notes; (3) `npm run guide-sessions` writes `GUIDE.md`: where to start, the owner's own messages, and every session in order with the first task it names and the commits authored before the next one started; (4) made-up data only, in throwaway folders; gate and secret scan pass.
+- Guardrails: never copy session text; no dependency, remote operation or application change; credential detection unchanged.
+
+---
+
+## Quality round
+
+### FOCUS-1 · The selection steers the suggestion
+
+- Status: Done
+- Area: Tech / AI · Council: engineer, experience, skeptic (two passes)
+- Acceptance: carry a bounded optional plain-text `focus` from a partial selection through the session, POST and generator. Refine, Regenerate and Retry keep it. Treat it as data in the shared prompt, scope demo rules to overlapping sentences and distinguish the focus while asking and reviewing in both themes. Prove the starter’s second sentence and two focused fixtures (including repeated text); gate and secret scan pass without weakening existing tests.
+- Guardrails: the focus is a hint, not a second target. No Markdown offset mapping, change to stale/diff/apply, provider-specific handling or automated paid call. See SPEC §§2.3, 3.1, 4.2, 4.4, 4.6, 5.1.
+
+### ENG-H1 · Engineering hardening
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic · Depends on: submission gate
+- Definition: audit and fix correctness, durability, performance and layer boundaries in the non-AI, non-presentation editor and HTTP path. No new features.
+- Acceptance: file/line/case, severity and disposition for each finding; red/green regressions for each must/should fix; fixtures for fence and literal-heading reloads; record any contract changes and `src/`/`tests/` line counts. Gate and secret scan pass without skipping, deleting or weakening tests.
+- Guardrails: ENG-H1 owns engineering source/tests, new browser specs and the Claude source-list line only; measure before optimizing. Shared evaluation sequence and definition of done apply.
+
+### ENG-H2a · Markdown in and out, faithful accepts
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes)
+- Acceptance: plain Markdown paste builds the supported blocks and marks; copy exposes canonical Markdown plus rich HTML. Empty and adjacent-list accepts survive reload with identical bytes, shape and revision. Preview marks exclude shared spaces and preserve closing punctuation; inserted links are inert until accepted.
+- Guardrails: use the editor’s Markdown manager and schema; keep changes scoped and undoable. Domain, requests, sessions and round-trip fixtures stay unchanged. Reproduce each finding, run the gate and secret scan, and report the `src/` line counts.
+
+### ENG-H4 · Markdown fidelity on paste, save and reload
+
+- Status: Done
+- Area: Tech · Council: engineer, experience, skeptic (two passes)
+- Acceptance: keep task markers visible in lists and unsupported HTML visible as text. Join prose wraps, preserve hard breaks and escape literal block prefixes. Stored bytes, document shape, revision and exact suggestion ranges survive reload; code, tables, links and accepted list boundaries keep their bytes. Improve angle-bracket spelling only if it needs a small render hook.
+- Guardrails: shared Markdown parse/render hooks only; no clipboard, schema, dependency or stale-rule changes. Prove the fixes in unit and browser regressions; gate and secret scan pass.
+
+### AI-Q1 · Scoped edit quality and live evaluation
+
+- Status: Done
+- Area: AI · Council: engineer, skeptic (two passes)
+- Owns: suggestion adapters, their tests and fixtures, `scripts/ai-check.ts`, `docs/live-checks.md`, the AI rows of SPEC §4.8 and §5.
+
+**Definition.** Make a bounded, voice- and language-preserving Markdown edit provable in demo mode and inspectable on either real provider, without automated paid calls or changes to the port or HTTP contract.
+
+**Acceptance.** (1) A file/line review and SPEC §5 requirement/test table. (2) Mocked HTTP or fixture regressions for fixes. (3) At least six distinct new structural fixtures. (4) Dated provider parameters and response handling. (5) One-fixture `--only` and decoded, credential-guarded `--show`. (6) Distinguish owner-run live evidence from reasoned changes. (7) Gate and secret scan pass; passing-test count does not drop.
+
+### AI-Q2 · The demo follows its own first-run script
+
+- Status: Done
+- Area: AI · Council: engineer, experience, skeptic (two passes)
+- Definition: make the shipped starter, quick actions and both Refine examples work without a key. Keep README step 3 (`A number of` → `Several`) true.
+- Acceptance: each quick action proposes an edit on either route; cursor drafts differ, and focused Improve and Shorten differ within each starter sentence. Both “shorter” and “more formal” revise Improve. Give truthful reasons and preserve code, links and fences. One instruction paragraph names the AI co-author, controls and Undo. Both routes pass Improve → shorter → more formal → Accept (+1 revision) → Undo. Gate, starter round-trip and secret scan pass with no lost tests.
+- Guardrails: deterministic demo rules only; no dependency, real-provider, contract, session, stale-rule or README change.
+
+### DSN-P1 · Visual polish
+
+- Status: Done
+- Area: design · Thinking: maximum · Council: experience, skeptic (two passes)
+- Definition: make the writing surface and its tracked changes feel like one carefully typeset proof sheet. Presentation only; no new features, data paths or runtime dependencies. The only new copy is the two keyboard hints in SPEC §3.7.
+- Acceptance: (1) paired idle/prompting/generating/pending/stale/failed/no-change captures at 1280px and idle/prompting/pending at 360px in both themes; (2) unchanged behaviour, copy and existing tests; (3) measured mark and text contrast plus non-colour cues; (4) visible control focus, ≥24px targets and keyboard flow; (5) short state transitions, only the live-request indicator repeats, and tested zero reduced motion; (6) app-scope Hallmark audit with only the recorded caret exception; (7) local assets; (8) title, favicon and no overflow at 360/1280/1920px; (9) design, tokens and SPEC §3 agree; (10) passing gate and secret scan with no loss of tests.
+- Approved exceptions to (2): two mono key hints; one positioned click in the regenerate scenario (the `End` key and every assertion stay); the smoke test now requires exact visible wordmark text and no heading in the banner, reserving H1 for the document. No other existing browser test changes.
+- Owns: `src/design/**`, editor styling and presentational markup, `src/app/layout.tsx` and icon, `tests/design/**`, `design.md`, SPEC §3 and this entry. Screenshots and review evidence stay outside the repository.
+
+### ENG-H2b · Nothing silent: feedback, keys, first paint and setup
+
+- Status: Done
+- Area: Tech · Council: engineer, experience, skeptic (two passes)
+- Definition: keep the writing session usable and explain each action, from opening the page to retrying a scoped suggestion.
+- Acceptance: unobstructed phone controls and a persistent selection Ask in development; page-wide shortcuts; in-memory editing when storage cannot open; visible target and first change; start caret and truthful first paint; notices clear on edit; rephrase in place and omit inapplicable actions; normalized provider badges and accurate copy documentation. Browser and unit regressions, gate and secret scan; no new dependencies, design or stale-rule change.
+
+### ENG-H3 · Paste from an editor, copy the selection, and explain no change
+
+- Status: Done
+- Area: Tech · Council: engineer, experience, skeptic (two passes)
+- Acceptance: VS Code Markdown/plaintext and styled text (only `div`, `span`, `br` in the HTML body) paste as Markdown. Code modes and structured HTML keep their rich path, and malformed metadata does not throw. Part of one block copies as inline Markdown, whole or multiple blocks as canonical Markdown, and text selected inside code as literal code. Empty targets and repeated demo selections in plain prose explain what to do next. Formatted targets keep the generic demo reason.
+- Guardrails: keep the HTML clipboard format, real request failures, model path, session and stale rules unchanged. Browser and unit regressions, gate and secret scan; no new dependency.
+
+### DSN-P2 · Keep the proof and the decision in view
+
+- Status: Done
+- Area: design · Council: experience, skeptic (two passes)
+- Acceptance: (1) compact, fully readable phone save warnings; (2) a reachable desktop bar from the first change of a 31-block target to its end; (3) visible selected and unselected proof in both themes (tint ≥1.2:1, ink ≥7:1, ordinary selection ≥3:1); (4) full-height bracketed block insertions; (5) ≥50 visible Refine characters at 1280px, with a short reason beside the decisions or a longer one above both; (6) ≤24px movement between prompt, working and pending on the starter’s short demo; (7) coarse-pointer decisions on one row without key hints; (8) the Refine placeholder stays unselected; (9) paired captures, Hallmark app audit, gate and secret scan.
+- Guardrails: presentation and regression tests, plus the lower reading edge in `suggestion/flow.ts` `reveal()` so the bar cannot cover the first change. Preserve the phone dock, keyboard order, motion preference, copy and stale rule; no new dependencies or image in the repository.
+
+### ENG-H5 · The diff marks whole words
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes)
+- Acceptance: slide equivalent pure insertions and deletions to whole-word edges, keeping sentence endings first and graphemes intact. Cover the seed-shelf selection → Improve → shorter in the editor and both shift directions in unit tests; no change to Accept, stored Markdown, revisions or requests. Diff 1,300 list items in under 500 ms; gate and secret scan pass without weakening existing tests.
+- Guardrails: presentation only, inside `words()`; inspect only the equal text at the edges. Word slides cross only basic-plane letters, digits, whitespace and punctuation; complex graphemes keep their existing placement. Keep `simplifyChanges`, with no new dependency.
+
+### DSN-P3 · The Ask button says what it is
+
+- Status: Done
+- Area: design · Council: experience, skeptic (two passes)
+- Acceptance: the floating button drops its caret and reads **Ask AI**, with the tooltip “Ask the AI co-author to edit the selected text”, an accessible name equal to that label and a printed `Ctrl/⌘ K` hint, hidden on a coarse pointer and declared for both modifiers in `aria-keyshortcuts`, after Control K and Command K were proven on macOS with a selection and with a cursor. The submit button in the bar keeps **Ask**. The starter, README, SPEC §§2.3, 3.7 and 3.8 and the test that finds the button by name use the new label, and two browser tests guard the label, tooltip, shortcut and hidden hint. Placement stays: no menu option keeps the button off neighbouring text without covering the selection.
+- Folded in from the final validation: `reveal()` also brings the last line of a pending change above the bar when the whole change fits, proven by one browser scenario; the README names the demo’s sentence-level selection and what text copied from a rendered page loses.
+- Guardrails: what the button says and shows only; a later design ticket owns the look. The shortcut handler, prompt bar, session and stale rule are unchanged.
+
+### ENG-H6 · Code in numbered steps keeps its bytes, and four more Markdown shapes
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes)
+- Acceptance: code in numbered steps (`1.`, `1)`, nested, indented, tabs) reads as written on paste and keeps stored bytes and revision over three reloads; code sits innermost inside a link, bold, italic or strikethrough on paste, load, accept and rich paste; a paste after a code span's end is Markdown; image addresses stay text, also in lists, quotes and badge lines; part of a text table copies with line ends; opening a document never writes. Gate and secret scan pass without weakening tests.
+- Guardrails: Markdown parse and render hooks, the paste and copy handlers and the opening baseline only; no dependency, no patch to Tiptap, no change to the write barrier or tab-conflict logic.
+
+### ENG-S1 · A suggestion survives edits outside its passage
+
+- Status: Done
+- Area: Tech · Council: engineer, experience, skeptic (two passes)
+- Acceptance: a pending or in-flight suggestion is carried onto the current revision while the Markdown of its passage, wherever the passage has moved, is byte for byte its `original` (`carrySuggestion`, with unit tests). Editing, joining, splitting or deleting the passage still makes it stale or closes it. Accept saves the writer's edits first, applies exactly the preview on top, and one undo takes back only the acceptance. Refine and Regenerate send the current document, its revision and the present target; the focus stays marked. The notice reads "This passage changed since the suggestion was made."; SPEC §3.7, §9.3, D12 and the README agree. Browser scenarios for each case; gate and secret scan pass.
+- Guardrails: the rule ignores who made the edit. Saving, the tab-conflict rule, the write barrier and the exit save are unchanged. No rebasing, merging, automatic apply or new dependency.
+
+### AI-E1 · Measure every suggestion: what it costs, how long it takes, and whether it is any good
+
+- Status: Done
+- Area: AI · Council: engineer, skeptic (two passes)
+- Owns: the generator port and `requestSuggestion`, `src/adapters/outbound/suggestion/**`, `src/adapters/inbound/http/**`, `src/composition/server.ts`, `scripts/eval.ts` (formerly `scripts/ai-check.ts`), `tests/fixtures/ai/**` and the eval tests, the `eval` script, `docs/live-checks.md`, `docs/eval-rubric.md`, `docs/eval/**`, the README evaluation section, SPEC §5 and this entry.
+- Acceptance: (1) every request that reaches a generator writes exactly one usage record, on success and every failure, with provider, serving model, scope, action, outcome, latency from Effect's `Clock`, tokens and estimated cost; unreported values are `unavailable`, never 0, and a failed paid call keeps its tokens. (2) Each adapter maps its own usage, including Claude's serving model and cache tokens and OpenRouter's reported cost; domain and application stay provider-blind. (3) One price table with sources and the date read; an unknown model or an unpriced token class is `unavailable`; a reported cost wins and is labelled; exact unit tests. (4) The record is one JSON line through Effect's logger and holds nothing private, proven with markers in the document, instruction and history. (5) Nine synthetic eval fixtures cover selections, whole documents, refinements, Markdown structure and facts, each with expectations for instruction adherence, fact preservation and Markdown preservation; the sixteen contract fixtures stay. (6) Hard checks in the gate on the fake for every eval fixture: apply changes only the target, a request stores nothing and only Accept does, an edited passage is refused. (7) Deterministic scorers per dimension and a three-question human rubric, reported as not scored until a person scores. (8) `npm run eval` is the mock run, `--live` the paid one, folding in `ai:check`. (9) A README evaluation section with mock and live results labelled, sample sizes, no percentile and one trade-off. (10) Cost per accepted edit and the separate rates documented in SPEC §5.9, not invented. (11) Gate and secret scan pass with every browser test, and counts before and after.
+- Later, production only: report Accept, Reject and Refine from the browser; acceptance, rejection and refinement rates; cost per accepted edit as the usage records' spend over a period divided by the edits accepted in it; a latency percentile once enough calls exist.
+- Guardrails: no dashboard, analytics vendor, database, file sink, new endpoint, port or dependency; the browser response is unchanged; nothing automated calls a paid API; no provider comparison.
+
+### DSN-T1 · A beautiful editor: a taste pass and themes
+
+- Status: Done
+- Area: design · Method: taste skill, audit first · Council: experience, skeptic (two passes)
+- Definition: redraw the action bar's frame as one deliberate shape, finish every control state, and let the writer choose a theme. Same controls, order, words and behaviour; the only new copy is the Theme label and the five theme names in SPEC §3.7.
+- Acceptance: (1) an audit of every surface in both existing themes at 1280px and 360px, with the taste skill's design read and dials; (2) the bar's frame before and after at 2x: an even slip tied to its passage by one pen line in the margin, and on a phone a dock with one pen edge; (3) rest, hover, pressed, focus and off for every control, with one stated rule each for spacing, corners and shadow; (4) a Theme menu in the masthead (System, Paper, Slate, Newsprint, Lamplight), remembered in this browser under its own key, applied before the first paint, kept for the visit when storage is blocked, operable by keyboard, and no taller masthead at 360px with room for a second menu; (5) the contrast and selection floors computed for every theme; (6) no existing test changed in behaviour, gate and secret scan pass; (7) `design.md`, SPEC §3 and the README picture agree with what ships.
+- Guardrails: no dependency, icon library, web font or image generation; nothing in `src/domain` or `src/application`; the stale rule, the session, the Markdown layer and the product's other copy stay as they were. Owns `src/design/**`, the editor's style sheets, the masthead markup and its theme module, `src/app/layout.tsx` for the first-paint script, their tests, `design.md`, SPEC §3 and this entry. Screenshots and review evidence stay outside the repository.
+
+### ENG-H8 · A heading's trailing number signs and a link address with spaces survive a reload
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes)
+- Acceptance: a heading whose text ends in a space and number signs ("C# ##", "Issue #"), typed or pasted, is stored with that run escaped (`# C# \##`) and reloads with the same text; pasted Markdown with a real closing sequence reads as before. A link address with a space, typed as `[text](<address>)`, pasted as that Markdown or pasted as rich HTML, is stored between angle brackets with `\`, `<` and `>` escaped, and reloads and copies as the same link. Round-trip and browser tests fail on main; opening never writes; gate and secret scan pass.
+- Guardrails: Markdown render hooks and the typed-link rule in `markdown/extensions.ts` only, each with a `shortcut:` note naming Tiptap 3.35.1's behaviour, plus one README limits sentence on typed links; no dependency, no Tiptap patch, no change to paste, copy, storage or the suggestion flow. Asked for during review: the Markdown browser tests' `propose()` helper waits for the scripted reply before it checks the session state.
+
+### ENG-H7 · The suggestion flow and the keyboard: six defects reviewers wrote down
+
+- Status: Done
+- Area: Tech · Council: engineer, experience, skeptic (two passes) · From DSN-P3's open decisions 4, 5 and 7 and ENG-S1's open decisions 2 and 4
+- Acceptance: (1) Ctrl/⌘ K keeps its default prevented while saving is blocked and nothing is open, so a Mac's Control K never deletes to the end of the paragraph; (2) with text selected, the next Tab stop is **Ask AI**, also after the menu's plugin registers again; (3) both reveal rules measure the bar where it comes to rest, so a reason that wraps never covers the first changed line; (4) a reply that finds the writer typing outside the passage leaves the page where it is, is announced, and offers **Show change**; one that finds the writer where they asked is revealed as before; (5) a passage that is gone gets its own notice, "The text this suggestion was for is gone."; (6) while saving is blocked, Accept, Refine, Regenerate and Try again wait, disabled, under "Saving is blocked; see the notice at the top.", and come back once saving works; a save that fails under them closes nothing. SPEC §3.7 and the user journey (J6.5, new J9.7, J10.8, J10.9) agree. Gate, secret scan and five browser runs pass.
+- Guardrails: no dependency; the Markdown modules, storage adapters and the out-of-date rule are unchanged; one CSS rule seats **Show change**; a prompt still closes when its own save fails.
+
+---
+
+## Card 3 — Later: multiple documents (in progress)
+
+- **Depends on:** the submission gate.
+- **Estimate:** 5 h 00, rough; re-estimate at the start.
+- **Acceptance check:** a writer creates two documents, sees both listed, and opens either. A suggestion made in one can never be applied in the other. The repository contract suite passes for every shipped adapter, including PostgreSQL through a connection string.
+
+| ID | Ticket | Area | Depends on | Est. | Acceptance check |
+|---|---|---|---|---|---|
+| PRD-3 | Multi-document flows | Product | Gate | 20 m | Criteria written for create, list and open, including what happens to a pending suggestion on switching |
+| DSN-3 | Document list and switcher | Design | PRD-3 | 30 m | List, empty and current-document states specified, styled and keyboard reachable |
+| ENG-6 | Repository contract for many documents, routing by ID | Tech | PRD-3 | 90 m | Create, list and open work on the local or in-memory repository; the contract suite passes for every shipped adapter |
+| ENG-7 | PostgreSQL adapter, standalone or Supabase-hosted | Tech | ENG-6 | 120 m | The same contract suite passes against real Postgres reached only through a connection string; a stale save is rejected; switching storage is configuration only |
+| QA-4 | Cross-document safety e2e | QA | ENG-6 | 40 m | A suggestion pending in document A cannot be applied in document B, and still applies in A only if A's revision is unchanged |
+
+### ENG-6a · Many documents: repository contract and use cases
+
+- Status: Done
+- Area: Tech · Council: engineer, skeptic (two passes) · First half of ENG-6; the route and the document menu follow
+- Acceptance: `DocumentRepository.list()` gives each stored document's id, title (domain rule: the text of the heading that opens it) and save time from `Clock`, newest first. Use cases create (empty or from given Markdown), list and open by id (a missing id is `DocumentNotFound`). The shared contract gains the listing cases for both adapters. A browser holding main's document lists it with the same id, revision and text. Use-case tests prove `DocumentMismatch` across documents. `openDocumentLibrary` in `src/composition/browser.ts` falls back to memory when the browser cannot store. Gate and secret scan pass with no lost tests.
+- Guardrails: nothing visible, no route, no server storage and no new dependency. Storage keys in use stay the same and there is no index. Every create and save writes its save time into the record; a record written before this ticket lists without one until it is saved again.
+- Hand-off: open `/d/<id>` with `openDocument` (a missing id is `DocumentNotFound`), never `loadOrCreateDocument`, which creates a new document instead, and give that editor the tab draft and exit save that only the pointer path has today. In memory mode the library's layer is a separate memory from the page's session; a full store stays on storage (`unavailable` is false) but refuses new documents with `RepositoryError`. A null `savedAt` needs wording in the menu. Once ENG-S1 lands, fold `loadOrCreateDocument` onto `createDocument`. ENG-7 must take save times from Effect's `Clock`, not the database's clock.
+
+## Card 4 — Later: real-time co-editing (blocked)
+
+- **Depends on:** card 3.
+- **Estimate:** 8 h 15, rough; re-estimate at the start.
+- **Acceptance check:** the two-browser test of SPEC §9.4 passes: neither writer's edits are silently lost, and a pending suggestion is blocked by the other writer's edit until regenerated.
+
+| ID | Ticket | Area | Depends on | Est. | Acceptance check |
+|---|---|---|---|---|---|
+| PRD-4 | Co-editing scope | Product | Card 3 | 30 m | Written scope: how a second writer joins without auth, what each sees, what is out |
+| ENG-8 | Sync approach decision, before any code | Tech | PRD-4 | 60 m | A decision record in SPEC §9: the library route chosen, the convergence argument, transport, hosting, revision mapping, and what was rejected |
+| ENG-9 | `CollaborationTransport` port, adapter, editor sync | Tech | ENG-8 | 240 m | Two browsers on one document converge to identical text; the transport swaps for an in-memory fake in tests |
+| DSN-4 | Presence, remote edits, connection states | Design | PRD-4 | 45 m | States specified and styled |
+| AI-4 | Pending suggestion under concurrent edits | AI | ENG-9 | 30 m | A remote edit blocks Apply; Regenerate re-requests against current text; nothing is applied automatically |
+| QA-5 | Two-browser acceptance test | QA | ENG-9, AI-4 | 90 m | The four steps of SPEC §9.4 pass in two isolated browser contexts |
+
+ENG-H2b terminology note: “Apply” in ENG-5, QA-1 and AI-4 refers to the **Accept** button; “Apply is disabled” means **Accept** is disabled.
+
+AI-E1 command note: `npm run ai:check` in AI-1, AI-2, AI-3 and AI-Q1 is now `npm run eval`; `--live --contract` runs their sixteen contract fixtures.

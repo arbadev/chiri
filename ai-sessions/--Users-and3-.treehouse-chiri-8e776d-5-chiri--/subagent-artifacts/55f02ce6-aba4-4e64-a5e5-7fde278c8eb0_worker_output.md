@@ -1,0 +1,6 @@
+**Action required.** The phone-row fix resolves the timing issue, but two geometry reads no longer require the measured element to be accessible.
+
+- `e2e/save-states.spec.ts:24` — The previous `header.getByRole("alert")` excluded hidden alerts. `querySelector('[role="alert"]')` does not. A phone warning with `visibility: hidden` still produces wrapped text rects and can pass; the text visibility assertions at lines 113 and 143 run **before** resizing. Measure the range on the role-resolved alert.
+- `e2e/editor-polish.spec.ts:217` — The previous tests required `getByRole("banner")`. A hidden `<header>` can now supply `bottom === 0`, making the clearance check pass without a visible banner. Anchor the synchronous geometry read on the role-resolved banner after settling the bar.
+
+**Otherwise clear.** `e2e/editor-polish.spec.ts:205–208,286–289` awaits the entrance, reads both button tops in one evaluation, and requires an absolute difference **<0.5 CSS px**. The first-line and control hit-tests remain, and lines 249–252 measure the 24px end gap in one evaluation. `capture.sh:8–9,17–19` samples list position synchronously per state; 0px is a reported observation, not an exact test requirement.

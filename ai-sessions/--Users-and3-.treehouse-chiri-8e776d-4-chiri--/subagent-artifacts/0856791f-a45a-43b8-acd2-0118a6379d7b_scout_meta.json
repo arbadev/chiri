@@ -1,0 +1,120 @@
+{
+  "runId": "0856791f-a45a-43b8-acd2-0118a6379d7b",
+  "parentSessionId": "01a2331b-ce56-739e-82c1-2239e18d46bc",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 67389,
+    "output": 35616,
+    "cacheRead": 1014272,
+    "cacheWrite": 0,
+    "cost": 2.3694607999999997,
+    "turns": 24
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Report includes reproduced failures, working cases, file:line references, a scoped fix and regression cases."
+        }
+      ],
+      "changedFiles": [
+        "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-4-chiri--/subagent-artifacts/outputs/c6f370a7-d9d2-4a87-a477-68e8dd378ad4/task-2.md"
+      ],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "node --experimental-strip-types --disable-warning=ExperimentalWarning --input-type=module",
+          "result": "passed",
+          "summary": "In-memory probes reproduced block reinterpretation, adjacent-list absorption and code/link corruption from global entity replacement."
+        }
+      ],
+      "validationOutput": [
+        "Verified fm/chiri-eng-h4 at 435ed81 against installed Tiptap 3.35.1 and official sources."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Report only; no repository changes.",
+      "reviewFindings": [
+        "src/adapters/inbound/editor/markdown/extensions.ts:52–54 protects headings but leaves several literal block prefixes ambiguous."
+      ],
+      "residualRisks": [
+        "Previously saved ambiguous Markdown does not record the original paragraph intent."
+      ],
+      "manualNotes": "No browser or test suites run, as requested."
+    }
+  },
+  "launchContractDigest": "ada86763a63ecde4c600007a1690fe53aa0f72631e38b0c652bad839409c9444",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-4-chiri--/subagent-artifacts/0856791f-a45a-43b8-acd2-0118a6379d7b_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796154561282
+}

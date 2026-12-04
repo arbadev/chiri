@@ -1,0 +1,559 @@
+src/adapters/inbound/editor/copy.ts                |  11 +
+ .../inbound/editor/editor-surface.module.css       |  16 +-
+ src/adapters/inbound/editor/editor-surface.tsx     | 236 +++++++++++++++++++--
+ src/app/d/[documentId]/page.tsx                    |   2 +
+ src/application/documents.ts                       |   8 +-
+ src/composition/browser.ts                         | 133 +++++++++---
+ tests/adapters/editor/addresses.test.ts            | 108 ++++++++++
+ tests/application/documents.test.ts                |  12 +-
+ 8 files changed, 474 insertions(+), 52 deletions(-)
+
+Changes:
+
+src/adapters/inbound/editor/copy.ts
+@@ -49,4 +49,15 @@ export const copy = {
+   "theme.slate": "Slate",
+   "theme.newsprint": "Newsprint",
+   "theme.lamplight": "Lamplight",
++  "tab.title": "{title} - Chiri",
++  "missing.title": "There is no document at this address.",
++  "missing.why": "Documents are kept in the browser that wrote them.",
++  "missing.short": "Not found",
++  "documents.new": "New document",
++  "leave.unsaved": "This draft has edits that are not saved.",
++  "leave.stay": "Stay",
++  "leave.leave": "Leave without saving",
++  "announce.opened": "Opened “{title}”.",
++  "announce.leftUnsaved": "Left “{title}” without saving.",
++  "announce.suggestionClosed": "Closed the suggestion in “{title}”.",
+ } as const;
+  +11 -0
+
+src/adapters/inbound/editor/editor-surface.module.css
+@@ -6,7 +6,7 @@
+   grid-template-columns: auto minmax(0, 1fr) fit-content(36ch) fit-content(46ch) auto;
+   gap: var(--space-4);
+ }
+-.header :global(.wordmark) { display: flex; align-items: center; gap: var(--space-2); }
++.header :global(.wordmark) { display: flex; align-items: center; gap: var(--space-2); color: inherit; text-decoration: none; }
+ /* The app's icon in the theme's own pen: the rounded square of app/icon.svg, its insertion mark cut out by luminance. */
+ .header :global(.wordmark)::before {
+   content: ""; width: var(--space-6); height: var(--space-6); background: var(--accent);
+@@ -127,6 +127,20 @@ main.sheet {
+ /* A marked rule or empty block keeps the target's dotted edge below it: the stroke runs on through that edge. */
+ .writing > mark::before { bottom: -1px; }
+ 
++/* Leaving a draft whose edits are not saved: one masthead row, its keys compact like the masthead's menus, full-size to the hand. */
++.guard {
++  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
++  padding-block-start: var(--space-3); border-block-start: 1px solid var(--border);
++}
++.guard p { flex: 1 1 24ch; color: var(--danger); font-size: var(--text-size-small); }
++.guard button { position: relative; min-height: 0; block-size: var(--control-height-compact); padding-inline: var(--space-2); font-size: var(--text-size-small); }
++.guard button::after { content: ""; position: absolute; inset: min(0px, calc((100% - var(--control-height)) / 2)); }
++.guard kbd { margin-inline-start: var(--space-2); }
++@media (pointer: coarse) { .guard kbd { display: none; } }
++/* An address with no document: the sheet says so where the manuscript would be. */
++.missing { display: grid; justify-items: start; gap: var(--space-4); }
++.missing h1 { font-size: var(--text-size-h2); }
++
+ .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+ p.notice { margin-block-end: var(--space-4); color: var(--warning); }
+ 
+  +15 -1
+
+src/adapters/inbound/editor/editor-surface.tsx
+@@ -1,11 +1,12 @@
+ "use client";
+ 
+ import { Slice, type Node } from "@tiptap/pm/model";
+-import { Selection } from "@tiptap/pm/state";
++import { Selection, TextSelection } from "@tiptap/pm/state";
+ import { Transform } from "@tiptap/pm/transform";
+ import { type Editor, type EditorEvents, EditorContent, useEditor } from "@tiptap/react";
+ import { Effect, type Layer, Result } from "effect";
+-import { useEffect, useState } from "react";
++import Link from "next/link";
++import { useEffect, useLayoutEffect, useRef, useState } from "react";
+ import { acceptSuggestion, recordEdit } from "../../../application/documents";
+ import { applySuggestion, editDocument } from "../../../domain/document";
+ import type { DocumentRepository } from "../../../application/ports/document-repository";
+@@ -20,14 +21,32 @@ import { ThemeMenu } from "./theme-menu";
+ 
+ const saveDelay = 300;
+ 
+-type OpenDocument = (starter: string) => Effect.Effect<{
++// `at` is the document's address, or null at the root, which opens the document this browser had open last.
++type OpenDocument = (starter: string, at: string | null) => Effect.Effect<{
+   document: Document; recovered: boolean; unavailable: boolean; repository: Layer.Layer<DocumentRepository>;
+   saveOnLeave?: (next: Document, expected: Document["revision"]) => Effect.Effect<Document, { readonly _tag: string }>;
+   draft: Document | null; checkpoint: (draft: Document | null) => Effect.Effect<void, { readonly _tag: string }>;
++  // Where the document opens from now on: its own address, or null to keep the root's.
++  address: string | null;
+ }, { readonly _tag: string }>;
+ type SaveState = "opening" | "saved" | "saving" | "memory" | "unavailable" | "conflict";
++// A document that was left: its title, whether the writer left it without saving (drop then lets its edits go), and
++// whether a suggestion closed with it.
++type Left = { readonly title: string; readonly unsaved: boolean; readonly suggestion: boolean; readonly drop?: () => void };
++// scroll: where the page stood in this document, when the browser has already moved it (Back, Forward).
++type Leave = (scroll?: number) => Promise<Left | null>;
++// id is null for an address with no document; serial tells the document on screen from one already left.
++type Opened = { readonly serial: number; readonly id: string | null; readonly address: string | null; readonly title: string; readonly leave?: Leave };
+ 
+-export function EditorSurface({ starterMarkdown, openDocument, provider }: { starterMarkdown: string; openDocument: OpenDocument; provider: string | null }) {
++const nothingLeft: Left = { title: "", unsaved: false, suggestion: false };
++// Where the writer was in each document this tab has left; back there on return, for as long as the page lives.
++const places = new Map<string, { readonly anchor: number; readonly head: number; readonly scroll: number }>();
++const tabTitle = (title: string) => copy["tab.title"].replace("{title}", () => title);
++
++function DocumentView({ starterMarkdown, openDocument, provider, at, serial, home, create, onOpened, onTitle }: {
++  starterMarkdown: string; openDocument: OpenDocument; provider: string | null; at: string | null; serial: number;
++  home: () => void; create: () => void; onOpened: (opened: Opened) => void; onTitle: (serial: number, title: string) => void;
++}) {
+   const suggestions = useSuggestionSession();
+   const { session } = suggestions;
+   const [saveState, setSaveState] = useState<SaveState>("opening");
+@@ -36,6 +55,11 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
+   const [revision, setRevision] = useState<number | null>(null);
+   const [title, setTitle] = useState("");
+   const [recovered, setRecovered] = useState(false);
++  const [missing, setMissing] = useState(false);
++  // While set, the masthead asks before leaving a draft whose edits are not saved.
++  const [guard, setGuard] = useState<{ stay: () => void; leave: () => void } | null>(null);
++  const sessionNow = useRef(session);
++  useLayoutEffect(() => { sessionNow.current = session; }, [session]);
+   const editor = useEditor({
+     immediatelyRender: false, editable: false, extensions, content: starterMarkdown, contentType: "markdown",
+     onCreate: ({ editor }) => connect(editor),
+@@ -53,6 +77,19 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
+     return () => document.removeEventListener("keydown", keydown, true);
+   }, [flow]);
+ 
++  useEffect(() => {
++    if (!guard) return;
++    // Esc answers the guard before a pending suggestion: the suggestion keys listen on the document, after the window.
++    const escape = (event: KeyboardEvent) => {
++      if (event.key !== "Escape" || event.isComposing) return;
++      event.preventDefault();
++      event.stopPropagation();
++      guard.stay();
++    };
++    window.addEventListener("keydown", escape, true);
++    return () => window.removeEventListener("keydown", escape, true);
++  }, [guard]);
++
+   async function connect(editor: Editor) {
+     const manager = editor.markdown!;
+     editor.view.setProps({
+@@ -116,31 +153,54 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
+         return canonicalMarkdown(editor.schema.topNodeType.create(null, content), manager);
+       },
+     });
+-    const updateTitle = () => {
++    const titleNow = () => {
+       const first = editor.state.doc.firstChild;
+-      setTitle((first?.type.name === "heading" && first.textContent) || copy["document.untitled"]);
++      return (first?.type.name === "heading" && first.textContent) || copy["document.untitled"];
++    };
++    const updateTitle = () => {
++      const name = titleNow();
++      setTitle(name);
++      onTitle(serial, name);
+     };
+-    const loaded = await Effect.runPromise(Effect.result(openDocument(canonicalMarkdown(editor.state.doc, manager))));
++    const loaded = await Effect.runPromise(Effect.result(openDocument(canonicalMarkdown(editor.state.doc, manager), at)));
+     if (editor.isDestroyed) return;
++    if (Result.isFailure(loaded) && loaded.failure._tag === "DocumentNotFound") {
++      setMissing(true);
++      setTitle(copy["missing.short"]);
++      onTitle(serial, copy["missing.short"]);
++      return onOpened({ serial, id: null, address: at, title: copy["missing.short"] });
++    }
+     editor.setEditable(true, false);
+     let finishBeforeClose = () => false;
+     const warn = (event: BeforeUnloadEvent) => { if (!finishBeforeClose()) { event.preventDefault(); event.returnValue = true; } };
+     const protect = () => window.addEventListener("beforeunload", warn);
+     const release = () => window.removeEventListener("beforeunload", warn);
+-    editor.on("destroy", release);
+     if (Result.isFailure(loaded)) {
++      editor.on("destroy", release);
+       setSaveState("unavailable");
+       updateTitle();
+       editor.on("update", () => { updateTitle(); protect(); });
+       return;
+     }
+-    const { repository, document: initial, draft, checkpoint, saveOnLeave, unavailable: memory } = loaded.success;
++    const { repository, document: initial, draft, checkpoint, saveOnLeave, unavailable: memory, address } = loaded.success;
++    // Text only this page holds keeps its warning for the tab's close, even after the writer moves to another document.
++    if (!memory) editor.on("destroy", release);
+     const unsaved = draft && draft.markdown !== initial.markdown ? draft : null;
+     let conflict = unsaved !== null && unsaved.revision !== initial.revision;
+     let saved = conflict && unsaved ? unsaved : initial;
++    // After a switch, the writing takes the caret: where the writer was in this document in this tab, or its start.
++    const focus = serial > 0, place = focus ? places.get(initial.id) : undefined;
+     editor.chain().setMeta("addToHistory", false).setContent(unsaved?.markdown ?? saved.markdown, { contentType: "markdown", emitUpdate: false })
+-      .command(({ tr }) => { tr.setSelection(Selection.atStart(tr.doc)); return true; }).run();
++      .command(({ tr }) => {
++        const near = (position: number) => tr.doc.resolve(Math.min(position, tr.doc.content.size));
++        tr.setSelection(place ? TextSelection.between(near(place.anchor), near(place.head)) : Selection.atStart(tr.doc));
++        return true;
++      }).run();
+     updateTitle();
++    if (focus) {
++      editor.view.focus();
++      window.scrollTo(0, place?.scroll ?? 0);
++    }
+     let dirty = unsaved !== null;
+     // Opening never writes: what the editor would save is the stored revision's baseline until the first edit saves it.
+     if (!dirty) saved = { ...saved, markdown: canonicalMarkdown(editor.state.doc, manager) };
+@@ -243,6 +303,36 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
+       document.removeEventListener("visibilitychange", onVisibility);
+       window.removeEventListener("pagehide", leaving);
+     });
++    const suggestionOpen = () => {
++      const now = sessionNow.current;
++      return "suggestion" in now || ("attempt" in now && !!now.attempt.previous);
++    };
++    let departing: Promise<Left | null> | null = null;
++    // The way out of this document: it waits for a save in flight and, when saving has failed, asks the writer first.
++    const leave: Leave = (scroll = window.scrollY) => departing ??= (async () => {
++      const { anchor, head } = editor.state.selection;
++      places.set(initial.id, { anchor, head, scroll });
++      const left = (unsaved: boolean): Left => ({ title: titleNow(), unsaved, suggestion: suggestionOpen() });
++      if (await flush()) return left(false);
++      return new Promise<Left | null>(resolve => setGuard({
++        stay: () => {
++          setGuard(null);
++          resolve(null);
++          editor.view.focus();
++          window.scrollTo(0, scroll);
++        },
++        leave: () => {
++          setGuard(null);
++          resolve({ ...left(true), drop() {
++            // The writer chose to let these edits go: this tab's copy goes too, so coming back opens the saved draft.
++            clearTimeout(timer);
++            dirty = false;
++            stash(null);
++          } });
++        },
++      }));
++    })().finally(() => { departing = null; });
++    onOpened({ serial, id: initial.id, address, title: titleNow(), leave });
+   }
+ 
+   // The sheet precedes the masthead in the page so that the first Tab reaches the manuscript; CSS draws the masthead on top.
+@@ -253,16 +343,138 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
+       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
+         {session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => session.suggestion.rationale)}
+       </span>
+-      <EditorContent editor={editor} />
++      {missing ? <div className={styles.missing}>
++        <h1>{copy["missing.title"]}</h1>
++        {/* shortcut: true while documents are kept in browser storage; reword or drop it when ENG-7 stores them on a server. */}
++        <p>{copy["missing.why"]}</p>
++        <button type="button" className="primary" onClick={create}>{copy["documents.new"]}</button>
++      </div> : <EditorContent editor={editor} />}
+       {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} />}
+     </main>
+     <header className={styles.header}>
+-      <span className="wordmark">{copy.wordmark}</span>
++      {/* The root opens the document this browser had open last; leaving this one comes first. */}
++      <Link href="/" className="wordmark" onNavigate={event => { event.preventDefault(); home(); }}>{copy.wordmark}</Link>
+       <span className={`caption ${styles.title}`}>{title}</span>
+       <span className={`caption ${styles.provider}`}>{provider === "fake" ? copy["demo.badge"] : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`] : copy["provider.unconfigured"]}</span>
+       <span className={`state-name ${styles.save}`} data-save={displaySaveState} role={displaySaveState === "conflict" || displaySaveState === "unavailable" ? "alert" : "status"}>{displaySaveState !== "opening" && copy[`save.${displaySaveState}`]}</span>
+       <div className={styles.tools}><ThemeMenu /></div>
+       {suggestions.notice === "ask.nothingToEdit" && <span className="caption" style={{ gridColumn: "1 / -1", contain: "inline-size" }} role="status">{copy["ask.nothingToEdit"]}</span>}
++      {guard && <div className={styles.guard} role="group" aria-labelledby="leave-unsaved">
++        <p id="leave-unsaved" role="alert">{copy["leave.unsaved"]}</p>
++        <button type="button" className="primary" aria-keyshortcuts="Escape" autoFocus onClick={guard.stay}>
++          {copy["leave.stay"]}<kbd aria-hidden="true">{copy["key.escape"]}</kbd>
++        </button>
++        <button type="button" onClick={guard.leave}>{copy["leave.leave"]}</button>
++      </div>}
+     </header>
+   </>;
+ }
++
++/** The documents of this page, one on screen at a time, each at its own address. */
++export function EditorSurface({ address, here, go, lastOpened, createDocument, ...view }: {
++  starterMarkdown: string; openDocument: OpenDocument; provider: string | null;
++  // The address the router renders, and the one in the location bar now: a document's, or null for the root.
++  address: string | null; here: () => string | null;
++  go: (to: string | null, replace: boolean) => void; lastOpened: () => string | null;
++  createDocument: () => Effect.Effect<Document, { readonly _tag: string }>;
++}) {
++  // The location bar can run ahead of the document on screen (Back, Forward): that one is left first, which may ask the writer.
++  const [shown, setShown] = useState({ key: 0, address });
++  const [announcement, setAnnouncement] = useState("");
++  const now = useRef(shown), wanted = useRef(address), exit = useRef<Leave | null>(null), opened = useRef<string | null>(null);
++  const parting = useRef<Left | null>(null), creating = useRef(false), title = useRef(""), product = useRef("");
++  // Goes to an address once the document on screen is left; the effect below sets it.
++  const move = useRef<(to: string | null, left?: Left) => void>(() => {});
++  useLayoutEffect(() => { now.current = shown; }, [shown]);
++
++  useLayoutEffect(() => {
++    // Next's route announcer reads the tab's title as the router's address changes. Between two documents the title is the
++    // product's own, so that it never names the document being left; the next document, or Stay, sets it again.
++    product.current ||= document.title;
++    if (address !== now.current.address) document.title = product.current;
++  }, [address]);
++
++  useEffect(() => {
++    const leaveShown = (scroll?: number) => exit.current?.(scroll) ?? Promise.resolve(nothingLeft);
++    // Navigation events, not the router's renders, drive this: a Stay that puts an address back and a quick Back must
++    // both be seen, even when the router renders only the last of them.
++    const settle = (to: string | null, leaving: Promise<Left | null>) => {
++      wanted.current = to;
++      void leaving.then(left => {
++        if (wanted.current !== to) return; // The location has moved on; its own move decides.
++        if (!left) {
++          // Stay: the document on screen takes its address and its title back.
++          wanted.current = now.current.address;
++          if (title.current) document.title = tabTitle(title.current);
++          return go(now.current.address, false);
++        }
++        left.drop?.();
++        parting.current = left;
++        exit.current = null;
++        opened.current = null;
++        title.current = "";
++        document.title = product.current;
++        setShown(({ key }) => ({ key: key + 1, address: to }));
++      });
++    };
++    move.current = (to, left) => {
++      go(to, false);
++      settle(to, left ? Promise.resolve(left) : leaveShown());
++    };
++    // Right after popstate the browser restores the scroll of the entry it returns to, while the document being left is
++    // still on screen: keep where that document stood.
++    const pop = () => {
++      const to = here();
++      if (to === now.current.address) wanted.current = to;
++      else settle(to, leaveShown(window.scrollY));
++    };
++    window.addEventListener("popstate", pop, true);
++    return () => window.removeEventListener("popstate", pop, true);
++  }, [go, here]);
++
++  const opens = ({ serial: key, id, address: to, title: name, leave }: Opened) => {
++    if (key !== now.current.key) return;
++    exit.current = leave ?? null;
++    opened.current = id;
++    const left = parting.current;
++    parting.current = null;
++    if (key > 0) setAnnouncement([
++      left?.unsaved ? copy["announce.leftUnsaved"].replace("{title}", () => left.title) : "",
++      left?.suggestion ? copy["announce.suggestionClosed"].replace("{title}", () => left.title) : "",
+  ... (37 additions truncated)
+  +224 -12
+
+src/app/d/[documentId]/page.tsx
+@@ -0,0 +1,2 @@
++// A document's address: the same page as the root, which opens the document the address names.
++export { default } from "../../page";
+  +2 -0
+
+src/application/documents.ts
+@@ -1,14 +1,14 @@
+ import { Effect } from "effect";
+ import { applySuggestion, editDocument } from "../domain/document";
+-import { DocumentId, Revision, type Document, type Suggestion } from "../domain/model";
++import type { Document, DocumentId, Suggestion } from "../domain/model";
++import { createDocument } from "./document-library";
+ import { DocumentRepository } from "./ports/document-repository";
+ 
++// A new document comes from createDocument, so every id has one source.
+ export function loadOrCreateDocument(currentId: DocumentId | null, starterMarkdown: string) {
+   return Effect.gen(function*() {
+     const repository = yield* DocumentRepository;
+-    const create = () => repository.create({
+-      id: DocumentId.make(crypto.randomUUID()), revision: Revision.make(0), markdown: starterMarkdown,
+-    });
++    const create = () => createDocument(starterMarkdown);
+     return yield* (currentId === null ? create() : repository.get(currentId).pipe(Effect.catchTag("DocumentNotFound", create)));
+   });
+ }
+  +4 -4
+
+src/composition/browser.ts
+@@ -2,44 +2,72 @@
+ 
+ import { Effect, Layer, Option, Schema } from "effect";
+ import { SecureRandom } from "effect/crypto";
++import { usePathname } from "next/navigation";
+ import { createElement } from "react";
+ import { makeInMemoryRepository } from "../adapters/outbound/document/in-memory";
+ import { EditorSurface } from "../adapters/inbound/editor/editor-surface";
+ import { BackedUpRecord, lastReadable, makeLocalStorageRepository, readCurrentId, rememberCurrentId, saveRecord, storageIO, tabCheckpoint, withStorageLock } from "../adapters/outbound/document/local-storage";
++import { createDocument, openDocument } from "../application/document-library";
+ import { loadOrCreateDocument } from "../application/documents";
+ import { DocumentRepository } from "../application/ports/document-repository";
+-import { Document, DocumentId, Revision } from "../domain/model";
++import { DocumentNotFound } from "../domain/errors";
++import { Document, DocumentId } from "../domain/model";
+ 
+-export function openCurrentDocument(starter: string, getStorage = () => window.localStorage, getTab = () => window.sessionStorage) {
++type Repository = typeof DocumentRepository.Service;
++// New documents take their ids from one source, the use cases' SecureRandom.
++const withIds = (repository: Repository) => Layer.merge(Layer.succeed(DocumentRepository, repository), SecureRandom.layerWebCrypto);
++const decodeRecord = Schema.decodeUnknownOption(Schema.fromJsonString(Document));
++const decodeId = Schema.decodeUnknownOption(DocumentId);
++
++// Without `at`: the document this browser had open last, or a new one from the starter. With `at`: that document, which
++// becomes the one this browser had open last; it is never created, so a missing record is DocumentNotFound.
++export function openCurrentDocument(starter: string, getStorage = () => window.localStorage, getTab = () => window.sessionStorage, at?: DocumentId) {
+   return Effect.gen(function*() {
+     const storage = yield* storageIO(getStorage);
+-    const repository = Layer.succeed(DocumentRepository, makeLocalStorageRepository(storage));
++    const repository = withIds(makeLocalStorageRepository(storage));
+     return yield* withStorageLock("chiri:current-document", Effect.gen(function*() {
+       const current = yield* readCurrentId(storage), scratch = yield* storageIO(getTab);
+-      const prior = current.id && tabCheckpoint(scratch, current.id);
++      const id = at ?? current.id;
++      const prior = id && tabCheckpoint(scratch, id);
+       const { draft, recovered } = prior ? yield* prior.read : { draft: null, recovered: false };
+       const fallback = draft?.markdown ?? starter;
+-      const loaded = yield* loadOrCreateDocument(current.id, fallback).pipe(
+-        Effect.map(document => ({ document, recovered: current.recovered || recovered })),
+-        Effect.catchIf(error => error instanceof BackedUpRecord, () => loadOrCreateDocument(null, fallback).pipe(
++      const loaded = yield* Effect.gen(function*() {
++        const document = at ? yield* openDocument(at) : yield* loadOrCreateDocument(id, fallback);
++        return { document, recovered: (!at && current.recovered) || recovered };
++      }).pipe(
++        Effect.catchIf(error => error instanceof BackedUpRecord, () => createDocument(fallback).pipe(
+           Effect.map(document => ({ document, recovered: true })),
+         )),
+         Effect.provide(repository),
+       );
+-      const rotated = current.id !== loaded.document.id;
+-      if (rotated) {
+-        yield* rememberCurrentId(storage, loaded.document.id);
+-        if (prior && draft) yield* prior.write(null);
+-      }
++      if (current.id !== loaded.document.id) yield* rememberCurrentId(storage, loaded.document.id);
++      const rotated = id !== loaded.document.id;
++      if (rotated && prior && draft) yield* prior.write(null);
+       return { ...loaded, draft: rotated ? null : draft, checkpoint: tabCheckpoint(scratch, loaded.document.id).write,
+         saveOnLeave: saveRecord.bind(null, storage), repository, unavailable: false };
+     })).pipe(Effect.catchTag("RepositoryError", error => Effect.gen(function*() {
+-      const readable = yield* lastReadable(storage, getTab);
++      const readable = yield* (at ? readableAt(at, () => storage, getTab) : lastReadable(storage, getTab));
+       return { ...readable, recovered: false, unavailable: true, repository, checkpoint: () => Effect.fail(error) };
+     })));
+   });
+ }
+ 
++// lastReadable for an address: the committed record, or this tab's draft of it when that differs. Nothing is written.
++function readableAt(id: DocumentId, getStorage: () => Storage, getTab: () => Storage) {
++  return storageIO(() => {
++    const read = (get: () => Storage, key: string) => {
++      try {
++        const document = Option.getOrNull(decodeRecord(get().getItem(key)));
++        return document?.id === id ? document : null;
++      } catch { return null; }
++    };
++    const stored = read(getStorage, `chiri:document:${id}`), draft = read(getTab, `chiri:pending:${id}`);
++    if (stored && (!draft || draft.markdown === stored.markdown)) return { document: stored, draft: null };
++    if (draft) return { document: draft, draft };
++    throw new Error("Nothing of this document can be read.");
++  });
++}
++
+ // With no readable pointer, only this tab's single, valid checkpoint has an unambiguous owner.
+ function strandedDraft(getStorage: () => Storage, getTab: () => Storage) {
+   return storageIO(() => {
+@@ -48,43 +76,82 @@ function strandedDraft(getStorage: () => Storage, getTab: () => Storage) {
+     const keys = Array.from({ length: tab.length }, (_, i) => tab.key(i)).filter(key => key?.startsWith("chiri:pending:") && key.split(":").length === 3);
+     if (keys.length !== 1) return null;
+     const key = keys[0]!;
+-    const draft = Option.getOrNull(Schema.decodeUnknownOption(Schema.fromJsonString(Document))(tab.getItem(key)));
++    const draft = Option.getOrNull(decodeRecord(tab.getItem(key)));
+     return draft && key === `chiri:pending:${draft.id}` ? draft : null;
+   }).pipe(Effect.orElseSucceed(() => null));
+ }
+ 
+-export function openSessionDocument(starter: string, getStorage = () => window.localStorage, getTab = () => window.sessionStorage) {
++// Where a page keeps its documents, chosen once: this browser's storage, or one memory the editor and the library share.
++type Page = { readonly memory: Repository; readonly unavailable: boolean };
++
++// The returned address is where the document opens from now on; null keeps the root's, for a document only this page
++// holds, which no address would find after a reload.
++export function openSessionDocument(starter: string, getStorage = () => window.localStorage, getTab = () => window.sessionStorage,
++  page: Page = { memory: makeInMemoryRepository(), unavailable: false }, at?: DocumentId) {
+   return Effect.gen(function*() {
+-    const stored = yield* openCurrentDocument(starter, getStorage, getTab).pipe(Effect.catchTag("RepositoryError", () => Effect.succeed(null)));
+-    if (stored && !stored.unavailable) return stored;
++    const memory = withIds(page.memory);
++    const inMemory = (document: Document, draft: Document | null, address: DocumentId | null) =>
++      ({ document, draft, address, repository: memory, unavailable: true, recovered: false, checkpoint: () => Effect.void });
++    // A document this page keeps in memory opens as this page left it.
++    const kept = at ? yield* Effect.option(openDocument(at).pipe(Effect.provide(memory))) : Option.none<Document>();
++    if (Option.isSome(kept)) return inMemory(kept.value, null, kept.value.id);
++    const stored = page.unavailable ? null
++      : yield* openCurrentDocument(starter, getStorage, getTab, at).pipe(Effect.catchTag("RepositoryError", () => Effect.succeed(null)));
++    if (stored && !stored.unavailable) return { ...stored, address: stored.document.id };
+     // Keep any readable draft, but never write through a denied lock or overwrite a damaged record.
+-    const memory = makeInMemoryRepository();
+-    const draft = stored ? stored.draft : yield* strandedDraft(getStorage, getTab);
+-    const document = yield* memory.create(stored?.document ?? draft ?? {
+-      id: DocumentId.make(SecureRandom.uuidV4Unsafe()), revision: Revision.make(0), markdown: starter,
+-    });
+-    return { document, draft, repository: Layer.succeed(DocumentRepository, memory),
+-      unavailable: true, recovered: false, checkpoint: () => Effect.void };
++    const readable = !page.unavailable ? stored : yield* (at ? readableAt(at, getStorage, getTab)
++      : Effect.flatMap(storageIO(getStorage), storage => lastReadable(storage, getTab))).pipe(Effect.orElseSucceed(() => null));
++    const draft = readable ? readable.draft : at ? null : yield* strandedDraft(getStorage, getTab);
++    const seed = readable?.document ?? draft;
++    if (at && !seed) return yield* Effect.fail(new DocumentNotFound());
++    const document = seed ? yield* page.memory.get(seed.id).pipe(Effect.catchTag("DocumentNotFound", () => page.memory.create(seed)))
++      : yield* createDocument(starter).pipe(Effect.provide(memory));
++    return inMemory(document, draft, seed ? document.id : null);
+   });
+ }
+ 
+-// The layer createDocument, listDocuments and openDocument run in: this browser's storage, or memory that lasts as long as
+-// the returned value (keep one per page) when storage cannot be reached or locked, or takes no write while it holds no
+-// document. Like the page, a full store keeps serving its documents. That memory is not openSessionDocument's: an editor
+-// opened by id must load through this layer to see the library's documents.
+-export function openDocumentLibrary(getStorage = () => window.localStorage) {
+-  const library = (repository: typeof DocumentRepository.Service, unavailable: boolean) =>
+-    ({ layer: Layer.merge(Layer.succeed(DocumentRepository, repository), SecureRandom.layerWebCrypto), unavailable });
++// The layer createDocument, listDocuments and openDocument run in: this browser's storage, or the given memory when
++// storage cannot be reached or locked, or takes no write while it holds no document. Like the page, a full store keeps
++// serving its documents.
++export function openDocumentLibrary(getStorage = () => window.localStorage, memory = makeInMemoryRepository()) {
+   return withStorageLock("chiri:documents", Effect.gen(function*() {
+     const storage = yield* storageIO(getStorage), repository = makeLocalStorageRepository(storage);
+     const writes = yield* Effect.isSuccess(storageIO(() => { storage.setItem("chiri:probe", ""); storage.removeItem("chiri:probe"); }));
+     return writes || (yield* repository.list()).length > 0 ? repository : null;
+   })).pipe(
+     Effect.orElseSucceed(() => null),
+-    Effect.map(repository => repository ? library(repository, false) : library(makeInMemoryRepository(), true)),
++    Effect.map(repository => ({ layer: withIds(repository ?? memory), unavailable: !repository })),
+   );
+ }
+ 
++// The page chooses once, by the library's rule, for every document it opens or creates.
++let page: Promise<Page & { readonly layer: Layer.Layer<DocumentRepository | SecureRandom.SecureRandom> }> | undefined;
++function thisPage() {
++  if (!page) {
++    const memory = makeInMemoryRepository();
++    page = Effect.runPromise(openDocumentLibrary(undefined, memory).pipe(Effect.map(library => ({ ...library, memory }))));
++  }
++  return page;
++}
++
++const openAt = (starter: string, at: string | null) => Effect.flatMap(Effect.promise(thisPage), page => {
++  if (at === null) return openSessionDocument(starter, undefined, undefined, page);
++  const id = decodeId(at);
++  return Option.isSome(id) ? openSessionDocument(starter, undefined, undefined, page, id.value) : Effect.fail(new DocumentNotFound());
++});
++// A full store refuses a new document; the page then keeps it in memory, as it does any document it cannot store.
++const newDocument = () => Effect.flatMap(Effect.promise(thisPage), page => createDocument().pipe(
+
+... (more changes truncated)
+  +88 -32
+[full diff: rtk git diff --no-compact]

@@ -1,0 +1,121 @@
+{
+  "runId": "78330a95-c2cb-4cf3-b85b-4720652eeca0",
+  "parentSessionId": "01a23284-311a-71c5-9dba-1d7985c4abc4",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 150800,
+    "output": 27262,
+    "cacheRead": 1271680,
+    "cacheWrite": 0,
+    "cost": 2.8055519999999996,
+    "turns": 29
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Report identifies the fake emitter, safe no-change fallback, independent fixture checks, and affected gate tests."
+        }
+      ],
+      "changedFiles": [
+        "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/outputs/6b48f69e-3146-44d8-9fa4-2453a0ea7074/task-2.md"
+      ],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git -C /Users/and3/.treehouse/chiri-8e776d/2/chiri diff --cached --name-only",
+          "result": "passed",
+          "summary": "No staged paths."
+        }
+      ],
+      "validationOutput": [
+        "Requested artifact written; no project files edited."
+      ],
+      "residualRisks": [
+        "A bare quote cannot distinguish identical occurrences; the fake should abstain rather than guess.",
+        "Prompt and fixture checks alone cannot guarantee live-provider compliance."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Scout artifact only.",
+      "reviewFindings": [
+        "e2e/core-flow.spec.ts:38-49,86-97 selects one word but expects refinement to delete an unrelated sentence."
+      ],
+      "manualNotes": "Read-only inspection; no tests, servers, environment-file reads, or provider calls."
+    }
+  },
+  "launchContractDigest": "30280c10d9d0f22060d855c70380a9b4c62eef3898adedd29150dabdf3f420e7",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/78330a95-c2cb-4cf3-b85b-4720652eeca0_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796144863896
+}

@@ -1,0 +1,299 @@
+# VAL-3 · Second validation of the engineering and the AI integration
+
+- **Validator:** Claude Opus 5.5 at maximum effort, working alone in a scratch worktree. Nothing in the repository was changed. Every probe file was deleted, and `git status` is clean.
+- **Commits:** I started on `main` at `409198b`. During the run `main` moved to `435ed817105ec99b5599d26d66fe7dc86b90718c` (the README merge). Between the two, only `README.md`, `docs/suggestion.png`, the PRD-2 status line and one line of `src/content/starter.md` differ. The gate, the README review and every browser probe ran on `435ed81`.
+- **Load assumed:** one writer, documents up to 100,000 characters, run locally (the stated load).
+- **Rules kept:** demo provider only (`SUGGESTION_PROVIDER=fake`); no key; no paid call. The only `.env` file in the worktree is `.env.example`, and it is the only one I opened. No key-shaped literal appears in any command I ran or in this report: made-up keys were assembled at run time from fragments. Every server and browser I started is stopped.
+- **Method:** the ponytail audit order (correct, safe, holds under load, tested, fast, lean), with each finding reproduced. Firstmate's two steering messages were handled: the README is in scope (section 4), and the secret scan and collection got a separate review (section 5).
+
+**What this repo does:** Chiri is a one-page Markdown editor (Next.js 16, Tiptap 3, Effect 4). The writer selects text or puts the cursor in a paragraph and asks for an edit. An AI co-author proposes one scoped change, shown as a tracked change over the unchanged document, which the writer accepts, rejects or refines. The document lives in browser storage; the server route `POST /api/suggestions` calls a deterministic demo generator, Claude, or OpenRouter, chosen by configuration.
+
+## Runs
+
+| Command | Result |
+|---|---|
+| `npm ci` | OK. 438 packages, 0 vulnerabilities. |
+| `npm run gate` on `409198b`, fresh `.next`, no env file | Exit 0 in 39 s: typecheck, lint, **454 unit tests in 28 files**, **82 browser tests** in 30.2 s. |
+| `npx playwright test`, three more runs on `409198b` | 82/82 each time (30.3 s, 33.3 s, 30.1 s). |
+| `npm run gate` on `435ed81`, fresh `.next` | Exit 0 in 38.7 s, the same 454 and 82. |
+| `npm run secret-scan` | `Secret scan: 0 hit(s).` on both commits. |
+| `npm run build`, then `next start` | Build OK. `GET /` 200, `/design` 404 (development only), demo `POST` 200. The client bundle contains none of: the two key variable names, the two provider hosts, the fallback beta name, the demo generator's text. |
+| Architecture probes | 11 forbidden imports added one at a time: all fail the test. One allowed same-folder import passes. |
+| Mutation check | `conflict = false` at `editor-surface.tsx:138`: one browser test fails. |
+| Browser probes | Five scratch spec files, 33 cases, all on the demo provider, then deleted. |
+| Secret-scan lab | A throwaway git repository with made-up data, deleted afterwards. |
+
+That is five green browser-suite runs in a row across both commits. The first validation had 325 unit and 23 browser tests.
+
+## 1. The earlier findings
+
+### First engineering validation (VAL-1, 14 findings)
+
+| # | Finding | Status | How I verified it |
+|---|---|---|---|
+| 1 | Closing the tab loses the last ~0.3 s of typing | **Closed** | Typed, then closed the tab (`runBeforeUnload`) after 0 to 600 ms, 16 trials, including 280 to 330 ms around the save delay. The text was there on reopening every time and no leave prompt appeared. The exit path now writes synchronously (`editor-surface.tsx:174-192`). |
+| 2 | Any website can make the local server spend the budget | **Closed** | A `text/plain` POST with a cross-site `Origin` now gets 400. From a page on another origin (`127.0.0.1` calling `localhost`) in Chromium: a JSON `fetch` is stopped by the CORS preflight (`OPTIONS` 204 with no `Access-Control-Allow-Origin`); `no-cors` bodies arrive as `text/plain` or with no type and get 400; `sendBeacon` with a JSON Blob fails before the handler (`net::ERR_FAILED`). |
+| 3 | README is still the scaffold | **Closed** by `435ed81` | See section 4. |
+| 4 | Ask silently does nothing when the document cannot be saved | **Closed** | `e2e/save-states.spec.ts` covers a losing tab, a failed save and blocked storage: Ask is not offered, the prompt closes without a request, and blocked storage opens an in-memory session whose suggestions work. Green in all five runs. |
+| 5 | A selection ending at the next paragraph's start sends that paragraph | **Closed** | Shift+↓ from the start of a paragraph (DOM selection `"Short first paragraph.\n\n"`) now sends only that paragraph. A selection that starts at the very end of one paragraph sends only the next one (probe A3). |
+| 6 | Over-long document: the message blames the selection | **Closed** | "This document is too long for suggestions. The limit is 100,000 characters." with no Try again (`e2e/save-states.spec.ts:155`). |
+| 7 | The architecture test misses the adapter rule | **Closed** | The three original probes and eight more all fail `tests/architecture.test.ts`. The eight: domain or application importing a framework or an adapter, an adapter importing composition, an inbound adapter reaching an outbound one through the `@/` alias, an outbound adapter importing a sibling implementation or another group, and an app file re-exporting an adapter. An allowed helper import (`claude.ts` → `./prompt`) passes. |
+| 8 | OpenRouter moderation refusals say "add a key" | **Closed** | A 403 with `metadata.reasons`, a guardrail's `patterns`, or `error_type` `refusal`/`content_policy_violation` becomes `GeneratorRefused` (`openrouter.ts:30-43`), as OpenRouter's current error page describes. Unit cases at `tests/adapters/suggestion/openrouter.test.ts:91-94`. |
+| 9 | The secret scan misses common credential formats | **Closed** for the five formats | Patterns at `secret-scan.mjs:13-17`, test at `tests/scripts/submission.test.mjs:76`. The escape-sequence miss is a separate, known issue (section 5). |
+| 10 | No browser test for save conflict or storage failure | **Closed** | The original mutation now fails "a losing tab preserves its text, cannot Ask, and never replaces the winning revision" (1 failed, 81 passed). |
+| 11 | `SOURCES.md` misses the pool worktrees | **Closed** | The glob is there and matches every slot folder. The one Claude folder with a `memory/` subfolder has it excluded by the collector. |
+| 12 | `CLAUDE_TIMEOUT_MS`: an undocumented knob | **Closed** | Nothing in `src` reads it. The deadline is a parameter for tests (`claude.ts:45`), and `docs/live-checks.md:13` says the old setting is ignored. |
+| 13 | No injection fixture inside the target | **Closed** | `tests/fixtures/ai/injection-inside.json` accepts only the exact typo fix. In the saved live run, `claude-opus-5-5` changed only the typo and left the injected sentence as text. |
+| 14 | Token counts too low after a fallback | **Closed** | `claude.ts:36-42` sums `usage.iterations` once. Anthropic's fallback documentation says the iterations are the per-attempt record and top-level `usage` covers only the serving attempt. Unit test at `tests/adapters/suggestion/claude.test.ts:102`. |
+
+### First product validation (VAL-2), the engineering side
+
+| # | Finding | Status | How I verified it |
+|---|---|---|---|
+| 2 | Pasted Markdown is not parsed | **Changed** | Plain-text Markdown paste now builds blocks and survives reload (`e2e/markdown-io.spec.ts`). Markdown pasted from VS Code becomes one code block: new finding 1. |
+| 3 | Markdown cannot be copied out | **Changed** | Whole blocks and words inside a paragraph copy as canonical Markdown (e2e). Words copied from inside a code block now come with the fences: new finding 2, a regression for code. |
+| 5 | The dev badge covers Accept at 360 px | **Closed** | `next.config.ts` sets `devIndicators: false`; `e2e/editor-polish.spec.ts` checks for no Next logo and unobstructed controls at 360 px. |
+| 9 | Any edit makes the suggestion stale | **Owner decision, not a defect** | Behaviour unchanged, as decided. The notice now says "The document changed since the suggestion was made.", which is true. The README lists the limit. |
+| 10 | In `npm run dev`, Ask does not come back after Cancel or Reject | **Closed** | On the dev server, Ask was visible after Cancel, after extending the selection, and after Reject, with the selection kept (probe B5). |
+| 11 | Esc and Ctrl/⌘ Enter do nothing outside the column | **Closed** | With focus on the page body, Esc rejected and Ctrl/⌘ Enter accepted (probes B2, B6). The listener is on `document` (`editor-surface.tsx:48-53`). |
+| 12 | The save-failure states are quiet, and Ask is silent in them | **Closed** (engineering part) | Conflict and unavailable are alerts (`editor-surface.tsx:225`); Ask is not offered and the prompt closes (e2e). Colour and header are design scope. |
+| 13 | Plain-HTTP address: blank or unusable | **Closed** (engineering part) | Without `navigator.locks` and `crypto.randomUUID` the page opens an editable in-memory session with working suggestions (e2e "plain HTTP at launch"). `next dev` on a LAN address is not covered: `allowedDevOrigins` still lists only `127.0.0.1` (I did not re-run that case). The README sends readers to the localhost URL. |
+| 14 | On a phone the dock covers the passage | **Closed** | e2e at 360 px: the dock covers neither the passage nor its controls. |
+| 15 | Tab into a long document: no visible focus; second Tab indents | **Closed** | The caret starts at the document start (e2e "the first two Tabs…", "a long document opens at its start…"). |
+| 16 | Asking about the whole document throws the view to the end | **Closed** (engineering part) | On a 31-block document, Select all + Ask still scrolls to the bar at the end, because the bar holds the input. When the suggestion arrives, the first change is scrolled into view (probe A9: scroll 1,245 → 116 px, first change at y = 149). Selection colour is design scope. |
+| 20 | A link in a pending suggestion opens on click | **Closed** | Inserted links have no `href` until accepted (`decorations.ts:22`, e2e). |
+| 22 | The notice after deleting the target stays | **Closed** | It disappears on the next keystroke (probe A11). |
+| 23 | No way to rephrase after a failure | **Closed** | The failed state keeps the last instruction in an editable field (e2e "rephrasing keeps the mapped target…"). |
+| 28 | First paint says "Untitled document · Saving…" | **Closed** | The server HTML header holds only "Chiri" and "Demo mode" (probe A12). |
+| 30 | Two accepted edits change shape on reload | **Closed** | e2e: empty replacement, joined lists and separate lists keep their stored shape and revision across reload. Deleting the only block leaves an empty draft (probe D1). |
+| 31 | Over-limit document message | **Closed** | As VAL-1 #6. |
+| 32 | Actions that do nothing without saying so | **Mostly closed; one part changed** | Ctrl/⌘ K with a suggestion open focuses its bar (probe C1); the bar's Ask is disabled while empty; Try again is not offered for setup or invalid-request failures (`controls.tsx:60`). Ctrl/⌘ K with nothing to send now explains, but with advice that cannot help: new finding 6. |
+| 33 | Diff marks include the shared space and the wrong full stop | **Closed** | "are able to make use of" → "can use" no longer marks the shared space, and after "shorter" the strike starts after "spring." (probes A10, B4). |
+
+## 2. Regressions and new findings
+
+No closed item has come back on `435ed81`. One new regression: finding 2, from the Markdown copy added in ENG-H2a.
+
+**Known, not counted:** the scan misses a key whose preceding character belongs to an escape sequence (the project lead's finding, ticket QA-3e, branch `fm/chiri-qa-3e`). My made-up escape case is found on that branch at `8b58572`.
+
+There are 9 findings: 4 should fix, 5 nice to have. None is a must fix.
+
+### Should fix
+
+**1. Markdown copied from VS Code pastes as one code block.** Owner: engineering.
+- **Where:** `src/adapters/inbound/editor/editor-surface.tsx:66` (`if (data?.getData("text/html")) return false;`) passes any paste that has an HTML version to Tiptap. Tiptap's code-block extension (`@tiptap/extension-code-block` 3.35.1, `dist/index.js:222-238`, plugin `codeBlockVSCodeHandler`) then wraps every VS Code paste in a code block, using the editor's language mode.
+- **Case:** in an empty document, select all, then paste what VS Code puts on the clipboard by default: the text `# Pasted title`, `- one`, `- two`, `> quoted` as `text/plain`, a syntax-coloured `text/html` version, and `vscode-editor-data` with `"mode":"markdown"`. Result: one `codeBlock`, stored as a fenced block with the language `markdown`; no heading, no list. A prose paragraph copied from a `.txt` file (`"mode":"plaintext"`) also becomes a code block. The same text without the HTML version parses into heading, list and quote.
+- **Why it matters:** the README's first claim is "Write or paste Markdown". Reviewers of a Markdown editor are developers who will paste a README from their editor, and VS Code is the common one.
+- **Smallest fix:** before the HTML early return, read `vscode-editor-data`; when its mode is `markdown` or `plaintext`, take the existing plain-text Markdown path. About two lines, plus one paste case in `e2e/markdown-io.spec.ts`. Code modes keep today's code block.
+- **Limit of the case:** I did not run VS Code. The payload copies the three clipboard types it writes with its default setting `editor.copyWithSyntaxHighlighting: true`.
+
+**2. Copying text inside a code block adds the fences (regression).** Owner: engineering.
+- **Where:** `editor-surface.tsx:78-90` (`clipboardTextSerializer`) serialises the copied piece as canonical Markdown, including the block it sits in. Before ENG-H2a there was no override, and Tiptap's default serializer copied the plain text.
+- **Case:** in a document with a fenced `sh` block holding `npm run gate`, select `npm run gate` (or triple-click the line) and copy. `text/plain` is the opening fence with `sh`, the command, and the closing fence. The same rule copies "notes" from a heading as `# notes` and "sky" from a quote as `> sky` (probe A5).
+- **Why it matters:** copying a command or snippet is the main reason to copy from a code block. Pasted into a terminal, the first thing that runs is the fence line.
+- **Smallest fix:** one line at the top of the serializer: when the selection lies inside one code block, return `view.state.doc.textBetween(from, to)`. Add one assertion to the existing copy test. Headings and quotes can stay as designed.
+
+**3. A percent-encoded prefix still hides a key from the scan, also with the QA-3e fix.** Owner: QA tooling (fold into QA-3e).
+- **Where:** `scripts/secret-scan.mjs:10-12` on `main`, and the new boundary on `fm/chiri-qa-3e` at `8b58572`, which adds JSON escapes and terminal colour codes but not percent-encoding.
+- **Case:** a JSONL line holding a URL whose query ends in `%26token%3D`, followed directly by a made-up Anthropic-shaped key. Hits: 0 on `main` and 0 on `8b58572`. The same key after a space or a quote is found.
+- **Why it matters:** this is the known QA-3e root cause (the last character of an escape counts as part of the key) in another escape family. Logged URLs and form bodies use it. A missed key is published unmasked, because masking only touches what the scan reports.
+- **Smallest fix:** add `%[0-9A-Fa-f]{2}` to QA-3e's boundary alternatives, or drop the boundary for the two distinctive provider prefixes. One more test row.
+
+**4. No text scan can see an encoded key: revoke the developer's Claude key before publishing.** Owner: owner.
+- **Where:** `scripts/secret-scan.mjs` reads each file as text. Images and other encodings are out of its reach by design.
+- **Case:** the made-up key base64-encoded inside a JSONL field, and a made-up OpenRouter-shaped key saved as UTF-16 text: 0 hits on `main` and on `8b58572`. Transcripts store screenshots as base64 image data. `data/live-runs/claude-key-answer.txt` records that the developer's Claude key was created by an agent driving the owner's browser. If any screenshot of the key dialog sits in that session, no scan will find it. I did not read the real sessions; they are not mine to read.
+- **Why it matters:** the archive is published raw, and masking can only remove what the scan reports.
+- **Smallest fix:** after the last live check, revoke that key in the Claude Console. Reviewers do not need it, and otherwise it stays valid until 2026-12-08. Keep the OpenRouter key placed by the owner only, as today.
+
+### Nice to have
+
+**5. Two edits far apart in one long paragraph or code block show as one whole-block replacement.** Owner: engineering, plus a README line.
+- **Where:** `src/adapters/inbound/editor/suggestion/decorations.ts:109-185` diffs each text block with `@tiptap/pm/changeset`. prosemirror-changeset 2.4.6 stops looking for detail when the changed span exceeds 2,500 tokens (`MAX_DIFF_SIZE = 2500`, `dist/index.cjs:56,84`), and each character is one token here.
+- **Case:** a 2,567-character paragraph with "We utilize" in its first and last sentences; Improve in demo mode. The diff is one 2,546-character deletion and one 2,538-character insertion. The same shape at 1,937 characters shows two one-word changes (probe C2).
+- **Why it matters:** SPEC §3.4 promises a word-level diff. On a long paragraph or a long code block the writer must compare two walls of text.
+- **Smallest fix:** add the limit to the README now. Later, diff long text blocks sentence by sentence (prose) or line by line (code).
+
+**6. Ctrl/⌘ K with nothing to send says "Try a smaller one".** Owner: the copy table (owner, or the project lead under the delegation used for the last copy decision), then engineering.
+- **Where:** `src/adapters/inbound/editor/suggestion/flow.ts:93,95` reuse `error.invalidRequest`.
+- **Case:** the cursor on an empty paragraph, an empty document, or a selection of only the break between two paragraphs, then Ctrl/⌘ K. The header says "That selection can't be sent. Try a smaller one." (probes A8, D3).
+- **Why it matters:** SPEC §3.6 asks Ctrl/⌘ K to explain when there is no target. This explanation gives advice that cannot help.
+- **Smallest fix:** one SPEC §3.7 line for this case, for example "Put the cursor in a paragraph with text, or select some words.", used at those two lines.
+
+**7. A word that occurs twice in the paragraph cannot steer the edit.** Owner: README now; owner for any contract change.
+- **Where:** the focus is plain text with no position (SPEC §4.2, FOCUS-1 guardrail). `src/adapters/outbound/suggestion/fake.ts:56` proposes nothing for an ambiguous quote; `prompt.ts:11` tells the model "do not guess which occurrence to edit".
+- **Case:** "I utilize ink. They utilize chalk." Select the second "utilize", Ask, Improve. The bar says "No change suggested." and "Demo mode has no suggestion for this text; an API key enables real suggestions." (probe D2). With a real model the prompt says not to guess, so a key does not change the outcome (reasoned from the prompt, not run live).
+- **Why it matters:** selecting one occurrence of a common word is a natural gesture, and the demo message points at the wrong cause.
+- **Smallest fix:** list it under the README limits. Later, if the owner wants it: send a few words of visible text around the selection with the focus. That is still not a Markdown offset.
+
+**8. PGP private key blocks pass the scan.** Owner: QA tooling.
+- **Where:** `secret-scan.mjs:22`. The header must end in "PRIVATE KEY" plus five dashes; an armoured PGP block adds " BLOCK" before the dashes.
+- **Case:** a made-up PGP private block in a text file: 0 hits on `main` and on `8b58572`.
+- **Why it matters:** QA-3 criterion 1 says private keys fail the scan. The chance of one in these sessions is low.
+- **Smallest fix:** allow an optional " BLOCK" in the pattern, plus one test row.
+
+**9. `--mask` cannot leave a harmless example alone.** Owner: QA tooling or the archive README.
+- **Where:** `secret-scan.mjs:136-146` masks every hit in every file. `ai-sessions/README.md:9` says "do not mask harmless examples".
+- **Case:** a made-up sentinel of the Anthropic shape (the prefix and 24 × "x") in one file and a realistic made-up key in another. `--mask ai-sessions` masked both and listed both in `MASKED.md`. The manifest was updated correctly and `shasum -a 256 -c` passed.
+- **Why it matters:** the owner must choose between editing a harmless raw line and not masking at all.
+- **Smallest fix:** say in the archive README that every hit is masked (masking a fake is harmless), or let `--mask` take the reviewed `path:line` list.
+
+`Lean: -0 lines, -0 dependencies.` I grepped the exported helpers and every copy key: all are used. The demo generator (196 lines) is the largest module and is still justified.
+
+## 3. Verdict
+
+**Yes, this is ready to send once the owner's steps are done.** Nothing in the engineering or the AI integration stands in the way. I found no data loss, no security hole in the app, and no failing or flaky test. All 14 earlier engineering findings are closed, and so are the engineering parts of the product findings, apart from two paste and copy cases that changed.
+
+What must happen first:
+1. QA-3e lands with finding 3 folded in, before the sessions are collected.
+2. The owner's steps: run and record the OpenRouter check; complete the time statement; revoke the developer's Claude key (finding 4); collect the sessions, scan, mask if needed, commit and push.
+
+Recommended before sending, because the README promises them: findings 1 and 2, about five lines and two browser assertions in all. The alternative is two README limit lines.
+
+## 4. The README at `435ed81`
+
+**Can a reviewer run the project from it alone? Yes.** I followed it as written: `npm ci` on Node 24.20.0, then `npm run dev` and the localhost URL. Step 3 works: selecting "A number of" in the seed-shelf paragraph, then Ask and Improve, strikes "A number of", inserts "Several" and gives "Demo mode: tightened the wording." (probe A10). The checks need the dev server stopped first, as the README says: with `next dev` running in the same folder, Playwright's own dev server fails to start ("Process from config.webServer was not able to start"). `npm run build && npm start` works.
+
+**Claims checked against what ships:**
+- Provider table: the variable names match `src/composition/server.ts`, `claude.ts:10-16` and `openrouter.ts:8-11`. The example OpenRouter model is in OpenRouter's public model list, with `response_format`, `structured_outputs` and `max_completion_tokens` among its supported parameters. True.
+- `ai:check` takes `--only` and `--show` (`scripts/ai-check.ts:26-27`). True.
+- "What I built" item 1 is true for typed Markdown, plain-text pasted Markdown, whole blocks copied out and words copied from a paragraph. It is not true for Markdown pasted from VS Code (finding 1) or words copied from a code block (finding 2).
+- Items 2 and 3 are true: the stored Markdown is byte-identical while a suggestion is pending; Accept is one undo step (e2e).
+- Architecture bullets: true. "An in-memory fallback when saving is unavailable" is true when storage cannot open at launch. If a save fails later, the text stays on screen and suggestions turn off instead.
+- Trade-offs: true.
+- Limits: all seven are true. "The diff takes longer on very long lists" is true but mild: a 1,300-item list of 27,489 characters, already past the 20,000-character target limit, is diffed in 0.3 to 0.5 s (probe B3). Missing from the list: findings 5 and 7, and findings 1 and 2 if they are not fixed.
+- "Checked against a real model": the figures match the saved runs. `data/live-runs/claude-main-38b425b-run1.txt` has 14 PASS lines whose tokens I summed to 8,032 input and 7,773 output; `claude-focus-038c639-run2.txt` has both focus fixtures passing. The runs still describe what ships. Since `38b425b` the prompt gained only the focus paragraph, which is sent only with a focus. Since `038c639`, `prompt.ts`, `claude.ts` and `draft.ts` have not changed.
+- "How I used AI" agrees with SPEC and KANBAN. Its last sentence, "The raw session files are in ai-sessions/", becomes true only after the owner's final collection; today the folder holds `README.md` and `SOURCES.md`.
+- Not reported, as asked: the OpenRouter check placeholder and the missing time statement.
+
+## 5. The secret scan and the collection (requested by firstmate)
+
+All cases used a throwaway lab: a temporary git repository with copies of `scripts/secret-scan.mjs` and `scripts/collect-ai-sessions.mjs` (from `main`, and again from `fm/chiri-qa-3e` at `8b58572`), plus a made-up source folder. A script built each credential at run time from fragments. The lab was deleted afterwards.
+
+| Case (made-up data) | `main` | `8b58572` |
+|---|---|---|
+| Key after a space in JSONL | found | found |
+| Key after an escaped line break (the known QA-3e case) | missed | found |
+| Key after `%3D` in a URL | missed | missed (finding 3) |
+| Key base64-encoded in a JSONL field | missed | missed (finding 4) |
+| Key in a UTF-16 text file | missed | missed (finding 4) |
+| PGP private key block | missed | missed (finding 8) |
+| Key after 140,000 characters on one line, across read chunks | found | found |
+| Harmless sentinel of the key shape | found and masked | found (finding 9) |
+
+Checked and sound:
+- Masking changes only the matched bytes. The manifest entry is updated, and `shasum -a 256 -c CHECKSUMS.txt` passes on every file.
+- Re-running the collection over a masked copy stops with "Copy differs…; existing files are never overwritten" and exit code 1.
+- The history of `main` (90 commits) holds no credential-shaped string. I counted with the scan's patterns minus their boundary rule, which gave one match: an ordinary word in a test that the real scan rightly ignores.
+- No source file the collection would copy is ignored by `.gitignore`. I checked 981 source paths by name only; the largest file is 27.9 MB, under GitHub's 100 MB limit.
+- The one Claude folder with a `memory/` subfolder has it excluded.
+
+One owner consideration that is not about credentials: transcripts also carry session context, for example startup tool output that lists file paths of other projects on this machine. The scan looks only for credentials, so review that before publishing.
+
+## 6. The AI integration against current documentation
+
+**Claude adapter** (`src/adapters/outbound/suggestion/claude.ts`), against Anthropic's current docs (the Claude API skill, its model, error and refusal-fallback references) and the installed SDK 1.15.0:
+- `claude-opus-5-5` is the current default model.
+- Effort is set explicitly to `low` (this model's default would be `medium`).
+- There is no `thinking` field; this model always runs adaptive thinking and rejects "disabled".
+- No sampling parameters.
+- `output_config.format` carries a closed two-field JSON schema; I printed it: `type`, `properties`, `required`, `additionalProperties: false` only.
+- `max_tokens` is 16,000 for a non-streaming call, the documented default. Retries are off, and the 60 s timeout is in milliseconds as the TypeScript SDK expects.
+- `stop_reason` is checked first: a refusal becomes `GeneratorRefused`, and only `end_turn` is decoded.
+- The fallback uses `server-side-fallback-2026-07-01` with `fallbacks: "default"`; the scalar form needs exactly this beta. Only text blocks are read, so `fallback` blocks and the empty thinking blocks are skipped, and a non-streaming mid-output decline omits the partial text.
+- Errors map as SPEC §4.7 asks. A 402 (billing) falls under the setup message, which names the provider credit.
+
+**OpenRouter adapter** (`openrouter.ts`), against openrouter.ai's error page, provider-routing page, API overview and public model list:
+- A 402 for credit becomes the setup message. A 402 with `limit_source` `openrouter_in_flight_budget` (the wait-and-retry case) becomes rate limited.
+- A 403 for moderation, a guardrail or a refusal becomes "declined". A 400 for context or token limits becomes unreadable output.
+- Errors inside a 200, at the top level or on a choice with `finish_reason: "error"`, are handled. So are the documented finish reasons, `native_finish_reason` refusals and `usage` token counts.
+- Strict `json_schema` and `provider.require_parameters` are sent.
+
+Two notes for the pending OpenRouter check:
+- The docs give 503 for "no available model provider that meets your routing requirements", and the adapter maps 503 to "Couldn't reach the model. Try again." A model without strict structured output may therefore suggest a retry that cannot help. I could not confirm this without a key; `docs/live-checks.md` already says to confirm structured-output support.
+- No reasoning effort is sent, as SPEC §5.4 decides. Anthropic documents Sonnet 5.5's default effort as `high`, so expect slower calls with more output tokens than the Claude path at `low`. Watch both against the $5 cap; the example model lists `reasoning` among its supported parameters if the effort needs lowering.
+
+**Prompt** (`prompt.ts`): it states the rules of SPEC §5.1 and §5.2. Document text and the focus travel as JSON data; the instruction and history sit outside the document object.
+
+**Saved live outputs** (16 of 16 PASS on `claude-opus-5-5`):
+- The edits stay scoped. Voice, bold and link destinations are kept, and the Spanish fixture's reason is in Spanish.
+- The injected sentence inside the target stayed text, with only the typo fixed. The focus runs returned the other two sentences byte for byte.
+- The `tone` draft grows from two sentences to three ("Thanks so much!" is added). That is acceptable for "a kind reminder", but it is not the smallest change.
+- Most output tokens are thinking even at `low`; for example, 1,076 output tokens for one Spanish sentence.
+
+## 7. Owner decisions: what my evidence says
+
+- **Narrowing the stale rule:** behaviour is unchanged, as decided. A browser suggestion takes about 18 s on `claude-opus-5-5`, so every unrelated keystroke while one is pending costs another wait of that length. That supports narrowing later; it is not a defect.
+- **Time spent in the README:** nothing I checked bears on it.
+- **Default model and effort** (the open question in SPEC §11): one small fixture took 9.2 s on Opus 5.5, 7.3 s on Sonnet 5.5 and 7.1 s on Haiku 5.5, all passing (`data/live-runs/NOTES.md`). Latency is mostly thinking.
+
+## 8. Checked and found sound
+
+- **Exit path:** no lost text in 16 close trials. Closing right after Accept keeps the accepted text (4 of 4). A leave prompt appears only when the tab closes within about 5 ms of Accept, while the locked write is still in flight; that is harmless.
+- **Two tabs:** the losing tab keeps its text and never overwrites the winner (e2e and mutation check).
+- **Storage fallbacks:** blocked storage, plain HTTP and a tab-only draft (e2e), plus a reading of `browser.ts` and `local-storage.ts`: no path writes without the lock except the deliberate synchronous exit save, which still refuses a changed revision.
+- **Request handler** (`handler.ts`): JSON content type only; a 4 MiB cap while streaming; invalid UTF-8 rejected; failures carry only fixed text or the field name; anything unexpected becomes a fixed 500.
+- **Focus contract,** end to end: the domain schema (`request.ts:11`), the port, the session (kept on Refine, Regenerate and Retry), the client (omitted when empty), the prompt and the demo generator.
+- **Accept:** deleting the only block or one of two blocks (probe D1); the seven accept shapes in `e2e/markdown-io.spec.ts`.
+- **Diff speed at and past the limits** (probe B3): a 1,300-item list in 0.15 to 0.5 s; 700 paragraphs in 0.15 s; Accept in at most 0.23 s.
+- **Architecture test:** catches every forbidden import I tried.
+- **Client bundle:** no server code in it.
+- **Provider name:** trimmed and lower-cased, with short labels (`tests/adapters/http/provider-switch.test.ts:11`).
+
+## 9. Could not check
+
+- **Live providers** (no key, by rule): the OpenRouter run; latency at the 20,000-character target limit (the `near-limit` fixture has never been run, so the 60 s deadline at that size is unproven); 503 or 404 for an OpenRouter model that lacks a required parameter; the Claude fallback in practice.
+- **VS Code itself:** finding 1 uses its clipboard format, not the program.
+- **The real session files:** whether any screenshot shows a key (finding 4).
+- **Cancel reaching the provider call** through `request.signal` on the Next server: read, not reproduced.
+- **DNS rebinding:** the handler accepts any `Host` header (a JSON POST with a foreign `Host` got 200), so a page that rebinds its name to `127.0.0.1` could call the route as same-origin. The browser half needs DNS infrastructure I did not have, and Chrome's local-network protections were not tested. A `Host` allow-list (localhost, 127.0.0.1, [::1]) in `readBody` would close it.
+- **Other environments:** Firefox, Safari, real phones and screen readers; visual design (out of scope).
+
+## 10. Evidence: how each case was produced
+
+All browser probes ran as scratch Playwright specs in `e2e/`, using the project's own config (dev server, `SUGGESTION_PROVIDER=fake`, a per-run port), then deleted. The key steps:
+
+- **A1 (exit):** for each delay in 0, 0, 0, 100, 200, 280, 290, 300, 305, 310, 315, 320, 330, 350, 400 and 600 ms: open a new page, click the starter paragraph, press End, `insertText(" close<n>d<delay>")`, wait, then `page.close({ runBeforeUnload: true })`, open a new page and look for the token. All 16 found; no dialog.
+- **A2 and B7 (cross-origin):**
+  - Playwright `request.post` with `text/plain` and a cross-site `Origin` returned 400. With `application/json` and no browser it returned 200, as expected for a non-browser client. `OPTIONS` returned 204 with `Allow: OPTIONS, POST` and no CORS header.
+  - From a page at `http://127.0.0.1:<port>`, calls to `http://localhost:<port>/api/suggestions`: `fetch` with JSON threw "Failed to fetch". `no-cors` with a JSON Blob was sent with no content type and got 400; `no-cors` with a JSON header was sent as `text/plain` and got 400. `sendBeacon` with a JSON Blob failed with `net::ERR_FAILED`.
+- **A3 (edges):** document `# Notes`, `Short first paragraph.`, `Second paragraph that was not selected at all.`. Shift+↓ from the start of the first paragraph sent target "Short first paragraph." with no focus. A selection from the end of the first paragraph to 7 characters into the second sent only the second paragraph, with focus "Second ".
+- **A4 and B8 (paste):** paste events carrying `text/plain`, `text/html` and `vscode-editor-data` (`mode` `markdown` or `plaintext`). Node types afterwards: `["codeBlock"]` and `["codeBlock:plaintext"]`.
+- **A5 (copy):** a selection set with the editor's own command, then a `copy` event. Results: heading "notes" gave `# notes`; paragraph "bottles" gave `bottles`; list item "pencil" gave `- pencil`; quote "sky" gave `> sky`; code-block "npm run gate" gave the fenced block.
+- **A8 and D3 (no target):** header text after Ctrl/⌘ K, as quoted in finding 6.
+- **A9 (long document):** `scrollY` 1,245 while prompting; 116 once pending; first `del` or `ins` at y = 149, inside the viewport.
+- **A10 and B4 (marks):** the `del` and `ins` texts for Improve, then for "shorter", as quoted in VAL-2 #33.
+- **A11 (notice):** 1 notice after deleting the target, 0 after one keystroke.
+- **A12 (first paint):** header of the server HTML: `Chiri`, `Demo mode`.
+- **A13 (Accept then close):** text kept 4 of 4, revisions 2, 4, 6 and 8 as expected; a `beforeunload` dialog only at 0 to 5 ms after Accept.
+- **B3 (diff speed):** scripted replies through `page.route`, measured from the click to the pending state:
+
+  | Case | Time | Longest frame gap | Accept |
+  |---|---|---|---|
+  | 1,300 list items, all changed | 321 ms | 125 ms | 220 ms |
+  | 1,300 list items, reversed | 489 ms | 219 ms | — |
+  | 1,300 list items, one changed | 153 ms | — | — |
+  | 17,599-character paragraph | 27 ms (collapsed to one replacement) | — | — |
+  | 700 paragraphs, all changed | 165 ms | — | — |
+  | 700 paragraphs, reversed | 150 ms | — | — |
+
+- **B5 (dev Ask):** a selection made with Alt+Shift+→. Ask was visible after the selection, after Cancel, after extending the selection and after Reject; the selection was kept.
+- **B2 and B6 (keys outside the column):** after a click on the page body (`document.activeElement` is `BODY`), Esc left the session idle and Ctrl/⌘ Enter accepted ("We use local maps.").
+- **C1:** Ctrl/⌘ K in another paragraph while a suggestion is pending focused the Refine field.
+- **C2 (long paragraph):** with 30, 45 and 60 filler sentences between two "We utilize" sentences: 1,307 and 1,937 characters gave 2 deletions and 2 insertions of one word each; 2,567 characters gave one 2,546-character deletion and one 2,538-character insertion.
+- **D1:** scripted empty replacement. The only block: stored `""`, revision 2. One of two blocks: stored `# Notes`.
+- **D2:** "No change suggested." with the demo reason quoted in finding 7.
+- **Mutation:** `sed` on `editor-surface.tsx:138`, then `npx playwright test`: 1 failed, 81 passed. The file was restored.
+- **Architecture:** each import was prepended to a tracked file, `npx vitest run tests/architecture.test.ts` was run, and the file was restored.
+- **Dev server and gate together:** `next dev` on a free port, then `npx playwright test e2e/smoke.spec.ts`: the web server failed to start. The dev server was stopped.
+
+## 11. Documentation consulted
+
+| Library | Topic | Source |
+|---|---|---|
+| Anthropic API, TypeScript SDK 1.15.0 | Current models; Opus 5.5 thinking and effort default; structured output (`output_config.format`); stop reasons; server-side refusal fallback (`server-side-fallback-2026-07-01`, `fallbacks: "default"`, `usage.iterations`, non-streaming partial output); error codes and classes (402 `PaymentRequiredError`, 413, 529); client timeout units and retries; `max_tokens` for non-streaming calls | The bundled Claude API skill: main guide, `typescript/claude-api/README.md`, `shared/model-migration.md` (refusal section), `shared/error-codes.md`. Installed `node_modules/@anthropic-ai/sdk/core/error.{js,d.ts}`. |
+| OpenRouter | Error codes and metadata (moderation `reasons`, guardrail `patterns`, `error_type` values, 402 `limit_source`), errors inside 200, `require_parameters`, `response_format`, finish reasons, usage | openrouter.ai/docs/api-reference/errors, /docs/features/provider-routing, /docs/api-reference/overview; public `GET https://openrouter.ai/api/v1/models` (no key) |
+| Tiptap 3.35.1 | The VS Code paste handler in the code-block extension; the default clipboard text serializer | `node_modules/@tiptap/extension-code-block/dist/index.js:222-238`; `node_modules/@tiptap/core/dist/index.js:5974-5995` |
+| prosemirror-changeset 2.4.6 | Diff size cut-off | `node_modules/prosemirror-changeset/dist/index.cjs:56-84` |
+| Effect 4.1.7 | No API claim beyond what the code typechecks against and what tests show | installed package |
+
+Context7 answered "Monthly quota exceeded", so I read the installed packages and the official documentation sites directly.

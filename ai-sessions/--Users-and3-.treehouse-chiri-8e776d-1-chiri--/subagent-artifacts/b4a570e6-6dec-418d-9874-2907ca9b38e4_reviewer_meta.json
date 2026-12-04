@@ -1,0 +1,118 @@
+{
+  "runId": "b4a570e6-6dec-418d-9874-2907ca9b38e4",
+  "parentSessionId": "01a23018-396b-75c6-a393-56e6f418dce0",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "requestedModel": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 68280,
+    "output": 1715,
+    "cacheRead": 91008,
+    "cacheWrite": 0,
+    "cost": 0.6512432,
+    "turns": 5
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Four input/effect/correction findings above."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git diff; git rev-parse HEAD",
+          "result": "passed",
+          "summary": "Confirmed review SHA and inspected changed paths."
+        }
+      ],
+      "validationOutput": [
+        "No unstaged differences in reviewed paths."
+      ],
+      "residualRisks": [
+        "Gate supplied, not independently rerun."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only.",
+      "reviewFindings": [
+        "Blockers: attempt correlation, revision reuse, fake output, unbounded history."
+      ],
+      "manualNotes": "Traced examples against source and shared contract assertions; no network or pipeline."
+    }
+  },
+  "launchContractDigest": "2898f50495bee408578a77a0d348f8b324e49a79fbb904f5cac983af2a19bca7",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/b4a570e6-6dec-418d-9874-2907ca9b38e4_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796104274678
+}

@@ -1,0 +1,221 @@
+89 accept-key.spec.ts
+36 accessibility.spec.ts
+153 core-flow.spec.ts
+607 documents.spec.ts
+814 editor-polish.spec.ts
+168 engineering-hardening.spec.ts
+58 first-run.spec.ts
+266 markdown-fidelity.spec.ts
+569 markdown-io.spec.ts
+128 phone-dock.spec.ts
+382 save-states.spec.ts
+11 select-text.ts
+167 selection-focus.spec.ts
+16 smoke.spec.ts
+368 stale-passage.spec.ts
+302 suggestion-flow.spec.ts
+417 themes.spec.ts
+1282 user-journey.spec.ts
+Σ 5833
+---
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/accept-key.spec.ts:71:  await expect(page.getByTestId("failure-message")).toHaveText(copy["error.invalidOutput"]);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/accessibility.spec.ts:23:  await expect(announcement).toHaveText("Suggestion ready: Demo mode: tightened the wording.");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/accessibility.spec.ts:34:  await expect(editor.locator(":scope > :first-child")).toHaveText("We use clear words. Still writing.");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/accessibility.spec.ts:35:  await expect(editor.locator(":scope > :last-child")).toHaveText("Next paragraph.");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/core-flow.spec.ts:47:  await expect(page.getByRole("banner").getByText(copy["demo.badge"], { exact: true })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/core-flow.spec.ts:49:  await editor(page).getByText(original, { exact: true }).click({ clickCount: 3 });
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/core-flow.spec.ts:83:  await expect(editor(page).getByText(original, { exact: true })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/core-flow.spec.ts:124:  await expect(page.getByTestId("failure-message")).toHaveText(copy["error.rateLimited"]);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/core-flow.spec.ts:136:    await expect(page.getByTestId("failure-message")).toHaveText(message);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/core-flow.spec.ts:151:  await expect(editor(page).getByText(improved, { exact: true })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:16:const tab = (page: Page, name: string) => expect(page).toHaveTitle(copy["tab.title"].replace("{title}", name));
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:21:const mark = (page: Page) => page.getByRole("banner").getByRole("link", { name: copy.wordmark, exact: true });
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:70:  await expect(page.getByRole("banner").getByText(`${starterTitle} and pots`, { exact: true })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:76:  await expect(heading).toHaveText(`${starterTitle} and pots`);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:82:  await expect(editor(other).getByRole("heading", { level: 1 })).toHaveText(`${starterTitle} and pots`);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:91:    await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:93:    await expect(page.getByRole("banner").getByText(copy["missing.short"], { exact: true })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:104:  await expect(editor(page)).toHaveText("");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:106:  await expect(page.getByRole("banner").getByText(copy["document.untitled"], { exact: true })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:110:  await expect(announced(page)).toHaveText(opened(copy["document.untitled"]));
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:113:  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:114:  await expect(announced(page)).toHaveText(`${savedAs(copy["document.untitled"])} ${copy["missing.title"]}`);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:116:  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeFocused();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:149:  await expect(announced(page)).toHaveText(`${savedAs(starterTitle)} ${copy["announce.suggestionClosed"].replace("{title}", starterTitle)} ${opened("Seed swap")}`);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:162:  await editor(page).getByText("We utilize very clear words.").click();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:167:  await expect(page.getByTestId("failure-message")).toHaveText(copy["error.invalidOutput"]);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:171:  await expect(editor(page).getByText("We utilize very clear words.")).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:177:  await expect(announced(page)).toHaveText(`${savedAs("Seed swap")} ${opened(starterTitle)}`);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:195:  await expect(seed(page)).toHaveText(/^We can use the seed shelf/);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:205:  await improve(second, editor(second).getByText("We utilize very clear words."));
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:221:  const words = editor(page).getByText("We utilize very clear words.");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:232:  await expect(page.getByRole("banner").getByText(copy["save.saving"], { exact: true })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:238:  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:244:  await improve(page, editor(page).getByText(/We utilize very clear words/));
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:256:  const guard = page.getByRole("banner").getByRole("group", { name: copy["leave.unsaved"] });
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:261:    await expect(guard.getByRole("alert")).toHaveText(copy["leave.unsaved"]);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:271:  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:273:  await expect(announced(page)).toHaveText([
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:274:    copy["announce.leftUnsaved"].replace("{title}", title), copy["announce.suggestionClosed"].replace("{title}", title), copy["missing.title"],
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:280:  await expect(editor(page).getByRole("heading", { level: 1 })).toHaveText("Seed swap day");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:286:  const words = editor(page).getByText(/We utilize very clear words/), guard = page.getByRole("banner").getByRole("group", { name: copy["leave.unsaved"] });
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:307:  await expect(page.getByRole("banner").getByText(copy["save.saving"], { exact: true })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:314:  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toHaveCount(0);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:329:  await expect(editor(page).getByRole("heading", { level: 1 })).toHaveText("Seed swap");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:376:  await expect(announced(page)).toHaveText(`${savedAs(starterTitle)} ${opened("Seed swap")}`);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:387:  const words = editor(page).getByText(/We utilize very clear words/);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:406:  await expect(editor(page).getByRole("heading", { level: 1 })).toHaveText("Third");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:419:  await expect(editor(page).getByRole("heading", { level: 1 })).toHaveText("Third");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:427:  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toHaveCount(0);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:428:  // The header and the tab give the sheet's own reason, and the line about the browser that wrote them is not it.
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:429:  await expect(page.getByRole("banner").getByText(copy["documents.unreadable"], { exact: true })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:432:  await expect(page.getByRole("banner").getByRole("alert")).toHaveCount(0);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:438:  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:451:  await expect(page.getByRole("banner").getByRole("alert")).toHaveText(copy["save.unavailable"]);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:454:  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:455:  // Its header said it cannot save, so leaving it does not say Saved.
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:456:  await expect(announced(page)).toHaveText(copy["missing.title"]);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:458:  await expect(editor(page)).toHaveText("Kept for this visit.");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:486:  await caretAtEnd(editor(page).getByText("We utilize very clear words."));
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:489:  const guard = page.getByRole("banner").getByRole("group", { name: copy["leave.unsaved"] });
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:522:  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:529:  await expect(editor(page).getByRole("heading", { level: 1 })).toHaveText("Third");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:550:  const last = editor(page).getByText(notes.at(-1)!);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:555:  // Where the writer's line stands on screen; scrollY itself moves with the masthead's question row (scroll anchoring).
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:557:  const guard = page.getByRole("banner").getByRole("group", { name: copy["leave.unsaved"] });
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:569:  await expect(last).toHaveText(`${notes.at(-1)} Bring envelopes.`);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:591:  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/documents.spec.ts:600:  await expect(page.getByRole("main").getByRole("heading", { name: copy["missing.title"] })).toHaveCSS("font-weight", weight);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/engineering-hardening.spec.ts:64:  await expect(el.locator("del")).toHaveText("utilize");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/engineering-hardening.spec.ts:65:  await expect(el.locator("ins")).toHaveText("use");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/first-run.spec.ts:8:    await expect(page.getByText("Demo mode", { exact: true })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/first-run.spec.ts:13:    const original = await paragraph.innerText();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/first-run.spec.ts:17:      return copy.textContent!;
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/first-run.spec.ts:41:    if (selected) await expect(paragraph.getByRole("deletion")).toHaveText(["A number of", "in small paper bags"]);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/first-run.spec.ts:52:    await expect(paragraph).toHaveText(formal);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/first-run.spec.ts:55:    await expect(paragraph).toHaveText(original);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/phone-dock.spec.ts:53:      header: document.querySelector("header")!.getBoundingClientRect().bottom, top, bottom, change: el.querySelector("del, ins")!.getClientRects()[0]!.top,
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/phone-dock.spec.ts:59: * dock begins, its start and first change still below the header. */
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/phone-dock.spec.ts:65:  expect(place.top).toBeGreaterThanOrEqual(place.header);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/phone-dock.spec.ts:66:  expect(place.change).toBeGreaterThanOrEqual(place.header);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/phone-dock.spec.ts:81:  await expect(passage).toHaveText("We utilize very clear words.");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/phone-dock.spec.ts:85:test("on a touch phone, a reply's taller dock over a short passage's first change lifts it by the overlap, not under the header", async ({ page }) => {
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/phone-dock.spec.ts:91:test("on a touch phone, a reply whose passage the writer scrolled below the window, without typing, still brings it under the header", async ({ page }) => {
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/phone-dock.spec.ts:108:  // Only a passage already on screen is lifted to the dock; this one comes back to just under the header, as before.
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/phone-dock.spec.ts:109:  const below = await passage.evaluate(el => el.getBoundingClientRect().top - document.querySelector("header")!.getBoundingClientRect().bottom);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/phone-dock.spec.ts:124:  await expect(page.locator("#suggestion-reason")).toHaveText(rationale);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:22:  await editor.getByText("Notes").dblclick();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:26:  await editor.getByText("Notes").dblclick();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:30:  await editor.getByText("We utilize clear words.").click();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:68:  await expect(ask.locator("kbd")).toHaveText("Ctrl/⌘ K");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:79:    const text = node.textContent, at = text.indexOf(start);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:146:test("page shortcuts dismiss, focus the bar and accept even after clicking the header", async ({ page }) => {
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:148:  const title = page.getByRole("banner").getByText("Chiri", { exact: true }), prompt = page.getByTestId("prompt");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:167:  await expect(editor).toHaveText("We use clear words.");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:177:  await expect(page.getByText("Nothing to edit here. Put the cursor in some text, or select a few words.")).toBeHidden();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:189:  const badge = page.getByRole("banner").getByText("Demo mode");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:207:    const header = page.getByRole("banner");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:208:    await expect(header).toContainText("Chiri");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:209:    await expect(header).not.toContainText(/Untitled document|Saving…|Saved/);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:217:  const before = await editor.innerText();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:222:  expect(await editor.innerText()).toBe(before);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:231:  await expect(editor.getByText("Beginning")).toBeInViewport();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:237:test("the provider badge keeps the normal header height at 360px", async ({ page }) => {
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:240:  const header = page.getByRole("banner");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:241:  const badge = header.getByText("Demo mode", { exact: true });
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:242:  const height = await header.evaluate(el => el.getBoundingClientRect().height);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:244:  await badge.evaluate(el => { el.textContent = "Not set up"; });
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:245:  await expect(header.getByText("Not set up", { exact: true })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:246:  expect(await header.evaluate(el => el.getBoundingClientRect().height)).toBe(height);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:261:    return rect.top >= Math.max(0, document.querySelector("header")!.getBoundingClientRect().bottom) && rect.bottom <= document.querySelector(".action-bar")!.getBoundingClientRect().top;
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:275:      return rect.top >= Math.max(0, document.querySelector("header")!.getBoundingClientRect().bottom) && rect.bottom <= (getComputedStyle(bar).position === "fixed" ? bar.getBoundingClientRect().top : innerHeight);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:300:  const line = await page.getByRole("banner").evaluate(banner => {
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:304:      top, bottom, headerBottom: banner.getBoundingClientRect().bottom,
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:309:  expect(line.top).toBeGreaterThanOrEqual(line.headerBottom);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:325:    await expect(editor.locator("#suggestion-reason")).toHaveText(rationale ?? "Demo mode: tightened the wording.");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:418:  const { headerBottom, barTop, gap, insertions } = await editor.evaluate(el => ({
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:419:    headerBottom: document.querySelector("header")!.getBoundingClientRect().bottom,
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:422:    insertions: Array.from(el.querySelectorAll("ins"), ins => ({ text: ins.textContent, top: ins.getBoundingClientRect().top, bottom: ins.getBoundingClientRect().bottom })),
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:426:    expect(ins.top).toBeGreaterThanOrEqual(headerBottom);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:463:  await expect(editor.locator("#suggestion-reason")).toHaveText(reason);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:473:  await editor.getByText("We utilize very clear words.").click();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:482:  await expect(page.getByRole("main").locator('[role="status"][aria-live="polite"]')).toHaveText("Suggestion ready: Demo mode: tightened the wording.");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:487:  await expect(show).toHaveText(copy["pending.show"]);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:501:  await editor.getByText("We utilize very clear words.").click();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:528:  await editor.getByText("We utilize very clear words.").click();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:551:  await editor.getByText("We utilize very clear words.").click();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:606:    return { top, bottom, header: document.querySelector("header")!.getBoundingClientRect().bottom, bar: document.querySelector(".action-bar")!.getBoundingClientRect().top };
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:608:  expect(line.top).toBeGreaterThanOrEqual(line.header);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:616:  await editor.getByText("We utilize very clear words.").click();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:691:  await editor.getByText("spring", { exact: false }).first().click();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:696:  await editor.getByText("spring", { exact: false }).first().click();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:706:    await editor.getByText("We utilize very clear words.").click();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:728:  await editor.getByText("We utilize very clear words.").click();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:757:  test("on a phone Ask AI stays in reach and off the selected words, also on a line just under the masthead", async ({ page }) => {
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:761:      await editor.getByText(start).first().scrollIntoViewIfNeeded();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:766:    // Above that line is the masthead: the button goes below the selection instead.
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:768:    await line.evaluate(el => scrollBy(0, el.getBoundingClientRect().top - document.querySelector("header")!.getBoundingClientRect().bottom - 2));
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:794:    await expect(links).toHaveText(["Read me", ...parsed]);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:796:    await editor.getByText("Start", { exact: true }).click();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:806:    await expect(links).toHaveText(["Read me", ...parsed, ...parsed]);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/editor-polish.spec.ts:811:    await expect(links).toHaveText(["Read me", ...parsed, ...parsed]);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:38:    await expect(el.locator("h1")).toHaveText("Trip plan");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:39:    await expect(el.locator("li > p")).toHaveText(["[x] Book the cabin", "[ ] Buy a map"]);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:41:    await expect(el.locator("strong")).toHaveText("Ready");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:50:  await expect(el.locator("h1")).toHaveText("Plan");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:51:  await expect(el.locator("li > p")).toHaveText(["[x] Start", "<!-- note -->", "[ ] End"]);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:61:  await expect(el.locator("p")).toHaveJSProperty("textContent", joined);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:79:  for (const [i, line] of paragraphs.entries()) await expect(el.locator("p").nth(i)).toHaveJSProperty("textContent", line);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:80:  await expect(el.locator("p").last()).toHaveJSProperty("innerText", details);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:90:  await expect(el.locator("p").last()).toHaveText("Press <kbd>K</kbd> to continue.");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:91:  await expect(el.locator("strong")).toHaveText("<kbd>K</kbd>");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:92:  await expect(el.locator("em")).toHaveText("continue");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:99:  await expect(el.locator("p")).toHaveJSProperty("textContent", table);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:109:  await expect(el.locator("p")).toHaveJSProperty("textContent", "# Note" + table);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:117:  await expect(el.locator("h1")).toHaveText("NorthGate");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:118:  await expect(el.locator("h2")).toHaveText("SouthGate");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:134:    const editor = (e as TiptapEditorHTMLElement).editor!, from = editor.state.doc.textContent.indexOf("map") + 1;
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:137:  await expect(el.locator("strong")).toHaveText("map");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:160:    await expect(el.locator("h1")).toHaveText("Setup");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:161:    await expect(el.locator("ol pre code")).toHaveJSProperty("textContent", code);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:163:    await expect(el.locator("ol pre code")).toHaveJSProperty("textContent", code);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:187:  await expect(el.locator(":scope > h1")).toHaveText(source.split("\n")[0]!.replace(/^# /, ""));
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:214:  await expect(second.locator("h1")).toHaveText("Setup");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:246:  await expect(badge).toHaveJSProperty("textContent", "![build](https://img.shields.io/b.svg?branch=main&event=push)");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:248:  await expect(badge).toHaveJSProperty("textContent", "![build](https://img.shields.io/b.svg?branch=main&event=push)");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/markdown-fidelity.spec.ts:256:  await el.getByText("We utilize very clear words.").click();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/smoke.spec.ts:12:  await expect(page.getByRole("banner").getByText("Chiri", { exact: true })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/smoke.spec.ts:13:  await expect(page.getByRole("banner").getByRole("heading")).toHaveCount(0);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/select-text.ts:7:    const node = el.firstChild!, at = node.textContent!.indexOf(words);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:16:  const text = (await first.textContent())!;
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:22:  await expect(first).toHaveText(text);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:38:    tiptap.state.doc.forEach((node, pos) => { if (end < 0 && node.textContent.includes(text)) end = pos + node.nodeSize - 1; });
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:47:  const header = page.getByRole("banner");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:48:  await expect(header.getByText("Demo mode", { exact: true })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:49:  const { width, height, headerHeight, lines } = await header.getByRole("alert").evaluate(warning => {
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:50:    const banner = warning.closest("header")!, range = document.createRange();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:51:    const badge = [...banner.children].find(el => el.textContent === "Demo mode")!;
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:54:    return { width, height, headerHeight: banner.getBoundingClientRect().height, lines: [...range.getClientRects()].map(({ left, right }) => ({ left, right })) };
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:57:  expect(headerHeight).toBeLessThanOrEqual(120);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:141:  await expect(b.getByText("Another tab saved a newer version. Copy your edits before closing this tab.")).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:171:  await expect(page.getByText("Can't save in this browser. Copy your text before leaving.")).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:180:  const accept = page.getByTestId("accept"), refine = page.getByTestId("refine"), why = page.getByText(copy["save.blocked"], { exact: true });
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:206:  await expect(first).toHaveText(/anything you accept\. Kept\.$/);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:230:  const original = (await seed.textContent())!;
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:245:  await expect(a.getByText(copy["save.blocked"], { exact: true })).toBeVisible();
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:248:  await expect(seed).toHaveText(original);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:296:    const editor = await open(page), why = page.getByText(copy["save.blocked"], { exact: true });
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:326:    const warning = page.getByRole("banner").getByText("Can't save in this browser. Copy your text before leaving.");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:332:    await expect(editor).toHaveText("We use clear words.");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:349:  await expect(page.getByTestId("failure-message")).toHaveText("This document is too long for suggestions. The limit is 100,000 characters.");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:355:  const header = page.getByRole("banner"), state = header.locator("[data-save]"), heard = header.getByRole("status");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:359:  await expect(state).toHaveText(copy["save.saved"]);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:360:  // The masthead's one polite region says nothing of routine saves.
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:362:  await expect(heard).toHaveText("");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:363:  await expect(header.getByRole("alert")).toHaveCount(0);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:366:  await expect(header.getByRole("alert")).toHaveText(copy["save.unavailable"]);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:368:  await expect(heard).toHaveText("");
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:373:  await expect(header.getByRole("alert")).toHaveCount(0);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:374:  await expect(heard).toHaveText(copy["save.saved"]);
+/Users/and3/.treehouse/chiri-8e776d/1/chiri/e2e/save-states.spec.ts:381:  await expect(heard).toHaveText(copy["save.saved"]);
+[rtk] output capped at 200 results

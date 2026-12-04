@@ -1,0 +1,14 @@
+**Approve `1983943` for PRD-1.** All four acceptance criteria are met. No implementation blocker or owner decision. Confidence is high for the first-run flow; the prior test count is less certain.
+
+| Criterion | Verdict and evidence |
+|---|---|
+| 1. Short, actionable starter | Met. Nine lines. Lines 3–4 identify the paragraph, explain both ways to open Ask, name Improve, and explain what the writer can do with the result (`src/content/starter.md:1–9`). |
+| 2. Material worth improving | Met. The seed-shelf note has a heading, three wordy sentences and a useful two-item list. Improve visibly replaced “are able to make use of” with “can use”; refining with “shorter” removed the later sentences instead (`src/content/starter.md:1–9`; `improve-diff.txt:1`; `shorter-diff.txt:1`). |
+| 3. Visible suggestion within 60 seconds | Met. Both routes start at `/`, verify Demo mode, act on visible text and controls, and require **both** a visible deletion and insertion. Neither expects Ask for a bare cursor. The gate recorded 1.2 s and 387 ms on the fake (`e2e/first-run.spec.ts:3–18`; `playwright.config.ts:13–18`; `gate.log:38–39`). |
+| 4. Starter round trip | Met. The starter participates in both existing fixture suites. They check block types, parse/serialize stability and exact Markdown slices, not merely that parsing succeeds. The focused run passed 19/19 (`tests/adapters/editor/round-trip.test.ts:11–12,23–50`; `fixture.log:5–6`). |
+
+**Guardrails and evidence limits.** The gate records typecheck, lint, 325/325 unit and 11/11 browser tests, including existing reload, stale and retry paths (`gate.log:10–26,37–49`). The config change allows only the named loopback host in development; both local-address snapshots show a mounted editor, not just a successful page response (`next.config.ts:3`; `localhost.txt:5–18`; `loopback.txt:6–19`). The documented scope exceptions and installed-docs fallback match the authorization. No new secret-handling path, provider call, port change or dependency is evident in the reviewed files (`report.md:11–15`).
+
+**Recommendation for the next ticket:** the browser test knows the shortcut independently of the starter. Removing the instructions could leave that test green, while harmlessly rewording the sample paragraph could break its prefix locator (`e2e/first-run.spec.ts:8–16`). When changing the copy, check the rendered directions alongside the test. This is a future regression risk, not a defect in today’s directions.
+
+I did not rerun the gate or independently obtain a Git diff. The reported **323 unit / 9 browser** baseline is inferred, not measured (`report.md:9`); a base-commit log showing a dropped or skipped test would change my recommendation.

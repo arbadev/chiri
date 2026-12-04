@@ -1,0 +1,125 @@
+{
+  "runId": "395f37f6-8784-41a5-9b4d-2a0f8c52dc35",
+  "parentSessionId": "01a23966-fda9-7415-8d09-0d5c4a37f267",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 73507,
+    "output": 5349,
+    "cacheRead": 480768,
+    "cacheWrite": 0,
+    "cost": 0.9943232,
+    "turns": 13
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Four line-referenced findings distinguish static failure cases from measured happy-path results."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git diff --numstat 6d3d833a6df3a16891a9b824ee4f4b706fe27b49 10ba6b9deb0577cf8b108415747850d05bc80c66",
+          "result": "passed",
+          "summary": "12 changed files; inspected implementation and tests."
+        },
+        {
+          "command": "git diff --cached --name-only",
+          "result": "passed",
+          "summary": "No staged paths."
+        }
+      ],
+      "validationOutput": [
+        "Gate log: 931 unit, 311 browser. Standalone log: exact update delivered, SIGTERM exit 143 in 166 ms."
+      ],
+      "residualRisks": [
+        "Slow-reader shutdown timing was not measured; browser receive queue remains unbounded."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no edits.",
+      "reviewFindings": [
+        "W1 final send",
+        "W2 inconsistent mismatch",
+        "W3 unvalidated or stale presence",
+        "W4 draining streams outlive accounting"
+      ],
+      "manualNotes": "No services, tests, network requests, or reproductions run. Used supplied logs for runtime results. External skill files were outside the permitted paths."
+    }
+  },
+  "launchContractDigest": "dba51788a2cc6dd82af04326febe8eae2ef976b37275d0cd4450062e75967fea",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/395f37f6-8784-41a5-9b4d-2a0f8c52dc35_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796261277887
+}

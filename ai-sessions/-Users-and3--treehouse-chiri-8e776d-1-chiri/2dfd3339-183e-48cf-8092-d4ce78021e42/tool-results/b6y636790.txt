@@ -1,0 +1,216 @@
+KANBAN.md            |  8 ++++++++
+ README.md            |  6 +++---
+ SPEC.md              | 42 +++++++++++++++++++++++++++++++++---------
+ design.md            |  7 ++++---
+ docs/user-journey.md | 16 ++++++++++++++++
+ 5 files changed, 64 insertions(+), 15 deletions(-)
+
+Changes:
+
+KANBAN.md
+@@ -743,6 +743,14 @@ Final verification, run by the project lead:
+ - Guardrails: no documents surface, `Ctrl/⌘ O`, list or title line; no server storage or co-editing. The suggestion bar and its keys (ENG-H7), the Markdown modules (ENG-H8) and the design pass's style sheets (DSN-T1) are untouched but for a few rules from existing tokens for the guard row, the missing sheet and the wordmark link. Switching documents uses the native History API, so the page decides when a document has been left.
+ - Hand-off: every way to another document must go through the shell's `move` and the document's `leave` in `editor-surface.tsx`, so it waits for a save in flight and asks when saving has failed; a documents surface or `Ctrl/⌘ O` should take a Link's `onNavigate` interception as the wordmark does, never a plain Link or `router.push`, and the shell should then expose one `open(to)`, built in `home()`'s order (leave, then move) and not `create`'s, which pushes the address first, so a Stay would leave the declined document as a Forward entry (ENG-H10). The generic open-failure branch registers no leave, so text typed there leaves without a question; it cannot be reached with browser storage. ENG-7: a server adapter must not report a network failure as `DocumentNotFound`, and the sheet's reading of `RepositoryError` as a refused browser store (a `shortcut:` note) and `missing.why` must change with it. `readableAt`, `lastOpened` and `strandedDraft` in `src/composition/browser.ts` know the local-storage keys; fold them into `lastReadable(storage, getTab, id?)` in the adapter. On a full store, a document New document keeps in memory is not in the library's layer, so a list leaves it out. Outside this ticket's paths: for PRD-R1, SPEC §3.6 has no row for Esc on the guard row (Stay), and §4.3 says `loadOrCreateDocument` needs only `DocumentRepository` (it also needs `SecureRandom`); for the documents surface, Control/⌘ K is swallowed on the sheet by ENG-H7's key handler.
+ 
++### ENG-6c · Card 3 direction A: the title menu
++
++- Status: Done
++- Area: Tech, with its design · Method: taste skill, audit first; ponytail · Council: engineer, experience, skeptic (two passes) · Built ahead of the owner's pick on DSN-X1's board: it lands if the owner picks direction A, and otherwise waits for the owner's word
++- Owns: `src/adapters/inbound/editor/documents/`, the masthead in `editor-surface.tsx` and its module, the new keys of `copy.ts` and their SPEC §3.7 rows, `opening` in the port and both document adapters, `tests/contract/document-repository.ts`, SPEC §8, journey stage 13 and its walk, README's card 3 lines, design.md for the slip and this entry.
++- Acceptance: (1) the document's name in the masthead opens the slip of DSN-X1 §15 beside the Theme menu at 1280 and 360px: one field, the open document named and not offered, the others with the one the writer came from first and then newest first, New document last, or New document “a typed name”; every way to another document goes through the shell's `move` and the document's `leave`. (2) Ctrl/⌘ O opens and closes it, checked in headed Chrome; arrows move the mark, Enter opens, Esc closes and gives the caret back; Esc reaches the question about leaving, then the slip, then a pending suggestion. (3) `DocumentSummary.opening`, the bounded first words derived like the title, in the port, both adapters and the shared contract; an untitled document lists as Untitled document then its own first words, and the field finds names, or an untitled document's first words, case and accents aside. (4) Leaving closes a pending suggestion, and the slip says so before the writer chooses; one blank sheet; an empty document opens on its title line, a proposal the owner may decline. (5) First run, empty library, loading after 150 ms, cannot read, no match, a long title, twenty documents and a tap on a phone, captured in six looks at 1280 and 360px, with contrast measured, a keyboard walk and the screen-reader names. (6) Journey stage 13 and its walk; README's card 3 sentence and trade-off clause. (7) Gate, secret scan, three browser runs in a row, counts before and after.
++- Guardrails: no dependency, icon library or web font; the suggestion flow and bar, the Markdown modules and the session scripts untouched. Outside the owned paths, each with its reason in the report: `documentOpening` beside `documentTitle` in `src/domain/title.ts`; `listDocuments` and a `createDocument` that takes Markdown, passed to the shell by `src/composition/browser.ts`; the exact list assertions of `tests/adapters/editor/persistence.test.ts` and `tests/application/document-library.test.ts` gain the new field; SPEC §§3.6, 3.9 and 4.4; README risk 2's figures.
++
+ ## Card 4 — Later: real-time co-editing (waits for card 3 and the owner's sync choices)
+ 
+ - **Depends on:** card 3.
+  +8 -0
+
+README.md
+@@ -26,7 +26,7 @@ Stop the dev server (Ctrl C), run `npx playwright install chromium` once, then `
+ 1. Markdown pasted from VS Code or as plain text becomes headings, lists and prose, and copies back as Markdown; a Theme menu offers five looks.
+ 2. Select words and choose **Ask AI**, or press **Ctrl/⌘ K** for the block holding the cursor. Type an instruction or pick a quick action, then read the tracked change and its reason in place. The model sees the whole document but edits only that passage; the preview isn’t saved.
+ 3. **Accept** replaces the touched blocks in one undoable edit, **Reject** keeps the original, and **Refine** asks again for the same passage.
+-4. Each document saves in this browser at its own address. Back and Forward ask before dropping unsaved edits (**Stay** keeps your place and the tab’s history), and **New document** appears only on an address that opens no document ([journey stage 12](docs/user-journey.md#12-documents-by-address)).
++4. Each document saves in this browser at its own address, and its title in the header opens the others (**Ctrl/⌘ O**): find one by name, go back to the one you came from, or start a new one, named or blank ([journey stage 13](docs/user-journey.md#13-finding-and-making-documents)). Every way out asks before dropping unsaved edits (**Stay** keeps your place and the tab’s history; [stage 12](docs/user-journey.md#12-documents-by-address)).
+ 
+ Dependencies point inward, so the [rules](SPEC.md#42-domain-model) don’t depend on the editor, storage or provider: **app → composition → adapters → application → domain**. `SuggestionGenerator` has demo, Claude and OpenRouter adapters; `DocumentRepository` uses local storage, or memory when storage can’t open; `CollaborationTransport` is planned, not shipped.
+ 
+@@ -42,7 +42,7 @@ SPEC.md and KANBAN.md are the agents’ brief; you don’t need them to judge th
+ 
+ ## Trade-offs and what I left out on purpose
+ 
+-One whole proposal in the text lets the writer decide or refine a near miss: no chat, streaming or word-by-word acceptance. Tiptap shows formatting without a preview pane or paid extensions, a local draft needs no accounts or database, a list of documents waits for my design choice, and I kept revision checks, not a history browser ([decision log](SPEC.md#14-decision-log)).
++One whole proposal in the text lets the writer decide or refine a near miss: no chat, streaming or word-by-word acceptance. Tiptap shows formatting without a preview pane or paid extensions, a local draft needs no accounts or database, documents are found from a slip under the title rather than a page of their own, and I kept revision checks, not a history browser ([decision log](SPEC.md#14-decision-log)).
+ 
+ - **Writing and Markdown.** One writer: two tabs detect conflicting saves but don’t merge them. A soft line break becomes a space. Task-list markers, footnotes, unsupported HTML, tables, images and most named entities, such as `&nbsp;`, stay visible as text. Paste Markdown source: from a rendered page, table cells run together and images drop, and a preformatted view becomes one code block. `<` and `>` in prose save and copy as `&lt;` and `&gt;`. Bare URLs and email addresses become explicit links; reference-style links and one-word footnotes become inline links, and unused definitions, such as a `[//]: #` comment, are dropped. Type a link whose address has spaces as `[text](<address>)`, but paste it as Markdown if it has a title or formatting marks in the address.
+ - **Rare shapes that don’t reload exactly:** bold, italics or strikethrough on code with a letter beside it, formatting on part of a code span, a code span’s leading or trailing space, an empty bullet, a lone `<br>`, a URL inside an HTML block and some code in numbered steps.
+@@ -117,7 +117,7 @@ When this section was written, the history held 175 commits, the latest at 23:46
+ ## Three risks I’m naming, not fixing
+ 
+ 1. **Hardening past the brief.** The demo generator took 21 commits (220 lines) and the secret scanner 26 (303), against 10 (158) for the OpenRouter adapter, the provider the assignment gives a key for.
+-2. **The interactive core is the least reviewable code:** `suggestion/flow.ts`, `words()` in `suggestion/decorations.ts` and `connect()` in `editor-surface.tsx`, under `src/adapters/inbound/editor/`. Card 3 grew that file from 273 lines to 519 (517 now); a header comment explains how it switches documents, and paste and copy moved to `markdown/clipboard.ts`; `connect()` is 208 lines, down from 262. Browser tests guard its behaviour, not its readability; I’d simplify it first.
++2. **The interactive core is the least reviewable code:** `suggestion/flow.ts`, `words()` in `suggestion/decorations.ts` and `connect()` in `editor-surface.tsx`, under `src/adapters/inbound/editor/`. Card 3 grew that file from 273 lines to 559 with the documents menu; a header comment explains how it switches documents, and paste and copy moved to `markdown/clipboard.ts`; `connect()` is 213 lines, down from 262. Browser tests guard its behaviour, not its readability; I’d simplify it first.
+ 3. **The session archive holds everything:** every session, helpers’ and validators’ included, over 500 MB, masked only for credentials, home paths outside this project, account identifiers and a private list of names, including my account’s email and connected services ([ai-sessions/README.md](ai-sessions/README.md)).
+ 
+ ## What I would do differently with more time
+  +3 -3
+
+SPEC.md
+@@ -177,15 +177,20 @@ The design system is produced with the hallmark skill and locked in `design.md`
+ | `Ctrl/⌘ K` | Page | Open Ask on the selection or current block, or focus the open bar; explain when there is no target. Nothing while saving is blocked and no bar is open, or on a sheet with no document |
+ | `Enter` | Instruction field | Submit the instruction for this target |
+ | `Esc` | Anywhere while prompting or generating | Cancel |
+-| `Ctrl/⌘ Enter` | Anywhere while a bar is open | Accept when pending; nothing in any other state |
++| `Ctrl/⌘ Enter` | Anywhere while a bar is open, but in the documents slip | Accept when pending; nothing in any other state |
+ | `Esc` | Anywhere while pending, stale or failed | Reject or dismiss |
+-| `Esc` | Anywhere while the header asks about leaving | Stay. Esc reaches this question first, then a documents surface (card 3, once built), then the suggestion bar |
++| `Esc` | Anywhere while the header asks about leaving | Stay. Esc reaches this question first, then the documents slip, then the suggestion bar |
+ | `Tab` | Text, while a bar is open | Move into the bar: its field when prompting or pending, otherwise its first enabled button; while saving is blocked, the line that says why (in a pending, stale or failed bar) |
+ | `Ctrl/⌘ Z` | Editor, after accept | Undo the whole accepted change |
+ | `Enter` or `Space` | Theme button | Open or close the list; focus goes to the chosen theme |
+ | `↑` `↓` | Theme list | Move to and wear the next theme, one step per press |
+ | `Enter` | Theme list | Keep the theme and close the list; focus goes back to where it was when the list opened (its button, from the keyboard) |
+ | `Esc` | Theme list | Close the list, with focus back as for `Enter`; a pending suggestion is untouched. Focus moving anywhere else also closes the list |
++| `Ctrl/⌘ O` | Page | Open or close the documents slip, its field focused and the document the writer came from marked; nothing while the header asks about leaving. `Enter` or `Space` on the document's title in the header does the same |
++| `↑` `↓` | Documents slip | Move the mark through the documents and New document, wrapping |
++| `Enter` | Documents slip | Open the marked document or start the marked new one; nothing when nothing is marked or an input method is composing |
++| `Esc` | Documents slip | Close it; focus goes back where it was, the writing with its caret, selection and scroll. A pending suggestion is untouched |
++| `Tab` | Documents slip | Close it and move on; on a phone, where the slip is a dock over the page, focus stays in it until it closes |
+ 
+ ### 3.7 Microcopy
+ 
+@@ -249,6 +254,22 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
+ | `missing.short` | Not found |
+ | `documents.new` | New document |
+ | `documents.unreadable` | Can't read documents in this browser. |
++| `documents.control` | Document, {title} |
++| `documents.label` | Documents |
++| `documents.find` | Find a document, or name a new one |
++| `documents.newNamed` | New document “{title}” |
++| `documents.current` | This document |
++| `documents.others` | Other documents |
++| `documents.noOthers` | No other documents yet. |
++| `documents.empty` | No documents yet. |
++| `documents.none` | No document has that name. |
++| `documents.loading` | Loading documents |
++| `documents.justNow` | Just now |
++| `documents.yesterday` | Yesterday |
++| `documents.undated` | Earlier |
++| `key.documents` | Ctrl/⌘ O |
++| `key.newNamed` | ↓ Enter |
++| `leave.drops` | Leaving drops the suggestion. The text stays as it is. |
+ | `leave.unsaved` | This draft has edits that are not saved. |
+ | `leave.stay` | Stay |
+ | `leave.leave` | Leave without saving |
+@@ -257,7 +278,7 @@ Plain and short, no hype. One module holds the editor's interface copy. The docu
+ | `announce.leftUnsaved` | Left “{title}” without saving. |
+ | `announce.suggestionClosed` | Closed the suggestion in “{title}”. |
+ 
+-`missing.why` shows only on the sheet for an address with no document, whose header and tab read `missing.short`. When this browser refuses its storage, the sheet, the header and the tab read `documents.unreadable` instead.
++`missing.why` shows only on the sheet for an address with no document, whose header and tab read `missing.short`. When this browser refuses its storage, the sheet, the header and the tab read `documents.unreadable` instead. `documents.control` names the document's title in the header for assistive technology, and `documents.loading` is heard, not shown; a save time in the slip reads `documents.justNow` within a minute, the time today, `documents.yesterday`, the weekday within a week, then the day and month, in the reader's locale, and `documents.undated` for a document saved before save times were kept.
+ 
+ ### 3.8 Accessibility
+ 
+@@ -273,7 +294,7 @@ Target: WCAG 2.2 AA.
+ 
+ ### 3.9 Later cards
+ 
+-- **Card 3:** a list of documents (empty state, current document shown) in whichever of DSN-X1's three directions the owner picks: a menu under the document's name, a page of their own, or the desk behind the sheet. Switching never carries a pending suggestion into another document (§8).
++- **Card 3:** the document's name in the header opens a slip of this browser's documents (DSN-X1's direction A, the title menu): one field that finds a document or names a new one, the open document named but not offered, then the others, the one the writer came from first. Empty, loading and unreadable lists are drawn. Switching never carries a pending suggestion into another document (§8).
+ - **Card 4:** presence (who else is here, the remote cursor), a clear stale notice when someone else's edit invalidates a pending suggestion, and connection states (connected, reconnecting, offline).
+ 
+ ## 4. Architecture
+@@ -367,7 +388,7 @@ interface DocumentRepository {
+     Effect<Document, RevisionConflict | DocumentNotFound | RepositoryError>
+   list(): Effect<ReadonlyArray<DocumentSummary>, RepositoryError>   // card 3; newest save first
+ }
+-interface DocumentSummary { id: DocumentId; title: string | null; savedAt: number | null }   // §8
++interface DocumentSummary { id: DocumentId; title: string | null; opening: string; savedAt: number | null }   // §8
+ 
+ // Card 4. Defined when co-editing is built, after the sync decision (§9).
+ interface CollaborationTransport { /* connect(documentId): send updates, receive updates, presence */ }
+@@ -584,13 +605,16 @@ Regression rule: no test is removed, skipped or loosened, the gate's configurati
+ 
+ ## 8. Later: multiple documents (card 3)
+ 
+-- **Flows:** create, list, open. One route per document: `/d/<documentId>`, which opens that document and never creates one; the tab is named after the document, then Chiri. `/` opens the document this browser had open last, at its address, and on a first visit creates the starter. An address with no document says so and offers New document, which creates an empty document; nothing is created without it. When this browser refuses its storage, the sheet says instead that it cannot read documents here.
+-- **Safety:** IDs and revisions are already in every document and suggestion. A suggestion made in document A fails with `DocumentMismatch` anywhere else, and switching documents never carries a pending suggestion across: leaving a document closes it, since it was never saved, and says so. The owner may later prefer the suggestion that waits, as DSN-X1 prototyped.
+-- **Leaving:** every way out of a document (Back and Forward between addresses, the wordmark) waits for a save in flight; when saving has failed it asks first. Stay keeps the page where it was and returns the tab to the document's own history entry, so Back and Forward lead where they did (a browser without the Navigation API gets a new entry); Leave without saving drops this tab's copy of those edits. Back in the same tab, a document reopens with the caret and scroll where the writer left it; undo starts fresh.
++- **Flows:** create, list, open. The document's name in the header opens the documents slip (`Ctrl/⌘ O`, §3.6): it names the open document without offering it, then lists the others of this browser's library, the one the writer came from first, then newest first, each with its save time. Its field finds a name, or an untitled document's first words, case and accents aside; a name no document has offers New document “that name”, chosen only by a deliberate arrow key, which opens on the line under its title. One route per document: `/d/<documentId>`, which opens that document and never creates one; the tab is named after the document, then Chiri. `/` opens the document this browser had open last, at its address, and on a first visit creates the starter. An address with no document says so and offers New document, which opens the one empty document (below); nothing is created without it. When this browser refuses its storage, the sheet says instead that it cannot read documents here.
++- **Safety:** IDs and revisions are already in every document and suggestion. A suggestion made in document A fails with `DocumentMismatch` anywhere else, and switching documents never carries a pending suggestion across: leaving a document closes it, since it was never saved, and says so; the documents slip says it before the writer chooses. The owner may later prefer the suggestion that waits, as DSN-X1 prototyped.
++- **One blank sheet:** a document with neither a title nor words is never listed, and New document goes back to it when there is one; there is no delete, so empty documents cannot pile up.
++- **Title line:** an empty document opens on a level-one heading drawn as its place to start. An empty heading is written as nothing, so opening it writes no byte and keeps its revision. DSN-X1 proposed it; the owner may decline it and keep the plain first line.
++- **Leaving:** every way out of a document (Back and Forward between addresses, the wordmark, the documents slip) leaves before the address changes and waits for a save in flight; when saving has failed it asks first. Stay keeps the page where it was and returns the tab to the document's own history entry, so Back and Forward lead where they did (a browser without the Navigation API gets a new entry); Leave without saving drops this tab's copy of those edits. Back in the same tab, a document reopens with the caret and scroll where the writer left it; undo starts fresh.
+ - **Storage or memory:** a page chooses once, by the library's rule, and the editor and the library share the choice and one memory. The starter only that memory holds stays at the root's address, since no address would find it after a reload; the root reopens it for as long as the page lives. A document New document makes in memory has its address only until the page closes.
+ - **A damaged record** at an address gives way to a new document, as at the root, only for the document this browser had open last or to rescue this tab's draft of it; otherwise the address shows the sheet.
+-- **Contract:** `list()` returns every stored document's id, title and save time, newest save first. Adapters take the save time from Effect's `Clock` on every create and save and keep it in the record; a record written before card 3 lists without one until it is saved again. The shared contract suite runs against every adapter.
++- **Contract:** `list()` returns every stored document's id, title, opening and save time, newest save first. Adapters take the save time from Effect's `Clock` on every create and save and keep it in the record; a record written before card 3 lists without one until it is saved again. The shared contract suite runs against every adapter.
+ - **Title:** the text of the heading that opens the document, the rule the editor's header uses, so the list and the header agree; a document that opens with anything else is untitled.
++- **Opening:** the first words after the title, read as the title is (`documentOpening` beside `documentTitle`): the words of the first block that has any, its lines and list items kept apart, cut at a word near 120 characters, and "" when nothing follows the title. Derived when listing, never stored, so it tells an untitled document apart.
+ - **Storage steps:** local or in-memory first. Then a PostgreSQL adapter reached only through a connection string (`DATABASE_URL`), which therefore targets standalone Postgres and Supabase-hosted Postgres alike.
+ - **Table:** `documents(id uuid primary key, title text, markdown text, revision integer, created_at, updated_at)`. Save is `UPDATE … WHERE id = $1 AND revision = $2`; zero rows updated is `RevisionConflict`.
+ - **Runtime shift:** when storage moves to the server, document routes are added as inbound adapters, and the browser keeps the same use cases behind an HTTP repository adapter.
+  +33 -9
+
+design.md
+@@ -9,7 +9,7 @@ A proofreader’s desk. The manuscript is the object; the co-author can mark a p
+ | Role | Treatment and reason |
+ |---|---|
+ | Desk / surface / raised | One square-edged, unshadowed proof sheet separates the draft from the window. A slip or a menu is one step lighter than the sheet. At phone widths the sheet occupies the window; margins are more useful than a frame. |
+-| Masthead / headrule | One insertion-caret mark identifies the app and its tab; in the masthead it is cut out of a rounded square of the theme’s pen by a luminance mask (in forced colours, of the system’s text colour; Chrome before 120, which lacks luminance masks, shows the square without its mark). The sticky masthead keeps the draft title and save warnings in sight while reading. Its italic wordmark is not a heading; the manuscript owns the H1. A badge in the pen colour denotes provider mode; a check, plain text or an alert denotes save state. Menus sit at the end, on the page margin. On a phone the first line belongs to the app (wordmark, mode, menus) and the second to the document: the title takes the whole line but for its save state. Save warnings take a line of their own and can wrap. A short pen stroke on the headrule aligns the first baseline with the margins. |
++| Masthead / headrule | One insertion-caret mark identifies the app and its tab; in the masthead it is cut out of a rounded square of the theme’s pen by a luminance mask (in forced colours, of the system’s text colour; Chrome before 120, which lacks luminance masks, shows the square without its mark). The sticky masthead keeps the draft title and save warnings in sight while reading; the title is also the way to the other documents. Its italic wordmark is not a heading; the manuscript owns the H1. A badge in the pen colour denotes provider mode; a check, plain text or an alert denotes save state. Menus sit at the end, on the page margin. On a phone the first line belongs to the app (wordmark, mode, menus) and the second to the document: the title takes the whole line but for its save state. Save warnings take a line of their own and can wrap. A short pen stroke on the headrule aligns the first baseline with the margins. |
+ | Ink / muted / boundaries | Ink for the text, softer ink for metadata; quiet seams separate surfaces, stronger rules identify fields. Rules, borders and the scrollbar share one family per theme. |
+ | Pen | One accent per theme: primary action, target wash, focus and the margin line. On ordinary prose the selection contrasts with its ground by at least 3:1 and its ink by at least 4.5:1. On a live insertion or deletion, one fifth of that wash lets green or clay show through. The changed words keep their own ink and decoration. Dimmed proof keeps the ordinary selection on its transparent ground. The pen never means insert or delete. |
+ | Insert / delete | A full green wash and underline mark new words; a clay wash (wine by lamplight) and strike mark old ones. Each tint differs from paper by at least 1.2:1, with at least 7:1 for its ink, also under selection. Whole blocks carry the wash from first line to last. Insertions have a double margin line, deletions a single one. List rails sit in the margin without moving bullets. Stale ink uses dashed decorations on a transparent ground so the target wash survives refinement; no blanket opacity on readable text. |
+@@ -32,11 +32,11 @@ The writer chooses a look from the Theme menu: System, Paper, Slate, Newsprint o
+ 
+ ## Measure and rhythm
+ 
+-- The column aims for 68–72 characters of running prose, not digits. 57ch **inside** the 24–64px sheet margins replaces 70ch, which yielded 83–90 actual characters on a line. At 360px the writing width is 312px. A short dashed first line gives a blank sheet a place to start without a placeholder or new document content.
++- The column aims for 68–72 characters of running prose, not digits. 57ch **inside** the 24–64px sheet margins replaces 70ch, which yielded 83–90 actual characters on a line. At 360px the writing width is 312px. A short dashed first line gives a blank sheet a place to start without a placeholder or new document content; an empty document's first line is its title line, the same dash at heading size, which stores nothing until the writer types a title.
+ - Charter → Georgia → local serif, 18px at 1.6. The title is a larger, lighter roman, not another bold UI label: H1 38–52px, H2 28px, H3 22px, line height 1.12. System sans for 14px controls, 16px fields, 13px metadata and masthead menus; system mono for literal source and keys. Sizes are root-relative. No font requests.
+ - Spacing has one rule: every gap and padding is one of eight steps (4, 8, 12, 16, 24, 32, 48, 64px). Inside a slip or a dock, neighbours sit 8px apart and the edge is padded 12–16px; a menu’s rows touch inside a 4px pad, each row padded 12px. Between blocks the only gap is the next block’s own: 24px (16px on a phone), 32px on both sides of a rule, 48px before a heading. Lists, quotations and fences add no margin of their own, so the pen line can span every gap exactly. Neither changed words nor the action bar change the surrounding prose scale.
+ - Corners have one rule: 5px on a key, a field, a badge and a menu row; 10px on a slip and a menu; none on the manuscript, the dock or a proof mark. Marks that are pictures keep their own shape: the app’s rounded square, the round theme discs.
+-- Shadow has one rule: one soft shadow, tinted to the desk, for what floats above the page (the floating Ask AI button and an open menu). The sheet, the slip and the dock cast none.
++- Shadow has one rule: one soft shadow, tinted to the desk, for what floats above the page (the floating Ask AI button, an open menu and the documents slip). The sheet, the suggestion's slip and the docks cast none.
+ 
+ ## Controls and states
+ 
+@@ -44,5 +44,6 @@ The writer chooses a look from the Theme menu: System, Paper, Slate, Newsprint o
+ - Every key has five states. Rest. Hover inks the edge or deepens the primary fill. Pressed, it seats by 1px and inks its inner edge, so the press shows without motion. Focus is an immediate 2px ring, offset by 3px on a key, worn on its own edge by a field, inset on a menu row. Off, it is a blank: hollow and framed by a quiet hairline, with muted ink, never a dashed box; it keeps its size, so nothing moves when it turns on, and it answers neither hover nor press. A field that is off is its paper veiled in ink (8% of the text colour), greyed in light and dark themes alike behind the same hairline, its words still muted ink at 4.5:1.
+ - The action bar is a slip with one even frame. One pen line in the margin runs beside the passage’s changed blocks (all of its blocks while asking), across the gaps, and on to the foot of the slip; neighbouring marked blocks share the stroke, on one axis whatever rule a block has of its own, and an unchanged block inside the passage is left without it. Lists and quotations keep what they hold inside them (`flow-root`), and a fence wraps its code rather than scrolling, so nothing escapes or clips the stroke. Above phone width the slip stays within reach at the foot of a long passage, then rests below the last block. Prompt and submit share a row; quick actions follow. Working keeps those two rows: the status where the field was, Cancel where Cancel was. Refine has a full row. Beneath it a short italic reason sits beside Accept and Reject; a longer sentence gets the full measure, with both decisions together at the right on the row below. When a reply finds the writer typing elsewhere and its change is out of view, Show change leads the decisions on their row until the change has been in view, then goes. It is judged as the bar takes its shape, so a reply whose change is already in view leaves the bar as it would be. Out of date, the decisions stay at the right under the notice. On a phone the slip is a bottom dock, and its top edge is the pen line. Mono shortcut hints accompany buttons on a fine pointer only; the names and shortcuts do not change. This is the Chiri control group: Accept and Refine reference the reason. The tab order stays the same.
+ - A masthead menu is a labelled button and its short list, for a choice that belongs to the whole page: `Menu` in `src/adapters/inbound/editor/menu.tsx`, styled by `.menu-button` and `.menu`. The button is compact (28px to the eye, the full target to the hand) and never sets the masthead’s height; at phone width it is its mark alone and keeps its name for assistive technology. The list is a native popover anchored under its button, in the slip’s material with the one shadow. It scrolls past 70% of the window. It takes radios (a choice: arrows move and choose one step per press, the chosen row is bold and ticked; the list stays open so each look can be tried), links or buttons (commands; a list of them should close once one is chosen). Enter or Space opens it on the current choice (`:checked` or `[aria-current]`), else its first item. Enter on a radio keeps that choice and closes it; Esc closes it too; both put focus back where it was when the list opened (its button, when opened from the keyboard) without touching a pending suggestion; a click elsewhere, or focus moving anywhere else, also closes it, so the next Esc reaches what has focus. Theme is the first such menu; the phone masthead keeps room for a second.
++- The document's title in the masthead is the documents control: compact like a masthead menu's button and a full target to the hand, the title in the interface face at full ink (italic and muted while untitled) beside a chevron, drawn as the saved tick is, that turns over while it is open; on a phone it keeps the second line's height. Until the document has a name it is not shown. It opens the documents slip under it, 27rem wide, in a menu's material and shadow: a label above one field, the open document headed by a 3px pen stroke and the words This document, a pen-ruled line when leaving would close a suggestion, a muted line when there is something to say, then the other documents, names in the manuscript face on one line and save times at the right in muted tabular figures, ten and a half rows before the list scrolls, and New document last as a paper key. The marked row wears the target wash inside a pen-coloured edge, as a passage does; a slow list shows three still rows. On a phone the slip is the dock's shape, a pen rule over the page with the desk veiling the page behind it, and holds focus; opened by a tap it leaves the field and the marks alone, so the keyboard stays down. It arrives in 140ms, like the other slips, and leaves at once.
+ - The sheet precedes the masthead in the page, so the first Tab reaches the manuscript and masthead menus follow it; the body is a column and the masthead is drawn first. A screen reader therefore meets the document before the banner. In prose the caret marks focus, echoed by the sheet’s headrule rather than a rectangle around the draft.
+ - Proof paint arrives in 140ms, ease-out. On departure the pen line fades back into the margin. Removed content and controls are removed immediately, never left as ghost text or clickable during a fade. Only a live request loops: one 1.4s underline breath beneath the working label signals that the wait is ongoing. No page arrival animation; reduced motion disables animation, transitions and press displacement entirely.
+  +4 -3
+
+docs/user-journey.md
+@@ -143,6 +143,21 @@ Each document has an address of its own. Documents are kept in the browser that
+ - **J12.7** Choose the **Chiri** mark. It opens the document this browser had open last, “Seed swap” as the second tab saved it, ending in “Bring envelopes.”, at its own address. Close the second tab.
+ - **J12.8** Block this site's data in the browser's settings and open the note's address in a new tab. The sheet says “Can't read documents in this browser.”: the page cannot tell whether a document is there. Allow the site's data again.
+ 
++## 13. Finding and making documents
++
++The title in the header is also the way to every other document this browser keeps: it opens a slip that finds one, or names a new one.
++
++- **J13.1** Look at the header: the title has a small chevron, and a screen reader calls it “Document, A shelf for spare seeds”. Click at the end of the seed-shelf paragraph and press Ctrl/⌘ O. A slip named “Documents” opens under the title with the cursor in its field, “Find a document, or name a new one”, beside the hint “Ctrl/⌘ O”. It names the note as “This document”, says “No other documents yet.” and offers **New document**, marked.
++- **J13.2** Press Enter. A blank sheet opens at an address of its own with the cursor on a dashed title line, and the header and the tab read “Untitled document”. Type “Seed swap”, press Enter and type “We utilize very clear words.”: the line you typed first is the title, “Seed swap”.
++- **J13.3** Press Ctrl/⌘ O. The slip lists “A shelf for spare seeds”, the note you came from, marked and saved “Just now”, in a list a screen reader calls “Other documents”. Press Enter: the note opens with the cursor where you left it, and a screen reader hears “Saved “Seed swap”.” and “Opened “A shelf for spare seeds”.”
++- **J13.4** Press Ctrl/⌘ O and type “SWAP”: capitals make no difference, nor do accents, and only “Seed swap” is listed, marked. Press Esc: the slip closes, nothing else has changed, and the cursor is back where it was.
++- **J13.5** Press Ctrl/⌘ O and type “Letter to the council”. The slip says “No document has that name.” and offers “New document “Letter to the council””, not marked, with the hint “↓ Enter”. Press Enter: nothing happens. Press ↓ and Enter: a sheet opens with that title and the cursor on the empty line below it.
++- **J13.6** Press Ctrl/⌘ O, ↑ and Enter: **New document** opens a blank sheet. Press Ctrl/⌘ O and Enter to go back to “Letter to the council”, then Ctrl/⌘ O, ↑ and Enter again: the same blank sheet opens at the same address. A document with nothing in it is never listed, and there is only ever one.
++- **J13.7** Go back to “Seed swap” and delete its title, then open “A shelf for spare seeds” from the slip and press Ctrl/⌘ O. The note you left is listed as “Untitled document” followed by its own first words, “We utilize very clear words.”, and typing “clear words” finds it. Press Esc.
++- **J13.8** Ask for **Improve** on the seed-shelf paragraph, then press Ctrl/⌘ O. The slip says “Leaving drops the suggestion. The text stays as it is.” Press Esc: the slip closes and the suggestion still waits. Press Esc again: the suggestion is rejected.
++- **J13.9** On a phone, tap the title. The slip docks to the bottom edge over the page with nothing marked, and its field waits for a tap, so the keyboard stays down. Tap the page above it to close it.
++- **J13.10** *(hard by hand)* A document last saved yesterday is listed as saved “Yesterday”, and one saved before this browser kept save times as “Earlier”. On an address with no document, in a browser that keeps none, the slip says “No documents yet.” When the list is slow to come, the slip shows three still rows after a moment and tells a screen reader “Loading documents”; when they cannot be read, it says “Can't read documents in this browser.” and still offers **New document**.
++
+ ## Limits on this journey
+ 
+ The limits you can meet along the way (one writer, the demo's fixed rules, Markdown that stays plain text) are listed once, in the README: [Trade-offs and what I left out on purpose](../README.md#trade-offs-and-what-i-left-out-on-purpose).
+@@ -169,3 +184,4 @@ Retired identifiers: none.
+ | 10 Keys, long passages and small screens | Stage 10: keys, long passages and small screens | `e2e/accessibility.spec.ts`, `e2e/editor-polish.spec.ts`, `e2e/selection-focus.spec.ts`, `e2e/themes.spec.ts` |
+ | 11 A real model | Not walked: it needs your own provider setup | `tests/adapters/http/provider-switch.test.ts`, `docs/live-checks.md` |
+ | 12 Documents by address | Stage 12: documents by address | `e2e/documents.spec.ts`, `tests/adapters/editor/addresses.test.ts` |
++| 13 Finding and making documents | Stage 13: finding and making documents | `e2e/document-menu.spec.ts`, `tests/adapters/editor/documents.test.ts`, `tests/domain/opening.test.ts` |
+  +16 -0

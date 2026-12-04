@@ -1,0 +1,118 @@
+{
+  "runId": "8ca12b1b-061f-4cc6-9bc4-cb3410b8c949",
+  "parentSessionId": "01a2300c-435a-773a-a0fe-d4b69bd04c7c",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "requestedModel": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 78939,
+    "output": 1506,
+    "cacheRead": 123520,
+    "cacheWrite": 0,
+    "cost": 0.7411599999999999,
+    "turns": 5
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Reconciled all three challenges against the final diff, supplied logs and installed Next documentation."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "Read ticket, compare both requested Git ranges, inspect final blobs, supplied evidence and bundled agentRules.md",
+          "result": "passed",
+          "summary": "Read-only inspection; no tests rerun."
+        }
+      ],
+      "validationOutput": [
+        "Final gate: 3 unit + 1 Chromium; each negative probe failed for its expected forbidden import."
+      ],
+      "residualRisks": [
+        "ENG-2 should use relative inward imports: the checker does not recognize the configured @/ alias. TypeScript 6.0.3 and unsupported ESLint 9 are documented compatibility pins."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Review only; no changes made.",
+      "reviewFindings": [
+        "No blockers."
+      ],
+      "manualNotes": "Full template comparison is the worker’s recorded evidence; independently inspected the final file ending, pointer and opt-out. No lifecycle actions taken."
+    }
+  },
+  "launchContractDigest": "76b6bf376b5f67f0a360d8683cc37b8fe519fc6560e94eca2873f20df7ed7a4d",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/8ca12b1b-061f-4cc6-9bc4-cb3410b8c949_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796103024320
+}

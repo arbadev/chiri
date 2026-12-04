@@ -1,0 +1,125 @@
+{
+  "runId": "0f578911-6fc7-4d44-9df4-330c4c72171f",
+  "parentSessionId": "01a2322b-52fb-73f0-bdc3-e0c6811c1e1d",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 168376,
+    "output": 36537,
+    "cacheRead": 564480,
+    "cacheWrite": 0,
+    "cost": 3.03428,
+    "turns": 20
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Recorded closure by finding, two measured before/after reversals, one new fixture false pass, and a scoped documentation gap."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git -C <assigned-worktree> diff/show/grep at the supplied SHAs",
+          "result": "passed",
+          "summary": "Inspected the round-two delta and pinned requirements."
+        },
+        {
+          "command": "Offline Node checkDraft probes",
+          "result": "passed",
+          "summary": "Compared both checker revisions without provider calls and checked the inside-selection and near-limit fixtures."
+        }
+      ],
+      "validationOutput": [
+        "Supplied logs: 218 targeted, 365 unit, 23 E2E passed; zero scan hits."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only; no changes.",
+      "reviewFindings": [
+        "W3a/W3b: two checker verdicts regressed.",
+        "V1: protected-sentence deletion passes.",
+        "V2: OpenRouter reasoning rationale not evidenced in scope."
+      ],
+      "manualNotes": "No gate rerun, paid calls, environment inspection, or older report used.",
+      "residualRisks": [
+        "Mocked responses and offline fixtures do not establish live provider behavior or near-limit latency."
+      ]
+    }
+  },
+  "launchContractDigest": "068610e09728887ebd529ba7ef9279291401da697021f2af84ca676146db9d8c",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/0f578911-6fc7-4d44-9df4-330c4c72171f_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796141829791
+}

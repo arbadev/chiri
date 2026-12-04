@@ -1,0 +1,128 @@
+{
+  "runId": "42390a34-643a-4e84-88cf-c89219063591",
+  "parentSessionId": "01a23059-bda8-73e6-a46e-b43d5727cefc",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 45318,
+    "output": 1176,
+    "cacheRead": 38656,
+    "cacheWrite": 0,
+    "cost": 0.42504639999999994,
+    "turns": 2
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Compared both conflict captures, the one-line final diff, hidden/reload evidence and the gate transcript against ENG-4."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git diff 43eb9b7..07b218f; git rev-parse HEAD main; git status --short",
+          "result": "passed",
+          "summary": "Only the checkpoint-error guard changed; HEAD matches the requested SHA, main is the stated base, and the tree is clean."
+        },
+        {
+          "command": "git diff 364204b..07b218f -- ':!package-lock.json' | cmp -s - <supplied review.diff>",
+          "result": "passed",
+          "summary": "Byte-for-byte match."
+        },
+        {
+          "command": "npm run gate",
+          "result": "not-run",
+          "summary": "Inspected gate-07b218f.txt; no independent rerun in this read-only review."
+        }
+      ],
+      "validationOutput": [
+        "Supplied gate: 211/211 unit and contract tests, 1/1 Playwright smoke."
+      ],
+      "residualRisks": [
+        "Session storage denied at open can hide, but not overwrite, a valid saved document.",
+        "ENG-5 cannot use committed revision alone as a live edit signal."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Review only; no changes.",
+      "reviewFindings": [
+        "No in-scope blocker."
+      ],
+      "manualNotes": "Browser checks were audited from the supplied before/after captures; this was not an independent browser run."
+    }
+  },
+  "launchContractDigest": "e9e47130c07088733c80b463b92d6961f03682deca03843bff9c1790f41958c0",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-3-chiri--/subagent-artifacts/42390a34-643a-4e84-88cf-c89219063591_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796131458039
+}

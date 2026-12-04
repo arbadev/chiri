@@ -1,0 +1,5 @@
+Confirmed: the QA-3 landing finding is closed. `scripts/secret-scan.mjs:10–12` rejects all three `sk-` forms after an ASCII letter, digit, hyphen, or underscore; the generic form requires at least 32 characters after `sk-`. Bearer and assignment captures must contain at least 20 ASCII letters, digits, underscores, hyphens, or dots and must not match a placeholder (`scripts/secret-scan.mjs:13–16,69–75`).
+
+`tests/scripts/submission.test.mjs:42–57` covers every listed example and all three prefix forms. It asserts a clean scan and compares the masked file to the original buffer byte for byte. Positive fixtures still require a finding for each credential class without printing its value (`tests/scripts/submission.test.mjs:60–72`).
+
+Read-only review; the reported red/green regression, 218 passing unit tests, one passing browser test, and zero repository hits were not independently rerun.

@@ -1,0 +1,204 @@
+{
+  "runId": "c5277e56-6c7b-480f-afbc-626005a4f9e6",
+  "parentSessionId": "01a2392e-0ad5-72fa-9448-ce08b5276d28",
+  "agent": "worker",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 48303,
+    "output": 1498,
+    "cacheRead": 155648,
+    "cacheWrite": 0,
+    "cost": 0.5086032,
+    "turns": 4
+  },
+  "acceptance": {
+    "status": "rejected",
+    "evidenceStatus": "rejected",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "checked",
+      "explicit": false,
+      "inferredReason": [
+        "async declared writer"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Implement the requested change without widening scope",
+          "evidence": [
+            "changed-files",
+            "tests-added",
+            "commands-run",
+            "residual-risks",
+            "no-staged-files"
+          ],
+          "severity": "required"
+        },
+        {
+          "id": "criterion-2",
+          "must": "Return evidence sufficient for an independent acceptance review",
+          "evidence": [
+            "changed-files",
+            "tests-added",
+            "commands-run",
+            "residual-risks",
+            "no-staged-files"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "changed-files",
+        "tests-added",
+        "commands-run",
+        "residual-risks",
+        "no-staged-files"
+      ],
+      "verify": [],
+      "review": {
+        "agent": "reviewer",
+        "required": true
+      },
+      "stopRules": []
+    },
+    "inferredReason": [
+      "async declared writer"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Implement the requested change without widening scope",
+        "evidence": [
+          "changed-files",
+          "tests-added",
+          "commands-run",
+          "residual-risks",
+          "no-staged-files"
+        ],
+        "severity": "required"
+      },
+      {
+        "id": "criterion-2",
+        "must": "Return evidence sufficient for an independent acceptance review",
+        "evidence": [
+          "changed-files",
+          "tests-added",
+          "commands-run",
+          "residual-risks",
+          "no-staged-files"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [
+      {
+        "id": "criterion:criterion-1",
+        "status": "failed",
+        "message": "Required criterion 'criterion-1' was reported as not-applicable."
+      },
+      {
+        "id": "criterion:criterion-2",
+        "status": "passed",
+        "message": "Required criterion 'criterion-2' satisfied."
+      },
+      {
+        "id": "evidence:changed-files",
+        "status": "not-applicable",
+        "message": "changed-files evidence explicitly reported as not applicable."
+      },
+      {
+        "id": "evidence:tests-added",
+        "status": "not-applicable",
+        "message": "tests-added evidence explicitly reported as not applicable."
+      },
+      {
+        "id": "evidence:commands-run",
+        "status": "passed",
+        "message": "commands-run evidence present."
+      },
+      {
+        "id": "evidence:residual-risks",
+        "status": "passed",
+        "message": "residual-risks evidence present."
+      },
+      {
+        "id": "evidence:no-staged-files",
+        "status": "passed",
+        "message": "no-staged-files evidence present."
+      },
+      {
+        "id": "no-staged-files",
+        "status": "passed",
+        "message": "No staged files detected."
+      }
+    ],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "not-applicable",
+          "evidence": "Read-only review; no edits requested or made."
+        },
+        {
+          "id": "criterion-2",
+          "status": "satisfied",
+          "evidence": "Traced both orders of dismissal and acknowledgement loss in ef4fd40 and checked the held-lock focus test and supplied logs."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git diff e02702668c21085e2d47e19ed106699a9f33c6fa ef4fd40d9cd2c290ab8853a8470b23d04679f2c7; git show ef4fd40:<reviewed paths>",
+          "result": "passed",
+          "summary": "Inspected committed changes, recovery branches, dismissal and focus."
+        },
+        {
+          "command": "git diff --check e02702668c21085e2d47e19ed106699a9f33c6fa ef4fd40d9cd2c290ab8853a8470b23d04679f2c7; git diff --cached --quiet",
+          "result": "passed",
+          "summary": "Whitespace clean; index empty."
+        }
+      ],
+      "validationOutput": [
+        "Supplied logs: 859 unit, 281 Chromium, 7 targeted local, 15 shared, 13 PostgreSQL passed; secret scan 0 hits."
+      ],
+      "residualRisks": [
+        "Post-error Reject is not preserved across reload. Static finding; no tests or servers run."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "No reviewer changes.",
+      "reviewFindings": [
+        "blocker: src/adapters/inbound/editor/editor-surface.tsx:245 - the ambiguous Accept is forgotten before the writer can reject it after the error."
+      ]
+    }
+  },
+  "launchContractDigest": "eb7c7cafb401936e538cd2625dc9ea9cd997b10c843df752165b96a67667aa1e",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-3-chiri--/subagent-artifacts/c5277e56-6c7b-480f-afbc-626005a4f9e6_worker_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796257382932
+}

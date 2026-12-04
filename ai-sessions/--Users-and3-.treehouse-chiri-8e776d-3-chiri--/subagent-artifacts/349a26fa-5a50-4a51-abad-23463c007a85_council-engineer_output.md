@@ -1,0 +1,10 @@
+**Blocker — not ready to land.** At 360px on a coarse pointer, the multi-model layout moves the title’s 44px touch target down and removes its notch (`src/adapters/inbound/editor/editor-surface.module.css:220-226`; `src/adapters/inbound/editor/documents/documents.module.css:85-97`). In shared-storage mode there is no presence row below the title (`src/adapters/inbound/editor/editor-surface.tsx:537-539,575-582`). The title row and bottom padding end before the touch target does. Because the masthead is sticky, a tap on scrolled manuscript text immediately below it can open the document menu instead of placing the caret.
+
+The new phone test waits for a **connected** editor and checks the corners of two 44px squares, not whether either extends below the masthead (`e2e/models.spec.ts:238-245,294-315`). Keep both targets inside the header without increasing its height, and apply the existing zero-spill assertion to the multi-offer layout **without** a presence row (`e2e/themes.spec.ts:398-426`).
+
+**Round 1 findings are resolved.**
+- The two measured ID-only offers get UI aliases and retain their exact-ID notes; the browser test now supplies the real discovery shape (`src/adapters/inbound/editor/suggestion/client.ts:45-55`; `src/adapters/inbound/editor/model-menu.tsx:8-15,30-39`; `e2e/models.spec.ts:230-236,254-261`).
+- Named and legacy choices both send the exact saved ID during a 503 and again on Refine after recovery. The legacy case also proves the ID is not announced as a name (`e2e/models.spec.ts:102-168`).
+- Stale attribution uses the existing polite region, with assertions for both the announcement and Refine’s description (`src/adapters/inbound/editor/editor-surface.tsx:549-560`; `e2e/user-journey.spec.ts:1423-1431`). The connected-width tests cover checked focus, Enter/Escape return, Tab onward to Theme, and one announcement per change (`e2e/models.spec.ts:247-288,309-344`).
+
+No optional findings. This was a read-only review: the no-presence spill follows from the layout rules, not a browser reproduction. The supplied gate and 100 isolated repeats were green; I did not rerun them.

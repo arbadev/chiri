@@ -1,0 +1,117 @@
+{
+  "runId": "0666dfb0-0070-40cc-ba37-950c27d7b150",
+  "parentSessionId": "01a23da4-1d20-7359-9c8a-fb75a972ea27",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:low",
+  "usage": {
+    "input": 36984,
+    "output": 4517,
+    "cacheRead": 617088,
+    "cacheWrite": 0,
+    "cost": 0.7233872,
+    "turns": 25
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Artifact cites main SPEC sections, composition code, and all five ticket records, with reasons for the limits."
+        }
+      ],
+      "changedFiles": [
+        "subagent-artifacts/outputs/82379faf-04eb-436b-b8ee-002688a2ec81/task-1.md"
+      ],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git -C /Users/and3/.treehouse/chiri-8e776d/5/chiri rev-parse HEAD main",
+          "result": "passed",
+          "summary": "Both resolve to 1b72d36a38ce413a549070cf99764f1f13f63607."
+        }
+      ],
+      "validationOutput": [
+        "Main explicitly excludes PostgreSQL co-editing; the ENG-10 candidate report records an unresolved returned-draft regression."
+      ],
+      "residualRisks": [
+        "Static verification only; runtime checks were not requested or run."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Only the requested private artifact was written.",
+      "reviewFindings": [],
+      "manualNotes": "Historical test results are ticket evidence, not fresh executions."
+    }
+  },
+  "launchContractDigest": "34188d9da08eb1de9ab9ab4f229c6dfdf7c7d8541d289026427133e69924ee21",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-5-chiri--/subagent-artifacts/0666dfb0-0070-40cc-ba37-950c27d7b150_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796330650748
+}

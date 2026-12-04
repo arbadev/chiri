@@ -1,0 +1,557 @@
+  1 │ "use client";
+  2 │ 
+  3 │ import { Selection, TextSelection } from "@tiptap/pm/state";
+  4 │ import { type Editor, type EditorEvents, EditorContent, useEditor } from "@tiptap/react";
+  5 │ import { Effect, type Layer, Result } from "effect";
+  6 │ import Link from "next/link";
+  7 │ import { useEffect, useLayoutEffect, useRef, useState } from "react";
+  8 │ import { acceptSuggestion, recordEdit } from "../../../application/documents";
+  9 │ import { applySuggestion, editDocument } from "../../../domain/document";
+ 10 │ import type { DocumentRepository, DocumentSummary } from "../../../application/ports/document-repository";
+ 11 │ import type { Document } from "../../../domain/model";
+ 12 │ import { documentOpening, documentTitle } from "../../../domain/title";
+ 13 │ import { copy } from "./copy";
+ 14 │ import { isBlank, titledMarkdown } from "./documents/listing";
+ 15 │ import { type Documents, DocumentsMenu } from "./documents/menu";
+ 16 │ import styles from "./editor-surface.module.css";
+ 17 │ import { canonicalMarkdown } from "./markdown/blocks";
+ 18 │ import { clipboardProps } from "./markdown/clipboard";
+ 19 │ import { extensions } from "./markdown/extensions";
+ 20 │ import { SuggestionControls, shortcut } from "./suggestion/controls";
+ 21 │ import { acceptedEdit, useSuggestionSession } from "./suggestion/flow";
+ 22 │ import { ThemeMenu } from "./theme-menu";
+ 23 │ 
+ 24 │ const saveDelay = 300;
+ 25 │ 
+ 26 │ // `at` is the document's address, or null at the root, which opens the document this browser had open last.
+ 27 │ type OpenDocument = (starter: string, at: string | null) => Effect.Effect<{
+ 28 │   document: Document; recovered: boolean; unavailable: boolean; repository: Layer.Layer<DocumentRepository>;
+ 29 │   saveOnLeave?: (next: Document, expected: Document["revision"]) => Effect.Effect<Document, { readonly _tag: string }>;
+ 30 │   draft: Document | null; checkpoint: (draft: Document | null) => Effect.Effect<void, { readonly _tag: string }>;
+ 31 │   // Where the document opens from now on: its own address, or null to keep the root's.
+ 32 │   address: string | null;
+ 33 │ }, { readonly _tag: string }>;
+ 34 │ type SaveState = "opening" | "saved" | "saving" | "memory" | "unavailable" | "conflict";
+ 35 │ // A document that was left: its title, whether the writer left it without saving (drop then lets its edits go), and
+ 36 │ // whether a suggestion closed with it.
+ 37 │ type Left = { readonly title: string; readonly unsaved: boolean; readonly saved: boolean; readonly suggestion: boolean; readonly drop?: () => void };
+ 38 │ type Leave = () => Promise<Left | null>;
+ 39 │ // id is null for an address with no document, and title is then what its sheet says; serial tells the document on screen
+ 40 │ // from one already left.
+ 41 │ // stay answers a question still on screen with Stay, once the location is back at this document.
+ 42 │ type Opened = { readonly serial: number; readonly id: string | null; readonly address: string | null; readonly title: string;
+ 43 │   readonly leave?: Leave; readonly stay?: () => void };
+ 44 │ 
+ 45 │ const nothingLeft: Left = { title: "", unsaved: false, saved: false, suggestion: false };
+ 46 │ // Where the writer was in each document this tab has left; back there on return, for as long as the page lives.
+ 47 │ const places = new Map<string, { readonly anchor: number; readonly head: number; readonly scroll: number }>();
+ 48 │ const tabTitle = (title: string) => copy["tab.title"].replace("{title}", () => title);
+ 49 │ // The tab's place in its history, or null in a browser without the Navigation API.
+ 50 │ const historyIndex = () => window.navigation?.currentEntry?.index ?? null;
+ 51 │ // From the root, or from the document this browser had open last, the wordmark leads nowhere.
+ 52 │ const leadsNowhere = (address: string | null, id: string | null, last: string | null) =>
+ 53 │   address === null || (id !== null && last === id);
+ 54 │ 
+ 55 │ function DocumentView({
+ 56 │   starterMarkdown, openDocument, provider, at, serial, home, nowhere, documents, onOpened, onTitle,
+ 57 │ }: {
+ 58 │   starterMarkdown: string; openDocument: OpenDocument; provider: string | null; at: string | null; serial: number;
+ 59 │   home: () => void; nowhere: boolean; documents: Documents;
+ 60 │   onOpened: (opened: Opened) => void; onTitle: (serial: number, title: string) => void;
+ 61 │ }) {
+ 62 │   const suggestions = useSuggestionSession();
+ 63 │   const { session } = suggestions;
+ 64 │   const [saveState, setSaveState] = useState<SaveState>("opening");
+ 65 │   const displaySaveState = saveState === "memory" ? "unavailable" : saveState;
+ 66 │   const blocked = saveState === "conflict" || saveState === "unavailable";
+ 67 │   const flow = session._tag === "idle" && blocked ? null : suggestions.flow;
+ 68 │   const [revision, setRevision] = useState<number | null>(null);
+ 69 │   const [title, setTitle] = useState("");
+ 70 │   const [recovered, setRecovered] = useState(false);
+ 71 │   // Saving was refused, not by a conflict: once it works again the masthead says so politely, so the writer hears that
+ 72 │   // "Can't save" no longer holds. Routine saves stay quiet.
+ 73 │   const [refused, setRefused] = useState(false);
+ 74 │   // What the sheet says in place of a document at an address that has none this page can open.
+ 75 │   const [missing, setMissing] = useState<string | null>(null);
+ 76 │   // The id of the document on screen, once it has opened.
+ 77 │   const [id, setId] = useState<string | null>(null);
+ 78 │   const sheetHeading = useRef<HTMLHeadingElement>(null);
+ 79 │   // While set, the masthead asks before leaving a draft whose edits are not saved.
+ 80 │   const [guard, setGuard] = useState<{ stay: () => void; leave: () => void } | null>(null);
+ 81 │   const sessionNow = useRef(session);
+ 82 │   useLayoutEffect(() => { sessionNow.current = session; }, [session]);
+ 83 │   // Only the root's first view shows the starter while it opens; any other starts blank, so no document flashes the starter.
+ 84 │   const [blank] = useState(serial > 0 || at !== null);
+ 85 │   const editor = useEditor({
+ 86 │     immediatelyRender: false, editable: false, extensions, content: blank ? "" : starterMarkdown, contentType: "markdown",
+ 87 │     onCreate: ({ editor }) => connect(editor),
+ 88 │     editorProps: { attributes: {
+ 89 │       class: styles.writing!, role: "textbox", "aria-multiline": "true", "aria-label": copy["document.label"],
+ 90 │       "data-testid": "editor", "data-revision": revision?.toString() ?? "", "data-save-state": displaySaveState,
+ 91 │       "data-session-state": session._tag,
+ 92 │     } },
+ 93 │   });
+ 94 │ 
+ 95 │   useEffect(() => {
+ 96 │     const keydown = (event: KeyboardEvent) => {
+ 97 │       if (flow) shortcut(event, flow);
+ 98 │       // Nothing to ask while saving is blocked, but on a Mac an unhandled Control K deletes to the end of the paragraph.
+ 99 │       else if (!event.isComposing && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") event.preventDefault();
+100 │     };
+101 │     document.addEventListener("keydown", keydown, true);
+102 │     return () => document.removeEventListener("keydown", keydown, true);
+103 │   }, [flow]);
+104 │ 
+105 │   // After a switch, focus goes to the sheet's words, not to New document, so a key meant for the text makes no document.
+106 │   useEffect(() => { if (missing && serial > 0) sheetHeading.current?.focus(); }, [missing, serial]);
+107 │ 
+108 │   useEffect(() => {
+109 │     if (!guard) return;
+110 │     // Esc answers the guard before a pending suggestion: the suggestion keys listen on the document, after the window.
+111 │     const escape = (event: KeyboardEvent) => {
+112 │       if (event.key !== "Escape" || event.isComposing) return;
+113 │       event.preventDefault();
+114 │       event.stopPropagation();
+115 │       guard.stay();
+116 │     };
+117 │     window.addEventListener("keydown", escape, true);
+118 │     return () => window.removeEventListener("keydown", escape, true);
+119 │   }, [guard]);
+120 │ 
+121 │   async function connect(editor: Editor) {
+122 │     const manager = editor.markdown!;
+123 │     editor.view.setProps(clipboardProps(editor));
+124 │     const titleNow = () => {
+125 │       const first = editor.state.doc.firstChild;
+126 │       return (first?.type.name === "heading" && first.textContent) || copy["document.untitled"];
+127 │     };
+128 │     const updateTitle = () => {
+129 │       const name = titleNow();
+130 │       setTitle(name);
+131 │       onTitle(serial, name);
+132 │     };
+133 │     const starter = canonicalMarkdown(editor.schema.nodeFromJSON(manager.parse(starterMarkdown)), manager);
+134 │     const loaded = await Effect.runPromise(Effect.result(openDocument(starter, at)));
+135 │     if (editor.isDestroyed) return;
+136 │     if (Result.isFailure(loaded) && at !== null && (loaded.failure._tag === "DocumentNotFound" || loaded.failure._tag === "RepositoryError")) {
+137 │       // shortcut: a refused read means this browser refuses its storage, which holds while documents live in browser
+138 │       // storage; once ENG-7 stores them on a server, a network failure must not read as either sheet.
+139 │       // A refused read names its own reason in the header and the tab too, where a missing document says "Not found".
+140 │       const unreadable = loaded.failure._tag === "RepositoryError";
+141 │       const sheet = unreadable ? copy["documents.unreadable"] : copy["missing.title"];
+142 │       const name = unreadable ? sheet : copy["missing.short"];
+143 │       setMissing(sheet);
+144 │       setTitle(name);
+145 │       onTitle(serial, name);
+146 │       return onOpened({ serial, id: null, address: at, title: sheet });
+147 │     }
+148 │     editor.setEditable(true, false);
+149 │     let finishBeforeClose = () => false;
+150 │     const warn = (event: BeforeUnloadEvent) => { if (!finishBeforeClose()) { event.preventDefault(); event.returnValue = true; } };
+151 │     const protect = () => window.addEventListener("beforeunload", warn);
+152 │     const release = () => window.removeEventListener("beforeunload", warn);
+153 │     if (Result.isFailure(loaded)) {
+154 │       editor.on("destroy", release);
+155 │       setSaveState("unavailable");
+156 │       updateTitle();
+157 │       editor.on("update", () => { updateTitle(); protect(); });
+158 │       return;
+159 │     }
+160 │     const { repository, document: initial, draft, checkpoint, saveOnLeave, unavailable: memory, address } = loaded.success;
+161 │     // Text only this page holds keeps its warning for the tab's close, even after the writer moves to another document.
+162 │     if (!memory) editor.on("destroy", release);
+163 │     const unsaved = draft && draft.markdown !== initial.markdown ? draft : null;
+164 │     let conflict = unsaved !== null && unsaved.revision !== initial.revision;
+165 │     let saved = conflict && unsaved ? unsaved : initial;
+166 │     // After a switch, the writing takes the caret: where the writer was in this document in this tab, or its start.
+167 │     const focus = serial > 0, place = focus ? places.get(initial.id) : undefined, text = unsaved?.markdown ?? saved.markdown;
+168 │     editor.chain().setMeta("addToHistory", false).setContent(text, { contentType: "markdown", emitUpdate: false })
+169 │       .command(({ tr }) => {
+170 │         // An empty document opens on its title line. An empty heading is written as nothing, so this stays view state.
+171 │         if (!text.trim() && tr.doc.firstChild?.type.name === "paragraph") tr.setNodeMarkup(0, editor.schema.nodes.heading, { level: 1 });
+172 │         const near = (position: number) => tr.doc.resolve(Math.min(position, tr.doc.content.size));
+173 │         // A document created with a name opens on the empty line under its title.
+174 │         const { firstChild: title, lastChild: body } = tr.doc;
+175 │         const named = tr.doc.childCount === 2 && title?.type.name === "heading" && !!title.content.size
+176 │           && body?.type.name === "paragraph" && !body.content.size;
+177 │         tr.setSelection(place ? TextSelection.between(near(place.anchor), near(place.head))
+178 │           : named ? Selection.atEnd(tr.doc) : Selection.atStart(tr.doc));
+179 │         return true;
+180 │       }).run();
+181 │     updateTitle();
+182 │     setId(initial.id);
+183 │     if (focus) {
+184 │       editor.view.focus();
+185 │       window.scrollTo(0, place?.scroll ?? 0);
+186 │     }
+187 │     let dirty = unsaved !== null;
+188 │     // Opening never writes: what the editor would save is the stored revision's baseline until the first edit saves it.
+189 │     if (!dirty) saved = { ...saved, markdown: canonicalMarkdown(editor.state.doc, manager) };
+190 │     setRevision(saved.revision);
+191 │     setSaveState(memory ? "memory" : conflict ? "conflict" : dirty ? "saving" : "saved");
+192 │     setRecovered(loaded.success.recovered);
+193 │     if (dirty || (memory && draft)) protect();
+194 │     let checkpointed = !!draft;
+195 │     const stash = (draft: Document | null) => {
+196 │       checkpointed = draft !== null;
+197 │       if (Result.isFailure(Effect.runSync(Effect.result(checkpoint(draft)))) && !conflict) {
+198 │         setRefused(true);
+199 │         setSaveState("unavailable");
+200 │       }
+201 │     };
+202 │     const stashDraft = () => stash({ ...saved, markdown: canonicalMarkdown(editor.state.doc, manager) });
+203 │     if (draft && !unsaved) stash(null);
+204 │ 
+205 │     let timer: ReturnType<typeof setTimeout> | undefined;
+206 │     let writing: Promise<boolean> | null = null, exited = false;
+207 │     function commit(operation: ReturnType<typeof recordEdit> | ReturnType<typeof acceptSuggestion>) {
+208 │       protect();
+209 │       writing = Effect.runPromise(operation.pipe(Effect.provide(repository), Effect.result)).then(result => {
+210 │         if (exited) return true;
+211 │         if (Result.isFailure(result)) {
+212 │           conflict = result.failure._tag === "RevisionConflict";
+213 │           dirty = true;
+214 │           if (!conflict) setRefused(true);
+215 │           setSaveState(conflict ? "conflict" : "unavailable");
+216 │           stashDraft();
+217 │           return false;
+218 │         }
+219 │         saved = result.success;
+220 │         setRevision(saved.revision);
+221 │         if (!dirty) {
+222 │           if (!memory) { release(); setSaveState("saved"); }
+223 │           if (checkpointed) stash(null);
+224 │         } else if (checkpointed) stashDraft();
+225 │         return true;
+226 │       }).finally(() => { writing = null; });
+227 │     }
+228 │     async function flush(): Promise<Document | null> {
+229 │       clearTimeout(timer);
+230 │       for (;;) {
+231 │         if (writing) { if (!await writing) return null; continue; }
+232 │         if (conflict) return null;
+233 │         if (!dirty) return saved;
+234 │         dirty = false;
+235 │         commit(recordEdit(saved, canonicalMarkdown(editor.state.doc, manager)));
+236 │       }
+237 │     }
+238 │     const current = () => editDocument(saved, canonicalMarkdown(editor.state.doc, manager));
+239 │     const changed = ({ transaction }: EditorEvents["update"]) => {
+240 │       updateTitle();
+241 │       if (transaction.getMeta(acceptedEdit)) return;
+242 │       protect();
+243 │       dirty = true;
+244 │       if (conflict) return;
+245 │       // A refused save stays refused until one succeeds, so typing on does not flash the blocked bar back.
+246 │       if (!memory) setSaveState(state => state === "unavailable" ? state : "saving");
+247 │       clearTimeout(timer);
+248 │       timer = setTimeout(flush, saveDelay);
+249 │     };
+250 │     function finish() {
+251 │       if (conflict || !saveOnLeave) return false;
+252 │       const next = current();
+253 │       stash({ ...saved, markdown: next.markdown });
+254 │       if (next !== saved) {
+255 │         // A closing page cannot wait for a Web Lock. Never replace a different committed revision.
+256 │         const result = Effect.runSync(Effect.result(saveOnLeave(next, saved.revision)));
+257 │         if (Result.isFailure(result)) {
+258 │           conflict = result.failure._tag === "RevisionConflict";
+259 │           setSaveState(conflict ? "conflict" : "unavailable");
+260 │           return false;
+261 │         }
+262 │       } else if (writing) return false; // No confirmed write superseded the queued one.
+263 │       saved = next; dirty = false; release();
+264 │       setRevision(saved.revision); setSaveState("saved");
+265 │       stash(null); // These bytes were committed even if an obsolete lock request is still queued.
+266 │       return true;
+267 │     }
+268 │     finishBeforeClose = () => !writing && finish();
+269 │     const leaving = (event?: PageTransitionEvent) => {
+270 │       if (exited || (!dirty && !writing)) return;
+271 │       if (event?.persisted === false && finish()) { exited = true; return; }
+272 │       stashDraft();
+273 │       void flush();
+274 │     };
+275 │     if (dirty && !conflict) void flush();
+276 │     const onVisibility = () => { if (document.visibilityState === "hidden") leaving(); };
+277 │     editor.on("update", changed);
+278 │     suggestions.connect(editor, { current, flush, accept(suggestion, tr) {
+279 │       if (dirty || writing || conflict) return false;
+280 │       const applied = Effect.runSync(Effect.result(applySuggestion(saved, suggestion)));
+281 │       if (Result.isFailure(applied) || canonicalMarkdown(tr.doc, manager) !== applied.success.markdown) return false;
+282 │       if (!memory) setSaveState("saving");
+283 │       commit(acceptSuggestion(saved, suggestion));
+284 │       editor.view.dispatch(tr);
+285 │       return true;
+286 │     } });
+287 │     document.addEventListener("visibilitychange", onVisibility);
+288 │     window.addEventListener("pagehide", leaving);
+289 │     editor.on("destroy", () => {
+290 │       leaving();
+291 │       document.removeEventListener("visibilitychange", onVisibility);
+292 │       window.removeEventListener("pagehide", leaving);
+293 │     });
+294 │     const suggestionOpen = () => {
+295 │       const now = sessionNow.current;
+296 │       return "suggestion" in now || ("attempt" in now && !!now.attempt.previous);
+297 │     };
+298 │     let departing: Promise<Left | null> | null = null, asking: (() => void) | null = null, cancelled = false;
+299 │     // The way out of this document: it waits for a save in flight and, when saving has failed, asks the writer first.
+300 │     const leave: Leave = () => {
+301 │       cancelled = false;
+302 │       return departing ??= (async () => {
+303 │         const { anchor, head } = editor.state.selection;
+304 │         places.set(initial.id, { anchor, head, scroll: window.scrollY });
+305 │         // Edits only memory holds were never saved: the header said so, and leaving does not claim otherwise.
+306 │         const left = (unsaved: boolean): Left => ({ title: titleNow(), unsaved, saved: !unsaved && !memory, suggestion: suggestionOpen() });
+307 │         const kept = await flush();
+308 │         // The location came back here while saving: the writer stays, whether or not the save went through.
+309 │         if (cancelled) return null;
+310 │         if (kept) return left(false);
+311 │         return new Promise<Left | null>(resolve => setGuard({
+312 │           stay: asking = () => {
+313 │             asking = null;
+314 │             setGuard(null);
+315 │             resolve(null);
+316 │             editor.view.focus();
+317 │           },
+318 │           leave: () => {
+319 │             asking = null;
+320 │             setGuard(null);
+321 │             resolve({ ...left(true), drop() {
+322 │               // The writer chose to let these edits go: this tab's copy goes too, so coming back opens the saved draft.
+323 │               clearTimeout(timer);
+324 │               dirty = false;
+325 │               stash(null);
+326 │             } });
+327 │           },
+328 │         }));
+329 │       })().finally(() => { departing = null; });
+330 │     };
+331 │     const stay = () => {
+332 │       cancelled = true;
+333 │       asking?.();
+334 │     };
+335 │     onOpened({ serial, id: initial.id, address, title: titleNow(), leave, stay });
+336 │   }
+337 │ 
+338 │   // What the documents slip knows of this document: as it stands now, the way list() names it.
+339 │   const describe = () => {
+340 │     if (!editor || !id || missing) return null;
+341 │     const markdown = canonicalMarkdown(editor.state.doc, editor.markdown!);
+342 │     return { id, title: documentTitle(markdown), opening: documentOpening(markdown) };
+343 │   };
+344 │   // Leaving closes a suggestion this document holds, or one being refined (the shell's announcement says so too).
+345 │   const drops = "suggestion" in session || ("attempt" in session && !!session.attempt.previous);
+346 │ 
+347 │   // The sheet precedes the masthead in the page so that the first Tab reaches the manuscript; CSS draws the masthead on top.
+348 │   return <>
+349 │     <main className={styles.sheet}>
+350 │       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
+351 │       {suggestions.notice === "stale.gone" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.gone"]}</p>}
+352 │       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
+353 │         {session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => session.suggestion.rationale)}
+354 │       </span>
+355 │       {missing ? <div className={styles.missing}>
+356 │         <h1 ref={sheetHeading} tabIndex={-1}>{missing}</h1>
+357 │         {/* shortcut: true while documents are kept in browser storage; reword or drop it when ENG-7 stores them on a
+358 │             server. Only a missing document's sheet says it: a refused store's heading gives its own reason. */}
+359 │         {missing === copy["missing.title"] && <p>{copy["missing.why"]}</p>}
+360 │         <button type="button" className="primary" onClick={() => documents.create()}>{copy["documents.new"]}</button>
+361 │       </div> : <EditorContent editor={editor} />}
+362 │       {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} blocked={blocked} />}
+363 │     </main>
+364 │     <header className={styles.header}>
+365 │       {/* The root opens the document this browser had open last; leaving this one comes first. Where the mark leads
+366 │           nowhere, it is the current page. */}
+367 │       <Link href="/" prefetch={false} className="wordmark" aria-current={nowhere ? "page" : undefined}
+368 │         onNavigate={event => { event.preventDefault(); home(); }}>{copy.wordmark}</Link>
+369 │       <DocumentsMenu className={styles.title} name={title} untitled={title === copy["document.untitled"]} opened={id} documents={documents}
+370 │         describe={describe} titled={name => titledMarkdown(name, editor!.schema, editor!.markdown!)} drops={drops} asking={guard !== null}
+371 │         focusWriting={() => editor?.view.focus()} />
+372 │       <span className={`caption ${styles.provider}`}>
+373 │         {provider === "fake" ? copy["demo.badge"]
+374 │           : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`]
+375 │           : copy["provider.unconfigured"]}
+376 │       </span>
+377 │       {/* Only a save that fails is announced: "Saving…" and "Saved" after each pause in typing would bury it.
+378 │           The polite region after it says "Saved" once saving works again after a refusal; routine saves leave it. */}
+379 │       <span className={`state-name ${styles.save}`} data-save={displaySaveState}
+380 │         role={displaySaveState === "conflict" || displaySaveState === "unavailable" ? "alert" : undefined}>
+381 │         {displaySaveState !== "opening" && copy[`save.${displaySaveState}`]}
+382 │       </span>
+383 │       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
+384 │         {refused && !blocked && copy["save.saved"]}
+385 │       </span>
+386 │       <div className={styles.tools}><ThemeMenu /></div>
+387 │       {suggestions.notice === "ask.nothingToEdit" &&
+388 │         <span className="caption" style={{ gridColumn: "1 / -1", contain: "inline-size" }} role="status">
+389 │           {copy["ask.nothingToEdit"]}
+390 │         </span>}
+391 │       {guard && <div className={styles.guard} role="group" aria-labelledby="leave-unsaved">
+392 │         <p id="leave-unsaved" className="caption" role="alert">{copy["leave.unsaved"]}</p>
+393 │         <button type="button" className="primary" aria-keyshortcuts="Escape" autoFocus onClick={guard.stay}>
+394 │           {copy["leave.stay"]}<kbd aria-hidden="true">{copy["key.escape"]}</kbd>
+395 │         </button>
+396 │         <button type="button" onClick={guard.leave}>{copy["leave.leave"]}</button>
+397 │       </div>}
+398 │     </header>
+399 │   </>;
+400 │ }
+401 │ 
+402 │ /**
+403 │  * The documents of this page, one on screen at a time, each at its own address. A move starts with Back or Forward
+404 │  * (`pop`), the wordmark (`home`), a document chosen in the documents slip (`open`) or New document (`create`). The
+405 │  * document on screen is left first (`exit`, its leave), which waits for a save in flight and asks when saving has failed;
+406 │  * `settle` then shows the next one, unless the location moved on or the writer stayed, and the next one reports itself
+407 │  * open (`opens`).
+408 │  * Refs: `now` is the document on screen, `opened` its id and `entry` its place in the tab's history; `exit` and `stay`
+409 │  * are its way out and its answer to a question still up; `wanted` is the address the location should end at; `parting`
+410 │  * the document just left, until the next is announced; `came` the last document left, which the slip offers first;
+411 │  * `creating` a New document under way; `title` and `product` the tab's names for the document and for the product;
+412 │  * `move` goes to an address once the document on screen is left.
+413 │  */
+414 │ export function EditorSurface({ address, here, go, lastOpened, createDocument, listDocuments, ...view }: {
+415 │   starterMarkdown: string; openDocument: OpenDocument; provider: string | null;
+416 │   // The address the router renders, and the one in the location bar now: a document's, or null for the root.
+417 │   address: string | null; here: () => string | null;
+418 │   go: (to: string | null, replace: boolean) => void; lastOpened: () => string | null;
+419 │   createDocument: (markdown?: string) => Effect.Effect<Document, { readonly _tag: string }>;
+420 │   listDocuments: () => Effect.Effect<ReadonlyArray<DocumentSummary>, { readonly _tag: string }>;
+421 │ }) {
+422 │   // The location bar can run ahead of the document on screen (Back, Forward): that one is left first, which may ask the writer.
+423 │   const [shown, setShown] = useState({ key: 0, address });
+424 │   const [announcement, setAnnouncement] = useState("");
+425 │   // Whether the wordmark leads nowhere, as home() judges it.
+426 │   const [nowhere, setNowhere] = useState(address === null);
+427 │   const now = useRef(shown), wanted = useRef(address), exit = useRef<Leave | null>(null), stay = useRef<(() => void) | null>(null);
+428 │   const opened = useRef<string | null>(null), entry = useRef<number | null>(null);
+429 │   const parting = useRef<Left | null>(null), came = useRef<string | null>(null), creating = useRef(false);
+430 │   const title = useRef(""), product = useRef("");
+431 │   // Goes to an address once the document on screen is left; the effect below sets it.
+432 │   const move = useRef<(to: string | null, left?: Left) => void>(() => {});
+433 │   useLayoutEffect(() => { now.current = shown; }, [shown]);
+434 │ 
+435 │   useLayoutEffect(() => {
+436 │     // Next's route announcer reads the tab's title as the router's address changes. Between two documents the title is the
+437 │     // product's own, so that it never names the document being left; the next document, or Stay, sets it again.
+438 │     product.current ||= document.title;
+439 │     if (address !== now.current.address) document.title = product.current;
+440 │   }, [address]);
+441 │ 
+442 │   useEffect(() => {
+443 │     const leaveShown = () => exit.current?.() ?? Promise.resolve(nothingLeft);
+444 │     // Navigation events, not the router's renders, drive this: a Stay that puts an address back and a quick Back must
+445 │     // both be seen, even when the router renders only the last of them.
+446 │     const settle = (to: string | null, leaving: Promise<Left | null>) => {
+447 │       wanted.current = to;
+448 │       void leaving.then(left => {
+449 │         if (wanted.current !== to) return; // The location has moved on; its own move decides.
+450 │         if (!left) {
+451 │           // Stay: the document on screen takes its title and its address back, at its own entry in the tab's history,
+452 │           // so that Back and Forward still lead where they did; a browser without the Navigation API gets a new entry.
+453 │           wanted.current = now.current.address;
+454 │           if (title.current) document.title = tabTitle(title.current);
+455 │           const at = historyIndex(), own = entry.current;
+456 │           return at === null || own === null || at === own ? go(now.current.address, false) : history.go(own - at);
+457 │         }
+458 │         left.drop?.();
+459 │         parting.current = left;
+460 │         came.current = opened.current ?? came.current;
+461 │         exit.current = stay.current = null;
+462 │         opened.current = null;
+463 │         title.current = "";
+464 │         document.title = product.current;
+465 │         setNowhere(to === null); // As home() judges it while the next document opens.
+466 │         setShown(({ key }) => ({ key: key + 1, address: to }));
+467 │       });
+468 │     };
+469 │     move.current = (to, left) => {
+470 │       go(to, false);
+471 │       settle(to, left ? Promise.resolve(left) : leaveShown());
+472 │     };
+473 │     // Each document puts back its own scroll (`places`). The browser's restoring the entry it returns to would move the
+474 │     // page while the document being left is still on screen, under any question about leaving it.
+475 │     history.scrollRestoration = "manual";
+476 │     const pop = () => {
+477 │       const to = here();
+478 │       if (to !== now.current.address) return settle(to, leaveShown());
+479 │       // Back at the document on screen before it was left: no question, and its own title. Stay's own return answers
+480 │       // nothing, so a question the writer raised since it stays up.
+481 │       if (wanted.current !== to) stay.current?.();
+482 │       wanted.current = to;
+483 │       entry.current = historyIndex();
+484 │       if (title.current) document.title = tabTitle(title.current);
+485 │     };
+486 │     // Another tab can open a document last, and so change where the wordmark leads.
+487 │     const judge = () => setNowhere(leadsNowhere(now.current.address, opened.current, lastOpened()));
+488 │     window.addEventListener("popstate", pop, true);
+489 │     window.addEventListener("storage", judge);
+490 │     return () => {
+491 │       window.removeEventListener("popstate", pop, true);
+492 │       window.removeEventListener("storage", judge);
+493 │     };
+494 │   }, [go, here, lastOpened]);
+495 │ 
+496 │   const opens = ({ serial: key, id, address: to, title: name, leave, stay: answer }: Opened) => {
+497 │     if (key !== now.current.key) return;
+498 │     exit.current = leave ?? null;
+499 │     stay.current = answer ?? null;
+500 │     opened.current = id;
+501 │     entry.current = historyIndex();
+502 │     setNowhere(leadsNowhere(to, id, lastOpened()));
+503 │     const left = parting.current;
+504 │     parting.current = null;
+505 │     // A document that was left says how: saved, or left without saving; then whether its suggestion closed, then what opened.
+506 │     if (key > 0) setAnnouncement([
+507 │       left?.unsaved ? copy["announce.leftUnsaved"].replace("{title}", () => left.title)
+508 │         : left?.saved ? copy["announce.saved"].replace("{title}", () => left.title) : "",
+509 │       left?.suggestion ? copy["announce.suggestionClosed"].replace("{title}", () => left.title) : "",
+510 │       id === null ? name : copy["announce.opened"].replace("{title}", () => name),
+511 │     ].filter(Boolean).join(" "));
+512 │     if (to === now.current.address) return;
+513 │     // The root opened the last document, or a damaged one was replaced: show the address of the document on screen.
+514 │     now.current = { key, address: to };
+515 │     wanted.current = to;
+516 │     setShown({ key, address: to });
+517 │     go(to, true);
+518 │   };
+519 │   const titles = (key: number, name: string) => {
+520 │     if (key !== now.current.key) return;
+521 │     title.current = name;
+522 │     document.title = tabTitle(name);
+523 │   };
+524 │   // Leaves the document on screen, then goes: the address changes only once the writer has left, so a Stay keeps the
+525 │   // tab's history as it was.
+526 │   const open = (to: string | null) => {
+527 │     const from = wanted.current;
+528 │     void (exit.current?.() ?? Promise.resolve(nothingLeft)).then(left => {
+529 │       if (left && wanted.current === from) move.current(to, left);
+530 │     });
+531 │   };
+532 │   const home = () => {
+533 │     if (!leadsNowhere(now.current.address, opened.current, lastOpened())) open(null);
+534 │   };
+535 │   // New document goes to the one empty document when there is one, and makes it otherwise; one named in the slip is made.
+536 │   const create = (markdown = "") => {
+537 │     if (creating.current) return;
+538 │     creating.current = true;
+539 │     const from = wanted.current;
+540 │     const blank = markdown ? Effect.succeed(null)
+541 │       : Effect.map(listDocuments(), list => list.find(isBlank)?.id ?? null).pipe(Effect.orElseSucceed(() => null));
+542 │     const target = Effect.flatMap(blank, id => id ? Effect.succeed(id) : Effect.map(createDocument(markdown), made => made.id));
+543 │     void (exit.current?.() ?? Promise.resolve(nothingLeft)).then(async left => {
+544 │       const to = left && wanted.current === from ? await Effect.runPromise(Effect.result(target)) : null;
+545 │       creating.current = false;
+546 │       if (left && to && Result.isSuccess(to) && wanted.current === from) move.current(to.success, left);
+547 │     });
+548 │   };
+549 │   const documents: Documents = { list: listDocuments, open, create, cameFrom: () => came.current };
+550 │ 
+551 │   return <>
+552 │     <DocumentView key={shown.key} {...view} at={shown.address} serial={shown.key} home={home} nowhere={nowhere}
+553 │       documents={documents} onOpened={opens} onTitle={titles} />
+554 │     {/* Outside the manuscript and its masthead, so that it lasts from one document to the next. */}
+555 │     <p className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true" data-testid="announcement">{announcement}</p>
+556 │   </>;
+557 │ }

@@ -1,0 +1,390 @@
+KANBAN.md                                          |  2 +-
+ SPEC.md                                            |  6 +-
+ .../inbound/editor/collaboration/binding.ts        |  2 +
+ .../inbound/editor/suggestion/controls.tsx         | 47 +++++++++------
+ .../inbound/editor/suggestion/decorations.ts       |  6 +-
+ src/adapters/inbound/editor/suggestion/flow.ts     | 35 +++++++----
+ src/adapters/inbound/editor/suggestion/focus.ts    |  3 +-
+ src/adapters/inbound/editor/suggestion/mapping.ts  | 69 ++++++++++++++++++++++
+ src/domain/session.ts                              |  4 +-
+ tests/domain/session.test.ts                       |  9 +++
+ 10 files changed, 145 insertions(+), 38 deletions(-)
+
+Changes:
+
+KANBAN.md
+@@ -899,7 +899,7 @@ Final verification, run by the project lead:
+ 
+ ### AI-4 · Suggestions under remote edits
+ 
+-- Status: To do
++- Status: Done
+ - Area: AI · Depends on: ENG-S1, ENG-9c · Estimate: 90 m
+ - Owns: `src/adapters/inbound/editor/suggestion/**` and its tests.
+ - Acceptance: a remote edit to the passage blocks Accept; a remote edit elsewhere does not, and Accept works while the other writer types. Regenerate re-requests against current text; nothing is applied automatically. Test the six cases of ENG-8 §8.2 and the checks of appendix F for `changeMap`, computed once per transaction and used for decoration, focus and in-flight mapping. Deleting the passage closes the suggestion with its notice. Test the identical-neighbour case in appendix F: never let Accept act on a twin when the original was deleted. On the fake, Accept and Regenerate each finish within one second while the other writer keeps typing elsewhere. A half-typed Refine survives an edit to its passage. Keep ENG-S2's write-before-view rule: a refused Accept sends no replacement, and a late save reply does not reverse newer edits or dismissal. One undo reverses only the accepted change even when Accept follows typing.
+  +1 -1
+
+SPEC.md
+@@ -698,9 +698,9 @@ One Next.js process holds up to 128 rooms across dev reloads, with at most 32 co
+ 
+ ### 9.3 An incoming edit and a pending suggestion
+ 
+-The save and undo rules ship with the binding. The passage-mapping rule below is AI-4's acceptance target: until then a remote step that replaces the passage (or spans it) can close a suggestion rather than carrying or marking it stale.
++The save and undo rules ship with the binding; AI-4 ships the passage mapping and the request rules below.
+ 
+-Each saved change of the text, local or remote, advances the document revision by one; updates that arrive within one save interval make one revision. A pending or in-flight suggestion follows its passage through the update and is carried onto the new revision while the Markdown of that passage, wherever it now sits, is byte for byte the suggestion's `original` (`carrySuggestion` in the domain). When that text changes, including when the passage is joined to a neighbour or split, the suggestion becomes stale: its diff dims, Accept is blocked, and the writer regenerates against the current text or dismisses. When the passage is deleted or the editor can no longer tell which passage it was, the suggestion closes with a notice. Identical text in a neighbouring passage is not a match. An edit beside the passage can also change how the passage itself is written in Markdown, for example when a new list right above a list passage changes its marker or separator; that counts as a change to the passage. The rule does not ask who made the edit. The Yjs binding applies a remote update, and this writer's own undo and redo, as one step that replaces the changed blocks. The editor maps such a transaction with a map rebuilt from the documents before and after it (`changeMap`, ENG-8), so the passage survives remote updates as it survives local edits. Nothing is rebased onto changed text or applied automatically. Keep the write-before-view rule (§4.2): if the save refuses an Accept, the replacement stays out of both editors. A late reply to that save must not overwrite newer text or reopen a dismissed suggestion. A remote edit can only block Accept once it arrives. If Accept replaces a whole block before the other edit arrives, words typed in the replaced block can be lost. Pending suggestions are local view state; the other writer sees only an accepted suggestion, as an ordinary edit.
++Each saved change of the text, local or remote, advances the document revision by one; updates that arrive within one save interval make one revision. A pending or in-flight suggestion follows its passage through the update and is carried onto the new revision while the Markdown of that passage, wherever it now sits, is byte for byte the suggestion's `original` (`carrySuggestion` in the domain). When that text changes, including when the passage is joined to a neighbour or split, the suggestion becomes stale: its diff dims, Accept is blocked, and the writer regenerates against the current text or dismisses. When the passage is deleted or the editor can no longer tell which passage it was, the suggestion closes with a notice. Identical text in a neighbouring passage is not a match. An edit beside the passage can also change how the passage itself is written in Markdown, for example when a new list right above a list passage changes its marker or separator; that counts as a change to the passage. The rule does not ask who made the edit. The Yjs binding applies a remote update, and this writer's own undo and redo, as one step that replaces the changed blocks. The editor maps such a transaction with a map rebuilt from the documents before and after it (`changeMap`, ENG-8), computed once per transaction for the passage, its drawn change, the marked words and a request in flight, so the passage survives remote updates as it survives local edits. Blocks the update left alone keep their place exactly; a rebuilt block is followed by its text only where that text is found once among the rebuilt blocks. Equal blocks that cannot be told apart count as replaced, so a deleted passage closes with the notice rather than landing on an identical neighbour. Accept, Refine and Regenerate never wait for the other writer to stop typing: Accept saves the carried suggestion on top of any unsaved text, and a request waits only for this writer's own save, or for the other writer's next edit, then asks on the live text. Nothing is rebased onto changed text or applied automatically. Keep the write-before-view rule (§4.2): if the save refuses an Accept, the replacement stays out of both editors. A late reply to that save must not overwrite newer text or reopen a dismissed suggestion. A remote edit can only block Accept once it arrives. If Accept replaces a whole block before the other edit arrives, words typed in the replaced block can be lost. Pending suggestions are local view state; the other writer sees only an accepted suggestion, as an ordinary edit.
+ 
+ This narrows rule v1, under which any update made a pending suggestion stale (D12).
+ 
+@@ -711,7 +711,7 @@ Two isolated browser contexts open the same document on the fake provider. Write
+ 1. Writer A types a run of unique tokens (`A1 A2 A3 …`) at the start of a paragraph while writer B types another run (`B1 B2 B3 …`) at its end.
+ 2. Both then type at the same position at the same time.
+ 3. After sync, both documents are identical and contain every token from both writers exactly once.
+-4. A has a pending suggestion. B types in another paragraph: A's suggestion stays pending, its marks stay on its passage, and A's Accept works while B is still typing. A asks for another suggestion. B then edits that passage: A's Accept is disabled with the stale notice. A regenerates and accepts; B sees the accepted change; still no token is lost.
++4. A has a pending suggestion. B types in another paragraph: A's suggestion stays pending, its marks stay on its passage, and A's Accept works while B is still typing. A asks for another suggestion. B then edits that passage: A's Accept is disabled with the stale notice, and words A was typing in the Refine field stay there with the caret and the keyboard. On an out-of-date suggestion, asking again (Enter in the field or Regenerate) uses the words in the field when they are a valid instruction and the original instruction when the field is empty: one request, on the current text, with the history reset as before. A regenerates and accepts; B sees the accepted change; still no token is lost.
+ 
+ ## 10. How the work is run
+ 
+  +3 -3
+
+src/adapters/inbound/editor/collaboration/binding.ts
+@@ -14,6 +14,8 @@ export const writers = [
+ const identity = (index: number) => ({ name: writers[index]![0], color: writers[index]![1] });
+ const accepted = Symbol("confirmed local accept");
+ export const remoteTransaction = (tr: Transaction) => isChangeOrigin(tr) && !tr.getMeta(ySyncPluginKey)?.isUndoRedoOperation;
++// Every transaction the binding applies: other writers' updates and this writer's own undo and redo.
++export const bindingTransaction = isChangeOrigin;
+ 
+ export function bindManuscript(copy: Manuscript, remember = true) {
+   const awareness = new Awareness(copy.doc);
+  +2 -0
+
+src/adapters/inbound/editor/suggestion/controls.tsx
+@@ -28,7 +28,8 @@ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
+   if (mod && event.key.toLowerCase() === "k") {
+     if (!event.repeat) {
+       if (tag === "idle") flow.ask();
+-      else focusBar(flow, "input, button:not(:disabled)");
++      // Out of date, Regenerate comes first; it asks with the words in the field too.
++      else focusBar(flow, tag === "stale" ? "button:not(:disabled)" : "input, button:not(:disabled)");
+     }
+   }
+   // While a bar is open Ctrl/⌘ Enter is Accept or nothing, never Tiptap's line break over the selection.
+@@ -153,6 +154,9 @@ export function SuggestionControls({ editor, flow, session, blocked }: { editor:
+     };
+   }, []);
+   const rested = useRef<Editor["state"] | null>(null);
++  // Words too short to send stay in the field when Regenerate asks without them, and come back with the next suggestion.
++  const draft = useRef("");
++  useEffect(() => { if (idle) draft.current = ""; }, [idle]);
+   useLayoutEffect(() => {
+     // Keep one plugin: a remount's delayed Strict Mode cleanup can remove the new menu.
+     if (!idle || blocked) { editor.commands.setMeta(askMenu, "hide"); return; }
+@@ -230,17 +234,19 @@ export function SuggestionControls({ editor, flow, session, blocked }: { editor:
+         if (tag !== "generating" && e.target === e.currentTarget && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) resumeBar(flow, tag);
+       }}
+       onKeyDown={e => { if (e.key === " " && e.target instanceof HTMLElement && e.target.tabIndex === -1) e.preventDefault(); }}>
+-      <Actions key={tag} session={session} flow={flow} blocked={blocked} lastSeen={lastSeen} scrolling={scrolling} pendingShow={pendingShow} />
++      {/* Going out of date keeps the same controls, so the Refine field keeps its words, caret and focus. */}
++      <Actions key={tag === "stale" ? "pending" : tag} session={session} flow={flow} blocked={blocked} lastSeen={lastSeen}
++        scrolling={scrolling} pendingShow={pendingShow} draft={draft} />
+     </div>, flow.bar)}
+   </>;
+ }
+ 
+-function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow }: {
++function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow, draft }: {
+   session: Exclude<Session, { _tag: "idle" }>; flow: SuggestionFlow; blocked: boolean;
+-  lastSeen: RefObject<Suggestion | null>; scrolling: RefObject<boolean>; pendingShow: RefObject<ShowRequest | null>;
++  lastSeen: RefObject<Suggestion | null>; scrolling: RefObject<boolean>; pendingShow: RefObject<ShowRequest | null>; draft: RefObject<string>;
+ }) {
+   const { _tag: tag } = session;
+-  const [value, setValue] = useState(tag === "failed" ? session.attempt.instruction : "");
++  const [value, setValue] = useState(tag === "failed" ? session.attempt.instruction : draft.current);
+   // What saves or sends would fail while saving is blocked: it waits here. A prompt keeps closing as before.
+   const waits = blocked && tag !== "prompting";
+   const line = useRef<HTMLParagraphElement>(null);
+@@ -290,7 +296,7 @@ function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow }: {
+     requestShow.current = () => {
+       if (seen || queued()) return;
+       if (!scrolling.current) return reveal();
+-      // A scroll need not send scrollend. Keep this click's deadline even if Actions remounts as stale.
++      // A scroll need not send scrollend. Keep this click's deadline even if the bar goes out of date.
+       const deadline = performance.now() + 900;
+       pendingShow.current = { suggestion: quiet, deadline };
+       wait(deadline);
+@@ -331,9 +337,14 @@ function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow }: {
+   const retryable = tag !== "failed" || (session.error._tag !== "GeneratorMisconfigured" && session.error._tag !== "InvalidRequest");
+   const instruction = value.trim();
+   const canSubmit = !waits && !!instruction && (retryable || (tag === "failed" && instruction !== session.attempt.instruction));
++  // Out of date, Enter in the field and Regenerate ask the same way: with the field's words, else the original instruction.
++  const ask = (words: string) => {
++    draft.current = words ? "" : value;
++    void flow.request(tag === "failed" ? "retry" : tag === "prompting" ? "submit" : tag === "stale" ? "regenerate" : "refine", words);
++  };
+   const submit = (e: FormEvent<HTMLFormElement>) => {
+     e.preventDefault();
+-    if (canSubmit) void flow.request(tag === "failed" ? "retry" : tag === "prompting" ? "submit" : "refine", instruction);
++    if (canSubmit) ask(instruction);
+   };
+   // A control that waits says why, also to a screen reader that comes across it disabled.
+   const described = (...ids: (string | false)[]) => ids.filter(Boolean).join(" ") || undefined;
+@@ -366,23 +377,21 @@ function Actions({ session, flow, blocked, lastSeen, scrolling, pendingShow }: {
+     case "generating": controls = <>
+       <span role="status" aria-label={copy.generating}>{copy.generating}</span>{button("cancel", copy["generating.cancel"], flow.close)}
+     </>; break;
+-    case "pending": controls = <form className="action-bar" data-quiet={quiet ? "" : undefined} onSubmit={submit}>
+-      <span id="suggestion-reason" className={styles.rationale}>{session.suggestion.rationale}</span>
++    // One form for both, so that going out of date leaves the Refine field, its words and its caret in place.
++    case "pending": case "stale": controls = <form className="action-bar" data-quiet={quiet ? "" : undefined}
++      tabIndex={tag === "stale" ? -1 : undefined} onSubmit={submit}>
++      {tag === "pending" ? <span id="suggestion-reason" className={styles.rationale}>{session.suggestion.rationale}</span>
++        : <p data-testid="stale-notice" className={styles.rationale}>{copy["stale.notice"]}</p>}
+       {why}
+       {field("refine", copy["pending.refine.placeholder"])}
+       <div className={styles.decisions}>
+-        {show}{button("accept", copy["pending.accept"], flow.accept, true, waits)}{button("reject", copy["pending.reject"], flow.close)}
++        {show}{tag === "pending" ? <>{button("accept", copy["pending.accept"], flow.accept, true, waits)}{button("reject", copy["pending.reject"], flow.close)}</> : <>
++          <button data-testid="accept" type="button" disabled>{copy["pending.accept"]}<kbd aria-hidden="true">{copy["key.accept"]}</kbd></button>
++          {button("regenerate", copy["stale.regenerate"], () => ask(instruction), true, waits)}
++          {button("dismiss", copy["stale.dismiss"], flow.close)}
++        </>}
+       </div>
+     </form>; break;
+-    case "stale": controls = <div className="action-bar" data-quiet={quiet ? "" : undefined} tabIndex={-1}>
+-      <p data-testid="stale-notice" className={styles.rationale}>{copy["stale.notice"]}</p>
+-      {why}
+-      <div className={styles.decisions}>
+-        {show}<button data-testid="accept" type="button" disabled>{copy["pending.accept"]}<kbd aria-hidden="true">{copy["key.accept"]}</kbd></button>
+-        {button("regenerate", copy["stale.regenerate"], () => void flow.request("regenerate"), true, waits)}
+-        {button("dismiss", copy["stale.dismiss"], flow.close)}
+-      </div>
+-    </div>; break;
+     case "failed": controls = <form className="action-bar" onSubmit={submit}>
+       <div role={session.error._tag === "NoChangeSuggested" ? "status" : "alert"}
+         aria-labelledby="suggestion-message"
+  +28 -19
+
+src/adapters/inbound/editor/suggestion/decorations.ts
+@@ -4,6 +4,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
+ import { Transform, type Mapping } from "@tiptap/pm/transform";
+ import { Decoration, DecorationSet } from "@tiptap/pm/view";
+ import type { TextRange } from "../../../../domain/model";
++import { transactionMapping } from "./mapping";
+ import styles from "./suggestion.module.css";
+ 
+ // The default encoder ignores marks and attributes: even bold-only suggestions must be visible.
+@@ -266,8 +267,9 @@ export const overlayPlugin = new Plugin<Overlay>({
+       const next: Overlay | undefined = tr.getMeta(overlayKey);
+       if (next) return next;
+       if (!last.range || !tr.docChanged) return last;
+-      const range = mapTarget(last.range, tr.mapping, tr.doc, emptyParagraphAt(tr.before, last.range));
+-      return range ? { ...last, range, diff: last.diff.map(tr.mapping, tr.doc) } : emptyOverlay;
++      const mapping = transactionMapping(tr);
++      const range = mapTarget(last.range, mapping, tr.doc, emptyParagraphAt(tr.before, last.range));
++      return range ? { ...last, range, diff: last.diff.map(mapping, tr.doc) } : emptyOverlay;
+     },
+   },
+   props: {
+  +4 -2
+
+src/adapters/inbound/editor/suggestion/flow.ts
+@@ -12,11 +12,13 @@ import { InvalidGeneratorOutput, NoChangeSuggested } from "../../../../domain/er
+ import { insertionLimit, MAX_MARKDOWN_LENGTH } from "../../../../domain/limits";
+ import type { Document, Suggestion, TextRange } from "../../../../domain/model";
+ import type { Session } from "../../../../domain/session";
++import { remoteTransaction } from "../collaboration/binding";
+ import { plainKey } from "../keys";
+ import { blockRange, canonicalMarkdown, markdownBlocks } from "../markdown/blocks";
+ import { postSuggestion } from "./client";
+ import { diffDecorations, emptyOverlay, listJoins, overlayKey, overlayPlugin } from "./decorations";
+ import { focusKey, focusPlugin, selectionFocus } from "./focus";
++import { transactionMapping } from "./mapping";
+ import { wireSession } from "./session";
+ 
+ export const acceptedEdit = "chiri-accept";
+@@ -121,8 +123,10 @@ export function connectSuggestion(editor: Editor, documents: Documents, render:
+     const dim = state._tag === "stale" || (attempting && !!state.attempt.previous &&
+       (state._tag === "generating" || state.attempt.previous._tag === "stale"));
+     bar.classList.toggle("stale", dim);
+-    // Park focus on the group that outlives its controls, but only if the writer is still in the bar.
+-    if (state._tag !== "idle" && bar.contains(document.activeElement)) holdBar();
++    // Park focus on the group that outlives its controls, but only if the writer is still in the bar. The Refine field
++    // outlives a change to out of date: a writer typing there keeps the words, the caret and the keyboard.
++    if (state._tag !== "idle" && bar.contains(document.activeElement) &&
++        !(event._tag === "documentChanged" && document.activeElement instanceof HTMLInputElement)) holdBar();
+     const tr = editor.state.tr;
+     if (event._tag === "ask" || state._tag === "idle") {
+       tr.setMeta(focusKey, event._tag === "ask" && range && event.focus ? { block: range, focus: event.focus } : false);
+@@ -200,16 +204,26 @@ export function connectSuggestion(editor: Editor, documents: Documents, render:
+     closeAll();
+     notice("stale.gone");
+   }
+-  // Start from a committed revision with no write in flight, and from the passage where it is now.
++  // Another writer may never stop typing: wait for this writer's save, or for their next edit, then take the live text.
++  const savedOrLive = () => new Promise<Document | null>(resolve => {
++    const arrived = ({ transaction }: { transaction: Transaction }) => { if (transaction.docChanged && remoteTransaction(transaction)) done(documents.current()); };
++    const done = (base: Document | null) => { editor.off("transaction", arrived); resolve(base); };
++    editor.on("transaction", arrived);
++    void documents.flush().then(done);
++  });
++  // Start from a committed revision with no write in flight, and from the passage where it is now. Co-editing starts from
++  // the live text instead: a reply is carried onto the current text anyway.
+   async function flushed(before: Session) {
+-    let base: Document | null, snapshot: Node;
++    const coEditing = !!documents.localEdits, own = () => documents.localEdits?.() ?? editor.state.doc;
++    let base: Document | null, snapshot: Node | number;
+     do {
+-      snapshot = editor.state.doc;
+-      base = await documents.flush();
++      snapshot = own();
++      base = await (coEditing ? savedOrLive() : documents.flush());
+       if (editor.isDestroyed || session.current() !== before) return;
+       // Saving is blocked: a prompt closes as before; a suggestion or a failed request stays, and its bar says why.
+       if (!base) return before._tag === "prompting" ? closeAll() : undefined;
+-    } while (snapshot !== editor.state.doc);
++    } while (snapshot !== own());
++    if (coEditing) return atPassage(documents.current());
+     if (base !== documents.current()) return;
+     return atPassage(base);
+   }
+@@ -233,7 +247,9 @@ export function connectSuggestion(editor: Editor, documents: Documents, render:
+       original !== ready.base.markdown.slice(ready.target.from, ready.target.to);
+     submitted = ready;
+     sentAfter = atSend;
+-    session.dispatch({ _tag: action, requestId, target: ready.target, instruction, resetHistory });
++    // Regenerate asks with the field's words, or with the suggestion's own instruction when the field is empty.
++    session.dispatch(action === "regenerate" ? { _tag: action, requestId, target: ready.target, resetHistory, ...(instruction && { instruction }) }
++      : { _tag: action, requestId, target: ready.target, instruction, resetHistory });
+   }
+   async function accept() {
+     const before = session.current();
+@@ -273,8 +289,7 @@ export function connectSuggestion(editor: Editor, documents: Documents, render:
+   editor.on("transaction", ({ transaction, appendedTransactions }) => {
+     if (!mapping) return;
+-    mapping.appendMapping(transaction.mapping);
+-    for (const tr of appendedTransactions) mapping.appendMapping(tr.mapping);
++    for (const tr of [transaction, ...appendedTransactions]) mapping.appendMapping(transactionMapping(tr));
+   });
+   editor.on("update", ({ transaction }) => {
+     notice(null);
+  +25 -10
+
+src/adapters/inbound/editor/suggestion/focus.ts
+@@ -2,6 +2,7 @@ import type { Node } from "@tiptap/pm/model";
++import { transactionMapping } from "./mapping";
+ 
+ function visibleText(doc: Node, from: number, to: number) {
+   return doc.textBetween(from, to, "\n", node => node.type.name === "hardBreak" ? "\n" : "");
+@@ -33,7 +34,7 @@ export const focusPlugin = new Plugin<DecorationSet>({
+-      const mapped = last.map(tr.mapping, tr.doc), [mark] = mapped.find();
++      const mapped = last.map(transactionMapping(tr), tr.doc), [mark] = mapped.find();
+       // Don't underline a different quote if the writer overwrote the selection.
+       return mark && visibleText(tr.doc, mark.from, mark.to) === mark.spec.focus ? mapped : DecorationSet.empty;
+     },
+  +2 -1
+
+src/adapters/inbound/editor/suggestion/mapping.ts
+@@ -0,0 +1,69 @@
++import { Fragment, type Node } from "@tiptap/pm/model";
++import type { Transaction } from "@tiptap/pm/state";
++import { Mapping, StepMap } from "@tiptap/pm/transform";
++import { bindingTransaction } from "../collaboration/binding";
++
++// The Yjs binding applies another writer's update, and this writer's own undo and redo, as one step that replaces every
++// changed top-level block and every block between them (ENG-8 §8.2). Mapped through that step, a passage inside it is lost.
++// This rebuilds a fine position map from the documents before and after the change.
++export function changeMap(before: Node, after: Node): StepMap {
++  const ranges: number[] = [];
++  let pos = 0;
++  // Touching ranges become one: a position between them must map past both, and a step map stops at the first.
++  const push = (from: number, oldSize: number, newSize: number) => {
++    const at = ranges.length - 3;
++    if (at >= 0 && ranges[at]! + ranges[at + 1]! === from) ranges.splice(at + 1, 2, ranges[at + 1]! + oldSize, ranges[at + 2]! + newSize);
++    else ranges.push(from, oldSize, newSize);
++  };
++  // Pair the blocks whose key is found once on each side, in order; `between` compares what lies between two pairs.
++  function align(a: readonly Node[], b: readonly Node[], key: (node: Node) => unknown, between: (a: readonly Node[], b: readonly Node[]) => void) {
++    const once = (list: readonly Node[]) => {
++      const seen = new Map<unknown, number>();
++      list.forEach((node, index) => { const k = key(node); seen.set(k, seen.has(k) ? -1 : index); });
++      return seen;
++    };
++    const inA = once(a), inB = once(b);
++    let i = 0, j = 0;
++    a.forEach((node, index) => {
++      const k = key(node), at = inB.get(k) ?? -1;
++      if (inA.get(k) !== index || at < j) return;
++      between(a.slice(i, index), b.slice(j, at));
++      pos += node.nodeSize; i = index + 1; j = at + 1;
++    });
++    between(a.slice(i), b.slice(j));
++  }
++  function diff(a: readonly Node[], b: readonly Node[]) {
++    // Equal blocks still unpaired here are repeated or moved, so which one became which is unknown: replace them whole.
++    // Otherwise a deleted passage could land on an identical neighbour (ENG-8 appendix F) and Accept act on it.
++    let p = 0, q = 0;
++    while (p < a.length && p < b.length && a[p]!.eq(b[p]!)) p++;
++    while (q < a.length - p && q < b.length - p && a[a.length - 1 - q]!.eq(b[b.length - 1 - q]!)) q++;
++    const size = (nodes: readonly Node[]) => Fragment.from(nodes).size;
++    if (p) push(pos, size(a.slice(0, p)), size(b.slice(0, p)));
++    pos += size(a.slice(0, p));
++    const old = Fragment.from(a.slice(p, a.length - q)), next = Fragment.from(b.slice(p, b.length - q));
++    const start = old.findDiffStart(next);
++    if (start !== null) {
++      let { a: endA, b: endB } = old.findDiffEnd(next)!;
++      const overlap = start - Math.min(endA, endB);
++      if (overlap > 0) { endA += overlap; endB += overlap; }
++      push(pos + start, endA - start, endB - start);
++    }
++    pos += old.size;
++    if (q) push(pos, size(a.slice(a.length - q)), size(b.slice(b.length - q)));
++    pos += size(a.slice(a.length - q));
++  }
++  // Blocks the change did not touch are the same objects on both sides. Only an object found once on each side anchors:
++  // code or a copying drag can put one object in twice. Between those, a rebuilt block anchors by content found once there.
++  align(before.content.content, after.content.content, node => node, (a, b) => align(a, b, node => JSON.stringify(node.toJSON()), diff));
++  return new StepMap(ranges);
++}
++
++const rebuilt = new WeakMap<Transaction, Mapping>();
++// The map that a passage, its marks and an in-flight request follow through one transaction, computed once for all three.
++export function transactionMapping(tr: Transaction): Mapping {
++  if (!tr.docChanged || !bindingTransaction(tr)) return tr.mapping;
++  let mapping = rebuilt.get(tr);
++  if (!mapping) rebuilt.set(tr, mapping = new Mapping([changeMap(tr.before, tr.doc)]));
++  return mapping;
++}
+  +69 -0
+
+src/domain/session.ts
+@@ -21,7 +21,7 @@ export type Session =
+-  | { readonly _tag: "regenerate"; readonly target: TextRange; readonly requestId: string; readonly resetHistory?: boolean }
++  | { readonly _tag: "regenerate"; readonly target: TextRange; readonly requestId: string; readonly resetHistory?: boolean; readonly instruction?: string }
+   | { readonly _tag: "submit" | "refine"; readonly instruction: string; readonly requestId: string; readonly target?: TextRange }
+   | { readonly _tag: "retry"; readonly requestId: string; readonly target?: TextRange; readonly instruction?: string; readonly resetHistory?: boolean }
+   | { readonly _tag: "received"; readonly requestId: string; readonly suggestion: Suggestion; readonly document: Document }
+@@ -77,7 +77,7 @@ export function transition(state: Session, event: SessionEvent): Session {
+-        instruction: state.suggestion.instruction,
++        instruction: event.instruction ?? state.suggestion.instruction,
+         history: event.resetHistory ? [] : state.suggestion.history,
+       } };
+       break;
+  +2 -2
+
+tests/domain/session.test.ts
+@@ -88,6 +88,15 @@ test("a failed idea retries on the writer's newly filled passage; losing that pa
++test.each([[undefined, false], [undefined, true], ["Warmer", false], ["Warmer", true]] as const)(
++  "regenerating an out-of-date suggestion asks with the typed words (%s) or the original, and drops history only when reset (%s)", (instruction, resetHistory) => {
++    const asked = { ...stale, suggestion: { ...suggestion, history: [turn] } };
++    expect(transition(asked, { _tag: "regenerate", requestId: "again", target: remapped, resetHistory, ...(instruction && { instruction }) })).toEqual({
++      _tag: "generating", attempt: { requestId: "again", target: remapped, instruction: instruction ?? suggestion.instruction, history: resetHistory ? [] : [turn] },
++    });
++  },
++);
++
+ test("rephrasing a failed refinement changes only its instruction and request id", () => {
+   expect(transition(refineFailed, { _tag: "retry", requestId: "edited", instruction: "Clearer" })).toEqual({
+     ...refining, attempt: { ...refining.attempt, requestId: "edited", instruction: "Clearer" },
+  +9 -0

@@ -1,0 +1,1 @@
+**Approve `feb2c17675aa2a59c679ed130b8cb0cf773edeed`. Both blockers are resolved.** Shorten and Fix tone preserved the quoted link byte-for-byte, including when only its title was targeted. Fix tone left “This may take a handful of minutes” unchanged and still revised the starter sentence.

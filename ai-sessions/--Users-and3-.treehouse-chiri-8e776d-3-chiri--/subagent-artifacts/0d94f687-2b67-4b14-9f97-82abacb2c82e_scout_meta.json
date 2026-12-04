@@ -1,0 +1,118 @@
+{
+  "runId": "0d94f687-2b67-4b14-9f97-82abacb2c82e",
+  "parentSessionId": "01a238b8-d1b4-74da-9583-47af615ba0dd",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:low",
+  "usage": {
+    "input": 31951,
+    "output": 2000,
+    "cacheRead": 182400,
+    "cacheWrite": 0,
+    "cost": 0.40856800000000004,
+    "turns": 9
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Mapped runtime selection, all four editor callbacks, copy/error branches, checkpoints and unload behavior to source ranges."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git rev-parse HEAD; git branch --show-current",
+          "result": "passed",
+          "summary": "70ee702916da941354757e8b7931776589ff030d on fm/chiri-eng-7"
+        }
+      ],
+      "validationOutput": [
+        "Read-only inspection; no test baseline measured."
+      ],
+      "residualRisks": [
+        "Async writes can commit after page close; draft recovery must not overwrite a newer revision.",
+        "A shared server library changes document visibility."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "No changes made.",
+      "reviewFindings": [
+        "Existing generic root open failure enables an unguarded editor; existing blank lookup treats a failed list as empty."
+      ],
+      "manualNotes": "Source map only; no database, browser, environment file or remote accessed."
+    }
+  },
+  "launchContractDigest": "aadbbf1729de49be0e351e522ef33c32ed9eb08d66f4a065ecab33b606ef0fb5",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-3-chiri--/subagent-artifacts/0d94f687-2b67-4b14-9f97-82abacb2c82e_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796248035738
+}

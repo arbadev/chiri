@@ -1,0 +1,5 @@
+No blockers found at `ca03dc3`. Passive wheel traversal retires Show without moving focus; an explicit Show remains queued until the glide ends. The tests distinguish a still-page reveal in the first frame from a reveal after `scrollend` and verify the resulting focus (`src/adapters/inbound/editor/suggestion/controls.tsx:221–261`; `e2e/editor-polish.spec.ts:756–843`).
+
+Restoring the exact committed text selects the clean conflict notice; editing again restores the draft warning. The comparison changes presentation, not save or Accept behavior (`src/adapters/inbound/editor/editor-surface.tsx:233–243`; `e2e/save-states.spec.ts:158–179`). Both Control and Meta chords are exercised, and Enter is repeated after focus returns to the manuscript without inserting a paragraph (`e2e/document-menu.spec.ts:244–270`).
+
+I reviewed the supplied 18-case green run without rerunning tests. The separate full gate and shared suite are outside this verdict.

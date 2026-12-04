@@ -1,0 +1,120 @@
+{
+  "runId": "c0312528-d987-4914-b572-40b70ddea7bb",
+  "parentSessionId": "01a2327f-f312-74c6-ad4a-ebf27df06ac3",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 128780,
+    "output": 25983,
+    "cacheRead": 1032320,
+    "cacheWrite": 0,
+    "cost": 2.4824879999999996,
+    "turns": 24
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Traced both failures, verified pinned PM behavior, and identified the affected tests."
+        }
+      ],
+      "changedFiles": [
+        "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/outputs/cd184928-175f-4280-aabd-5c27321e0971/task-2.md"
+      ],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "Local in-memory parser, selection, and history probes",
+          "result": "passed",
+          "summary": "Confirmed empty-document fitting, scoped joins, selection mapping, and single undo."
+        }
+      ],
+      "validationOutput": [
+        "Two-sided joins used three steps in one undo event; deleting between lists used two."
+      ],
+      "residualRisks": [
+        "Browser persistence and focus were not exercised. Exact redo caret position is not guaranteed by pinned PM history."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Report only; no worktree changes.",
+      "reviewFindings": [
+        "The persistence splice must account for removed separators and ordered-list renumbering."
+      ],
+      "manualNotes": "Used installed source and in-memory objects; no npm, server, or endpoint access."
+    }
+  },
+  "launchContractDigest": "fb66ca734cd1158cd8921d6bdcea8abc9db1ef510a8f89feb35b94e968e3fc21",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/c0312528-d987-4914-b572-40b70ddea7bb_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796144516033
+}

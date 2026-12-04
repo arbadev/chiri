@@ -1,0 +1,575 @@
+src/adapters/inbound/editor/copy.ts                |  16 ++
+ .../inbound/editor/documents/documents.module.css  | 102 ++++++++++
+ src/adapters/inbound/editor/documents/listing.ts   |  62 ++++++
+ src/adapters/inbound/editor/documents/menu.tsx     | 215 +++++++++++++++++++++
+ .../inbound/editor/editor-surface.module.css       |  14 +-
+ src/adapters/inbound/editor/editor-surface.tsx     |  86 ++++++---
+ src/adapters/outbound/document/in-memory.ts        |   4 +-
+ src/adapters/outbound/document/local-storage.ts    |   5 +-
+ src/application/ports/document-repository.ts       |   2 +
+ src/composition/browser.ts                         |  12 +-
+ src/domain/title.ts                                |  37 +++-
+ 11 files changed, 508 insertions(+), 47 deletions(-)
+
+Changes:
+
+src/adapters/inbound/editor/copy.ts
+@@ -58,6 +58,22 @@ export const copy = {
+   "missing.short": "Not found",
+   "documents.new": "New document",
+   "documents.unreadable": "Can't read documents in this browser.",
++  "documents.control": "Document, {title}",
++  "documents.label": "Documents",
++  "documents.find": "Find a document, or name a new one",
++  "documents.newNamed": "New document “{title}”",
++  "documents.current": "This document",
++  "documents.others": "Other documents",
++  "documents.noOthers": "No other documents yet.",
++  "documents.empty": "No documents yet.",
++  "documents.none": "No document has that name.",
++  "documents.loading": "Loading documents",
++  "documents.justNow": "Just now",
++  "documents.yesterday": "Yesterday",
++  "documents.undated": "Earlier",
++  "key.documents": "Ctrl/⌘ O",
++  "key.newNamed": "↓ Enter",
++  "leave.drops": "Leaving drops the suggestion. The text stays as it is.",
+   "leave.unsaved": "This draft has edits that are not saved.",
+   "leave.stay": "Stay",
+   "leave.leave": "Leave without saving",
+  +16 -0
+
+src/adapters/inbound/editor/documents/documents.module.css
+@@ -0,0 +1,102 @@
++/* Hallmark · genre: editorial · shape: app screen · theme: custom (the proof desk) · posture: restrained */
++/* Critique: the name is the handle; the slip leaves as soon as a document is chosen. Tokens only. */
++
++/* The document's name in the masthead is the control: a compact button to the eye, a full target to the hand. */
++.doc { position: relative; display: flex; align-items: center; min-width: 0; }
++.control {
++  position: relative; display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%;
++  min-height: 0; block-size: var(--control-height-compact); padding-inline: var(--space-2);
++  font-size: var(--text-size-ui); font-weight: 550; color: var(--text);
++}
++.control::before { content: ""; position: absolute; inset: min(0px, calc((100% - var(--control-height)) / 2)) 0; }
++.control[hidden] { display: none; }
++.name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
++.control[data-untitled] .name { font-style: italic; color: var(--text-muted); }
++/* A chevron, drawn as the saved tick is, turns over while the slip is open. */
++.control::after {
++  content: ""; flex: none; inline-size: 0.42em; block-size: 0.42em; margin-block-start: -0.2em;
++  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
++  transition: transform var(--duration-fast) var(--easing-standard);
++}
++.control[aria-expanded="true"] { background: var(--desk); border-color: var(--control-border); }
++.control[aria-expanded="true"]::after { transform: translateY(0.24em) rotate(-135deg); }
++
++/* The slip: a raised surface with the slip radius. It floats over words, as Ask AI does, so it casts the one shadow. */
++.slip {
++  position: absolute; z-index: 3; inset-block-start: calc(100% + var(--space-2)); inset-inline-start: 0;
++  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); inline-size: 27rem; padding: var(--space-3);
++  border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--surface-raised); box-shadow: var(--shadow-raised);
++  color: var(--text); font: var(--text-size-ui)/var(--line-height-ui) var(--font-ui);
++}
++.slip:focus { outline: none; }
++.scrim { display: none; }
++.head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); color: var(--text-muted); font-size: var(--text-size-small); }
++
++/* A row is as tall as a control; names are set in the manuscript face, on one line. */
++.here, .option {
++  position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
++  min-height: var(--control-height); padding: var(--space-1) var(--space-3); border: 1px solid transparent; border-radius: var(--radius-s);
++}
++.title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--text-size-note)/var(--line-height-ui) var(--font-prose); }
++.untitled { font-style: italic; }
++.opening { padding-inline-start: var(--space-2); }
++.when { flex: none; color: var(--text-muted); font-size: var(--text-size-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
++/* The document on screen heads the slip: a short pen stroke and the words "This document", never colour alone. */
++.here::before { content: ""; position: absolute; inset: var(--space-2) auto var(--space-2) 0; inline-size: 3px; background: var(--accent); }
++.here .title { font-weight: 600; }
++/* What leaving does, tied to the document on screen by the pen. */
++.note { padding-inline-start: var(--space-2); border-inline-start: 2px solid var(--accent); font-size: var(--text-size-small); }
++.line { padding-inline: var(--space-3); color: var(--text-muted); }
++
++.list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
++/* Ten and a half rows, then scroll: the half row says there is more. One rule closes the list above New document. */
++.rows {
++  max-block-size: min(50svh, calc(10.5 * var(--control-height))); overflow-y: auto; overscroll-behavior: contain;
++  padding-block-end: var(--space-2); border-block-end: 1px solid var(--border); scrollbar-color: var(--control-border) transparent;
++}
++.rows:empty { display: none; }
++.option { cursor: pointer; transition: background-color var(--duration-fast) var(--easing-standard); }
++.option:hover { background: var(--desk); }
++.option[aria-selected="true"] { background: var(--diff-target-bg); border-color: var(--accent); }
++/* New document is a paper key, always last and always in view. */
++.new { background: var(--surface); border-color: var(--border); font-weight: 550; }
++.new span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++.new kbd { flex: none; color: var(--text-muted); font-weight: 400; }
++/* While the list loads past 150 ms: three still rows in the shape of what is coming. */
++.skeleton { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--control-height); padding: var(--space-1) var(--space-3); }
++.skeleton span { block-size: 0.7em; border-radius: var(--radius-s); background: var(--border); }
++.skeleton span:first-child { inline-size: 58%; }
++.skeleton span:last-child { inline-size: 3.5em; }
++.skeleton:nth-child(2) span:first-child { inline-size: 44%; }
++.skeleton:nth-child(3) span:first-child { inline-size: 66%; }
++.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
++
++@media (pointer: coarse) { .head kbd, .new kbd { display: none; } }
++@media (prefers-reduced-motion: no-preference) {
++  .slip { animation: slip-in var(--duration-fast) var(--easing-standard); }
++  @keyframes slip-in { from { translate: 0 2px; } }
++}
++
++@media (width > 40rem) {
++  /* The divider before the name stays at text height. */
++  .doc::before { content: ""; flex: none; inline-size: 1px; block-size: 1.25rem; margin-inline-end: var(--space-2); background: var(--border); }
++}
++@media (max-width: 40rem) {
++  /* On the phone's second line the name keeps the line's height: its frame reaches past it without growing the masthead. */
++  .control {
++    block-size: auto; padding-block: var(--space-1); margin-block: calc(-1 * var(--space-1) - 1px);
++    margin-inline-start: calc(-1 * var(--space-2) - 1px); font-size: var(--text-size-small);
++  }
++  /* The slip docks to the bottom edge over the page, as the suggestion bar does. */
++  .slip {
++    position: fixed; inset: auto 0 0; inline-size: auto; max-block-size: 82dvh;
++    padding: var(--space-3) var(--space-3) max(var(--space-3), env(safe-area-inset-bottom));
++    border: 0; border-block-start: 2px solid var(--accent); border-radius: 0; box-shadow: none;
++  }
++  .rows { max-block-size: 46dvh; }
++  .scrim { display: block; position: fixed; z-index: 2; inset: 0; background: color-mix(in srgb, var(--desk) 72%, transparent); }
++  @media (prefers-reduced-motion: no-preference) {
++    .slip { animation-name: dock-in; }
++    @keyframes dock-in { from { translate: 0 8px; } }
+  ... (2 additions truncated)
+  +102 -0
+
+src/adapters/inbound/editor/documents/listing.ts
+@@ -0,0 +1,62 @@
++import type { MarkdownManager } from "@tiptap/markdown";
++import type { Schema } from "@tiptap/pm/model";
++import type { DocumentSummary } from "../../../../application/ports/document-repository";
++import { copy } from "../copy";
++import { canonicalMarkdown } from "../markdown/blocks";
++
++type Named = Pick<DocumentSummary, "title" | "opening">;
++// The document on screen as it stands, or null on a sheet that holds none.
++export type Current = (Named & { readonly id: string }) | null;
++// Before the list arrives the slip shows nothing of it; past 150 ms, that it is loading.
++export type Found = ReadonlyArray<DocumentSummary> | "waiting" | "loading" | "unreadable";
++
++// Case and accents aside: "cafe" finds "Café".
++export const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
++// An empty document is the one blank sheet: never listed, and New document goes back to it.
++export const isBlank = ({ title, opening }: Named) => title === null && opening === "";
++// What a row shows of a document, and what the field finds it by: its title, or an untitled document's first words.
++const shown = ({ title, opening }: Named) => title ?? opening;
++
++/**
++ * The slip's list for a query: the other documents (the one the writer came from first, then newest first, as list()
++ * gives them), the name New document would take, the line that says what there is, and the row marked to begin with.
++ */
++export function listing(found: Found, current: Current, cameFrom: string | null, query: string) {
++  const asked = fold(query.trim()), all = typeof found === "string" ? [] : found;
++  const listed = all.filter(document => !isBlank(document) && document.id !== current?.id);
++  const others = listed.filter(document => fold(shown(document)).includes(asked))
++    .sort((a, b) => Number(b.id === cameFrom) - Number(a.id === cameFrom));
++  // A typed name becomes a new document's only when no document, this one included, has it already.
++  const names = [...listed, ...(current ? [current] : [])].flatMap(({ title }) => title === null ? [] : [fold(title)]);
++  const named = asked && !names.includes(asked) ? query.trim() : null;
++  const here = current !== null && !isBlank(current);
++  const line = found === "unreadable" ? copy["documents.unreadable"] : found === "loading" ? copy["documents.loading"]
++    : found === "waiting" || others.length ? null
++    : asked ? (here && fold(shown(current)).includes(asked) ? null : copy["documents.none"])
++    : here ? copy["documents.noOthers"] : copy["documents.empty"];
++  // Enter switches back, or starts the one new document there is to start; a typed name that matches nothing marks
++  // nothing, so a new document from it takes a deliberate arrow key.
++  const mark = asked && !others.length ? null : 0;
++  return { others, named, here, line, mark };
++}
++
++const day = 86_400_000;
++const midnight = (time: Date) => new Date(time.getFullYear(), time.getMonth(), time.getDate()).getTime();
++
++// When a document was saved, in the reader's locale: within a minute, today's time, yesterday, a weekday within the week,
++// then day and month, with the year once it differs.
++export function savedWhen(savedAt: number | null, now = Date.now()) {
++  if (savedAt === null) return copy["documents.undated"];
++  if (now - savedAt < 60_000) return copy["documents.justNow"];
++  const then = new Date(savedAt), today = new Date(now), days = Math.round((midnight(today) - midnight(then)) / day);
++  if (days <= 0) return then.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
++  if (days === 1) return copy["documents.yesterday"];
++  if (days < 7) return then.toLocaleDateString(undefined, { weekday: "long" });
++  return then.toLocaleDateString(undefined, { day: "numeric", month: "short", ...then.getFullYear() !== today.getFullYear() && { year: "numeric" } });
++}
++
++// A document named from the slip, written as the editor writes it: the name as its title, and an empty first line below.
++export function titledMarkdown(name: string, schema: Schema, manager: MarkdownManager) {
++  const { doc, heading, paragraph } = schema.nodes;
++  return canonicalMarkdown(doc!.create(null, [heading!.create({ level: 1 }, schema.text(name)), paragraph!.create()]), manager);
++}
+  +62 -0
+
+src/adapters/inbound/editor/documents/menu.tsx
+@@ -0,0 +1,215 @@
++import { Effect, Result } from "effect";
++import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
++import type { DocumentSummary } from "../../../../application/ports/document-repository";
++import { copy } from "../copy";
++import styles from "./documents.module.css";
++import { type Current, type Found, isBlank, listing, savedWhen } from "./listing";
++
++// The shell's ways to this page's documents. open and create leave the document on screen first, which may ask the writer.
++export type Documents = {
++  readonly list: () => Effect.Effect<ReadonlyArray<DocumentSummary>, { readonly _tag: string }>;
++  readonly open: (id: string) => void;
++  readonly create: (markdown?: string) => void;
++  readonly cameFrom: () => string | null;
++};
++
++// keyed: opened from a key or a mouse, so the field takes focus and a row is marked; a tap leaves both alone, so a phone
++// keeps its keyboard down. docked: the phone's slip, a dock over the page that holds focus.
++type Slip = { readonly keyed: boolean; readonly docked: boolean; readonly current: Current; readonly cameFrom: string | null };
++
++// An untitled document is told apart by its own first words, in full ink; the colon is for a screen reader.
++const label = ({ title, opening }: NonNullable<Current>): ReactNode => title ?? <>
++  <span className={styles.untitled}>{copy["document.untitled"]}</span>
++  {opening && <><span className={styles.srOnly}>: </span><span className={styles.opening}>{opening}</span></>}
++</>;
++
++/**
++ * The document's name in the masthead, and the slip it opens: one field that finds a document or names a new one, the
++ * document on screen named but not offered, the others (the one the writer came from first, then newest first), then
++ * New document. Ctrl/⌘ O opens and closes it; Esc closes it, after the question about leaving and before a suggestion.
++ */
++export function DocumentsMenu({ name, untitled, opened, documents, describe, titled, drops, asking, focusWriting, className }: {
++  // opened: the id of the document on screen, null until it has opened, and on a sheet with none.
++  name: string; untitled: boolean; opened: string | null; documents: Documents;
++  // The document on screen as it stands, and the Markdown of a new document with a given name.
++  describe: () => Current; titled: (name: string) => string;
++  // Leaving would close a suggestion; the question about leaving is up, and answers keys first.
++  drops: boolean; asking: boolean;
++  focusWriting: () => void; className?: string | undefined;
++}) {
++  const id = useId();
++  const [slip, setSlip] = useState<Slip | null>(null);
++  const [found, setFound] = useState<Found>("waiting");
++  const [query, setQuery] = useState("");
++  // typed: a key was used since a tap opened the slip; moved: the row an arrow key marked, until the list or query changes.
++  const [typed, setTyped] = useState(false);
++  const [moved, setMoved] = useState<number | null>(null);
++  const wrapper = useRef<HTMLDivElement>(null), dialog = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null);
++  const button = useRef<HTMLButtonElement>(null), back = useRef<(() => void) | null>(null), request = useRef(0);
++  // How the control was last pressed, and what had focus before the press took it.
++  const tapped = useRef(false), before = useRef<Element | null>(null);
++
++  // A slip opened while the page was still opening learns of the document once it has.
++  const current = slip && slip.current === null && opened !== null ? describe() : slip?.current ?? null;
++  const { others, named, here, line, mark: first } = listing(found, current, slip?.cameFrom ?? null, query);
++  const keyed = !!slip && (slip.keyed || typed);
++  const mark = !keyed ? null : moved ?? first;
++  const optionId = (index: number | null) => index === null ? undefined : `${id}-${others[index]?.id ?? "new"}`;
++
++  function show(byKey: boolean, from = document.activeElement) {
++    const scroll = window.scrollY, serial = ++request.current;
++    back.current = () => {
++      // The writing puts back its own caret and selection; the page stays where it was.
++      if (from instanceof HTMLElement && from.isContentEditable) { focusWriting(); window.scrollTo(window.scrollX, scroll); }
++      else if (from instanceof HTMLElement && from.isConnected && from !== document.body) from.focus({ preventScroll: true });
++      else button.current?.focus({ preventScroll: true });
++    };
++    setSlip({ keyed: byKey, docked: matchMedia("(max-width: 40rem)").matches, current: describe(), cameFrom: documents.cameFrom() });
++    setQuery("");
++    setTyped(false);
++    setMoved(null);
++    setFound("waiting");
++    const slow = setTimeout(() => { if (request.current === serial) setFound(now => now === "waiting" ? "loading" : now); }, 150);
++    void Effect.runPromise(Effect.result(documents.list())).then(result => {
++      clearTimeout(slow);
++      if (request.current !== serial) return;
++      setFound(Result.isSuccess(result) ? result.success : "unreadable");
++      setMoved(null);
++    });
++  }
++  function close(restore: boolean) {
++    const previous = back.current;
++    back.current = null;
++    request.current++; // A list still on its way is dropped.
++    setSlip(null);
++    if (restore) previous?.();
++  }
++  function choose(index: number) {
++    const chosen = others[index];
++    close(false);
++    if (chosen) documents.open(chosen.id);
++    else if (named) documents.create(titled(named));
++    else if (current && isBlank(current)) focusWriting(); // This is the one blank sheet already.
++    else documents.create();
++  }
++
++  // Window listeners in the capture phase run before the suggestion's keys on the document, so Esc closes the slip and
++  // nothing else; the question about leaving registers later and answers first, so the slip steps aside while it is up.
++  const latest = useRef({ show, close, open: false, asking });
++  useLayoutEffect(() => {
++    latest.current = { show, close, open: slip !== null, asking };
+  ... (115 additions truncated)
+  +215 -0
+
+src/adapters/inbound/editor/editor-surface.module.css
+@@ -14,13 +14,6 @@
+ }
+ /* Forced colours would paint the mark in the page's own background. */
+ @media (forced-colors: active) { .header :global(.wordmark)::before { background: CanvasText; forced-color-adjust: none; } }
+-.title {
+-  padding-inline-start: var(--space-4);
+-  border-inline-start: 1px solid var(--border);
+-  overflow: hidden;
+-  text-overflow: ellipsis;
+-  white-space: nowrap;
+-}
+ .provider, .save { font-size: var(--text-size-small); overflow-wrap: anywhere; }
+ .provider { color: var(--accent); background: var(--diff-target-bg); font-weight: 600; padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); }
+ .save { display: flex; gap: var(--space-2); align-items: center; }
+@@ -103,8 +96,11 @@ main.sheet {
+ .writing :is(ul, ol) > :is(li, ins, del) + :is(li, ins, del), .writing li > :is(ul, ol) { margin-block-start: var(--space-1); }
+ .writing hr { border: 0; border-top: 1px solid var(--control-border); }
+ .writing :is(blockquote, li) hr { margin-block: var(--space-6); }
+-/* A blank first line, not placeholder copy or document content. */
++/* A blank first line, not placeholder copy or document content. An empty document opens on its title line, the same
++   place to start at the size of what goes there; once the title has words, the line below it is the place. */
+ .writing > p:only-child:has(> br:only-child) { max-width: 16ch; border-bottom: 1px dashed var(--control-border); }
++.writing > h1:only-child:has(> br:only-child) { max-width: 11ch; border-bottom: 1px dashed var(--control-border); }
++.writing > h1:first-child + p:last-child:has(> br:only-child) { max-width: 16ch; border-bottom: 1px dashed var(--control-border); }
+ 
+ /* One pen line in the margin runs beside the marked passage and on beside its slip. On the passage it can
+    outlast the slip and fade, without ghost text or live controls. */
+@@ -170,7 +166,7 @@ p.notice { margin-block-end: var(--space-4); color: var(--warning); }
+   /* The app above, the document below: wordmark, mode and menus, then the title with its save state. */
+   .header { grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--space-1) var(--space-3); padding: var(--space-3) var(--space-5); }
+   .header :global(.wordmark)::before { width: var(--space-5); height: var(--space-5); }
+-  .title { grid-column: 1 / 3; grid-row: 2; border: 0; padding: 0; font-size: var(--text-size-small); }
++  .title { grid-column: 1 / 3; grid-row: 2; }
+   .save { grid-column: 3; grid-row: 2; justify-self: end; }
+   .save:is([data-save="conflict"], [data-save="unavailable"]) { grid-column: 1 / -1; grid-row: auto; justify-self: start; }
+   .tools { grid-column: 3; grid-row: 1; justify-self: end; }
+  +5 -9
+
+src/adapters/inbound/editor/editor-surface.tsx
+@@ -7,9 +7,12 @@ import Link from "next/link";
+ import { useEffect, useLayoutEffect, useRef, useState } from "react";
+ import { acceptSuggestion, recordEdit } from "../../../application/documents";
+ import { applySuggestion, editDocument } from "../../../domain/document";
+-import type { DocumentRepository } from "../../../application/ports/document-repository";
++import type { DocumentRepository, DocumentSummary } from "../../../application/ports/document-repository";
+ import type { Document } from "../../../domain/model";
++import { documentOpening, documentTitle } from "../../../domain/title";
+ import { copy } from "./copy";
++import { isBlank, titledMarkdown } from "./documents/listing";
++import { type Documents, DocumentsMenu } from "./documents/menu";
+ import styles from "./editor-surface.module.css";
+ import { canonicalMarkdown } from "./markdown/blocks";
+ import { clipboardProps } from "./markdown/clipboard";
+@@ -50,10 +53,10 @@ const leadsNowhere = (address: string | null, id: string | null, last: string |
+   address === null || (id !== null && last === id);
+ 
+ function DocumentView({
+-  starterMarkdown, openDocument, provider, at, serial, home, nowhere, create, onOpened, onTitle,
++  starterMarkdown, openDocument, provider, at, serial, home, nowhere, documents, onOpened, onTitle,
+ }: {
+   starterMarkdown: string; openDocument: OpenDocument; provider: string | null; at: string | null; serial: number;
+-  home: () => void; nowhere: boolean; create: () => void;
++  home: () => void; nowhere: boolean; documents: Documents;
+   onOpened: (opened: Opened) => void; onTitle: (serial: number, title: string) => void;
+ }) {
+   const suggestions = useSuggestionSession();
+@@ -70,6 +73,8 @@ function DocumentView({
+   const [refused, setRefused] = useState(false);
+   // What the sheet says in place of a document at an address that has none this page can open.
+   const [missing, setMissing] = useState<string | null>(null);
++  // The id of the document on screen, once it has opened.
++  const [id, setId] = useState<string | null>(null);
+   const sheetHeading = useRef<HTMLHeadingElement>(null);
+   // While set, the masthead asks before leaving a draft whose edits are not saved.
+   const [guard, setGuard] = useState<{ stay: () => void; leave: () => void } | null>(null);
+@@ -159,14 +164,22 @@ function DocumentView({
+     let conflict = unsaved !== null && unsaved.revision !== initial.revision;
+     let saved = conflict && unsaved ? unsaved : initial;
+     // After a switch, the writing takes the caret: where the writer was in this document in this tab, or its start.
+-    const focus = serial > 0, place = focus ? places.get(initial.id) : undefined;
+-    editor.chain().setMeta("addToHistory", false).setContent(unsaved?.markdown ?? saved.markdown, { contentType: "markdown", emitUpdate: false })
++    const focus = serial > 0, place = focus ? places.get(initial.id) : undefined, text = unsaved?.markdown ?? saved.markdown;
++    editor.chain().setMeta("addToHistory", false).setContent(text, { contentType: "markdown", emitUpdate: false })
+       .command(({ tr }) => {
++        // An empty document opens on its title line. An empty heading is written as nothing, so this stays view state.
++        if (!text.trim() && tr.doc.firstChild?.type.name === "paragraph") tr.setNodeMarkup(0, editor.schema.nodes.heading, { level: 1 });
+         const near = (position: number) => tr.doc.resolve(Math.min(position, tr.doc.content.size));
+-        tr.setSelection(place ? TextSelection.between(near(place.anchor), near(place.head)) : Selection.atStart(tr.doc));
++        // A document created with a name opens on the empty line under its title.
++        const { firstChild: title, lastChild: body } = tr.doc;
++        const named = tr.doc.childCount === 2 && title?.type.name === "heading" && !!title.content.size
++          && body?.type.name === "paragraph" && !body.content.size;
++        tr.setSelection(place ? TextSelection.between(near(place.anchor), near(place.head))
++          : named ? Selection.atEnd(tr.doc) : Selection.atStart(tr.doc));
+         return true;
+       }).run();
+     updateTitle();
++    setId(initial.id);
+     if (focus) {
+       editor.view.focus();
+       window.scrollTo(0, place?.scroll ?? 0);
+@@ -322,6 +335,15 @@ function DocumentView({
+     onOpened({ serial, id: initial.id, address, title: titleNow(), leave, stay });
+   }
+ 
++  // What the documents slip knows of this document: as it stands now, the way list() names it.
++  const describe = () => {
++    if (!editor || !id || missing) return null;
++    const markdown = canonicalMarkdown(editor.state.doc, editor.markdown!);
++    return { id, title: documentTitle(markdown), opening: documentOpening(markdown) };
++  };
++  // Leaving closes a suggestion this document holds, or one being refined (the shell's announcement says so too).
++  const drops = "suggestion" in session || ("attempt" in session && !!session.attempt.previous);
++
+   // The sheet precedes the masthead in the page so that the first Tab reaches the manuscript; CSS draws the masthead on top.
+   return <>
+     <main className={styles.sheet}>
+@@ -335,7 +357,7 @@ function DocumentView({
+         {/* shortcut: true while documents are kept in browser storage; reword or drop it when ENG-7 stores them on a
+             server. Only a missing document's sheet says it: a refused store's heading gives its own reason. */}
+         {missing === copy["missing.title"] && <p>{copy["missing.why"]}</p>}
+-        <button type="button" className="primary" onClick={create}>{copy["documents.new"]}</button>
++        <button type="button" className="primary" onClick={() => documents.create()}>{copy["documents.new"]}</button>
+       </div> : <EditorContent editor={editor} />}
+       {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} blocked={blocked} />}
+     </main>
+@@ -344,7 +366,9 @@ function DocumentView({
+           nowhere, it is the current page. */}
+       <Link href="/" prefetch={false} className="wordmark" aria-current={nowhere ? "page" : undefined}
+         onNavigate={event => { event.preventDefault(); home(); }}>{copy.wordmark}</Link>
+-      <span className={`caption ${styles.title}`}>{title}</span>
++      <DocumentsMenu className={styles.title} name={title} untitled={title === copy["document.untitled"]} opened={id} documents={documents}
++        describe={describe} titled={name => titledMarkdown(name, editor!.schema, editor!.markdown!)} drops={drops} asking={guard !== null}
++        focusWriting={() => editor?.view.focus()} />
+       <span className={`caption ${styles.provider}`}>
+         {provider === "fake" ? copy["demo.badge"]
+           : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`]
+@@ -377,20 +401,23 @@ function DocumentView({
+ 
+ /**
+  * The documents of this page, one on screen at a time, each at its own address. A move starts with Back or Forward
+- * (`pop`), the wordmark (`home`) or New document (`create`, through `move`). The document on screen is left first
+- * (`exit`, its leave), which waits for a save in flight and asks when saving has failed; `settle` then shows the next
+- * one, unless the location moved on or the writer stayed, and the next one reports itself open (`opens`).
++ * (`pop`), the wordmark (`home`), a document chosen in the documents slip (`open`) or New document (`create`). The
++ * document on screen is left first (`exit`, its leave), which waits for a save in flight and asks when saving has failed;
++ * `settle` then shows the next one, unless the location moved on or the writer stayed, and the next one reports itself
++ * open (`opens`).
+  * Refs: `now` is the document on screen, `opened` its id and `entry` its place in the tab's history; `exit` and `stay`
+  * are its way out and its answer to a question still up; `wanted` is the address the location should end at; `parting`
+- * the document just left, until the next is announced; `creating` a New document under way; `title` and `product` the
+- * tab's names for the document and for the product; `move` goes to an address once the document on screen is left.
++ * the document just left, until the next is announced; `came` the last document left, which the slip offers first;
++ * `creating` a New document under way; `title` and `product` the tab's names for the document and for the product;
++ * `move` goes to an address once the document on screen is left.
+  */
+-export function EditorSurface({ address, here, go, lastOpened, createDocument, ...view }: {
++export function EditorSurface({ address, here, go, lastOpened, createDocument, listDocuments, ...view }: {
+   starterMarkdown: string; openDocument: OpenDocument; provider: string | null;
+   // The address the router renders, and the one in the location bar now: a document's, or null for the root.
+   address: string | null; here: () => string | null;
+   go: (to: string | null, replace: boolean) => void; lastOpened: () => string | null;
+-  createDocument: () => Effect.Effect<Document, { readonly _tag: string }>;
++  createDocument: (markdown?: string) => Effect.Effect<Document, { readonly _tag: string }>;
++  listDocuments: () => Effect.Effect<ReadonlyArray<DocumentSummary>, { readonly _tag: string }>;
+ }) {
+   // The location bar can run ahead of the document on screen (Back, Forward): that one is left first, which may ask the writer.
+   const [shown, setShown] = useState({ key: 0, address });
+@@ -399,7 +426,8 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, .
+   const [nowhere, setNowhere] = useState(address === null);
+   const now = useRef(shown), wanted = useRef(address), exit = useRef<Leave | null>(null), stay = useRef<(() => void) | null>(null);
+   const opened = useRef<string | null>(null), entry = useRef<number | null>(null);
+-  const parting = useRef<Left | null>(null), creating = useRef(false), title = useRef(""), product = useRef("");
++  const parting = useRef<Left | null>(null), came = useRef<string | null>(null), creating = useRef(false);
++  const title = useRef(""), product = useRef("");
+   // Goes to an address once the document on screen is left; the effect below sets it.
+   const move = useRef<(to: string | null, left?: Left) => void>(() => {});
+   useLayoutEffect(() => { now.current = shown; }, [shown]);
+@@ -429,6 +457,7 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, .
+         }
+         left.drop?.();
+         parting.current = left;
++        came.current = opened.current ?? came.current;
+         exit.current = stay.current = null;
+         opened.current = null;
+         title.current = "";
+@@ -492,25 +521,36 @@ export function EditorSurface({ address, here, go, lastOpened, createDocument, .
+     title.current = name;
+     document.title = tabTitle(name);
+   };
+-  const home = () => {
+-    if (leadsNowhere(now.current.address, opened.current, lastOpened())) return;
++  // Leaves the document on screen, then goes: the address changes only once the writer has left, so a Stay keeps the
++  // tab's history as it was.
++  const open = (to: string | null) => {
+     const from = wanted.current;
+     void (exit.current?.() ?? Promise.resolve(nothingLeft)).then(left => {
+-      if (left && wanted.current === from) move.current(null, left);
++      if (left && wanted.current === from) move.current(to, left);
+     });
+   };
+-  const create = () => {
++  const home = () => {
++    if (!leadsNowhere(now.current.address, opened.current, lastOpened())) open(null);
++  };
++  // New document goes to the one empty document when there is one, and makes it otherwise; one named in the slip is made.
++  const create = (markdown = "") => {
+     if (creating.current) return;
+     creating.current = true;
+-    void Effect.runPromise(Effect.result(createDocument())).then(result => {
++    const from = wanted.current;
++    const blank = markdown ? Effect.succeed(null)
++      : Effect.map(listDocuments(), list => list.find(isBlank)?.id ?? null).pipe(Effect.orElseSucceed(() => null));
++    const target = Effect.flatMap(blank, id => id ? Effect.succeed(id) : Effect.map(createDocument(markdown), made => made.id));
++    void (exit.current?.() ?? Promise.resolve(nothingLeft)).then(async left => {
++      const to = left && wanted.current === from ? await Effect.runPromise(Effect.result(target)) : null;
+       creating.current = false;
+-      if (Result.isSuccess(result)) move.current(result.success.id);
++      if (left && to && Result.isSuccess(to) && wanted.current === from) move.current(to.success, left);
+     });
+   };
++  const documents: Documents = { list: listDocuments, open, create, cameFrom: () => came.current };
+ 
+   return <>
+     <DocumentView key={shown.key} {...view} at={shown.address} serial={shown.key} home={home} nowhere={nowhere}
+-      create={create} onOpened={opens} onTitle={titles} />
++      documents={documents} onOpened={opens} onTitle={titles} />
+     {/* Outside the manuscript and its masthead, so that it lasts from one document to the next. */}
+     <p className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true" data-testid="announcement">{announcement}</p>
+   </>;
+  +63 -23
+
+src/adapters/outbound/document/in-memory.ts
+@@ -1,6 +1,6 @@
+ import { Clock, Effect, Layer } from "effect";
+ import { DocumentRepository, newestFirst } from "../../../application/ports/document-repository";
+-import { documentTitle } from "../../../domain/title";
++import { documentOpening, documentTitle } from "../../../domain/title";
+ import { DocumentAlreadyExists, DocumentNotFound, RevisionConflict } from "../../../domain/errors";
+ import type { Document, DocumentId } from "../../../domain/model";
+ 
+@@ -25,7 +25,7 @@ export function makeInMemoryRepository(): typeof DocumentRepository.Service {
+       return Effect.succeed(document);
+     }),
+     list: () => Effect.sync(() => Array.from(documents.values(), ({ document: { id, markdown }, savedAt }) => ({
+-      id, title: documentTitle(markdown), savedAt,
++      id, title: documentTitle(markdown), opening: documentOpening(markdown), savedAt,
+     })).sort(newestFirst)),
+   };
+ }
+  +2 -2
+
+src/adapters/outbound/document/local-storage.ts
+@@ -1,6 +1,6 @@
+
+... (more changes truncated)
+[full diff: rtk git diff --no-compact]

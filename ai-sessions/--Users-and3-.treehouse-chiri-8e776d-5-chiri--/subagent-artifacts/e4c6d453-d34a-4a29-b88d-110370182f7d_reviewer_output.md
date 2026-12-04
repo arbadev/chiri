@@ -1,0 +1,1 @@
+Clear. No release blockers found in `5280934..5aa2167`. The caret fix uses the native collapsed range when measurable, with a ProseMirror fallback. Show still reveals immediately when the page is still, then waits for focus and scroll to settle before retiring. No tests or browser runs were performed.

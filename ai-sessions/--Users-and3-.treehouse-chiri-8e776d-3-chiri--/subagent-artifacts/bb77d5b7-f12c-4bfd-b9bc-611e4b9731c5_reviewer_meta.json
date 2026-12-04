@@ -1,0 +1,117 @@
+{
+  "runId": "bb77d5b7-f12c-4bfd-b9bc-611e4b9731c5",
+  "parentSessionId": "01a232eb-6fb2-7461-9da1-deb97ba00d7c",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 18247,
+    "output": 1482,
+    "cacheRead": 53632,
+    "cacheWrite": 0,
+    "cost": 0.2267088,
+    "turns": 3
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "12 positive and 52,119 negative checks passed against the pinned redactor; W1 is resolved."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "Read the pinned diff and specified proof logs; probe the committed redactor in memory with Node.",
+          "result": "passed",
+          "summary": "Exact masking for all C1 representations; zero hits on all other valid UTF-8 scalars ending in 0x9B."
+        }
+      ],
+      "validationOutput": [
+        "Submission 23/23; gate 462/462 and 82/82; scan 0 hits; benchmark median 0.39 s."
+      ],
+      "residualRisks": [
+        "The exhaustive lookalike check covers valid UTF-8, not arbitrary malformed byte streams."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no changes made or staged.",
+      "reviewFindings": [
+        "No blockers."
+      ],
+      "manualNotes": "The gate and benchmark were checked from supplied logs, not rerun. No real sessions were accessed."
+    }
+  },
+  "launchContractDigest": "e742a4e9d458ff0bc2203cabefdf884c2852499133ac5c316af73f5b1f6fd5e4",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-3-chiri--/subagent-artifacts/bb77d5b7-f12c-4bfd-b9bc-611e4b9731c5_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796151614273
+}

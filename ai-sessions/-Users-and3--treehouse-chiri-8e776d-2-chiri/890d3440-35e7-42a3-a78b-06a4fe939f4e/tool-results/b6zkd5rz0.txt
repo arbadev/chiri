@@ -1,0 +1,655 @@
+=== src/adapters/inbound/editor/suggestion/decorations.ts
+  1 │ import { ChangeSet, simplifyChanges, type Change, type TokenEncoder } from "@tiptap/pm/changeset";
+  2 │ import { DOMSerializer, Fragment, type Node } from "@tiptap/pm/model";
+  3 │ import { Plugin, PluginKey } from "@tiptap/pm/state";
+  4 │ import { Transform, type Mapping } from "@tiptap/pm/transform";
+  5 │ import { Decoration, DecorationSet } from "@tiptap/pm/view";
+  6 │ import type { TextRange } from "../../../../domain/model";
+  7 │ import styles from "./suggestion.module.css";
+  8 │ 
+  9 │ // The default encoder ignores marks and attributes: even bold-only suggestions must be visible.
+ 10 │ const tokens: TokenEncoder<string | number> = {
+ 11 │   encodeCharacter: (char, marks) => marks.length ? `${char}:${JSON.stringify(marks.map(mark => mark.toJSON()))}` : char,
+ 12 │   encodeNodeStart: node => `${node.type.name}:${JSON.stringify(node.attrs)}`,
+ 13 │   encodeNodeEnd: node => `/${node.type.name}`,
+ 14 │   compareTokens: (a, b) => a === b,
+ 15 │ };
+ 16 │ 
+ 17 │ function insertion(at: number, content: Fragment, block = false) {
+ 18 │   return Decoration.widget(at, view => {
+ 19 │     const ins = view.dom.ownerDocument.createElement("ins");
+ 20 │     if (block) ins.className = styles.block!;
+ 21 │     DOMSerializer.fromSchema(view.state.schema).serializeFragment(content, {}, ins);
+ 22 │     for (const link of ins.querySelectorAll("a[href]")) link.removeAttribute("href");
+ 23 │     // Chromium prunes a noneditable widget from the textbox's accessible children otherwise.
+ 24 │     ins.tabIndex = -1;
+ 25 │     ins.setAttribute("aria-description", ins.textContent);
+ 26 │     return ins;
+ 27 │   }, { side: -2, marks: [], kind: "insert", content });
+ 28 │ }
+ 29 │ 
+ 30 │ const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+ 31 │ function insideGrapheme(doc: Node, at: number, end: boolean) {
+ 32 │   const pos = doc.resolve(at);
+ 33 │   if (!pos.textOffset) return 0;
+ 34 │   const text = pos.parent.child(pos.index()).text!;
+ 35 │   const part = graphemes.segment(text).containing(pos.textOffset)!;
+ 36 │   return part.index === pos.textOffset ? 0 : end ? part.index + part.segment.length - pos.textOffset : pos.textOffset - part.index;
+ 37 │ }
+ 38 │ 
+ 39 │ function* equalSiblings(a: readonly Node[], b: readonly Node[], preferUnique = true): Generator<[number, number]> {
+ 40 │   // Large runs keep ordered equal anchors without allocating a quadratic LCS table.
+ 41 │   if (a.length * b.length > 65_536) {
+ 42 │     const positions = new Map<string, number[]>();
+ 43 │     for (let j = b.length - 1; j >= 0; j--) {
+ 44 │       const key = JSON.stringify(b[j]!.toJSON()), list = positions.get(key);
+ 45 │       if (list) list.push(j); else positions.set(key, [j]);
+ 46 │     }
+ 47 │     // Anchor unique blocks first: an extra refrain must not mark every unchanged verse as an edit.
+ 48 │     const keys = a.map(node => JSON.stringify(node.toJSON()));
+ 49 │     const seen = new Set<string>(), repeated = new Set<string>();
+ 50 │     for (const key of keys) { if (seen.has(key)) repeated.add(key); else seen.add(key); }
+ 51 │     const unique = preferUnique && (repeated.size > 0 || positions.size < b.length) && keys.some(key => !repeated.has(key) && positions.get(key)?.length === 1);
+ 52 │     type Anchor = { i: number; j: number; previous: Anchor | undefined };
+ 53 │     const tails: Anchor[] = [];
+ 54 │     for (let i = 0; i < a.length; i++) {
+ 55 │       const key = keys[i]!, matches = positions.get(key);
+ 56 │       if (unique && (repeated.has(key) || matches?.length !== 1)) continue;
+ 57 │       const j = matches?.pop();
+ 58 │       if (j === undefined) continue;
+ 59 │       let lo = 0, hi = tails.length;
+ 60 │       while (lo < hi) {
+ 61 │         const mid = (lo + hi) >>> 1;
+ 62 │         if (tails[mid]!.j < j) lo = mid + 1; else hi = mid;
+ 63 │       }
+ 64 │       tails[lo] = { i, j, previous: tails[lo - 1] };
+ 65 │     }
+ 66 │     const pairs: [number, number][] = [];
+ 67 │     for (let end = tails.at(-1); end; end = end.previous) pairs.push([end.i, end.j]);
+ 68 │     pairs.reverse().push([a.length, b.length]);
+ 69 │     if (!unique) { yield* pairs; return; }
+ 70 │     const anchored: [number, number][] = [];
+ 71 │     let startA = 0, startB = 0;
+ 72 │     for (const [i, j] of pairs) {
+ 73 │       if (startA < i && startB < j) {
+ 74 │         for (const [x, y] of equalSiblings(a.slice(startA, i), b.slice(startB, j), false)) {
+ 75 │           if (startA + x < i) anchored.push([startA + x, startB + y]);
+ 76 │         }
+ 77 │       }
+ 78 │       anchored.push([i, j]);
+ 79 │       startA = i + 1; startB = j + 1;
+ 80 │     }
+ 81 │     // Moving a unique block across a long repetition favors the occurrence alignment instead.
+ 82 │     const byOccurrence = Array.from(equalSiblings(a, b, false));
+ 83 │     yield* anchored.length >= byOccurrence.length ? anchored : byOccurrence;
+ 84 │     return;
+ 85 │   }
+ 86 │   const lengths = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+ 87 │   for (let i = a.length - 1; i >= 0; i--) {
+ 88 │     const row = lengths[i]!, next = lengths[i + 1]!;
+ 89 │     for (let j = b.length - 1; j >= 0; j--) row[j] = a[i]!.eq(b[j]!) ? 1 + next[j + 1]! : Math.max(next[j]!, row[j + 1]!);
+ 90 │   }
+ 91 │   for (let i = 0, j = 0; i < a.length && j < b.length;) {
+ 92 │     if (a[i]!.eq(b[j]!)) { yield [i, j]; i++; j++; }
+ 93 │     else if (lengths[i + 1]![j]! >= lengths[i]![j + 1]!) i++;
+ 94 │     else j++;
+ 95 │   }
+ 96 │   yield [a.length, b.length];
+ 97 │ }
+ 98 │ 
+ 99 │ // Only newly exposed seams join. Existing boundaries, including those inside the proposal, survive.
+100 │ export function listJoins(doc: Node, range: TextRange, replacement: Fragment) {
+101 │   const start = doc.resolve(range.from), end = doc.resolve(range.to), left = start.nodeBefore, right = end.nodeAfter;
+102 │   const joins = (a: Node | null, b: Node | null) => a && b?.type === a.type && a.type.isInGroup("list") && a.attrs.type === b.attrs.type;
+103 │   return {
+104 │     left: (replacement.size ? left?.type !== start.nodeAfter?.type && joins(left, replacement.firstChild) : joins(left, right)) ? left : null,
+105 │     right: (replacement.size ? right?.type !== end.nodeBefore?.type && joins(right, replacement.lastChild) : joins(left, right)) ? right : null,
+106 │   };
+107 │ }
+108 │ 
+109 │ export function diffDecorations(doc: Node, range: TextRange, replacement: Fragment): DecorationSet {
+110 │   const { left, right } = listJoins(doc, range, replacement), first = replacement.firstChild;
+111 │   if (left?.type.name === "orderedList" && first) {
+112 │     replacement = replacement.replaceChild(0, first.type.create({ ...left.attrs, start: left.attrs.start + left.childCount }, first.content));
+113 │   }
+114 │   const proposed = new Transform(doc).replaceWith(range.from, range.to, replacement);
+115 │   const changes = ChangeSet.create(doc, undefined, tokens).addSteps(proposed.doc, proposed.mapping.maps, null);
+116 │   const decorations: Decoration[] = [];
+117 │   if (right?.type.name === "orderedList") {
+118 │     const preceding = replacement.lastChild ?? left!;
+119 │     // Set the first item's value; overwriting the list's own start would erase it on Reject.
+120 │     const at = range.to + 1;
+121 │     decorations.push(Decoration.node(at, at + right.firstChild!.nodeSize, { value: String(preceding.attrs.start + preceding.childCount) }));
+122 │   }
+123 │   function words(before: Node, after: Node, offset: number, edits: readonly Change[]) {
+124 │     const ranges: { fromA: number; toA: number; fromB: number; toB: number }[] = [];
+125 │     const shared = (a: number, b: number) => before.slice(a, a + 1).eq(after.slice(b, b + 1)) ? before.textBetween(a, a + 1) : "";
+126 │     const simplified = simplifyChanges(edits, after);
+127 │     for (const [i, c] of simplified.entries()) {
+128 │       let { fromA, toA, fromB, toB } = c;
+129 │       while (fromA < toA && fromB < toB && /\s/.test(shared(fromA, fromB))) { fromA++; fromB++; }
+130 │       while (fromA < toA && fromB < toB && /\s/.test(shared(toA - 1, toB - 1))) { toA--; toB--; }
+131 │       if (fromA === toA || fromB === toB) {
+132 │         const added = fromA === toA, longer = added ? after : before;
+133 │         // Walk the inline siblings from each edge, without rereading the block for each character.
+134 │         const edge = (at: number) => {
+135 │           const pos = longer.resolve(at), block = pos.parent;
+136 │           let index = pos.index(), start = -pos.textOffset;
+137 │           return (d: number) => {
+138 │             while (d < start && index > 0) start -= block.child(--index).nodeSize;
+139 │             let node = block.maybeChild(index);
+140 │             while (node && d >= start + node.nodeSize) { start += node.nodeSize; node = block.maybeChild(++index); }
+141 │             return { node, char: node?.text?.charAt(d - start) ?? "" };
+142 │           };
+143 │         };
+144 │         const head = edge(added ? fromB : fromA), tail = edge(added ? toB : toA);
+145 │         const equal = (d: number) => {
+146 │           const a = head(d), b = tail(d);
+147 │           return a.char && a.char === b.char && a.node!.sameMarkup(b.node!) ? a.char : "";
+148 │         };
+149 │         const plain = /^[\p{L}\p{Nd}\p{White_Space}\p{P}]?$/u, word = /[\p{L}\p{Nd}_]/u;
+150 │         // Stop at the first unsafe seam: even two BMP letters can form one grapheme (Hangul).
+151 │         const safe = (d: number) => [head, tail].every(read => {
+152 │           const a = read(d - 1).char, b = read(d).char;
+153 │           return plain.test(a) && plain.test(b) && (!a || !b || graphemes.segment(a + b).containing(1)?.index === 1);
+154 │         });
+155 │         const boundary = (read: typeof head, d: number) => {
+156 │           const a = read(d - 1).char, b = read(d).char;
+157 │           return !(word.test(a) && word.test(b) ||
+158 │             word.test(a) && /['’]/.test(b) && word.test(read(d + 1).char) ||
+159 │             word.test(b) && /['’]/.test(a) && word.test(read(d - 2).char));
+160 │         };
+161 │         const whole = (d: number) => boundary(head, d) && boundary(tail, d);
+162 │         const next = simplified[i + 1], prev = ranges.at(-1);
+163 │         const limit = Math.min((next?.fromA ?? before.content.size) - toA, (next?.fromB ?? after.content.size) - toB);
+164 │         let shift = 0;
+165 │         // An equal suffix (e.g. the "s." of maps/compass) belongs to the first sentence that ends with it.
+166 │         for (let d = 0; d < limit; d++) {
+167 │           const char = equal(d);
+168 │           if (!char || /\s/.test(char)) break;
+169 │           if (/\p{Sentence_Terminal}/u.test(char)) {
+170 │             shift = d + 1;
+171 │             while (shift < limit && /[\p{Sentence_Terminal}\p{Pe}\p{Pf}"']/u.test(equal(shift))) shift++;
+172 │             break;
+173 │           }
+174 │         }
+175 │         if (!shift && !whole(0) && safe(0)) {
+176 │           for (let d = 1; d <= limit && equal(d - 1) && safe(d); d++) if (whole(d)) { shift = d; break; }
+177 │           const left = Math.min(fromA - (prev?.toA ?? 0), fromB - (prev?.toB ?? 0));
+178 │           for (let d = -1; !shift && -d <= left && equal(d) && safe(d); d--) if (whole(d)) { shift = d; break; }
+179 │         }
+180 │         fromA += shift; toA += shift; fromB += shift; toB += shift;
+181 │       }
+182 │       // Changeset compares UTF-16 units. Draw whole graphemes, including shared emoji/combining prefixes.
+183 │       const left = Math.max(insideGrapheme(before, fromA, false), insideGrapheme(after, fromB, false));
+184 │       const right = Math.max(insideGrapheme(before, toA, true), insideGrapheme(after, toB, true));
+185 │       const prev = ranges.at(-1);
+186 │       if (prev && prev.toA >= fromA - left && prev.toB >= fromB - left) {
+187 │         prev.toA = Math.max(prev.toA, toA + right); prev.toB = Math.max(prev.toB, toB + right);
+188 │       } else ranges.push({ fromA: fromA - left, toA: toA + right, fromB: fromB - left, toB: toB + right });
+189 │     }
+190 │     for (const { fromA, toA, fromB, toB } of ranges) {
+191 │       if (fromA < toA) decorations.push(Decoration.inline(offset + fromA, offset + toA, { nodeName: "del" }, { kind: "delete" }));
+192 │       if (fromB < toB) decorations.push(insertion(offset + toA, after.slice(fromB, toB).content));
+193 │     }
+194 │   }
+195 │   function blocks(a: Fragment, b: Fragment, pos: number) {
+196 │     let first = 0, lastA = a.childCount, lastB = b.childCount;
+197 │     while (first < lastA && first < lastB && a.child(first).eq(b.child(first))) pos += a.child(first++).nodeSize;
+198 │     while (lastA > first && lastB > first && a.child(lastA - 1).eq(b.child(lastB - 1))) { lastA--; lastB--; }
+199 │     const left = a.content.slice(first, lastA), right = b.content.slice(first, lastB);
+200 │     let i = 0, j = 0;
+201 │     for (const [endA, endB] of equalSiblings(left, right)) {
+202 │       while (i < endA || j < endB) {
+203 │         const old = i < endA ? left[i++] : null, next = j < endB ? right[j++] : null;
+204 │         if (old && next && old.sameMarkup(next)) {
+205 │           if (old.inlineContent) {
+206 │             const tr = new Transform(old).replaceWith(0, old.content.size, next.content);
+207 │             words(old, next, pos + 1, ChangeSet.create(old, undefined, tokens).addSteps(next, tr.mapping.maps, null).changes);
+208 │           } else blocks(old.content, next.content, pos + 1);
+209 │         } else {
+210 │           if (old) decorations.push(Decoration.node(pos, pos + old.nodeSize, { nodeName: "del", class: styles.block! }, { kind: "delete-block" }));
+211 │           if (next) decorations.push(insertion(pos + (old?.nodeSize ?? 0), Fragment.from(next), true));
+212 │         }
+213 │         pos += old?.nodeSize ?? 0;
+214 │       }
+215 │       if (i < left.length) { pos += left[i++]!.nodeSize; j++; }
+216 │     }
+217 │   }
+218 │   const inline = (doc: Node, from: number, to: number) => doc.resolve(from).parent.inlineContent && doc.resolve(from).sameParent(doc.resolve(to));
+219 │   if (changes.changes.every(c => inline(doc, c.fromA, c.toA) && inline(proposed.doc, c.fromB, c.toB))) words(doc, proposed.doc, 0, changes.changes);
+220 │   else blocks(doc.slice(range.from, range.to).content, replacement, range.from);
+221 │   return DecorationSet.create(doc, decorations);
+222 │ }
+223 │ 
+224 │ // Opposite associations keep insertions just outside the target from stealing its identity.
+225 │ export function mapTarget(range: TextRange, mapping: Mapping, doc: Node): TextRange | null {
+226 │   let { from, to } = range;
+227 │   for (const step of mapping.maps) {
+228 │     let nextFrom = step.map(from, 1), nextTo = step.map(to, -1);
+229 │     step.forEach((start, end, afterStart, afterEnd) => {
+230 │       if (start <= from && from < end) nextFrom = afterEnd;
+231 │       if (start < to && to <= end) nextTo = afterStart;
+232 │     });
+233 │     if (nextFrom >= nextTo) return null;
+234 │     from = nextFrom; to = nextTo;
+235 │   }
+236 │   const start = doc.resolve(from), end = doc.resolve(to);
+237 │   return { from: start.depth ? start.before(1) : from, to: end.depth ? end.after(1) : to };
+238 │ }
+239 │ 
+240 │ type Overlay = { range: TextRange | null; diff: DecorationSet; bar?: HTMLElement; mark?: boolean; dim?: boolean };
+241 │ export const emptyOverlay: Overlay = { range: null, diff: DecorationSet.empty };
+242 │ export const overlayKey = new PluginKey<Overlay>("suggestion-overlay");
+243 │ export const overlayPlugin = new Plugin<Overlay>({
+244 │   key: overlayKey,
+245 │   state: {
+246 │     init: () => emptyOverlay,
+247 │     apply(tr, last) {
+248 │       const next: Overlay | undefined = tr.getMeta(overlayKey);
+249 │       if (next) return next;
+250 │       if (!last.range || !tr.docChanged) return last;
+251 │       const range = mapTarget(last.range, tr.mapping, tr.doc);
+252 │       return range ? { ...last, range, diff: last.diff.map(tr.mapping, tr.doc) } : emptyOverlay;
+253 │     },
+254 │   },
+255 │   props: { decorations(state) {
+256 │     const overlay = overlayKey.getState(state);
+257 │     if (!overlay?.range || !overlay.bar) return null;
+258 │     const { range, diff, bar, mark, dim } = overlay;
+259 │     return diff.add(state.doc, controlDecorations(state.doc, range, bar, mark, dim));
+260 │   } },
+261 │ });
+262 │ 
+263 │ function controlDecorations(doc: Node, range: TextRange, bar: HTMLElement, mark = false, dim = false) {
+264 │   const controls = [Decoration.widget(range.to, bar, { key: "suggestion-bar", side: -1, stopEvent: () => true, ignoreSelection: true })];
+265 │   if (mark) {
+266 │     controls.push(Decoration.inline(range.from, range.to, { nodeName: "mark" }));
+267 │     // Rules and empty blocks have no inline content to mark.
+268 │     doc.nodesBetween(range.from, range.to, (node, pos) => {
+269 │       if (node.isBlock && !node.content.size) controls.push(Decoration.node(pos, pos + node.nodeSize, { nodeName: "mark", class: styles.block! }));
+270 │       return !node.isTextblock;
+271 │     });
+272 │   }
+273 │   if (dim) doc.nodesBetween(range.from, range.to, (node, pos) => {
+274 │     controls.push(Decoration.node(pos, pos + node.nodeSize, { class: "stale" }));
+275 │     return false;
+276 │   });
+277 │   return controls;
+278 │ }
+=== src/adapters/inbound/editor/editor-surface.tsx
+  1 │ "use client";
+  2 │ 
+  3 │ import { Slice, type Node } from "@tiptap/pm/model";
+  4 │ import { Selection } from "@tiptap/pm/state";
+  5 │ import { Transform } from "@tiptap/pm/transform";
+  6 │ import { type Editor, type EditorEvents, EditorContent, useEditor } from "@tiptap/react";
+  7 │ import { Effect, type Layer, Result } from "effect";
+  8 │ import { useEffect, useState } from "react";
+  9 │ import { acceptSuggestion, recordEdit } from "../../../application/documents";
+ 10 │ import { applySuggestion, editDocument } from "../../../domain/document";
+ 11 │ import type { DocumentRepository } from "../../../application/ports/document-repository";
+ 12 │ import type { Document } from "../../../domain/model";
+ 13 │ import { copy } from "./copy";
+ 14 │ import styles from "./editor-surface.module.css";
+ 15 │ import { canonicalMarkdown } from "./markdown/blocks";
+ 16 │ import { extensions } from "./markdown/extensions";
+ 17 │ import { SuggestionControls, shortcut } from "./suggestion/controls";
+ 18 │ import { acceptedEdit, useSuggestionSession } from "./suggestion/flow";
+ 19 │ 
+ 20 │ const saveDelay = 300;
+ 21 │ 
+ 22 │ type OpenDocument = (starter: string) => Effect.Effect<{
+ 23 │   document: Document; recovered: boolean; unavailable: boolean; repository: Layer.Layer<DocumentRepository>;
+ 24 │   saveOnLeave?: (next: Document, expected: Document["revision"]) => Effect.Effect<Document, { readonly _tag: string }>;
+ 25 │   draft: Document | null; checkpoint: (draft: Document | null) => Effect.Effect<void, { readonly _tag: string }>;
+ 26 │ }, { readonly _tag: string }>;
+ 27 │ type SaveState = "opening" | "saved" | "saving" | "memory" | "unavailable" | "conflict";
+ 28 │ 
+ 29 │ export function EditorSurface({ starterMarkdown, openDocument, provider }: { starterMarkdown: string; openDocument: OpenDocument; provider: string | null }) {
+ 30 │   const suggestions = useSuggestionSession();
+ 31 │   const { session } = suggestions;
+ 32 │   const [saveState, setSaveState] = useState<SaveState>("opening");
+ 33 │   const displaySaveState = saveState === "memory" ? "unavailable" : saveState;
+ 34 │   const flow = session._tag === "idle" && (saveState === "conflict" || saveState === "unavailable") ? null : suggestions.flow;
+ 35 │   const [revision, setRevision] = useState<number | null>(null);
+ 36 │   const [title, setTitle] = useState("");
+ 37 │   const [recovered, setRecovered] = useState(false);
+ 38 │   const editor = useEditor({
+ 39 │     immediatelyRender: false, editable: false, extensions, content: starterMarkdown, contentType: "markdown",
+ 40 │     onCreate: ({ editor }) => connect(editor),
+ 41 │     editorProps: { attributes: {
+ 42 │       class: styles.writing!, role: "textbox", "aria-multiline": "true", "aria-label": copy["document.label"],
+ 43 │       "data-testid": "editor", "data-revision": revision?.toString() ?? "", "data-save-state": displaySaveState,
+ 44 │       "data-session-state": session._tag,
+ 45 │     } },
+ 46 │   });
+ 47 │ 
+ 48 │   useEffect(() => {
+ 49 │     if (!flow) return;
+ 50 │     const keydown = (event: KeyboardEvent) => shortcut(event, flow);
+ 51 │     document.addEventListener("keydown", keydown, true);
+ 52 │     return () => document.removeEventListener("keydown", keydown, true);
+ 53 │   }, [flow]);
+ 54 │ 
+ 55 │   async function connect(editor: Editor) {
+ 56 │     const manager = editor.markdown!;
+ 57 │     editor.view.setProps({
+ 58 │       handlePaste(view, event) {
+ 59 │         const data = event.clipboardData, text = data?.getData("text/plain");
+ 60 │         const fence = editor.isActive("codeBlock");
+ 61 │         if (text && (fence || editor.isActive("code"))) {
+ 62 │           view.dispatch(view.state.tr.insertText(text.replace(/\r\n?|\n/g, fence ? "\n" : " ")).setMeta("preventAutolink", true).scrollIntoView());
+ 63 │           return true;
+ 64 │         }
+ 65 │         const html = data?.getData("text/html"), vscode = data?.getData("vscode-editor-data");
+ 66 │         let mode: unknown;
+ 67 │         if (vscode) {
+ 68 │           try { mode = JSON.parse(vscode)?.mode; } catch { /* Treat malformed metadata like a missing mode. */ }
+ 69 │         }
+ 70 │         const invalidMode = !!vscode && typeof mode !== "string", prose = mode === "markdown" || mode === "plaintext";
+ 71 │         if (typeof mode === "string" && mode && !prose) return false; // CodeBlock needs only the source text and language.
+ 72 │         if (html && !prose) {
+ 73 │           const doc = document.implementation.createHTMLDocument();
+ 74 │           doc.documentElement.innerHTML = html;
+ 75 │           // Only styling wrappers? Use the source text. Never pass malformed metadata to CodeBlock.
+ 76 │           if (!text || doc.body.querySelector(":not(div, span, br)")) return invalidMode ? view.pasteHTML(html) : false;
+ 77 │         }
+ 78 │         if (!text) return invalidMode;
+ 79 │         const plainFallback = () => html || invalidMode || prose ? view.pasteText(text) : false;
+ 80 │         let parsed: Node;
+ 81 │         try { parsed = editor.schema.nodeFromJSON(manager.parse(text)); parsed.check(); }
+ 82 │         catch { return plainFallback(); }
+ 83 │         const inline = parsed.childCount === 1 && parsed.firstChild!.type === editor.schema.nodes.paragraph;
+ 84 │         const only = inline && parsed.firstChild!.childCount === 1 ? parsed.firstChild!.firstChild : null;
+ 85 │         if (!view.state.selection.empty && only?.text === text && only.marks.some(mark => mark.type.name === "link")) return plainFallback();
+ 86 │         const slice = inline ? Slice.maxOpen(parsed.content) : new Slice(parsed.content, 0, 0);
+ 87 │         // Already parsed: Tiptap's external paste rules would interpret escaped markup a second time.
+ 88 │         view.dispatch(view.state.tr.replaceSelection(slice).setMeta("paste", true).setMeta("preventAutolink", true).scrollIntoView());
+ 89 │         return true;
+ 90 │       },
+ 91 │       clipboardTextSerializer(slice, view) {
+ 92 │         const { $from, $to, to, empty } = view.state.selection;
+ 93 │         if (!empty && $from.sameParent($to) && $from.parent.isTextblock) {
+ 94 │           const block = $from.parent, start = $from.parentOffset, end = $to.parentOffset;
+ 95 │           if (block.type.spec.code) return block.textBetween(start, end);
+ 96 │           if (start > 0 || end < block.content.size) {
+ 97 │             return manager.renderNodeToMarkdown({ type: "paragraph", content: block.content.cut(start, end).toJSON() });
+ 98 │           }
+ 99 │         }
+100 │         // Set numbering on the intact tree: an open slice may omit a list item's required first paragraph.
+101 │         const copy = new Transform(view.state.doc);
+102 │         let root = 0;
+103 │         for (let depth = 1; depth <= slice.openStart; depth++) {
+104 │           const node = $from.node(depth), index = $from.index(depth);
+105 │           if (node.type.name === "orderedList" && index) copy.setNodeAttribute($from.before(depth), "start", node.attrs.start + index);
+106 │           if (node.type.name === "listItem" && index && to <= $from.end(depth)) root = depth;
+107 │         }
+108 │         const pos = copy.doc.resolve($from.pos), offset = pos.start(root);
+109 │         const content = root || copy.docChanged ? pos.node(root).content.cut(pos.pos - offset, to - offset) : slice.content;
+110 │         return canonicalMarkdown(editor.schema.topNodeType.create(null, content), manager);
+111 │       },
+112 │     });
+113 │     const updateTitle = () => {
+114 │       const first = editor.state.doc.firstChild;
+115 │       setTitle((first?.type.name === "heading" && first.textContent) || copy["document.untitled"]);
+116 │     };
+117 │     const loaded = await Effect.runPromise(Effect.result(openDocument(canonicalMarkdown(editor.state.doc, manager))));
+118 │     if (editor.isDestroyed) return;
+119 │     editor.setEditable(true, false);
+120 │     let finishBeforeClose = () => false;
+121 │     const warn = (event: BeforeUnloadEvent) => { if (!finishBeforeClose()) { event.preventDefault(); event.returnValue = true; } };
+122 │     const protect = () => window.addEventListener("beforeunload", warn);
+123 │     const release = () => window.removeEventListener("beforeunload", warn);
+124 │     editor.on("destroy", release);
+125 │     if (Result.isFailure(loaded)) {
+126 │       setSaveState("unavailable");
+127 │       updateTitle();
+128 │       editor.on("update", () => { updateTitle(); protect(); });
+129 │       return;
+130 │     }
+131 │     const { repository, document: initial, draft, checkpoint, saveOnLeave, unavailable: memory } = loaded.success;
+132 │     const unsaved = draft && draft.markdown !== initial.markdown ? draft : null;
+133 │     let conflict = unsaved !== null && unsaved.revision !== initial.revision;
+134 │     let saved = conflict && unsaved ? unsaved : initial;
+135 │     editor.chain().setMeta("addToHistory", false).setContent(unsaved?.markdown ?? saved.markdown, { contentType: "markdown", emitUpdate: false })
+136 │       .command(({ tr }) => { tr.setSelection(Selection.atStart(tr.doc)); return true; }).run();
+137 │     updateTitle();
+138 │     // Reopening adjacent Markdown lists can join them; requests must use these bytes at a committed revision.
+139 │     let dirty = unsaved !== null || canonicalMarkdown(editor.state.doc, manager) !== saved.markdown;
+140 │     setRevision(saved.revision);
+141 │     setSaveState(memory ? "memory" : conflict ? "conflict" : dirty ? "saving" : "saved");
+142 │     setRecovered(loaded.success.recovered);
+143 │     if (dirty || (memory && draft)) protect();
+144 │     let checkpointed = !!draft;
+145 │     const stash = (draft: Document | null) => {
+146 │       checkpointed = draft !== null;
+147 │       if (Result.isFailure(Effect.runSync(Effect.result(checkpoint(draft)))) && !conflict) setSaveState("unavailable");
+148 │     };
+149 │     const stashDraft = () => stash({ ...saved, markdown: canonicalMarkdown(editor.state.doc, manager) });
+150 │     if (draft && !unsaved) stash(null);
+151 │ 
+152 │     let timer: ReturnType<typeof setTimeout> | undefined;
+153 │     let writing: Promise<boolean> | null = null, exited = false;
+154 │     function commit(operation: ReturnType<typeof recordEdit> | ReturnType<typeof acceptSuggestion>) {
+155 │       protect();
+156 │       writing = Effect.runPromise(operation.pipe(Effect.provide(repository), Effect.result)).then(result => {
+157 │         if (exited) return true;
+158 │         if (Result.isFailure(result)) {
+159 │           conflict = result.failure._tag === "RevisionConflict";
+160 │           dirty = true;
+161 │           setSaveState(conflict ? "conflict" : "unavailable");
+162 │           stashDraft();
+163 │           return false;
+164 │         }
+165 │         saved = result.success;
+166 │         setRevision(saved.revision);
+167 │         if (!dirty) {
+168 │           if (!memory) { release(); setSaveState("saved"); }
+169 │           if (checkpointed) stash(null);
+170 │         } else if (checkpointed) stashDraft();
+171 │         return true;
+172 │       }).finally(() => { writing = null; });
+173 │     }
+174 │     async function flush(): Promise<Document | null> {
+175 │       clearTimeout(timer);
+176 │       for (;;) {
+177 │         if (writing) { if (!await writing) return null; continue; }
+178 │         if (conflict) return null;
+179 │         if (!dirty) return saved;
+180 │         dirty = false;
+181 │         commit(recordEdit(saved, canonicalMarkdown(editor.state.doc, manager)));
+182 │       }
+183 │     }
+184 │     const current = () => editDocument(saved, canonicalMarkdown(editor.state.doc, manager));
+185 │     const changed = ({ transaction }: EditorEvents["update"]) => {
+186 │       updateTitle();
+187 │       if (transaction.getMeta(acceptedEdit)) return;
+188 │       protect();
+189 │       dirty = true;
+190 │       if (conflict) return;
+191 │       if (!memory) setSaveState("saving");
+192 │       clearTimeout(timer);
+193 │       timer = setTimeout(flush, saveDelay);
+194 │     };
+195 │     function finish() {
+196 │       if (conflict || !saveOnLeave) return false;
+197 │       const next = current();
+198 │       stash({ ...saved, markdown: next.markdown });
+199 │       if (next !== saved) {
+200 │         // A closing page cannot wait for a Web Lock. Never replace a different committed revision.
+201 │         const result = Effect.runSync(Effect.result(saveOnLeave(next, saved.revision)));
+202 │         if (Result.isFailure(result)) {
+203 │           conflict = result.failure._tag === "RevisionConflict";
+204 │           setSaveState(conflict ? "conflict" : "unavailable");
+205 │           return false;
+206 │         }
+207 │       } else if (writing) return false; // No confirmed write superseded the queued one.
+208 │       saved = next; dirty = false; release();
+209 │       setRevision(saved.revision); setSaveState("saved");
+210 │       stash(null); // These bytes were committed even if an obsolete lock request is still queued.
+211 │       return true;
+212 │     }
+213 │     finishBeforeClose = () => !writing && finish();
+214 │     const leaving = (event?: PageTransitionEvent) => {
+215 │       if (exited || (!dirty && !writing)) return;
+216 │       if (event?.persisted === false && finish()) { exited = true; return; }
+217 │       stashDraft();
+218 │       void flush();
+219 │     };
+220 │     if (dirty && !conflict) void flush();
+221 │     const onVisibility = () => { if (document.visibilityState === "hidden") leaving(); };
+222 │     editor.on("update", changed);
+223 │     suggestions.connect(editor, { current, flush, accept(suggestion, tr) {
+224 │       if (dirty || writing || conflict) return false;
+225 │       const applied = Effect.runSync(Effect.result(applySuggestion(saved, suggestion)));
+226 │       if (Result.isFailure(applied) || canonicalMarkdown(tr.doc, manager) !== applied.success.markdown) return false;
+227 │       if (!memory) setSaveState("saving");
+228 │       commit(acceptSuggestion(saved, suggestion));
+229 │       editor.view.dispatch(tr);
+230 │       return true;
+231 │     } });
+232 │     document.addEventListener("visibilitychange", onVisibility);
+233 │     window.addEventListener("pagehide", leaving);
+234 │     editor.on("destroy", () => {
+235 │       leaving();
+236 │       document.removeEventListener("visibilitychange", onVisibility);
+237 │       window.removeEventListener("pagehide", leaving);
+238 │     });
+239 │   }
+240 │ 
+241 │   return <>
+242 │     <header className={styles.header}>
+243 │       <span className="wordmark">{copy.wordmark}</span>
+244 │       <span className={`caption ${styles.title}`}>{title}</span>
+245 │       <span className={`caption ${styles.provider}`}>{provider === "fake" ? copy["demo.badge"] : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`] : copy["provider.unconfigured"]}</span>
+246 │       <span className={`state-name ${styles.save}`} data-save={displaySaveState} role={displaySaveState === "conflict" || displaySaveState === "unavailable" ? "alert" : "status"}>{displaySaveState !== "opening" && copy[`save.${displaySaveState}`]}</span>
+247 │       {suggestions.notice === "ask.nothingToEdit" && <span className="caption" style={{ gridColumn: "1 / -1", contain: "inline-size" }} role="status">{copy["ask.nothingToEdit"]}</span>}
+248 │     </header>
+249 │     <main className={styles.sheet}>
+250 │       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
+251 │       {suggestions.notice === "stale.notice" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.notice"]}</p>}
+252 │       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
+253 │         {session._tag === "pending" && copy["announce.ready"].replace("{rationale}", () => session.suggestion.rationale)}
+254 │       </span>
+255 │       <EditorContent editor={editor} />
+256 │       {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} />}
+257 │     </main>
+258 │   </>;
+259 │ }
+=== src/adapters/inbound/editor/suggestion/controls.tsx
+  1 │ import type { Editor } from "@tiptap/react";
+  2 │ import { BubbleMenu } from "@tiptap/react/menus";
+  3 │ import { type FormEvent, useLayoutEffect, useState } from "react";
+  4 │ import { createPortal } from "react-dom";
+  5 │ import type { SuggestionRequestError } from "../../../../domain/errors";
+  6 │ import { MAX_INSTRUCTION_LENGTH } from "../../../../domain/limits";
+  7 │ import type { Session } from "../../../../domain/session";
+  8 │ import { copy } from "../copy";
+  9 │ import { selectionTarget, type SuggestionFlow } from "./flow";
+ 10 │ import styles from "./suggestion.module.css";
+ 11 │ 
+ 12 │ const messages = {
+ 13 │   NoChangeSuggested: copy.noChange, GeneratorRefused: copy["error.refused"], GeneratorUnavailable: copy["error.unavailable"],
+ 14 │   GeneratorRateLimited: copy["error.rateLimited"], GeneratorMisconfigured: copy["error.misconfigured"],
+ 15 │   InvalidGeneratorOutput: copy["error.invalidOutput"], InvalidRequest: copy["error.invalidRequest"],
+ 16 │ } satisfies Record<SuggestionRequestError["_tag"], string>;
+ 17 │ 
+ 18 │ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
+ 19 │   if (event.isComposing) return;
+ 20 │   const tag = flow.current()._tag, mod = event.metaKey || event.ctrlKey;
+ 21 │   const focusBar = (selector: string) => flow.bar.querySelector<HTMLElement>(selector)?.focus();
+ 22 │   if (mod && event.key.toLowerCase() === "k") {
+ 23 │     if (tag === "idle") flow.ask();
+ 24 │     else focusBar("input, button:not(:disabled)");
+ 25 │   }
+ 26 │   else if (mod && event.key === "Enter" && tag === "pending") flow.accept();
+ 27 │   else if (event.key === "Escape" && tag !== "idle") flow.close();
+ 28 │   else if (event.key === "Tab" && !event.shiftKey && tag !== "idle" && event.target instanceof Element && event.target.closest("[contenteditable=true]") && !flow.bar.contains(event.target)) {
+ 29 │     focusBar(tag === "pending" || tag === "prompting" ? "input" : "button:not(:disabled)");
+ 30 │   } else return;
+ 31 │   event.preventDefault();
+ 32 │   event.stopPropagation();
+ 33 │ }
+ 34 │ 
+ 35 │ export function SuggestionControls({ editor, flow, session }: { editor: Editor; flow: SuggestionFlow; session: Session }) {
+ 36 │   const { _tag: tag } = session;
+ 37 │   const idle = tag === "idle", prompting = tag === "prompting";
+ 38 │   const suggestion = "suggestion" in session ? session.suggestion : null;
+ 39 │   useLayoutEffect(() => {
+ 40 │     // Keep one plugin: a remount's delayed Strict Mode cleanup can remove the new menu.
+ 41 │     if (!idle) editor.commands.setMeta("selection-ask", "hide");
+ 42 │     else if (editor.view.hasFocus() && !editor.state.selection.empty && selectionTarget(editor)) {
+ 43 │       editor.commands.setMeta("selection-ask", "show");
+ 44 │       editor.commands.setMeta("selection-ask", "updatePosition");
+ 45 │     }
+ 46 │   }, [editor, idle]);
+ 47 │   useLayoutEffect(() => { if (prompting || suggestion) flow.reveal(prompting); }, [flow, prompting, suggestion]);
+ 48 │   return <>
+ 49 │     <BubbleMenu pluginKey="selection-ask" editor={editor} updateDelay={0} options={{ placement: "top", offset: 8 }}
+ 50 │       shouldShow={({ view, state }) => flow.current()._tag === "idle" && view.hasFocus() && !state.selection.empty && !!selectionTarget(editor)}>
+ 51 │       <button type="button" data-testid="ask" className={`primary ${styles.ask}`} onMouseDown={e => e.preventDefault()} onClick={flow.ask}>{copy["ask.button"]}</button>
+ 52 │     </BubbleMenu>
+ 53 │     {!idle && createPortal(<Actions key={tag} session={session} flow={flow} />, flow.bar)}
+ 54 │   </>;
+ 55 │ }
+ 56 │ 
+ 57 │ function Actions({ session, flow }: { session: Exclude<Session, { _tag: "idle" }>; flow: SuggestionFlow }) {
+ 58 │   const { _tag: tag } = session;
+ 59 │   const [value, setValue] = useState(tag === "failed" ? session.attempt.instruction : "");
+ 60 │   const retryable = tag !== "failed" || (session.error._tag !== "GeneratorMisconfigured" && session.error._tag !== "InvalidRequest");
+ 61 │   const instruction = value.trim();
+ 62 │   const canSubmit = !!instruction && (retryable || (tag === "failed" && instruction !== session.attempt.instruction));
+ 63 │   const submit = (e: FormEvent<HTMLFormElement>) => {
+ 64 │     e.preventDefault();
+ 65 │     if (canSubmit) void flow.request(tag === "failed" ? "retry" : tag === "prompting" ? "submit" : "refine", instruction);
+ 66 │   };
+ 67 │   const button = (id: string, text: string, action: () => void, primary = false) => {
+ 68 │     const accept = id === "accept", escape = id === "cancel" || id === "reject" || id === "dismiss";
+ 69 │     return <button key={id} type="button" data-testid={id} className={primary ? "primary" : undefined} onClick={action}
+ 70 │       aria-keyshortcuts={accept ? "Control+Enter Meta+Enter" : escape ? "Escape" : undefined} aria-describedby={accept ? "suggestion-reason" : undefined}>
+ 71 │       {text}{(accept || escape) && <kbd aria-hidden="true">{copy[accept ? "key.accept" : "key.escape"]}</kbd>}
+ 72 │     </button>;
+ 73 │   };
+ 74 │   const field = (id: string, label: string) => <input name="instruction" maxLength={MAX_INSTRUCTION_LENGTH} data-testid={id} aria-label={label}
+ 75 │     aria-describedby={tag === "pending" ? "suggestion-reason" : tag === "failed" ? "suggestion-message" : undefined}
+ 76 │     placeholder={label} value={value} onChange={e => setValue(e.target.value)} autoFocus={tag === "prompting"} />;
+ 77 │   let controls;
+ 78 │   switch (tag) {
+ 79 │     case "prompting": controls = <form className="action-bar" onSubmit={submit}>
+ 80 │       <div className={styles.promptLine}>
+ 81 │         {field("prompt", copy["ask.placeholder"])}
+ 82 │         <button type="submit" className="primary" disabled={!canSubmit}>{copy["ask.button"]}</button>
+ 83 │       </div>
+ 84 │       {([['improve', copy['ask.improve']], ['shorten', copy['ask.shorten']], ['tone', copy['ask.tone']]] as const).map(([id, label]) =>
+ 85 │         button(`quick-${id}`, label, () => void flow.request("submit", label)))}
+ 86 │       {button("cancel", copy["generating.cancel"], flow.close)}
+ 87 │     </form>; break;
+ 88 │     case "generating": controls = <div className="action-bar">
+ 89 │       <span role="status" aria-label={copy.generating}>{copy.generating}</span>{button("cancel", copy["generating.cancel"], flow.close)}
+ 90 │     </div>; break;
+ 91 │     case "pending": controls = <form className="action-bar" onSubmit={submit}>
+ 92 │       <span id="suggestion-reason" className={styles.rationale}>{session.suggestion.rationale}</span>
+ 93 │       {field("refine", copy["pending.refine.placeholder"])}
+ 94 │       {button("accept", copy["pending.accept"], flow.accept, true)}{button("reject", copy["pending.reject"], flow.close)}
+ 95 │     </form>; break;
+ 96 │     case "stale": controls = <div className="action-bar">
+ 97 │       <span data-testid="stale-notice" role="status" aria-label={copy["stale.notice"]} className={styles.rationale}>{copy["stale.notice"]}</span>
+ 98 │       <button data-testid="accept" type="button" disabled>{copy["pending.accept"]}<kbd aria-hidden="true">{copy["key.accept"]}</kbd></button>
+ 99 │       {button("regenerate", copy["stale.regenerate"], () => void flow.request("regenerate"), true)}{button("dismiss", copy["stale.dismiss"], flow.close)}
+100 │     </div>; break;
+101 │     case "failed": controls = <form className="action-bar" onSubmit={submit}>
+102 │       <div role={session.error._tag === "NoChangeSuggested" ? "status" : "alert"}
+103 │         aria-labelledby="suggestion-message" aria-describedby={session.error._tag === "NoChangeSuggested" && session.error.rationale ? "suggestion-reason" : undefined}
+104 │         className={styles.rationale}>
+105 │         <p id="suggestion-message" data-testid="failure-message">{session.error._tag === "InvalidRequest" && session.error.field === "markdown" ? copy["error.documentTooLong"] : messages[session.error._tag]}</p>
+106 │         {session.error._tag === "NoChangeSuggested" && session.error.rationale && <p id="suggestion-reason" className="caption">{session.error.rationale}</p>}
+107 │       </div>
+108 │       {field("refine", copy["ask.placeholder"])}
+109 │       <button type="submit" data-testid={retryable ? "retry" : undefined} disabled={!canSubmit}>{retryable ? copy.retry : copy["ask.button"]}</button>
+110 │       {button("dismiss", copy["stale.dismiss"], flow.close)}
+111 │     </form>; break;
+112 │   }
+113 │   // Chromium otherwise flattens a noneditable group inside the document textbox.
+114 │   return <div role="group" aria-label={copy.wordmark} tabIndex={-1}>{controls}</div>;
+115 │ }

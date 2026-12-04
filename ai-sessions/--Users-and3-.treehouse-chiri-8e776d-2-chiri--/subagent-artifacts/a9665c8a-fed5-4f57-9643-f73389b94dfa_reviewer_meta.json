@@ -1,0 +1,122 @@
+{
+  "runId": "a9665c8a-fed5-4f57-9643-f73389b94dfa",
+  "parentSessionId": "01a23059-16aa-7573-8b48-b960e9339aaa",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 40560,
+    "output": 3679,
+    "cacheRead": 158080,
+    "cacheWrite": 0,
+    "cost": 0.534872,
+    "turns": 9
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Verified both round-1 fixes and reproduced W3 through both checker signatures at the requested head."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git rev-parse, status, diff, and diff --check at the requested repository",
+          "result": "passed",
+          "summary": "Exact head and main baseline matched; tree and whitespace check clean."
+        },
+        {
+          "command": "Read-only Node probes of the committed TypeScript checker, transpiled in memory",
+          "result": "passed",
+          "summary": "Confirmed injection and separate-container failure codes; confirmed the thematic-break false pass and false rejection."
+        }
+      ],
+      "validationOutput": [
+        "Recorded baseline: 130/130. Recorded head: 174/174 unit tests and 1/1 e2e."
+      ],
+      "residualRisks": [
+        "The checker is structural, not a renderer: fences entirely inside an HTML comment can still satisfy the code fixture."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Review only; no files changed.",
+      "reviewFindings": [
+        "blocker: tests/fixtures/ai/check-draft.ts:48 - a thematic break counts as a bullet item."
+      ],
+      "manualNotes": "Inspected saved gate evidence without rerunning the gate. No network, provider, or server was used."
+    }
+  },
+  "launchContractDigest": "95f5caabd20071388b1cc977fc4982e6ed7bd103e6513d35e002d92fdf563e6c",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/a9665c8a-fed5-4f57-9643-f73389b94dfa_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796108483442
+}

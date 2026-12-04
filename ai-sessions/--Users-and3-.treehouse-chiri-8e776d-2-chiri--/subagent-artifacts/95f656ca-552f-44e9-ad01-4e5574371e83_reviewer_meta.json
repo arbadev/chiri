@@ -1,0 +1,127 @@
+{
+  "runId": "95f656ca-552f-44e9-ad01-4e5574371e83",
+  "parentSessionId": "01a23059-16aa-7573-8b48-b960e9339aaa",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 40407,
+    "output": 2807,
+    "cacheRead": 55296,
+    "cacheWrite": 0,
+    "cost": 0.45765439999999996,
+    "turns": 6
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Executed both revisions on all three W3 cases and checked both call forms and quote-fence behavior."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git rev-parse, diff, show (absolute repository path)",
+          "result": "passed",
+          "summary": "Verified HEAD, main, two-file delta and committed checker sources."
+        },
+        {
+          "command": "node --disable-compile-cache",
+          "result": "failed",
+          "summary": "Unsupported flag; no probe ran on this attempt."
+        },
+        {
+          "command": "In-memory Node assertions with compile cache disabled",
+          "result": "passed",
+          "summary": "Reproduced both prior failure modes and confirmed the corrected results."
+        }
+      ],
+      "validationOutput": [
+        "Prior: pass/fail/pass. Fixed: fail/pass/fail. Both failures were bullet-count only."
+      ],
+      "residualRisks": [
+        "The fixture checks structural counts, not item meaning or general Markdown conformance."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no edits.",
+      "reviewFindings": [
+        "W3 closed; W1 and W2 remain closed."
+      ],
+      "manualNotes": "Gate evidence came from the supplied log. No gate, server or provider was run."
+    }
+  },
+  "launchContractDigest": "53f932ec2d613fa7b25e9bde3f03695bc97ab38ce9fb08eae22c73b09de947cc",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/95f656ca-552f-44e9-ad01-4e5574371e83_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796108665741
+}

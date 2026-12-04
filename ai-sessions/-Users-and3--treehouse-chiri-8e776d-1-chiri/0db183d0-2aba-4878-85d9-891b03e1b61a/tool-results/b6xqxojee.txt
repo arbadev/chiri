@@ -1,0 +1,351 @@
+     201
+     210
+--- only in baseline:
+  ✓    1 e2e/first-run.spec.ts › a new writer can improve, refine twice, accept and undo via selection and Ask
+  ✓    2 e2e/smoke.spec.ts › the writing surface loads without browser errors
+  ✓    3 e2e/engineering-hardening.spec.ts › Accept does not autolink the preview behind the writer's back
+  ✓    6 e2e/save-states.spec.ts › closing immediately after typing keeps the last characters in a newly opened tab
+  ✓    7 e2e/accessibility.spec.ts › a writer can hear a suggestion, review it and accept without leaving the keyboard
+  ✓    9 e2e/editor-polish.spec.ts › Ask floats only for a selection; the shortcut also works at the cursor
+  ✓   11 e2e/suggestion-flow.spec.ts › a scoped diff overlays byte-identical Markdown; Accept commits exactly the domain result and one undo restores it
+  ✓   12 e2e/save-states.spec.ts › a successful exit save never reopens as a conflict after the next writer saves
+  ✓   22 e2e/suggestion-flow.spec.ts › refine sends the previous draft, reject writes nothing, and no change shows the demo rationale
+  ✓   23 e2e/editor-polish.spec.ts › page shortcuts dismiss, focus the bar and accept even after clicking the header
+  ✓   25 e2e/markdown-fidelity.spec.ts › nested task items keep their markers and the surrounding Markdown
+  ✓   26 e2e/selection-focus.spec.ts › overwriting a selected occurrence while asking does not send a different one for editing
+  ✓   28 e2e/editor-polish.spec.ts › asking on an empty document explains why without sending a request
+  ✓   31 e2e/editor-polish.spec.ts › asking on an empty last paragraph explains why without losing the caret on a phone
+  ✓   32 e2e/selection-focus.spec.ts › selecting only the break between two paragraphs gives nothing-to-edit guidance
+  ✓   33 e2e/themes.spec.ts › the system look is the default; a chosen theme is remembered apart from the document and worn from the first frame
+  ✓   34 e2e/selection-focus.spec.ts › a selection ending at the next paragraph stays marked and refines after an unrelated edit
+  ✓   35 e2e/markdown-fidelity.spec.ts › a loose task item's comment stays a paragraph inside that item
+  ✓   36 e2e/editor-polish.spec.ts › first paint makes no title or save claim before opening
+  ✓   37 e2e/suggestion-flow.spec.ts › after noop, rephrasing keeps the mapped target and successful history, not the current caret
+  ✓   38 e2e/editor-polish.spec.ts › the first two Tabs do not edit the first-run starter
+  ✓   39 e2e/engineering-hardening.spec.ts › dismissing a failed retry never restores discarded refinement text on regenerate
+  ✓   41 e2e/editor-polish.spec.ts › a long document opens at its start on keyboard focus
+  ✓   42 e2e/themes.spec.ts › the theme list works from the keyboard after the manuscript, and Esc closes it without rejecting a suggestion
+  ✓   43 e2e/save-states.spec.ts › a tab-only draft warns on leaving even without another edit when locks is denied
+  ✓   44 e2e/editor-polish.spec.ts › the provider badge keeps the normal header height at 360px
+  ✓   45 e2e/suggestion-flow.spec.ts › after fail:GeneratorRefused, rephrasing keeps the mapped target and successful history, not the current caret
+  ✓   46 e2e/selection-focus.spec.ts › the phone dock keeps a focus near the end of a tall paragraph visible
+  ✓   47 e2e/save-states.spec.ts › a tab-only draft warns on leaving even without another edit when localStorage is denied
+  ✓   49 e2e/editor-polish.spec.ts › the dock does not cover the end of a short selected passage
+  ✓   50 e2e/markdown-fidelity.spec.ts › an 80-column paragraph flows on paste and typing changes only the typed character
+  ✓   51 e2e/selection-focus.spec.ts › a whole paragraph or just a cursor sends no focus
+  ✓   54 e2e/themes.spec.ts › under forced colours the mark stays visible and only the chosen theme carries a tick
+  ✓   55 e2e/editor-polish.spec.ts › a 360px writer sees the first change on a long target, and the dock never covers the passage or controls
+  ✓   56 e2e/suggestion-flow.spec.ts › parser-equivalent replacements are information, and formatted replacements match the preview on Accept
+  ✓   57 e2e/markdown-io.spec.ts › a VS Code Markdown URL pasted over words links them using the plain text
+  ✓   58 e2e/themes.spec.ts › a list left open closes when focus moves on, so the next Esc reaches what has focus
+  ✓   59 e2e/engineering-hardening.spec.ts › leaving warns only for unsaved work; a hidden draft follows this tab's acknowledged write
+  ✓   60 e2e/editor-polish.spec.ts › a 1000px writer sees the first change on a long target, and the dock never covers the passage or controls
+  ✓   62 e2e/stale-passage.spec.ts › joining it to the paragraph above makes a pending suggestion out of date
+  ✓   63 e2e/markdown-fidelity.spec.ts › unsupported HTML in Markdown remains visible, inert text after a reload
+  ✓   64 e2e/themes.spec.ts › paper: a tracked change is struck and underlined, and each wash stands off the paper
+  ✓   65 e2e/editor-polish.spec.ts › a short reason sits beside both decisions; longer reasons go above the pair
+  ✓   67 e2e/suggestion-flow.spec.ts › Accept commits the two previewed lists even when canonical Markdown would reparse as one
+  ✓   68 e2e/markdown-io.spec.ts › malformed VS Code metadata still pastes ordinary rich HTML without an error
+  ✓   71 e2e/stale-passage.spec.ts › joining it to the paragraph above while the co-author works lands the reply out of date
+  ✓   72 e2e/themes.spec.ts › slate: a tracked change is struck and underlined, and each wash stands off the paper
+  ✓   73 e2e/markdown-io.spec.ts › different nested list markers keep separate lists after pasting and reloading
+  ✓   74 e2e/markdown-fidelity.spec.ts › literal HTML inside modeled HTML keeps both the tags and the original formatting
+  ✓   75 e2e/suggestion-flow.spec.ts › after a structural accept and reload, requests and the next accept use the stored revision
+  ✓   76 e2e/save-states.spec.ts › a failed save closes the prompt without a request and leaves the writer's words copyable
+  ✓   77 e2e/core-flow.spec.ts › accept saves only the proposed edit; one undo restores the whole draft
+  ✓   78 e2e/themes.spec.ts › newsprint: a tracked change is struck and underlined, and each wash stands off the paper
+  ✓   79 e2e/stale-passage.spec.ts › joining the paragraph below to it makes a pending suggestion out of date
+  ✓   80 e2e/editor-polish.spec.ts › a whole-document edit keeps the first change and its decisions together, then docks below the last block
+  ✓   81 e2e/user-journey.spec.ts › Stage 3: ask
+  ✓   82 e2e/save-states.spec.ts › blocked storage at launch keeps an editable, unsaved session with working suggestions
+  ✓   86 e2e/editor-polish.spec.ts › the first changed line clears the sticky bar after four unchanged paragraphs
+  ✓   87 e2e/stale-passage.spec.ts › joining the paragraph below to it while the co-author works lands the reply out of date
+  ✓   88 e2e/save-states.spec.ts › plain HTTP at launch keeps an editable, unsaved session with working suggestions
+  ✓   89 e2e/suggestion-flow.spec.ts › a generating rule stays marked when the caret leaves it
+  ✓   90 e2e/user-journey.spec.ts › Stage 4: read the change
+  ✓   91 e2e/themes.spec.ts › the slip has one even frame, and one pen line runs from the passage to its foot
+  ✓   93 e2e/core-flow.spec.ts › reject removes the diff without saving a new revision
+  ✓   94 e2e/editor-polish.spec.ts › inserted blocks that fit arrive above the sticky bar, down to the last one
+  ✓   95 e2e/save-states.spec.ts › the failed request explains an overlong document even when the selected paragraph is short
+  ✓   96 e2e/stale-passage.spec.ts › splitting it makes a pending suggestion out of date
+  ✓   97 e2e/suggestion-flow.spec.ts › edits while prompting, in flight and pending use mapped blocks, never the old offsets or revision
+  ✓   98 e2e/themes.spec.ts › at 1280px the pen line keeps one axis and one stroke across paragraphs, lists, quotations, rules, fences and whole-block changes, and leaves out an unchanged block
+  ✓   99 e2e/core-flow.spec.ts › a shorter second draft replaces the first proposal on the same paragraph
+  ✓  100 e2e/markdown-io.spec.ts › inline Markdown stays in its line, unsafe destinations stay out, and rich paste uses HTML
+  ✓  101 e2e/editor-polish.spec.ts › coarse pointer › the decision keys share a row without their printed shortcuts
+  ✓  102 e2e/markdown-fidelity.spec.ts › a hard break inside a heading remains inside that heading
+  ✓  103 e2e/suggestion-flow.spec.ts › retry after an edit sends current text and revision; every fake failure is actionable
+  ✓  104 e2e/core-flow.spec.ts › regenerate keeps what I typed while the first diff was pending
+  ✓  105 e2e/stale-passage.spec.ts › splitting it while the co-author works lands the reply out of date
+  ✓  106 e2e/markdown-io.spec.ts › standalone blocks keep their structure and pasted Markdown is interpreted only once
+  ✓  107 e2e/editor-polish.spec.ts › coarse pointer › the floating button keeps its name and drops its printed shortcut
+  ✓  108 e2e/user-journey.spec.ts › Stage 5: decide
+  ✓  109 e2e/editor-polish.spec.ts › type: save only intentional links, including existing and explicit Markdown links
+  ✓  110 e2e/markdown-fidelity.spec.ts › the URL in an indented disclosure stays unlinked
+  ✓  111 e2e/themes.spec.ts › at 360px the pen line keeps one axis and one stroke across paragraphs, lists, quotations, rules, fences and whole-block changes, and leaves out an unchanged block
+  ✓  112 e2e/stale-passage.spec.ts › a new bullet list two blocks above flips the passage's list marker, so its suggestion goes out of date at once
+  ✓  113 e2e/editor-polish.spec.ts › paste: save only intentional links, including existing and explicit Markdown links
+  ✓  114 e2e/core-flow.spec.ts › a temporary failure leaves my draft intact; retry reaches the fake
+  ✓  115 e2e/markdown-io.spec.ts › plain prose and code paste are not reinterpreted by external paste rules
+  ✓  116 e2e/markdown-fidelity.spec.ts › marking text inside a literal tag does not turn a different attribute into a link
+  ✓  117 e2e/stale-passage.spec.ts › a double Accept while an edit elsewhere is still saving applies the suggestion once
+  ✓  118 e2e/core-flow.spec.ts › fail:GeneratorRefused explains why there is no edit and preserves the draft
+  ✓  121 e2e/markdown-fidelity.spec.ts › literal paragraph prefixes do not become Markdown blocks on reload
+  ✓  122 e2e/markdown-io.spec.ts › multiline paste in an inline code span uses the same spaces before and after reload
+  ✓  123 e2e/themes.spec.ts › a key that is off is a hollow blank, not a dashed box, and turning on or off never moves the row
+  ✓  124 e2e/stale-passage.spec.ts › typing just above a pending passage renders at most the passage, never the document
+  ✓  125 e2e/user-journey.spec.ts › Stage 6: keep writing
+  ✓  127 e2e/themes.spec.ts › fine pointer at 360px › the theme menu keeps the masthead's ordinary height, a second menu fits beside it, and its target is full size
+  ✓  128 e2e/markdown-fidelity.spec.ts › code in a numbered step keeps its bytes after the paste and three reloads
+  ✓  129 e2e/stale-passage.spec.ts › deleting a pending passage closes the suggestion with the notice
+  ✓  130 e2e/themes.spec.ts › coarse pointer at 360px › the theme menu keeps the masthead's ordinary height, a second menu fits beside it, and its target is full size
+  ✓  131 e2e/markdown-io.spec.ts › unsupported table cells and image syntax survive as text alongside supported blocks
+  ✓  132 e2e/stale-passage.spec.ts › deleting a stale passage closes the suggestion with the notice
+  ✓  133 e2e/markdown-fidelity.spec.ts › code in a step with a ) marker keeps its bytes after the paste and three reloads
+  ✓  134 e2e/user-journey.spec.ts › Stage 7: when it cannot help
+  ✓  135 e2e/stale-passage.spec.ts › typing and pasting above a pending passage, then undoing both, keep its marks on its words and Accept on its text
+  ✓  136 e2e/markdown-io.spec.ts › copy supplies canonical Markdown and rich HTML for whole and partial selections
+  ✓  137 e2e/markdown-io.spec.ts › copying part of a numbered list keeps the selected item numbers
+  ✓  138 e2e/markdown-fidelity.spec.ts › code in a nested numbered step keeps its bytes after the paste and three reloads
+  ✓  139 e2e/stale-passage.spec.ts › a block proposed at the start of a passage stays with it when paragraphs are pasted just above
+  ✓  140 e2e/markdown-io.spec.ts › copying a nested item does not include its unselected outer label
+  ✓  141 e2e/markdown-io.spec.ts › part or all of a code block copies as literal code without fences
+  ✓  142 e2e/markdown-fidelity.spec.ts › code in a step whose code is indented keeps its bytes after the paste and three reloads
+  ✓  143 e2e/stale-passage.spec.ts › a proposal that continues the list above renumbers its preview when the writer adds an item there
+  ✓  144 e2e/markdown-io.spec.ts › words copy with their marks, not their enclosing heading, list or quote
+  ✓  145 e2e/markdown-io.spec.ts › a context-only list reply is no change and does not move the revision
+  ✓  146 e2e/markdown-fidelity.spec.ts › an image line stays text without a link after the paste and three reloads
+  ✓  147 e2e/stale-passage.spec.ts › a proposal that joins the bullet list above keeps its drawn preview when that list grows
+  ✓  148 e2e/markdown-io.spec.ts › empty replacement: accept has the stored shape before and after reload
+  ✓  149 e2e/stale-passage.spec.ts › Refine after an edit above sends the current document, its revision and the passage where it is now, keeping the focus
+  ✓  150 e2e/markdown-fidelity.spec.ts › an image in a list item stays text without a link after the paste and three reloads
+  ✓  151 e2e/user-journey.spec.ts › Stage 8: Markdown in and out
+  ✓  152 e2e/markdown-io.spec.ts › two surviving empty paragraphs: accept has the stored shape before and after reload
+  ✓  153 e2e/stale-passage.spec.ts › Regenerate after edits inside and then above the passage sends the current document, its revision and the passage where it is now
+  ✓  154 e2e/markdown-fidelity.spec.ts › an image in a quote stays text without a link after the paste and three reloads
+  ✓  155 e2e/markdown-io.spec.ts › joining both list edges: accept has the stored shape before and after reload
+  ✓  156 e2e/markdown-fidelity.spec.ts › two badges on a line stays text without a link after the paste and three reloads
+  ✓  157 e2e/user-journey.spec.ts › Stage 9: saving and tabs
+  ✓  158 e2e/markdown-io.spec.ts › untouched list suffix: accept has the stored shape before and after reload
+  ✓  159 e2e/markdown-fidelity.spec.ts › this repository's live-check runbook pasted as plain text builds its blocks and reloads unchanged
+  ✓  160 e2e/markdown-io.spec.ts › distinct ordered lists: accept has the stored shape before and after reload
+  ✓  161 e2e/markdown-fidelity.spec.ts › opening a record that is not in canonical form writes nothing in two tabs until the writer types
+  ✓  162 e2e/markdown-io.spec.ts › intentionally separate lists: accept has the stored shape before and after reload
+  ✓  163 e2e/markdown-fidelity.spec.ts › leaving a document nobody edited does not save it
+  ✓  164 e2e/markdown-fidelity.spec.ts › a linked badge whose address holds & keeps its text and its link over three reloads
+  ✓  165 e2e/markdown-io.spec.ts › editing one already separate list: accept has the stored shape before and after reload
+  ✓  166 e2e/markdown-fidelity.spec.ts › asking and accepting first on a record that is not in canonical form saves the next revision without a conflict
+  ✓  167 e2e/markdown-io.spec.ts › an empty paragraph's storage marker cannot be sent to the co-author
+  ✓  168 e2e/user-journey.spec.ts › Stage 10: keys, long passages and small screens
+  ✓  169 e2e/markdown-io.spec.ts › rejecting a list continuation restores the original numbering
+  ✓  170 e2e/markdown-io.spec.ts › removing the paragraph between two lists joins them in the same undo step
+  ✓  171 e2e/markdown-io.spec.ts › pending inserted links are inert but keep their destination on accept
+  ✓  172 e2e/markdown-io.spec.ts › styled Markdown paste: coloured lines
+  ✓  173 e2e/markdown-io.spec.ts › styled Markdown paste: one styled span
+  ✓  174 e2e/markdown-io.spec.ts › rich HTML paste preserves p
+  ✓  175 e2e/markdown-io.spec.ts › rich HTML paste preserves h2
+  ✓  176 e2e/markdown-io.spec.ts › rich HTML paste preserves ul li
+  ✓  177 e2e/markdown-io.spec.ts › rich HTML paste preserves pre code
+  ✓  178 e2e/markdown-io.spec.ts › rich HTML paste preserves a
+  ✓  179 e2e/markdown-io.spec.ts › rich HTML paste preserves strong
+  ✓  180 e2e/markdown-io.spec.ts › rich HTML paste preserves em
+  ✓  181 e2e/markdown-io.spec.ts › a URL in styled plain text links the selected words
+  ✓  182 e2e/markdown-io.spec.ts › a VS Code language is preserved without an HTML flavour
+  ✓  183 e2e/markdown-io.spec.ts › a VS Code language takes priority over styling-only HTML
+  ✓  184 e2e/markdown-io.spec.ts › Markdown with code inside a link, a list and a quote pastes as blocks and reloads unchanged
+  ✓  185 e2e/markdown-io.spec.ts › code inside another mark pastes and reloads unchanged: Run **`npm run dev`** first.
+  ✓  186 e2e/markdown-io.spec.ts › code inside another mark pastes and reloads unchanged: Set *`strict`* on.
+  ✓  187 e2e/markdown-io.spec.ts › code inside another mark pastes and reloads unchanged: Drop ~~`flag`~~ now.
+  ✓  188 e2e/markdown-io.spec.ts › code inside another mark pastes and reloads unchanged: Run **npm `run` dev** first.
+  ✓  189 e2e/markdown-io.spec.ts › code inside another mark pastes and reloads unchanged: Call [`api`][a] once.
+  ✓  190 e2e/markdown-io.spec.ts › typing inside code that shares its text with a link or bold keeps both marks
+  ✓  191 e2e/markdown-io.spec.ts › an accepted reply with code inside italics is stored as shown and reloads unchanged
+  ✓  192 e2e/markdown-io.spec.ts › rich HTML with a code-formatted link keeps the address
+  ✓  193 e2e/markdown-io.spec.ts › a paste after inline code at the end of a line is Markdown (at the line end)
+  ✓  194 e2e/markdown-io.spec.ts › a paste after inline code at the end of a line is Markdown (Enter)
+  ✓  195 e2e/markdown-io.spec.ts › copying part of a table kept as text copies its text with line ends
+  ✓  196 e2e/markdown-io.spec.ts › bold applied to part of inline code is stored outside the code and reads back as bold code
+  ✓  197 e2e/markdown-io.spec.ts › rich HTML with a link inside code keeps the link and the code
+  ✓  198 e2e/markdown-io.spec.ts › an accepted reply with a link over part of a code span is stored as shown
+  ✓  199 e2e/markdown-io.spec.ts › headings ending in a space and number signs keep them when typed or pasted as HTML, after a reload
+  ✓  200 e2e/markdown-io.spec.ts › a link whose address holds a space keeps it when typed, pasted as Markdown or as HTML, and copies as stored
+  ✓  201 e2e/markdown-io.spec.ts › typed link syntax that must not become a link stays text, and a typed angle-bracket address is the one a reload reads
+--- only in final:
+  ✓    1 e2e/smoke.spec.ts › the writing surface loads without browser errors
+  ✓    2 e2e/engineering-hardening.spec.ts › Accept does not autolink the preview behind the writer's back
+  ✓    3 e2e/first-run.spec.ts › a new writer can improve, refine twice, accept and undo via selection and Ask
+  ✓    6 e2e/accessibility.spec.ts › a writer can hear a suggestion, review it and accept without leaving the keyboard
+  ✓    7 e2e/editor-polish.spec.ts › Ask floats only for a selection; the shortcut also works at the cursor
+  ✓    9 e2e/save-states.spec.ts › closing immediately after typing keeps the last characters in a newly opened tab
+  ✓   11 e2e/save-states.spec.ts › a successful exit save never reopens as a conflict after the next writer saves
+  ✓   12 e2e/suggestion-flow.spec.ts › a scoped diff overlays byte-identical Markdown; Accept commits exactly the domain result and one undo restores it
+  ✓   22 e2e/editor-polish.spec.ts › with text selected, one Tab reaches Ask AI, also after the menu's plugin registers again
+  ✓   23 e2e/suggestion-flow.spec.ts › refine sends the previous draft, reject writes nothing, and no change shows the demo rationale
+  ✓   25 e2e/selection-focus.spec.ts › overwriting a selected occurrence while asking does not send a different one for editing
+  ✓   26 e2e/markdown-fidelity.spec.ts › nested task items keep their markers and the surrounding Markdown
+  ✓   28 e2e/editor-polish.spec.ts › page shortcuts dismiss, focus the bar and accept even after clicking the header
+  ✓   31 e2e/selection-focus.spec.ts › selecting only the break between two paragraphs gives nothing-to-edit guidance
+  ✓   32 e2e/editor-polish.spec.ts › asking on an empty document explains why without sending a request
+  ✓   33 e2e/selection-focus.spec.ts › a selection ending at the next paragraph stays marked and refines after an unrelated edit
+  ✓   34 e2e/editor-polish.spec.ts › asking on an empty last paragraph explains why without losing the caret on a phone
+  ✓   35 e2e/themes.spec.ts › the system look is the default; a chosen theme is remembered apart from the document and worn from the first frame
+  ✓   36 e2e/markdown-fidelity.spec.ts › a loose task item's comment stays a paragraph inside that item
+  ✓   37 e2e/engineering-hardening.spec.ts › dismissing a failed retry never restores discarded refinement text on regenerate
+  ✓   38 e2e/suggestion-flow.spec.ts › after noop, rephrasing keeps the mapped target and successful history, not the current caret
+  ✓   39 e2e/editor-polish.spec.ts › first paint makes no title or save claim before opening
+  ✓   41 e2e/editor-polish.spec.ts › the first two Tabs do not edit the first-run starter
+  ✓   42 e2e/save-states.spec.ts › a tab-only draft warns on leaving even without another edit when locks is denied
+  ✓   43 e2e/themes.spec.ts › the theme list works from the keyboard after the manuscript, and Esc closes it without rejecting a suggestion
+  ✓   44 e2e/editor-polish.spec.ts › a long document opens at its start on keyboard focus
+  ✓   45 e2e/selection-focus.spec.ts › the phone dock keeps a focus near the end of a tall paragraph visible
+  ✓   46 e2e/save-states.spec.ts › a tab-only draft warns on leaving even without another edit when localStorage is denied
+  ✓   47 e2e/suggestion-flow.spec.ts › after fail:GeneratorRefused, rephrasing keeps the mapped target and successful history, not the current caret
+  ✓   49 e2e/editor-polish.spec.ts › the provider badge keeps the normal header height at 360px
+  ✓   50 e2e/selection-focus.spec.ts › a whole paragraph or just a cursor sends no focus
+  ✓   51 e2e/markdown-fidelity.spec.ts › an 80-column paragraph flows on paste and typing changes only the typed character
+  ✓   54 e2e/editor-polish.spec.ts › the dock does not cover the end of a short selected passage
+  ✓   55 e2e/themes.spec.ts › under forced colours the mark stays visible and only the chosen theme carries a tick
+  ✓   56 e2e/markdown-io.spec.ts › a VS Code Markdown URL pasted over words links them using the plain text
+  ✓   57 e2e/suggestion-flow.spec.ts › parser-equivalent replacements are information, and formatted replacements match the preview on Accept
+  ✓   58 e2e/engineering-hardening.spec.ts › leaving warns only for unsaved work; a hidden draft follows this tab's acknowledged write
+  ✓   59 e2e/editor-polish.spec.ts › a 360px writer sees the first change on a long target, and the dock never covers the passage or controls
+  ✓   60 e2e/themes.spec.ts › a list left open closes when focus moves on, so the next Esc reaches what has focus
+  ✓   62 e2e/markdown-fidelity.spec.ts › unsupported HTML in Markdown remains visible, inert text after a reload
+  ✓   63 e2e/stale-passage.spec.ts › joining it to the paragraph above makes a pending suggestion out of date
+  ✓   64 e2e/editor-polish.spec.ts › a 1000px writer sees the first change on a long target, and the dock never covers the passage or controls
+  ✓   65 e2e/themes.spec.ts › paper: a tracked change is struck and underlined, and each wash stands off the paper
+  ✓   67 e2e/markdown-io.spec.ts › malformed VS Code metadata still pastes ordinary rich HTML without an error
+  ✓   68 e2e/suggestion-flow.spec.ts › Accept commits the two previewed lists even when canonical Markdown would reparse as one
+  ✓   71 e2e/themes.spec.ts › slate: a tracked change is struck and underlined, and each wash stands off the paper
+  ✓   72 e2e/markdown-io.spec.ts › different nested list markers keep separate lists after pasting and reloading
+  ✓   73 e2e/stale-passage.spec.ts › joining it to the paragraph above while the co-author works lands the reply out of date
+  ✓   74 e2e/editor-polish.spec.ts › a short reason sits beside both decisions; longer reasons go above the pair
+  ✓   75 e2e/markdown-fidelity.spec.ts › literal HTML inside modeled HTML keeps both the tags and the original formatting
+  ✓   76 e2e/suggestion-flow.spec.ts › after a structural accept and reload, requests and the next accept use the stored revision
+  ✓   77 e2e/save-states.spec.ts › a failed save closes the prompt without a request and leaves the writer's words copyable
+  ✓   78 e2e/core-flow.spec.ts › accept saves only the proposed edit; one undo restores the whole draft
+  ✓   79 e2e/themes.spec.ts › newsprint: a tracked change is struck and underlined, and each wash stands off the paper
+  ✓   80 e2e/user-journey.spec.ts › Stage 3: ask
+  ✓   81 e2e/stale-passage.spec.ts › joining the paragraph below to it makes a pending suggestion out of date
+  ✓   82 e2e/save-states.spec.ts › while storage refuses saves, a pending suggestion keeps its bar, says why, and comes back once saving works
+  ✓   86 e2e/editor-polish.spec.ts › a whole-document edit keeps the first change and its decisions together, then docks below the last block
+  ✓   87 e2e/user-journey.spec.ts › Stage 4: read the change
+  ✓   88 e2e/suggestion-flow.spec.ts › a generating rule stays marked when the caret leaves it
+  ✓   89 e2e/stale-passage.spec.ts › joining the paragraph below to it while the co-author works lands the reply out of date
+  ✓   90 e2e/themes.spec.ts › the slip has one even frame, and one pen line runs from the passage to its foot
+  ✓   91 e2e/core-flow.spec.ts › reject removes the diff without saving a new revision
+  ✓   93 e2e/editor-polish.spec.ts › the first changed line clears the sticky bar after four unchanged paragraphs
+  ✓   94 e2e/themes.spec.ts › at 1280px the pen line keeps one axis and one stroke across paragraphs, lists, quotations, rules, fences and whole-block changes, and leaves out an unchanged block
+  ✓   95 e2e/core-flow.spec.ts › a shorter second draft replaces the first proposal on the same paragraph
+  ✓   96 e2e/suggestion-flow.spec.ts › edits while prompting, in flight and pending use mapped blocks, never the old offsets or revision
+  ✓   97 e2e/stale-passage.spec.ts › splitting it makes a pending suggestion out of date
+  ✓   98 e2e/markdown-io.spec.ts › inline Markdown stays in its line, unsafe destinations stay out, and rich paste uses HTML
+  ✓   99 e2e/editor-polish.spec.ts › inserted blocks that fit arrive above the sticky bar, down to the last one
+  ✓  100 e2e/markdown-fidelity.spec.ts › a hard break inside a heading remains inside that heading
+  ✓  101 e2e/core-flow.spec.ts › regenerate keeps what I typed while the first diff was pending
+  ✓  102 e2e/suggestion-flow.spec.ts › retry after an edit sends current text and revision; every fake failure is actionable
+  ✓  103 e2e/markdown-io.spec.ts › standalone blocks keep their structure and pasted Markdown is interpreted only once
+  ✓  104 e2e/stale-passage.spec.ts › splitting it while the co-author works lands the reply out of date
+  ✓  105 e2e/user-journey.spec.ts › Stage 5: decide
+  ✓  106 e2e/editor-polish.spec.ts › a reason that wraps never covers the first changed line of a change too long to fit
+  ✓  107 e2e/save-states.spec.ts › a conflict found by Accept's own save keeps the suggestion, applies nothing and says why
+  ✓  108 e2e/themes.spec.ts › at 360px the pen line keeps one axis and one stroke across paragraphs, lists, quotations, rules, fences and whole-block changes, and leaves out an unchanged block
+  ✓  109 e2e/markdown-fidelity.spec.ts › the URL in an indented disclosure stays unlinked
+  ✓  110 e2e/stale-passage.spec.ts › a new bullet list two blocks above flips the passage's list marker, so its suggestion goes out of date at once
+  ✓  111 e2e/editor-polish.spec.ts › a reply that finds the writer typing elsewhere leaves the page still, is announced, and Show change brings it into view
+  ✓  112 e2e/core-flow.spec.ts › a temporary failure leaves my draft intact; retry reaches the fake
+  ✓  113 e2e/markdown-io.spec.ts › plain prose and code paste are not reinterpreted by external paste rules
+  ✓  114 e2e/markdown-fidelity.spec.ts › marking text inside a literal tag does not turn a different attribute into a link
+  ✓  115 e2e/editor-polish.spec.ts › dismissing a failed refinement while typing far below brings the suggestion back without moving the page
+  ✓  116 e2e/core-flow.spec.ts › fail:GeneratorRefused explains why there is no edit and preserves the draft
+  ✓  117 e2e/save-states.spec.ts › while storage refuses saves, a failed request keeps its bar and says why until saving works
+  ✓  118 e2e/stale-passage.spec.ts › a double Accept while an edit elsewhere is still saving applies the suggestion once
+  ✓  121 e2e/markdown-io.spec.ts › multiline paste in an inline code span uses the same spaces before and after reload
+  ✓  122 e2e/markdown-fidelity.spec.ts › literal paragraph prefixes do not become Markdown blocks on reload
+  ✓  123 e2e/user-journey.spec.ts › Stage 6: keep writing
+  ✓  124 e2e/themes.spec.ts › a key that is off is a hollow blank, not a dashed box, and turning on or off never moves the row
+  ✓  125 e2e/stale-passage.spec.ts › typing just above a pending passage renders at most the passage, never the document
+  ✓  127 e2e/editor-polish.spec.ts › a reply for a writer who only scrolled away, without typing, still brings the change into view
+  ✓  128 e2e/themes.spec.ts › fine pointer at 360px › the theme menu keeps the masthead's ordinary height, a second menu fits beside it, and its target is full size
+  ✓  129 e2e/themes.spec.ts › coarse pointer at 360px › the theme menu keeps the masthead's ordinary height, a second menu fits beside it, and its target is full size
+  ✓  130 e2e/save-states.spec.ts › while storage refuses saves, an out-of-date suggestion keeps its bar and says why until saving works
+  ✓  131 e2e/markdown-fidelity.spec.ts › code in a numbered step keeps its bytes after the paste and three reloads
+  ✓  132 e2e/editor-polish.spec.ts › coarse pointer › the decision keys share a row without their printed shortcuts
+  ✓  133 e2e/stale-passage.spec.ts › deleting a pending passage closes the suggestion with the notice
+  ✓  134 e2e/markdown-io.spec.ts › unsupported table cells and image syntax survive as text alongside supported blocks
+  ✓  135 e2e/editor-polish.spec.ts › coarse pointer › the floating button keeps its name and drops its printed shortcut
+  ✓  136 e2e/editor-polish.spec.ts › type: save only intentional links, including existing and explicit Markdown links
+  ✓  137 e2e/stale-passage.spec.ts › deleting a stale passage closes the suggestion with the notice
+  ✓  138 e2e/user-journey.spec.ts › Stage 7: when it cannot help
+  ✓  139 e2e/markdown-fidelity.spec.ts › code in a step with a ) marker keeps its bytes after the paste and three reloads
+  ✓  140 e2e/markdown-io.spec.ts › copy supplies canonical Markdown and rich HTML for whole and partial selections
+  ✓  141 e2e/editor-polish.spec.ts › paste: save only intentional links, including existing and explicit Markdown links
+  ✓  142 e2e/stale-passage.spec.ts › typing and pasting above a pending passage, then undoing both, keep its marks on its words and Accept on its text
+  ✓  143 e2e/save-states.spec.ts › blocked storage at launch keeps an editable, unsaved session with working suggestions
+  ✓  144 e2e/markdown-io.spec.ts › copying part of a numbered list keeps the selected item numbers
+  ✓  145 e2e/markdown-fidelity.spec.ts › code in a nested numbered step keeps its bytes after the paste and three reloads
+  ✓  146 e2e/save-states.spec.ts › plain HTTP at launch keeps an editable, unsaved session with working suggestions
+  ✓  147 e2e/markdown-io.spec.ts › copying a nested item does not include its unselected outer label
+  ✓  148 e2e/stale-passage.spec.ts › a block proposed at the start of a passage stays with it when paragraphs are pasted just above
+  ✓  149 e2e/markdown-io.spec.ts › part or all of a code block copies as literal code without fences
+  ✓  150 e2e/save-states.spec.ts › the failed request explains an overlong document even when the selected paragraph is short
+  ✓  151 e2e/markdown-fidelity.spec.ts › code in a step whose code is indented keeps its bytes after the paste and three reloads
+  ✓  152 e2e/markdown-io.spec.ts › words copy with their marks, not their enclosing heading, list or quote
+  ✓  153 e2e/stale-passage.spec.ts › a proposal that continues the list above renumbers its preview when the writer adds an item there
+  ✓  154 e2e/markdown-io.spec.ts › a context-only list reply is no change and does not move the revision
+  ✓  155 e2e/markdown-fidelity.spec.ts › an image line stays text without a link after the paste and three reloads
+  ✓  156 e2e/stale-passage.spec.ts › a proposal that joins the bullet list above keeps its drawn preview when that list grows
+  ✓  157 e2e/markdown-io.spec.ts › empty replacement: accept has the stored shape before and after reload
+  ✓  158 e2e/stale-passage.spec.ts › Refine after an edit above sends the current document, its revision and the passage where it is now, keeping the focus
+  ✓  159 e2e/user-journey.spec.ts › Stage 8: Markdown in and out
+  ✓  160 e2e/markdown-fidelity.spec.ts › an image in a list item stays text without a link after the paste and three reloads
+  ✓  161 e2e/markdown-io.spec.ts › two surviving empty paragraphs: accept has the stored shape before and after reload
+  ✓  162 e2e/stale-passage.spec.ts › Regenerate after edits inside and then above the passage sends the current document, its revision and the passage where it is now
+  ✓  163 e2e/markdown-fidelity.spec.ts › an image in a quote stays text without a link after the paste and three reloads
+  ✓  164 e2e/markdown-io.spec.ts › joining both list edges: accept has the stored shape before and after reload
+  ✓  165 e2e/user-journey.spec.ts › Stage 9: saving and tabs
+  ✓  166 e2e/markdown-fidelity.spec.ts › two badges on a line stays text without a link after the paste and three reloads
+  ✓  167 e2e/markdown-io.spec.ts › untouched list suffix: accept has the stored shape before and after reload
+  ✓  168 e2e/markdown-fidelity.spec.ts › this repository's live-check runbook pasted as plain text builds its blocks and reloads unchanged
+  ✓  169 e2e/markdown-io.spec.ts › distinct ordered lists: accept has the stored shape before and after reload
+  ✓  170 e2e/markdown-fidelity.spec.ts › opening a record that is not in canonical form writes nothing in two tabs until the writer types
+  ✓  171 e2e/markdown-io.spec.ts › intentionally separate lists: accept has the stored shape before and after reload
+  ✓  172 e2e/markdown-fidelity.spec.ts › leaving a document nobody edited does not save it
+  ✓  173 e2e/markdown-io.spec.ts › editing one already separate list: accept has the stored shape before and after reload
+  ✓  174 e2e/markdown-fidelity.spec.ts › a linked badge whose address holds & keeps its text and its link over three reloads
+  ✓  175 e2e/markdown-io.spec.ts › an empty paragraph's storage marker cannot be sent to the co-author
+  ✓  176 e2e/markdown-fidelity.spec.ts › asking and accepting first on a record that is not in canonical form saves the next revision without a conflict
+  ✓  177 e2e/markdown-io.spec.ts › rejecting a list continuation restores the original numbering
+  ✓  178 e2e/markdown-io.spec.ts › removing the paragraph between two lists joins them in the same undo step
+  ✓  179 e2e/user-journey.spec.ts › Stage 10: keys, long passages and small screens
+  ✓  180 e2e/markdown-io.spec.ts › pending inserted links are inert but keep their destination on accept
+  ✓  181 e2e/markdown-io.spec.ts › styled Markdown paste: coloured lines
+  ✓  182 e2e/markdown-io.spec.ts › styled Markdown paste: one styled span
+  ✓  183 e2e/markdown-io.spec.ts › rich HTML paste preserves p
+  ✓  184 e2e/markdown-io.spec.ts › rich HTML paste preserves h2
+  ✓  185 e2e/markdown-io.spec.ts › rich HTML paste preserves ul li
+  ✓  186 e2e/markdown-io.spec.ts › rich HTML paste preserves pre code
+  ✓  187 e2e/markdown-io.spec.ts › rich HTML paste preserves a
+  ✓  188 e2e/markdown-io.spec.ts › rich HTML paste preserves strong
+  ✓  189 e2e/markdown-io.spec.ts › rich HTML paste preserves em
+  ✓  190 e2e/markdown-io.spec.ts › a URL in styled plain text links the selected words
+  ✓  191 e2e/markdown-io.spec.ts › a VS Code language is preserved without an HTML flavour
+  ✓  192 e2e/markdown-io.spec.ts › a VS Code language takes priority over styling-only HTML
+  ✓  193 e2e/markdown-io.spec.ts › Markdown with code inside a link, a list and a quote pastes as blocks and reloads unchanged
+  ✓  194 e2e/markdown-io.spec.ts › code inside another mark pastes and reloads unchanged: Run **`npm run dev`** first.
+  ✓  195 e2e/markdown-io.spec.ts › code inside another mark pastes and reloads unchanged: Set *`strict`* on.
+  ✓  196 e2e/markdown-io.spec.ts › code inside another mark pastes and reloads unchanged: Drop ~~`flag`~~ now.
+  ✓  197 e2e/markdown-io.spec.ts › code inside another mark pastes and reloads unchanged: Run **npm `run` dev** first.
+  ✓  198 e2e/markdown-io.spec.ts › code inside another mark pastes and reloads unchanged: Call [`api`][a] once.
+  ✓  199 e2e/markdown-io.spec.ts › typing inside code that shares its text with a link or bold keeps both marks
+  ✓  200 e2e/markdown-io.spec.ts › an accepted reply with code inside italics is stored as shown and reloads unchanged
+  ✓  201 e2e/markdown-io.spec.ts › rich HTML with a code-formatted link keeps the address
+  ✓  202 e2e/markdown-io.spec.ts › a paste after inline code at the end of a line is Markdown (at the line end)
+  ✓  203 e2e/markdown-io.spec.ts › a paste after inline code at the end of a line is Markdown (Enter)
+  ✓  204 e2e/markdown-io.spec.ts › copying part of a table kept as text copies its text with line ends
+  ✓  205 e2e/markdown-io.spec.ts › bold applied to part of inline code is stored outside the code and reads back as bold code
+  ✓  206 e2e/markdown-io.spec.ts › rich HTML with a link inside code keeps the link and the code
+  ✓  207 e2e/markdown-io.spec.ts › an accepted reply with a link over part of a code span is stored as shown
+  ✓  208 e2e/markdown-io.spec.ts › headings ending in a space and number signs keep them when typed or pasted as HTML, after a reload
+  ✓  209 e2e/markdown-io.spec.ts › a link whose address holds a space keeps it when typed, pasted as Markdown or as HTML, and copies as stored
+  ✓  210 e2e/markdown-io.spec.ts › typed link syntax that must not become a link stays text, and a typed angle-bracket address is the one a reload reads

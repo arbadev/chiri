@@ -1,0 +1,116 @@
+{
+  "runId": "ab244b84-ec41-4e1c-a81d-92fc0990922b",
+  "parentSessionId": "01a23888-7dc1-7141-b875-424748c36eb6",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 67605,
+    "output": 16744,
+    "cacheRead": 460416,
+    "cacheWrite": 0,
+    "cost": 1.3947664,
+    "turns": 12
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Compared both archived runs, both fixture suites, scorer predicates and fixture-dependent test counts."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "python3 -B - (read-only fixture and archived JSON inspection)",
+          "result": "passed",
+          "summary": "Confirmed 9 default, 16 contract, 9 shorter, 1 focus, 2 refine, 0 default unchanged; verified the date-swap and contradicted-evening predicates."
+        }
+      ],
+      "validationOutput": [
+        "Verified HEAD 6f7a2c63fd5f53072cb5b6f537d0337814e3cf11."
+      ],
+      "residualRisks": [
+        "Deterministic adversaries expose specific false passes; they do not establish tone, usefulness or general semantic fidelity."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only; no changes.",
+      "reviewFindings": [],
+      "manualNotes": "Skipped the gate, eval CLI, provider calls and environment inspection. Test-count impacts are derived from source, not a test run."
+    }
+  },
+  "launchContractDigest": "4c7cd92897a1c06bba058b9b9e54884b3ba05f7983cd5f90f35644d68e3f88ad",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/ab244b84-ec41-4e1c-a81d-92fc0990922b_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796245173202
+}

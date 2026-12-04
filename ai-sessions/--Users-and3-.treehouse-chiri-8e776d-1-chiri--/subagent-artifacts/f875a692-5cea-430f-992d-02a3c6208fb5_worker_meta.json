@@ -1,0 +1,237 @@
+{
+  "runId": "f875a692-5cea-430f-992d-02a3c6208fb5",
+  "parentSessionId": "01a23e6c-1a20-757b-b769-fbfff350976c",
+  "agent": "worker",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-sol:high",
+  "usage": {
+    "input": 54353,
+    "output": 8242,
+    "cacheRead": 381184,
+    "cacheWrite": 0,
+    "cost": 0.22924439999999996,
+    "turns": 16
+  },
+  "acceptance": {
+    "status": "review-required",
+    "evidenceStatus": "checked",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "checked",
+      "explicit": false,
+      "inferredReason": [
+        "async declared writer"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Implement the requested change without widening scope",
+          "evidence": [
+            "changed-files",
+            "tests-added",
+            "commands-run",
+            "residual-risks",
+            "no-staged-files"
+          ],
+          "severity": "required"
+        },
+        {
+          "id": "criterion-2",
+          "must": "Return evidence sufficient for an independent acceptance review",
+          "evidence": [
+            "changed-files",
+            "tests-added",
+            "commands-run",
+            "residual-risks",
+            "no-staged-files"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "changed-files",
+        "tests-added",
+        "commands-run",
+        "residual-risks",
+        "no-staged-files"
+      ],
+      "verify": [],
+      "review": {
+        "agent": "reviewer",
+        "required": true
+      },
+      "stopRules": []
+    },
+    "inferredReason": [
+      "async declared writer"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Implement the requested change without widening scope",
+        "evidence": [
+          "changed-files",
+          "tests-added",
+          "commands-run",
+          "residual-risks",
+          "no-staged-files"
+        ],
+        "severity": "required"
+      },
+      {
+        "id": "criterion-2",
+        "must": "Return evidence sufficient for an independent acceptance review",
+        "evidence": [
+          "changed-files",
+          "tests-added",
+          "commands-run",
+          "residual-risks",
+          "no-staged-files"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [
+      {
+        "id": "criterion:criterion-1",
+        "status": "passed",
+        "message": "Required criterion 'criterion-1' satisfied."
+      },
+      {
+        "id": "criterion:criterion-2",
+        "status": "passed",
+        "message": "Required criterion 'criterion-2' satisfied."
+      },
+      {
+        "id": "evidence:changed-files",
+        "status": "passed",
+        "message": "changed-files evidence present."
+      },
+      {
+        "id": "evidence:tests-added",
+        "status": "not-applicable",
+        "message": "tests-added evidence explicitly reported as not applicable."
+      },
+      {
+        "id": "evidence:commands-run",
+        "status": "passed",
+        "message": "commands-run evidence present."
+      },
+      {
+        "id": "evidence:residual-risks",
+        "status": "passed",
+        "message": "residual-risks evidence present."
+      },
+      {
+        "id": "evidence:no-staged-files",
+        "status": "passed",
+        "message": "no-staged-files evidence present."
+      },
+      {
+        "id": "no-staged-files",
+        "status": "passed",
+        "message": "No staged files detected."
+      }
+    ],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Completed a read-only cold review; wrote only the requested external report."
+        },
+        {
+          "id": "criterion-2",
+          "status": "satisfied",
+          "evidence": "The report provides commands, source lines, independently computed results, and scoped findings."
+        }
+      ],
+      "changedFiles": [
+        "/Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/data/chiri-qa-6/cold-review.md"
+      ],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git rev-list --count bbd099a",
+          "result": "passed",
+          "summary": "324 reachable commits."
+        },
+        {
+          "command": "git show bbd099a:KANBAN.md | awk …",
+          "result": "passed",
+          "summary": "77 ticket statuses, 73 Done."
+        },
+        {
+          "command": "git grep … bbd099a -- tests/shared/documents.browser.ts tests/shared/restart.proof.ts",
+          "result": "passed",
+          "summary": "Expanded 45 regular and five opt-in registrations."
+        },
+        {
+          "command": "git show bbd099a:src/adapters/inbound/editor/editor-surface.tsx | wc -l",
+          "result": "passed",
+          "summary": "850 physical lines."
+        },
+        {
+          "command": "git show bbd099a:docs/eval/claude-haiku-5-5-low-k1-final.json | python3 -B -c …",
+          "result": "passed",
+          "summary": "Case timings average 1,859.625 ms, rounding to 1,860 ms."
+        },
+        {
+          "command": "test -s <review artifact> && git diff --cached --quiet",
+          "result": "passed",
+          "summary": "Artifact exists and is nonempty; nothing staged."
+        }
+      ],
+      "validationOutput": [
+        "All five sampled numeric claims matched."
+      ],
+      "residualRisks": [
+        "Runtime behavior, historical test pass totals, and the final archive were not validated."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "External review report only; no repository edits.",
+      "reviewFindings": [
+        "No blockers. Clarify the first paid action, the scope and timing of archive masking, and the historical clone-size metric."
+      ],
+      "manualNotes": "Validate the archive separately when its publication commit lands."
+    },
+    "reviewResult": {
+      "status": "review-required",
+      "findings": [
+        {
+          "severity": "non-blocking",
+          "issue": "Independent review has not been supplied.",
+          "rationale": "The run cannot be marked reviewed from child evidence alone."
+        }
+      ]
+    }
+  },
+  "launchContractDigest": "fdc1042823d824f66871c117246ce92100ee871cee7af23dc27cd8c9cb6c86c3",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/f875a692-5cea-430f-992d-02a3c6208fb5_worker_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796344230851
+}

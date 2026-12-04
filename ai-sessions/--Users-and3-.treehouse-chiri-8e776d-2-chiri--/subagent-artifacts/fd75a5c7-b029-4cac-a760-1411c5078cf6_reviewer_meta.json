@@ -1,0 +1,117 @@
+{
+  "runId": "fd75a5c7-b029-4cac-a760-1411c5078cf6",
+  "parentSessionId": "01a23d0f-0eef-75ab-bd05-5ca8fdde6cb6",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 33489,
+    "output": 1438,
+    "cacheRead": 46208,
+    "cacheWrite": 0,
+    "cost": 0.3439152,
+    "turns": 5
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Exact mixed-input path asserts both destinations; model/folio order retained."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git log -1; read-only source, diff and log inspection",
+          "result": "passed",
+          "summary": "Confirmed candidate parent, handlers, assertions and recorded outcomes."
+        }
+      ],
+      "validationOutput": [
+        "Recorded: 80/80 repeats, 11/11 edges, 1047/1047 unit, 397/397 Chromium, zero scan hits, successful build."
+      ],
+      "residualRisks": [
+        "Browser evidence is recorded Chromium execution, not an independent rerun."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "No changes.",
+      "reviewFindings": [
+        "No blockers in scope."
+      ],
+      "manualNotes": "W2–W6 not reopened."
+    }
+  },
+  "launchContractDigest": "686d6150d8988b601d8a7e4145d79d8626bd6ec9f97c806268ada416d5e92e02",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/fd75a5c7-b029-4cac-a760-1411c5078cf6_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796326816156
+}

@@ -1,0 +1,254 @@
+RE-EMIT CUE: if this output ends with "Output too large ... Full output saved to <path>",
+read that whole file now, before acting. Otherwise read data/captain.md, data/captain-shared.md,
+and data/learnings.md under /Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/data now if any of them is missing below.
+
+================================================================================
+SESSION START (CONTEXT RE-EMIT) - /Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b
+================================================================================
+This session already took the helm at its own startup and has only lost its
+context. Lock ownership is re-verified and the durable records below are
+reprinted, but the sweeps startup already reconciled - project clone refresh,
+secondmate convergence and liveness, pending remote handoff
+retry, X-mode artifact writes, and stale Herdr child cleanup - are NOT repeated.
+Queued wakes ARE still drained: they arrived after startup and are this turn work.
+
+LOCK
+--------------------------------------------------------------------------------
+lock acquired: harness pid 55410
+
+HOME ROLE
+--------------------------------------------------------------------------------
+fm-role: user (default)
+
+BOOTSTRAP
+--------------------------------------------------------------------------------
+(silent - all good)
+
+WAKE QUEUE
+--------------------------------------------------------------------------------
+WARNING: watcher still down (same stale episode; last beat: 317s ago, grace 300s) - full banner already printed this episode.
+================================================================================
+SUPERVISION OPERATING INSTRUCTIONS - primary harness: claude
+================================================================================
+Current state:
+- Lock: held by this session; this session owns normal supervision unless away mode says otherwise.
+- Away/quiet mode: inactive.
+- X mode: inactive; use the default watcher cadence.
+- Supervision host: on; it takes away-posture wakes and, where the dialog mirror is verified, eligible attended wakes itself, and hands the rest to you (protocol at the end of this block).
+- Ordinary wake: the Stop-owned auto-arm (bin/fm-claude-stop-autoarm.sh) already owns watcher continuity; drain and handle the wake, and do not arm another cycle yourself.
+
+Mode: Claude Stop-hook-owned supervision.
+
+When this session owns supervision and away mode is not active:
+1. Drain first with `bin/fm-wake-drain.sh`.
+   After handling all emitted wakes and reconciling open decisions and unread status lines, run the exact `--ack-through` command printed as `WAKE_ACK_REQUIRED`; until then the work remains durable for idempotent re-handling after interruption.
+2. Routine watcher arm and re-arm are owned by the Stop `asyncRewake` hook (`bin/fm-claude-stop-autoarm.sh`), never by you.
+   Every turn end while supervision is needed launches or attaches one home-scoped watcher cycle with no model command and no model tokens.
+   An actionable close wakes you through the hook's exit-2 rewake, delivered as a `Stop hook feedback` message.
+3. On a `Stop hook feedback` wake (`signal:`, `stale:`, `check:`, or `heartbeat`), run `bin/fm-wake-drain.sh` first and handle the wake.
+   Do not run `bin/fm-watch-arm.sh` after an ordinary wake; the next turn end re-arms automatically when supervision is still needed.
+   Do not invent a wake from an attach-status line alone; drain and act only on real wake records, the drain's `OPEN DECISIONS` and `UNREAD STATUS` entries, or a real watcher reason line.
+4. On the one `Stop hook feedback` automatic-mechanism failure notice (`firstmate watcher auto-arm FAILED ...`), drain, inspect the automatic mechanism failure, and do not turn the notice into a repeating manual-arm loop.
+5. If the Stop hook does not claim the home or reports an exhausted failure, inspect its registration and watcher startup path before ending blind.
+   Keep the Stop-owned automatic mechanism as the only Claude arm owner.
+6. Treat `watcher: started ...` and `watcher: attached ...` inside automatic arm output as proof that one live cycle exists.
+   On attach, the arm follows verified identity-matched successors instead of exiting when the first cycle ends.
+7. The durable wake queue preserves actionable events between a rewake and the next Stop-launched arm, while the bounded turn-end guard prevents a blind Stop when recovery did not start.
+   No PreToolUse hook denies fleet commands based on watcher status.
+   [`watcher-continuity.md`](../watcher-continuity.md) owns the exact session-lock recovery boundary.
+8. The turn-end guard (`bin/fm-turnend-guard.sh --claude`) remains the final backstop.
+   It requires the PID-strict live-watcher and fresh-beacon predicate at the Stop boundary, except for the Claude-specific foreign-live-owner safe exit owned by [`turnend-guard.md`](../turnend-guard.md#guard-predicates); that document also owns the distinct model-aware mid-turn pull-guard rules.
+   Otherwise, it allows the stop when a watcher is healthy or an open auto-arm generation claim owns recovery, while fresh failure epochs advance the bounded one-time attended fail-open progression described there.
+9. Waiting on the hook-owned cycle is silent: do not send idle progress while the watcher is parked.
+
+The watcher itself remains `bin/fm-watch.sh`, and `bin/fm-watch-arm.sh` remains the verified arm wrapper that the Stop hook foregrounds on a home that opted out of the [supervision host](../supervision-host.md) (`config/supervision-host-off`).
+Re-arm attaches to an existing healthy cycle when one is already present and follows its verified successor chain.
+See [`watcher-continuity.md`](../watcher-continuity.md) for the arm-layer successor and clean-close failure contract and the Claude ownership model.
+
+Supervision host: on for this home (`config/supervision-host-off` turns it off; [`supervision-host.md`](../supervision-host.md) owns the design).
+The Stop hook runs the supervision host in the arm's place, and everything above still holds with these additions:
+1. Attended (no away record, including a quiet-mode record; see [Postures](../supervision-host.md#postures)): a headless supervision session takes the wakes the supervision branch may take and never wakes you for a routine outcome, so fewer wakes reach you; check wakes, decision wakes, and whatever it cannot take still reach you exactly as above.
+   `supervision-host: branch-outcome: ...` means it handled a wake and recorded captain outcomes for you: run `bin/fm-wake-drain.sh`, process each entry of its `BRANCH OUTCOMES` section as firstmate from the task's current state, because each entry says how long ago it was recorded (tell the captain, land or merge what is ready, answer or escalate a decision, or act on a blocker; your reply covers only entries still open, as if a settled one, such as a PR since merged, had never been listed), then run the `mark-processed` acknowledgement it prints; every drain presents them again until you do.
+   `supervision-host: the supervision session could not take this wake ...` means the wake is yours: handle it as above.
+   A failing turn may include a `supervision-host:` health note about repeated engine errors: tell the captain when it matters and handle the handed-back wake as usual; during cooldown later attended closes reach you unchanged.
+   Routine outcomes never wake you; your next drain lists only visible routine outcomes under `BRANCH OUTCOMES, ROUTINE` for awareness, with nothing to acknowledge. Silent rows do not appear there, but remain available through `bin/fm-branch-outcome.sh list`.
+2. Away (an away record exists and no daemon runs): the host hands each wake to a headless away session that runs the supervision branch's contract under the record, and you are parked.
+   Only a wake the host hands back reaches you, as `Stop hook feedback` carrying the close plus one `supervision-host: <why>` line.
+   That wake is automatic supervision, not the captain's return: drain and handle it under the away posture, and never run the return from it.
+   After the return, a `supervision-host:` line naming the captain's return during a turn means that turn has visible outcomes missing from the return brief, whether the wake was handled or handed back: relay every following `supervision-host: outcome ...` line to the captain (the rows also remain in `bin/fm-branch-outcome.sh list`), then drain and handle any queued wake before acknowledging.
+   Each such visible outcome is also a queued `check: supervision-host outcome <n> ... was recorded after the captain returned` wake, which the drain presents until acknowledged: relay each outcome once, whichever arrives first, and acknowledge its `BRANCH OUTCOMES` entry too when it has one. Silent outcomes remain in the store but do not generate a handoff line or check wake.
+3. `supervision-host: cycle boundary ...` means the host ended its park at its bound: run `bin/fm-wake-drain.sh`, handle whatever it presents, run its printed acknowledgement (an empty queue prints `--ack-through 0`), and end the turn; the next park starts at that turn end.
+4. A guarded command that exits 6 naming the branch actor's lease means the supervision session is handling that task right now: leave the lease alone and retry after it releases, which it does when its turn ends.
+5. Captain outcomes the away session records stay in the outcome store until the return drain presents them; the return brief (`bin/fm-afk-return.sh`) counts them and points you to the `BRANCH OUTCOMES` section for processing and acknowledgement ([Captain outcomes](../supervision-host.md#captain-outcomes)).
+6. `/afk` writes only the record here (`bin/fm-afk-launch.sh start-native` refuses the away daemon on this home); for `/quiet`, follow the [quiet skill](../../.agents/skills/quiet/SKILL.md).
+
+
+================================================================================
+READ-ONCE CONTRACT
+================================================================================
+Everything below is printed in full for this session start: every state/*.meta,
+a compact data/backlog.md listing, a bounded tail of every state/*.status,
+data/projects.md, data/secondmates.md, data/captain.md, data/captain-shared.md,
+and data/learnings.md.
+Do NOT re-read any of them after reading this digest, and do NOT bulk-read
+data/backlog.md or state/*.status: re-reading everything defeats the entire
+point of this command.
+
+Go to a source directly only when:
+  - this digest flagged it ABSENT (then rebuild or create it per AGENTS.md),
+  - its contents looked unparseable or corrupt,
+  - an individual full status log is needed for older wake-event history, or a
+    status line was capped and its tail matters (each task's full log path is
+    printed with its tail),
+  - a full task body is needed (bin/fm-tasks-axi.sh show <id> --full, or data/backlog.md),
+  - the backlog listing disclosed omitted queued items and this turn needs them,
+  - the NETWORK CHECKS section reported its checks still IN PROGRESS and this
+    turn needs their verdict (bin/fm-startup-network.sh report),
+  - or a STARTUP TRUNCATED banner named the stage that would have printed it, in
+    which case that stage's sources were never emitted and must be reconciled,
+  - or a context re-emit opened with a read cue because the
+    harness cut the digest short.
+
+================================================================================
+FLEET STATE
+================================================================================
+
+data/backlog.md
+--------------------------------------------------------------------------------
+compact backlog listing (tasks-axi; done rows omitted; every in-flight, held, and blocked row shown in full; ready queued bounded to 20; task bodies omitted)
+
+in flight:
+count: 1
+tasks[1]{id,state,kind,repo,title,blocked_by,hold_kind,hold_reason}:
+  chiri-prd-2,in_flight,ship,chiri,PRD-2 README,none,"-","-"
+
+held (captain- or time-gated; an in-flight item that is also held appears in both groups):
+count: 1
+tasks[1]{id,state,kind,repo,title,blocked_by,hold_kind,hold_reason}:
+  chiri-val2-owner-calls,queued,captain,chiri,"Owner decisions from the second validation (README time statement, stale rule, s\n... (truncated, 96 chars total - use show chiri-val2-owner-calls --full to see complete text)",none,captain,"From VAL-2's report (data/chiri-val-fable/report.md, section 13) and the lead's reading. (1) README: what it says about time spent against the 4 to 6 hour guidance; the validator recommends stating the real elapsed time and the parallel agent effort plainly. (2) Stale rule (finding 9): keep 'any edit makes a pending suggestion out of date', or narrow it so a suggestion survives edits that do not touch its target (rebased onto the new revision only when the target text is byte-identical); lead recommends narrowing; the notice wording is being made true either way. (3) OpenRouter live check: needs Chiri's key placed by the owner; its recorded lines go into the README. (4) Repository host, name, owner and visibility, with the note that raw sessions contain the owner's email, machine names and other projects' folder names. (5) Approval for the lead to run the session collection and commit it at the very end. Decided by the lead, not waiting: finding 1 (the selection inside a block is passed to the model as a focus), and the wording of four microcopy lines."
+
+blocked queued:
+count: 0
+tasks: 0 blocked queued tasks in this backlog
+
+ready queued (dispatchable now):
+count: 2
+ready[2]{id,state,kind,repo,title}:
+  chiri-val-opus-2,queued,scout,chiri,"VAL-3 Second validation of engineering and AI (Claude Opus 5.5, max)"
+  chiri-val-fable-2,queued,scout,chiri,"VAL-4 Second validation of product, design and alignment (Claude Fable, max)"
+ready_public_followups: 0 delivery-ready obligations
+(shown 2 of 2 ready queued item(s))
+Full task bodies remain available on demand: bin/fm-tasks-axi.sh show <id> --full when compatible tasks-axi is available, or data/backlog.md.
+
+Work under way (state/*.meta)
+--------------------------------------------------------------------------------
+
+--- chiri-prd-2 ---
+window=default:w123:p2
+endpoint_task_id=chiri-prd-2
+worktree=/Users/and3/.treehouse/chiri-8e776d/5/chiri
+project=/Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/projects/chiri
+harness=pi
+kind=ship
+mode=local-only
+yolo=on
+branch=fm/chiri-prd-2
+tasktmp=/tmp/fm-chiri-prd-2
+model=openai-codex/gpt-6.2-astra
+effort=medium
+busy_gen=g1796135639.36433.17546
+spawn_gen=s1796135640.27173.18117
+backend=herdr
+herdr_session=default
+herdr_workspace_id=w123
+herdr_tab_id=w123:t2
+herdr_pane_id=w123:p2
+endpoint: alive (backend=herdr window=default:w123:p2)
+status tail (last 5 line(s), each capped at 220 characters, wake-EVENT history, not current state; full log: /Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/state/chiri-prd-2.status):
+resolved [key=landing] [at=1796136281]: answered: Landing check on a9903860a15f5aa3bed78210fbd0bece39b2059c: the gate and the secret scan pass in a clean copy, the structure and the voice are right, and the c [truncated]
+paused [at=1796136300]: waiting for the project lead to report that DSN-2, PRD-1 and ENG-5b have merged
+paused [at=1796138073]: waiting for the project lead to report that DSN-P1, ENG-H1 and AI-Q1 have merged
+paused [at=1796143878]: waiting for the project lead to report that DSN-P1, FOCUS-1, ENG-H2a and ENG-H2b have merged
+resolved [at=1796149607]: Quality round landed. Rebasing, updating the final walkthrough, screenshot and checks.
+
+Orphan status logs (state/*.status without matching .meta)
+--------------------------------------------------------------------------------
+(none)
+
+AFK
+--------------------------------------------------------------------------------
+absent
+
+================================================================================
+NETWORK CHECKS
+================================================================================
+completed off the startup path in 1s: GitHub authentication.
+(silent - no problems found)
+
+================================================================================
+CONTEXT
+================================================================================
+
+data/projects.md
+--------------------------------------------------------------------------------
+# Projects
+
+- chiri [local-only +yolo] - Chiri take-home: AI co-author Markdown editor (Next.js, Effect, Tiptap); the owner's working folder is [MASKED-PATH] (added 2026-12-01)
+
+data/secondmates.md
+--------------------------------------------------------------------------------
+ABSENT
+
+data/captain.md
+--------------------------------------------------------------------------------
+# Captain preferences — chiri
+
+Recorded 2026-12-01 from the captain's own instructions in the first session.
+
+- Secrets: never ask for a key to be pasted into a session, never display or log one. The captain puts a key on the clipboard and I write it to `.env.local` in the chiri folder without displaying it. The Claude key is in place (2026-12-01); the OpenRouter key comes later.
+- Documentation first: use https://effect.website/ (v4 docs) and Context7 for every library, framework or SDK; no code written without consulting them.
+- Stack: strict TypeScript, Effect, hexagonal from the first slice; ports only where an implementation really changes (SuggestionGenerator, DocumentRepository, later CollaborationTransport).
+- Process: spec first (SPEC.md, KANBAN.md); tickets split by area (Product, Design, Tech, AI, QA); every delegated ticket has a definition, acceptance criteria, definition of done, guardrails and an evaluation pattern.
+- Execution: Pi agents in teams. Designers use the hallmark skill, engineers use ponytail. Pi's council helps evaluate. Model `openai-codex/gpt-6.2-astra`, max thinking when the ticket needs it (explicit permission for max).
+- Review: I review each completion with my own ponytail review and the taste skill.
+- Merging: I merge a finished ticket myself when its checks pass on the exact commit, the council has no open blocker and my review is clean; one-line note per merge. Destructive, security-sensitive or out-of-scope matters still go to the captain.
+- Skills: I may install what the development cycle needs.
+- Roadmap order: card 1 MVP, card 2 OpenRouter, submission gate; cards 3 and 4 stay blocked until those pass.
+- Submission: raw AI session files must be committed unedited (masking secrets only); creating the GitHub or GitLab repository needs the captain's explicit yes with name, owner and visibility.
+- Quality round (owner's words, 2026-12-01): designers are Pi agents on GPT-6.2 Astra at max thinking with hallmark, "to make it look pretty"; engineering and AI work is Pi agents on GPT-6.2 Astra at max thinking with sub-agents and ponytail; I may also launch Claude Opus 5.5 and Claude Fable agents at max "to align and correct, validate the results". Max effort is explicitly allowed for all of these.
+- Keys, update 2026-12-01: the owner told me to create the Claude API key myself by controlling their browser at the Console's keys page, without seeing it ("you can just copy to clipboard and then use it"). That instruction covers creating that one key; it is not a standing permission for other account actions (I did not use the organization-scoped key on the admin API, and I do not delete or disable keys).
+
+data/captain-shared.md (shared, main-authoritative, read-only in secondmate homes)
+--------------------------------------------------------------------------------
+ABSENT
+
+data/learnings.md
+--------------------------------------------------------------------------------
+# Learnings — chiri home
+
+- 2026-12-01: The chiri folder is the origin of the managed copy at `projects/chiri`. Work merges into the managed copy's `main`; after each merge, fast-forward the owner's folder with `git -C "<owner folder>" pull --ff-only "<managed copy>" main` (captain-approved, fast-forward only).
+- 2026-12-01: hallmark is installed for Pi at `[MASKED-PATH]`, copied from github.com/Nutlope/hallmark at commit 04977e15f3dfd6ee4b74c887dac3eb52665d6c92 after reading it. Never run its `install.mjs` or `install-hook.mjs`. Its image generation only runs with `TOGETHER_API_KEY`, which is not set.
+- 2026-12-01: Pi lists hallmark, ponytail and council-mode (checked with a one-off non-interactive run). Pi models: `openai-codex/gpt-6.2-astra` and `openai-codex/gpt-6.2-sol`.
+- 2026-12-01: git has no configured identity on this machine; commits use the auto-detected one, as in the owner's other repositories. Mention it before the first push.
+- 2026-12-01: Council advisor profiles live in the project at `.pi/agents/council-*.md` (created by the scaffold ticket). Project-level Pi resources can raise a trust prompt on a new copy; check each launch.
+- 2026-12-01: The demo generator applies only tightening rules (filler removal, wordy-phrase replacement, first sentence for shorten) and returns the original otherwise. The starter document (PRD-1) must therefore contain several of its known wordy phrases and one multi-sentence paragraph, and the browser tests (QA-1) must use such text.
+- 2026-12-01: A locally delivered task is bound to the first commit it reports as ready. If my landing check finds a defect after that, do not send the same task back: either merge the reported commit when it is safe and open a follow-up ticket for the fix, or open a carry-over ticket that merges the corrected branch under a new record (done for the submission tooling: chiri-qa-3 to chiri-qa-3b).
+- 2026-12-01: An Anthropic key can be scoped to the whole organization instead of one workspace. Such a key gets HTTP 400 on every Claude API request unless the request names a workspace in the `anthropic-workspace-id` header (docs: platform.claude.com/docs/en/manage-claude/api-keys, "Select a workspace"). The key stored for chiri on 2026-12-01 is of that kind; the live Claude check waits on the owner's choice (held item chiri-claude-key). An organization-scoped personal key also works on the organization's admin API with its owner's permissions, so do not use it for anything but suggestion requests without the owner's word.
+- 2026-12-01 (for the submission gate): a count-only check of the raw session files found no key-shaped text, but they do contain the owner's email address (lead session and the helper sessions), the machine's user and host name, and folder names of the owner's other projects that startup tools listed. Say this when asking the owner for the repository name, owner and visibility, and recommend a private repository; the assessment allows masking secrets only. Commit hashes are quoted all through the sessions, so rewriting commit authorship before pushing would break that link.
+- 2026-12-01: this home's notification-helper sessions are stored in `[MASKED-PATH]`, a folder shared with other homes' sessions. Only files that mention this home belong in the chiri archive (three so far, ids starting cf82c198, d3570354, 94383d98; the current one is named in `state/.supervision-host-engine`). Re-check for new ones before the final collection and list each by file, never the folder.
+- 2026-12-01: One worker read the role contract's "do not delegate the task" as forbidding reviewer and council helpers and reported without them. The standing additions (`config/brief-include.md`, "Team") now say explicitly that those helpers are authorised and expected; check each report for the team review and the council memo before landing.
+- 2026-12-01: For my own browser checks of a dev server, open `http://localhost:<port>`, not `127.0.0.1`: Next.js blocks its development resources for other hosts and the editor never mounts (PRD-1 adds the host to `allowedDevOrigins`). Run the server from a clean scratch copy with `SUGGESTION_PROVIDER=fake`, use a named browser session (`CHROME_DEVTOOLS_AXI_SESSION`), and use the platform shortcut for undo (`Meta+z` on this Mac); the app's own shortcuts accept Ctrl or ⌘.
+- 2026-12-01: Context7 ran out of its monthly quota for this machine mid-build ("Monthly quota exceeded. Create a free API key at https://context7.com/dashboard"), for my connection and for the teams'. Fallback authorised and written into the standing additions: the installed package at the pinned version plus the official documentation sites, listed in each report. A key is the owner's to create; asked on 2026-12-01.
+- 2026-12-01: The owner's Chrome (v158) has remote debugging on port 9222, but every new connection waits for the owner to click "Allow" in Chrome; `chrome-devtools-axi` with `CHROME_DEVTOOLS_AXI_AUTO_CONNECT=1` reports `BRIDGE_NOT_READY` until then. No Claude-in-Chrome or computer-use tools were available in this session. Anything I print from that browser ends up in the raw session files that get submitted, so use targeted `eval` calls that return only booleans and generic labels, never page snapshots or screenshots of the Console, and discard all tool output while a secret is on screen.
+- 2026-12-01: Quality round tasks: chiri-dsn-p1, chiri-eng-h1, chiri-ai-q1 (Pi, Astra, max) and scouts chiri-val-opus (claude-opus-5-5, max) and chiri-val-fable (claude-fable-5-2, max). Claude worker sessions are stored under `~/.claude/projects/-Users-and3--treehouse-chiri-8e776d-*-chiri`; ENG-H1 adds that line to `ai-sessions/SOURCES.md`. The README ticket (chiri-prd-2) waits for all three ship tickets, then retakes its screenshot.
+- 2026-12-01: The browser-control bridge on port 9224 (default session, auto-connect) belongs to the owner's other home (`[MASKED-PATH]`); never use the default session for chiri. My sessions are `chiri-lead` (own headless browser) and `chiri-console` (the owner's Chrome, needs their Allow click each time).
+- 2026-12-01: Driving the owner's Chrome: a single long-lived raw connection (my helper in the session scratchpad) keeps the Allow prompt up; `chrome-devtools-axi` auto-connect recycles its bridge and makes the prompt vanish. The Console is in Spanish. Lesson from a stray click: after any click that can close a dialog, re-check that the dialog is still open before the next coordinate click, and prefer closing the tab over clicking a close button; the owner then said not to touch other keys. A working workspace-scoped Claude key (expires 2026-12-08) is in `.env.local`; live results are in `data/live-runs/`.
+
+================================================================================
+NEXT STEP
+================================================================================
+Follow the supervision operating instructions block above for harness 'claude'.
+This script never starts supervision itself.
+
+The digest above is complete for this session start. The READ-ONCE CONTRACT
+section near the top of it governs what may still be read from disk.

@@ -1,0 +1,121 @@
+{
+  "runId": "a9a8c880-d8a5-4aed-8324-8a38333afd39",
+  "parentSessionId": "01a2327f-f312-74c6-ad4a-ebf27df06ac3",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 88558,
+    "output": 25276,
+    "cacheRead": 516608,
+    "cacheWrite": 0,
+    "cost": 1.9261471999999995,
+    "turns": 20
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "The report identifies both rendering sites, reproduces the starter and maps/compass ranges, and specifies regression tests."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "node --input-type=module",
+          "result": "passed",
+          "summary": "Read-only probe reproduced shared whitespace and suffix anchoring with the installed packages."
+        },
+        {
+          "command": "git -C /Users/and3/.treehouse/chiri-8e776d/1/chiri --no-optional-locks diff --cached --quiet",
+          "result": "passed",
+          "summary": "No staged changes."
+        }
+      ],
+      "validationOutput": [
+        "Starter Shorter requires shifting the deletion by one position; maps/compass requires two."
+      ],
+      "residualRisks": [
+        "Browser behavior was not exercised. The proposed tie-break deliberately leaves ambiguous mixed replacements alone."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "No repository files changed; only the requested external report was written.",
+      "reviewFindings": [],
+      "manualNotes": "Inspected SPEC §4.9, both validation findings, existing tests, and pinned package sources. No npm, server, or endpoint browsing."
+    }
+  },
+  "launchContractDigest": "9b931791d8738a4d436627cbf3b0d20be4be8f071b21c2cd14609d120a46e604",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/a9a8c880-d8a5-4aed-8324-8a38333afd39_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796144468219
+}

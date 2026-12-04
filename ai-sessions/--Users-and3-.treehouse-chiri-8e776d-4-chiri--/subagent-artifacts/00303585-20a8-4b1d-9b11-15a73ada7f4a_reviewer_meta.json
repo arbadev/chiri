@@ -1,0 +1,123 @@
+{
+  "runId": "00303585-20a8-4b1d-9b11-15a73ada7f4a",
+  "parentSessionId": "01a2331b-ce56-739e-82c1-2239e18d46bc",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 164950,
+    "output": 26725,
+    "cacheRead": 974976,
+    "cacheWrite": 0,
+    "cost": 2.7785904,
+    "turns": 27
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Six concrete fidelity findings, positive controls, source locations and scoped corrections."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git -C /Users/and3/.treehouse/chiri-8e776d/4/chiri diff 435ed81..2b88ff8",
+          "result": "passed",
+          "summary": "Reviewed the six changed paths against ENG-H4."
+        },
+        {
+          "command": "node --input-type=module (in-memory Markdown/schema replays)",
+          "result": "passed",
+          "summary": "Compared first and second canonical bytes, node equality and schema validation; isolated base and HEAD parsers."
+        }
+      ],
+      "validationOutput": [
+        "Confirmed mark loss, invalid listItem, HTML loss, blank-line drift, list-wrap drift and paragraph-to-heading conversion."
+      ],
+      "residualRisks": [
+        "No new browser or full-suite run. Modeled HTML used a local DOM stand-in; no-edit revision impact was traced in source rather than observed in storage."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no edits.",
+      "reviewFindings": [
+        "Blockers: W1–W4. Additional acceptance gaps: W5–W6."
+      ],
+      "manualNotes": "Read the full ponytail skill and supplied evidence. Gate and scan counts are from the supplied logs, not claimed as fresh runs."
+    }
+  },
+  "launchContractDigest": "707356c301812e12b15fe5d904edcb8f44dd6651c445a504a557cbf0d06abb5c",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-4-chiri--/subagent-artifacts/00303585-20a8-4b1d-9b11-15a73ada7f4a_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796155641219
+}

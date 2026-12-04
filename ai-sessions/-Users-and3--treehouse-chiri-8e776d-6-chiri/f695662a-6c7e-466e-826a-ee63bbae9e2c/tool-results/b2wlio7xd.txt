@@ -1,0 +1,588 @@
+=================== src/adapters/inbound/editor/editor-surface.module.css
+ 1 │ .writing {
+ 2 │   min-height: var(--space-8);
+ 3 │ }
+ 4 │ 
+ 5 │ .writing:focus { outline: none; } /* The caret marks focus in prose; controls keep their rings. */
+ 6 │ .writing > * + * { margin-block-start: var(--space-4); }
+ 7 │ .writing > * + :is(h1, h2, h3, h4, h5, h6) { margin-block-start: var(--space-6); }
+ 8 │ .writing a { color: var(--accent); text-decoration: underline; text-underline-offset: 0.16em; }
+ 9 │ .writing blockquote {
+10 │   margin-inline: 0;
+11 │   padding-inline-start: var(--space-4);
+12 │   border-inline-start: 2px solid var(--control-border);
+13 │   color: var(--text-muted);
+14 │ }
+15 │ .writing :not(pre) > code {
+16 │   padding: var(--space-1);
+17 │   border: 1px solid var(--border);
+18 │   border-radius: var(--radius-s);
+19 │   background: var(--surface-raised);
+20 │ }
+21 │ .writing pre {
+22 │   overflow-x: auto;
+23 │   padding: var(--space-4);
+24 │   border-inline-start: 2px solid var(--control-border);
+25 │   background: var(--surface-raised);
+26 │ }
+27 │ .writing :is(ol, ul) { padding-inline-start: var(--space-5); }
+28 │ .writing li + li, .writing li > :is(ul, ol) { margin-block-start: var(--space-1); }
+29 │ .writing hr { margin-block: var(--space-6); border: 0; border-top: 1px solid var(--control-border); }
+30 │ 
+31 │ .srOnly {
+32 │   position: absolute;
+33 │   width: 1px;
+34 │   height: 1px;
+35 │   overflow: hidden;
+36 │   clip-path: inset(50%);
+37 │   white-space: nowrap;
+38 │ }
+39 │ 
+40 │ @media (max-width: 40rem) {
+41 │   /* The last paragraph must still be scrollable above the dock, including a wrapped failure. */
+42 │   .writing:has(:global(.action-bar)) { padding-bottom: 45dvh; }
+43 │   .writing :global(.action-bar) {
+44 │     position: fixed;
+45 │     z-index: 1;
+46 │     inset: auto 0 0;
+47 │     max-height: 45dvh;
+48 │     overflow-y: auto;
+49 │     padding: var(--space-3);
+50 │     padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
+51 │     border-radius: var(--radius-m) var(--radius-m) 0 0;
+52 │   }
+53 │   .writing :global(.action-bar):has([data-testid="prompt"]) {
+54 │     display: grid;
+55 │     grid-template-columns: repeat(4, minmax(0, 1fr));
+56 │   }
+57 │   .writing [data-testid="prompt"] { grid-column: span 3; }
+58 │   .writing [data-testid="refine"] { flex-basis: 100%; }
+59 │   .writing button { padding-inline: var(--space-2); }
+60 │ }
+61 │ 
+62 │ .header { gap: var(--space-3); }
+63 │ .title {
+64 │   flex: 1;
+65 │   overflow: hidden;
+66 │   text-overflow: ellipsis;
+67 │   white-space: nowrap;
+68 │ }
+69 │ .notice { margin-block-end: var(--space-4); }
+=================== src/adapters/inbound/editor/suggestion/suggestion.module.css
+1 │ .rationale { flex-basis: 100%; white-space: normal; }
+2 │ .rationale[role="alert"] { color: var(--danger); }
+3 │ .rationale[data-testid="stale-notice"] { color: var(--warning); }
+4 │ .rationale p + p { margin-top: var(--space-1); }
+5 │ .block { display: block; padding-inline-start: var(--space-2); border-inline-start: 2px solid currentColor; }
+=================== src/design/tokens.css
+ 1 │ /* Hallmark · genre: editorial · shape: app screen · theme: custom (a quiet paper-like writing desk) · axes: light/roman-serif/cool · posture: restrained */
+ 2 │ /* Critique: let the revision marks, not the frame around the editor, carry the colour. */
+ 3 │ :root {
+ 4 │   color-scheme: light;
+ 5 │   --surface: #f8f6f0;
+ 6 │   --surface-raised: #fffdf8;
+ 7 │   --text: #252622;
+ 8 │   --text-muted: #626158;
+ 9 │   --border: #d4d0c4;
+10 │   --control-border: #858276;
+11 │   --accent: #254e74;
+12 │   --accent-contrast: #fffdf8;
+13 │   --focus-ring: #226298;
+14 │   --diff-insert-bg: #deecdd;
+15 │   --diff-insert-text: #255436;
+16 │   --diff-delete-bg: #f2e0dc;
+17 │   --diff-delete-text: #834238;
+18 │   --diff-target-bg: #dce6ef;
+19 │   --diff-stale-text: #655f55;
+20 │   --danger: #953c32;
+21 │   --warning: #785600;
+22 │   --shadow-raised: 0 2px 5px #382d1812;
+23 │ 
+24 │   --font-prose: Charter, "Bitstream Charter", Georgia, serif;
+25 │   --font-ui: system-ui, sans-serif;
+26 │   --font-mono: ui-monospace, Menlo, Consolas, monospace;
+27 │   --text-size-body: 1.125rem;
+28 │   --line-height-body: 1.6;
+29 │   --line-height-heading: 1.2;
+30 │   --line-height-ui: 1.4;
+31 │   --line-height-code: 1.5;
+32 │   --tracking-wordmark: -0.04em;
+33 │   --text-size-small: 0.8125rem;
+34 │   --text-size-ui: 0.9375rem;
+35 │   --text-size-h1: 2rem;
+36 │   --text-size-h2: 1.5rem;
+37 │   --text-size-h3: 1.25rem;
+38 │   --space-1: 0.25rem;
+39 │   --space-2: 0.5rem;
+40 │   --space-3: 0.75rem;
+41 │   --space-4: 1rem;
+42 │   --space-5: 1.5rem;
+43 │   --space-6: 2rem;
+44 │   --space-7: 3rem;
+45 │   --space-8: 4rem;
+46 │   --measure: 70ch;
+47 │   --radius-s: 0.25rem;
+48 │   --radius-m: 0.5rem;
+49 │   --control-height: 2.75rem;
+50 │   --duration-fast: 120ms;
+51 │   --easing-standard: ease-out;
+52 │ }
+53 │ 
+54 │ @media (prefers-color-scheme: dark) {
+55 │   :root {
+56 │     color-scheme: dark;
+57 │     --surface: #20221f;
+58 │     --surface-raised: #2a2c28;
+59 │     --text: #edeae1;
+60 │     --text-muted: #bbb8ad;
+61 │     --border: #46483f;
+62 │     --control-border: #898b7f;
+63 │     --accent: #a7ccee;
+64 │     --accent-contrast: #152536;
+65 │     --focus-ring: #9cccf5;
+66 │     --diff-insert-bg: #2b4335;
+67 │     --diff-insert-text: #beebca;
+68 │     --diff-delete-bg: #4a3430;
+69 │     --diff-delete-text: #f2c3b9;
+70 │     --diff-target-bg: #324557;
+71 │     --diff-stale-text: #bcb5a9;
+72 │     --danger: #ffb5a7;
+73 │     --warning: #e8c981;
+74 │     --shadow-raised: 0 2px 5px #00000030;
+75 │   }
+76 │ }
+77 │ 
+78 │ @media (prefers-reduced-motion: reduce) {
+79 │   :root { --duration-fast: 0ms; }
+80 │ }
+=================== src/design/base.css
+  1 │ /* Hallmark · genre: editorial · shape: app screen · theme: custom (a quiet paper-like writing desk) · posture: restrained */
+  2 │ /* Critique: keep chrome narrow; give changed words the same baseline and leading as the draft. */
+  3 │ *, *::before, *::after { box-sizing: border-box; }
+  4 │ html, body { overflow-x: clip; }
+  5 │ html { scrollbar-color: var(--control-border) var(--surface); }
+  6 │ body {
+  7 │   margin: 0;
+  8 │   background: var(--surface);
+  9 │   color: var(--text);
+ 10 │   font: var(--text-size-body)/var(--line-height-body) var(--font-prose);
+ 11 │   caret-color: var(--accent);
+ 12 │ }
+ 13 │ ::selection { color: var(--accent-contrast); background: var(--accent); }
+ 14 │ :focus-visible, [data-preview="focus"] {
+ 15 │   outline: 2px solid var(--focus-ring);
+ 16 │   outline-offset: 3px;
+ 17 │ }
+ 18 │ body > header {
+ 19 │   display: flex;
+ 20 │   align-items: baseline;
+ 21 │   justify-content: space-between;
+ 22 │   padding: var(--space-3) var(--space-5);
+ 23 │   border-bottom: 1px solid var(--border);
+ 24 │ }
+ 25 │ body > header h1, .wordmark {
+ 26 │   font: italic bold var(--text-size-h2)/var(--line-height-heading) var(--font-prose);
+ 27 │   letter-spacing: var(--tracking-wordmark);
+ 28 │ }
+ 29 │ body > main {
+ 30 │   width: min(var(--measure), calc(100% - 2 * var(--space-5)));
+ 31 │   margin-inline: auto;
+ 32 │   padding-block: var(--space-7) var(--space-8);
+ 33 │   overflow-wrap: break-word;
+ 34 │ }
+ 35 │ h1, h2, h3, p { margin: 0; }
+ 36 │ h1, h2, h3 { line-height: var(--line-height-heading); text-wrap: balance; }
+ 37 │ h1 { font-size: var(--text-size-h1); }
+ 38 │ h2 { font-size: var(--text-size-h2); }
+ 39 │ h3 { font-size: var(--text-size-h3); }
+ 40 │ p + p { margin-top: var(--space-4); }
+ 41 │ code, kbd, pre { font: var(--text-size-small)/var(--line-height-code) var(--font-mono); }
+ 42 │ ins { background: var(--diff-insert-bg); color: var(--diff-insert-text); text-decoration: underline; text-underline-offset: 0.16em; }
+ 43 │ del { background: var(--diff-delete-bg); color: var(--diff-delete-text); text-decoration: line-through; }
+ 44 │ mark { background: var(--diff-target-bg); color: var(--text); border-bottom: 1px dotted var(--accent); }
+ 45 │ .stale, [data-session-state]:has(.stale) :is(ins, del), .stale :is(ins, del) {
+ 46 │   color: var(--diff-stale-text); background: var(--surface); text-decoration-style: dotted;
+ 47 │ }
+ 48 │ 
+ 49 │ button, input, .action-bar, .caption, .state-name {
+ 50 │   font: var(--text-size-ui)/var(--line-height-ui) var(--font-ui);
+ 51 │ }
+ 52 │ button, input {
+ 53 │   min-height: var(--control-height);
+ 54 │   border: 1px solid var(--control-border);
+ 55 │   border-radius: var(--radius-s);
+ 56 │   padding: var(--space-2) var(--space-3);
+ 57 │   background: var(--surface-raised);
+ 58 │   color: var(--text);
+ 59 │ }
+ 60 │ button { cursor: pointer; white-space: nowrap; }
+ 61 │ input { min-width: 0; width: 100%; }
+ 62 │ input::placeholder { color: var(--text-muted); opacity: 1; }
+ 63 │ .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+ 64 │ button:not(:disabled):is(:hover, [data-preview="hover"]) { text-decoration: underline; text-underline-offset: 0.16em; }
+ 65 │ input:not(:disabled):is(:hover, [data-preview="hover"]) { border-color: var(--accent); }
+ 66 │ button:not(:disabled):active { box-shadow: inset 0 0 0 2px currentColor; }
+ 67 │ button:disabled, input:disabled {
+ 68 │   background: var(--surface); color: var(--text-muted); border: 1px dashed var(--control-border); cursor: not-allowed;
+ 69 │ }
+ 70 │ .action-bar {
+ 71 │   display: flex;
+ 72 │   flex-wrap: wrap;
+ 73 │   align-items: center;
+ 74 │   gap: var(--space-2);
+ 75 │   padding: var(--space-2);
+ 76 │   border: 1px solid var(--border);
+ 77 │   border-radius: var(--radius-m);
+ 78 │   background: var(--surface-raised);
+ 79 │   box-shadow: var(--shadow-raised);
+ 80 │ }
+ 81 │ .action-bar input { flex: 1 1 16ch; }
+ 82 │ 
+ 83 │ /* Specimen layout only. The writing controls above are shared with the editor. */
+ 84 │ .caption, .state-name { color: var(--text-muted); }
+ 85 │ .specimen section { padding-block: var(--space-6); border-bottom: 1px solid var(--border); }
+ 86 │ .specimen section > h2 { margin-bottom: var(--space-4); }
+ 87 │ .swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 23ch), 1fr)); gap: var(--space-2); list-style: none; padding: 0; margin: 0; }
+ 88 │ .swatches li { display: flex; align-items: center; gap: var(--space-2); }
+ 89 │ .swatch { width: var(--space-5); height: var(--space-5); border: 1px solid var(--control-border); border-radius: var(--radius-s); flex-shrink: 0; }
+ 90 │ .type-sample, .state-sample { display: grid; gap: var(--space-3); }
+ 91 │ .state-sample + .state-sample { margin-top: var(--space-5); }
+ 92 │ .control-pair { display: flex; gap: var(--space-2); }
+ 93 │ 
+ 94 │ @media (prefers-reduced-motion: reduce) {
+ 95 │   *, *::before, *::after {
+ 96 │     animation: none !important;
+ 97 │     transition: none !important;
+ 98 │     scroll-behavior: auto !important;
+ 99 │   }
+100 │ }
+=================== src/adapters/inbound/editor/suggestion/session.ts
+ 1 │ import type { DecorationSet } from "@tiptap/pm/view";
+ 2 │ import type { TextRange } from "../../../../domain/model";
+ 3 │ import { transition, type Session, type SessionEvent } from "../../../../domain/session";
+ 4 │ 
+ 5 │ export type Attempt = Extract<Session, { _tag: "generating" }>["attempt"];
+ 6 │ 
+ 7 │ // React and editor transactions share this synchronous cursor; an edit must disable Accept before the next render.
+ 8 │ export function wireSession(changed: (state: Session, event: SessionEvent, drawing?: { range?: TextRange; diff?: DecorationSet }) => void,
+ 9 │   generate: (attempt: Attempt, signal: AbortSignal, event: SessionEvent) => void) {
+10 │   let state: Session = { _tag: "idle" };
+11 │   let controller: AbortController | undefined;
+12 │   return {
+13 │     current: () => state,
+14 │     dispatch(event: SessionEvent, drawing?: Parameters<typeof changed>[2]) {
+15 │       const before = state;
+16 │       state = transition(before, event);
+17 │       if (state === before) return;
+18 │       changed(state, event, drawing);
+19 │       if (state._tag === "generating" && before._tag === "generating" && before.attempt.requestId === state.attempt.requestId) return;
+20 │       controller?.abort();
+21 │       if (state._tag === "generating") {
+22 │         controller = new AbortController();
+23 │         generate(state.attempt, controller.signal, event);
+24 │       }
+25 │     },
+26 │     destroy: () => controller?.abort(),
+27 │   };
+28 │ }
+=================== src/adapters/inbound/editor/suggestion/client.ts
+ 1 │ import { Effect, Schema } from "effect";
+ 2 │ import { GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, GeneratorUnavailable, InvalidGeneratorOutput, InvalidRequest, NoChangeSuggested, type SuggestionRequestError } from "../../../../domain/errors";
+ 3 │ import type { SuggestionRequest } from "../../../../domain/request";
+ 4 │ import { FailureResponse, SuggestionResponse } from "../../http/contract";
+ 5 │ 
+ 6 │ function requestError(error: typeof FailureResponse.Type.error): SuggestionRequestError {
+ 7 │   switch (error._tag) {
+ 8 │     case "InvalidRequest": return new InvalidRequest({ field: "body" });
+ 9 │     case "NoChangeSuggested": return new NoChangeSuggested({ rationale: error.rationale ?? "" });
+10 │     case "GeneratorMisconfigured": return new GeneratorMisconfigured();
+11 │     case "GeneratorRefused": return new GeneratorRefused();
+12 │     case "GeneratorRateLimited": return new GeneratorRateLimited();
+13 │     case "InvalidGeneratorOutput": return new InvalidGeneratorOutput();
+14 │     case "UnexpectedFailure":
+15 │     case "GeneratorUnavailable": return new GeneratorUnavailable();
+16 │   }
+17 │ }
+18 │ 
+19 │ export function postSuggestion(input: SuggestionRequest, signal: AbortSignal) {
+20 │   const invalid = () => new InvalidGeneratorOutput();
+21 │   return Effect.gen(function*() {
+22 │     const response = yield* Effect.tryPromise({
+23 │       try: () => fetch("/api/suggestions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal }),
+24 │       catch: () => new GeneratorUnavailable(),
+25 │     });
+26 │     const json = yield* Effect.tryPromise({ try: (): Promise<unknown> => response.json(), catch: invalid });
+27 │     if (!response.ok) {
+28 │       const { error } = yield* Schema.decodeUnknownEffect(FailureResponse)(json).pipe(Effect.mapError(invalid));
+29 │       return yield* Effect.fail(requestError(error));
+30 │     }
+31 │     const { suggestion } = yield* Schema.decodeUnknownEffect(SuggestionResponse)(json).pipe(Effect.mapError(invalid));
+32 │     return suggestion;
+33 │   });
+34 │ }
+=================== src/adapters/inbound/editor/markdown/blocks.ts
+ 1 │ import type { MarkdownManager } from "@tiptap/markdown";
+ 2 │ import type { Node } from "@tiptap/pm/model";
+ 3 │ import type { TextRange } from "../../../../domain/model";
+ 4 │ 
+ 5 │ interface MarkdownBlock extends TextRange {
+ 6 │   markdown: string;
+ 7 │   editorFrom: number;
+ 8 │   editorTo: number;
+ 9 │ }
+10 │ 
+11 │ const separator = "\n\n";
+12 │ 
+13 │ export function markdownBlocks(doc: Node, manager: MarkdownManager): MarkdownBlock[] {
+14 │   const blocks: MarkdownBlock[] = [];
+15 │   let from = 0;
+16 │   doc.forEach((node, editorFrom) => {
+17 │     const markdown = manager.serialize(node.toJSON());
+18 │     const to = from + markdown.length;
+19 │     blocks.push({ markdown, from, to, editorFrom, editorTo: editorFrom + node.nodeSize });
+20 │     from = to + separator.length;
+21 │   });
+22 │   return blocks;
+23 │ }
+24 │ 
+25 │ export function canonicalMarkdown(doc: Node, manager: MarkdownManager): string {
+26 │   return markdownBlocks(doc, manager).map(block => block.markdown).join(separator);
+27 │ }
+28 │ 
+29 │ export function blockRange(blocks: readonly MarkdownBlock[], selection: { from: number; to: number }): TextRange | null {
+30 │   const { from, to } = selection;
+31 │   // Selections are half-open; a cursor on a boundary belongs to the following block, except at EOF.
+32 │   const first = blocks.find(block => block.editorTo > from) ?? blocks.at(-1);
+33 │   const last = from === to ? first : blocks.findLast(block => block.editorFrom < to);
+34 │   return first && last && first.from < last.to ? { from: first.from, to: last.to } : null;
+35 │ }
+=================== src/adapters/inbound/editor/markdown/extensions.ts
+ 1 │ import { Markdown } from "@tiptap/markdown";
+ 2 │ import StarterKit from "@tiptap/starter-kit";
+ 3 │ 
+ 4 │ export const extensions = [
+ 5 │   StarterKit.configure({
+ 6 │     trailingNode: false,
+ 7 │     link: {
+ 8 │       markdownLinks: true, openOnClick: false,
+ 9 │       shouldAutoLink: text => /^(?:https?|ftp):\/\/[a-z\d-]/i.test(text) || /^www\.[A-Za-z\d-]/.test(text)
+10 │         || /^(?:mailto:)?[\w.+-]+@[\w-]+(?:\.[\w-]*[a-z\d])+$/i.test(text),
+11 │     },
+12 │   }),
+13 │   Markdown,
+14 │ ];
+=================== src/composition/browser.ts
+ 1 │ "use client";
+ 2 │ 
+ 3 │ import { Effect, Layer } from "effect";
+ 4 │ import { createElement } from "react";
+ 5 │ import { EditorSurface } from "../adapters/inbound/editor/editor-surface";
+ 6 │ import { BackedUpRecord, makeLocalStorageRepository, readCurrentId, rememberCurrentId, storageIO, tabCheckpoint, withStorageLock } from "../adapters/outbound/document/local-storage";
+ 7 │ import { loadOrCreateDocument } from "../application/documents";
+ 8 │ import { DocumentRepository } from "../application/ports/document-repository";
+ 9 │ 
+10 │ export function openCurrentDocument(starter: string, getStorage = () => window.localStorage, getTab = () => window.sessionStorage) {
+11 │   return withStorageLock("chiri:current-document", Effect.gen(function*() {
+12 │     const storage = yield* storageIO(getStorage);
+13 │     const repository = Layer.succeed(DocumentRepository, makeLocalStorageRepository(storage));
+14 │     const current = yield* readCurrentId(storage);
+15 │     const loaded = yield* loadOrCreateDocument(current.id, starter).pipe(
+16 │       Effect.map(document => ({ document, recovered: current.recovered })),
+17 │       Effect.catchIf(error => error instanceof BackedUpRecord, () => loadOrCreateDocument(null, starter).pipe(
+18 │         Effect.map(document => ({ document, recovered: true })),
+19 │       )),
+20 │       Effect.provide(repository),
+21 │     );
+22 │     if (current.id !== loaded.document.id) yield* rememberCurrentId(storage, loaded.document.id);
+23 │     const tab = tabCheckpoint(yield* storageIO(getTab), loaded.document.id);
+24 │     const { draft, recovered } = yield* tab.read;
+25 │     return { ...loaded, recovered: recovered || loaded.recovered, draft, checkpoint: tab.write, repository };
+26 │   }));
+27 │ }
+28 │ 
+29 │ export function BrowserEditor(props: { starterMarkdown: string; provider: string | null }) {
+30 │   return createElement(EditorSurface, { ...props, openDocument: openCurrentDocument });
+31 │ }
+=================== src/composition/server.ts
+ 1 │ import "server-only";
+ 2 │ import { Struct } from "effect";
+ 3 │ import { makeSuggestionHandler } from "../adapters/inbound/http/handler";
+ 4 │ import { ClaudeSuggestionGenerator } from "../adapters/outbound/suggestion/claude";
+ 5 │ import { FakeSuggestionGenerator } from "../adapters/outbound/suggestion/fake";
+ 6 │ import { OpenRouterSuggestionGenerator } from "../adapters/outbound/suggestion/openrouter";
+ 7 │ 
+ 8 │ const providers = { fake: FakeSuggestionGenerator, openrouter: OpenRouterSuggestionGenerator, claude: ClaudeSuggestionGenerator };
+ 9 │ const names = Struct.keys(providers);
+10 │ 
+11 │ // Never send an unrecognised environment value to the provider badge.
+12 │ export function getProviderName() {
+13 │   const configured = process.env.SUGGESTION_PROVIDER ?? "fake";
+14 │   return names.find((name) => name === configured) ?? null;
+15 │ }
+16 │ 
+17 │ export const postSuggestion = makeSuggestionHandler(() => {
+18 │   const name = getProviderName();
+19 │   if (name !== null) return providers[name];
+20 │   return { _tag: "GeneratorMisconfigured", message: `Accepted providers: ${names.join(", ")}.` };
+21 │ });
+=================== src/domain/session.ts
+ 1 │ import type { SuggestionRequestError } from "./errors";
+ 2 │ import { isStale } from "./document";
+ 3 │ import { MAX_HISTORY_TURNS } from "./limits";
+ 4 │ import type { Document, Suggestion, TextRange, Turn } from "./model";
+ 5 │ 
+ 6 │ type Diff = { readonly _tag: "pending" | "stale"; readonly suggestion: Suggestion };
+ 7 │ type Attempt = {
+ 8 │   readonly requestId: string;
+ 9 │   readonly target: TextRange;
+10 │   readonly instruction: string;
+11 │   readonly history: ReadonlyArray<Turn>;
+12 │   readonly previous?: Diff;
+13 │ };
+14 │ export type Session =
+15 │   | { readonly _tag: "idle" }
+16 │   | { readonly _tag: "prompting"; readonly target: TextRange }
+17 │   | { readonly _tag: "generating"; readonly attempt: Attempt }
+18 │   | Diff
+19 │   | { readonly _tag: "failed"; readonly attempt: Attempt; readonly error: SuggestionRequestError };
+20 │ 
+21 │ export type SessionEvent =
+22 │   | { readonly _tag: "ask"; readonly target: TextRange }
+23 │   | { readonly _tag: "regenerate"; readonly target: TextRange; readonly requestId: string }
+24 │   | { readonly _tag: "submit" | "refine"; readonly instruction: string; readonly requestId: string }
+25 │   | { readonly _tag: "retry"; readonly requestId: string }
+26 │   | { readonly _tag: "received"; readonly requestId: string; readonly suggestion: Suggestion; readonly document: Document }
+27 │   | { readonly _tag: "failure"; readonly requestId: string; readonly error: SuggestionRequestError }
+28 │   | { readonly _tag: "accept" | "reject" | "documentChanged" | "cancel" | "dismiss" };
+29 │ 
+30 │ const idle = { _tag: "idle" } as const;
+31 │ 
+32 │ export function transition(state: Session, event: SessionEvent): Session {
+33 │   switch (state._tag) {
+34 │     case "idle":
+35 │       if (event._tag === "ask") return { _tag: "prompting", target: event.target };
+36 │       break;
+37 │     case "prompting":
+38 │       if (event._tag === "submit") return { _tag: "generating", attempt: { requestId: event.requestId, target: state.target, instruction: event.instruction, history: [] } };
+39 │       if (event._tag === "cancel") return idle;
+40 │       break;
+41 │     case "generating":
+42 │       if ((event._tag === "received" || event._tag === "failure") && event.requestId !== state.attempt.requestId) return state;
+43 │       if (event._tag === "received") return {
+44 │         _tag: isStale(event.suggestion, event.document) ? "stale" : "pending", suggestion: event.suggestion,
+45 │       };
+46 │       if (event._tag === "failure") return { _tag: "failed", attempt: state.attempt, error: event.error };
+47 │       if (event._tag === "cancel") return state.attempt.previous ?? idle;
+48 │       break;
+49 │     case "pending": {
+50 │       if (event._tag === "accept" || event._tag === "reject") return idle;
+51 │       if (event._tag === "documentChanged") return { ...state, _tag: "stale" };
+52 │       if (event._tag === "refine") {
+53 │         const { target, history, instruction, replacement } = state.suggestion;
+54 │         return { _tag: "generating", attempt: { requestId: event.requestId, target, instruction: event.instruction,
+55 │           history: [...history, { instruction, replacement }].slice(-MAX_HISTORY_TURNS), previous: state } };
+56 │       }
+57 │       break;
+58 │     }
+59 │     case "stale":
+60 │       if (event._tag === "dismiss") return idle;
+61 │       if (event._tag === "regenerate") return { _tag: "generating", attempt: {
+62 │         requestId: event.requestId, target: event.target, instruction: state.suggestion.instruction, history: state.suggestion.history,
+63 │       } };
+64 │       break;
+65 │     case "failed":
+66 │       if (event._tag === "retry") return { _tag: "generating", attempt: { ...state.attempt, requestId: event.requestId } };
+67 │       if (event._tag === "dismiss") return state.attempt.previous ?? idle;
+68 │       break;
+69 │   }
+70 │   // A cancelled or failed refinement must not re-enable Apply on a superseded draft.
+71 │   if (event._tag === "documentChanged" && (state._tag === "generating" || state._tag === "failed") && state.attempt.previous?._tag === "pending") {
+72 │     return { ...state, attempt: { ...state.attempt, previous: { ...state.attempt.previous, _tag: "stale" } } };
+73 │   }
+74 │   return state;
+75 │ }
+=================== src/domain/limits.ts
+1 │ export const MAX_MARKDOWN_LENGTH = 100_000;
+2 │ export const MAX_TARGET_LENGTH = 20_000;
+3 │ export const MIN_INSTRUCTION_LENGTH = 1;
+4 │ export const MAX_INSTRUCTION_LENGTH = 500;
+5 │ export const MAX_HISTORY_TURNS = 5;
+=================== src/domain/errors.ts
+ 1 │ import { Schema } from "effect";
+ 2 │ 
+ 3 │ export class InvalidRequest extends Schema.TaggedError<InvalidRequest>()("InvalidRequest", {
+ 4 │   field: Schema.Literals(["body", "documentId", "baseRevision", "markdown", "target", "instruction", "history"]),
+ 5 │ }) {
+ 6 │   override get message() { return `Invalid ${this.field}.`; }
+ 7 │ }
+ 8 │ 
+ 9 │ export class NoChangeSuggested extends Schema.TaggedError<NoChangeSuggested>()("NoChangeSuggested", {
+10 │   rationale: Schema.String,
+11 │ }) {
+12 │   override get message() { return "No change suggested."; }
+13 │ }
+14 │ 
+15 │ export class GeneratorRefused extends Schema.TaggedError<GeneratorRefused>()("GeneratorRefused", {}) {
+16 │   override readonly message = "The model declined this request.";
+17 │ }
+18 │ export class GeneratorRateLimited extends Schema.TaggedError<GeneratorRateLimited>()("GeneratorRateLimited", {}) {
+19 │   override readonly message = "The model is rate limited.";
+20 │ }
+21 │ export class GeneratorUnavailable extends Schema.TaggedError<GeneratorUnavailable>()("GeneratorUnavailable", {}) {
+22 │   override readonly message = "The model is unavailable.";
+23 │ }
+24 │ export class InvalidGeneratorOutput extends Schema.TaggedError<InvalidGeneratorOutput>()("InvalidGeneratorOutput", {}) {
+25 │   override readonly message = "The model returned an unreadable suggestion.";
+26 │ }
+27 │ export class GeneratorMisconfigured extends Schema.TaggedError<GeneratorMisconfigured>()("GeneratorMisconfigured", {}) {
+28 │   override readonly message = "Check the suggestion provider, model and credentials.";
+29 │ }
+30 │ export type SuggestionGeneratorError = GeneratorRefused | GeneratorRateLimited | GeneratorUnavailable
+31 │   | InvalidGeneratorOutput | GeneratorMisconfigured;
+32 │ export type SuggestionRequestError = InvalidRequest | NoChangeSuggested | SuggestionGeneratorError;
+33 │ 
+34 │ export class DocumentMismatch extends Schema.TaggedError<DocumentMismatch>()("DocumentMismatch", {}) {
+35 │   override readonly message = "This suggestion belongs to another document.";
+36 │ }
+37 │ export class StaleSuggestion extends Schema.TaggedError<StaleSuggestion>()("StaleSuggestion", {}) {
+38 │   override readonly message = "This suggestion no longer matches the document.";
+39 │ }
+40 │ export class RevisionConflict extends Schema.TaggedError<RevisionConflict>()("RevisionConflict", {}) {
+41 │   override readonly message = "A newer revision has already been saved.";
+42 │ }
+43 │ export class DocumentNotFound extends Schema.TaggedError<DocumentNotFound>()("DocumentNotFound", {}) {
+44 │   override readonly message = "Document not found.";
+45 │ }
+46 │ export class DocumentAlreadyExists extends Schema.TaggedError<DocumentAlreadyExists>()("DocumentAlreadyExists", {}) {
+47 │   override readonly message = "Document already exists.";
+48 │ }
+49 │ export class RepositoryError extends Schema.TaggedError<RepositoryError>()("RepositoryError", {}) {
+50 │   override readonly message = "Document storage is unavailable.";
+51 │ }
+=================== src/domain/request.ts
+ 1 │ import { Effect, Schema, SchemaIssue } from "effect";
+ 2 │ import { InvalidRequest } from "./errors";
+ 3 │ import { MAX_HISTORY_TURNS, MAX_MARKDOWN_LENGTH, MAX_TARGET_LENGTH } from "./limits";
+ 4 │ import { DocumentId, Instruction, Revision, TextRange, Turn } from "./model";
+ 5 │ 
+ 6 │ export const SuggestionRequest = Schema.Struct({
+ 7 │   documentId: DocumentId,
+ 8 │   baseRevision: Revision,
+ 9 │   markdown: Schema.String.check(Schema.isMaxLength(MAX_MARKDOWN_LENGTH)),
+10 │   target: TextRange,
+11 │   instruction: Instruction,
+12 │   history: Schema.Array(Turn).check(Schema.isMaxLength(MAX_HISTORY_TURNS)),
+13 │ }).check(Schema.makeFilter(({ markdown, target: { from, to } }) =>
+14 │   to <= markdown.length && to - from <= MAX_TARGET_LENGTH ||
+15 │   { path: ["target"], issue: "The target is outside the document or too long." },
+16 │ ));
+17 │ export type SuggestionRequest = typeof SuggestionRequest.Type;
+18 │ 
+19 │ // Only the schema field may cross the boundary, never a formatter's copy of the rejected input.
+20 │ const formatPath = SchemaIssue.makeFormatterStandardSchemaV1({ leafHook: () => "invalid", checkHook: () => "invalid" });
+21 │ export function decodeSuggestionRequest(input: unknown) {
+22 │   return Schema.decodeUnknownEffect(SuggestionRequest)(input).pipe(Effect.mapError((error) => {
+23 │     const field = formatPath(error.issue).issues[0]?.path?.[0];
+24 │     return new InvalidRequest({ field: Schema.is(InvalidRequest.fields.field)(field) ? field : "body" });
+25 │   }));
+26 │ }

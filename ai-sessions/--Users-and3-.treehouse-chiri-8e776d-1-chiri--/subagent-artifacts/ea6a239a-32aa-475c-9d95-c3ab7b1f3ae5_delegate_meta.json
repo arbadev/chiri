@@ -1,0 +1,118 @@
+{
+  "runId": "ea6a239a-32aa-475c-9d95-c3ab7b1f3ae5",
+  "parentSessionId": "01a23301-bf3f-743a-8261-c70a67373bd7",
+  "agent": "delegate",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 25881,
+    "output": 6024,
+    "cacheRead": 86528,
+    "cacheWrite": 0,
+    "cost": 0.4826192,
+    "turns": 6
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "The body-descendant check preserves VS Code language precedence, rich-only data, malformed-metadata fallbacks and literal-code handling."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git -C /Users/and3/.treehouse/chiri-8e776d/1/chiri diff --check 7417eb1b..17425c81",
+          "result": "passed",
+          "summary": "No whitespace errors."
+        }
+      ],
+      "validationOutput": [
+        "Reported: 17/17 targeted; 455 unit and 102 browser tests passed; typecheck and lint clean; scan 0."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no edits.",
+      "reviewFindings": [
+        "No blockers."
+      ],
+      "manualNotes": "Both styled fixtures assert heading, bold, link destination, bullets and quote, then compare record, editor tree and revision after reload. All seven rich controls use conflicting plain text.",
+      "residualRisks": [
+        "Clipboard events are synthetic. No native clipboard check or gate rerun."
+      ]
+    }
+  },
+  "launchContractDigest": "72bf4933b0b6fcddc7fe26f1744e6821b08a9a75c099aa7c651960235dff3981",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/ea6a239a-32aa-475c-9d95-c3ab7b1f3ae5_delegate_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796154118278
+}

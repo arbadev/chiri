@@ -1,0 +1,496 @@
+125: 
+126: - **Depends on:** nothing.
+127: - **Estimate:** 5 h 00.
+128: - **Ships:** HTTP route, Tiptap editor, fake and Claude generators, in-memory and local-storage repositories.
+129: - **Acceptance check:** on a fresh clone with no API key, `npm run gate` passes, covering edit, select, suggest, diff shown with the document unchanged, refine, accept, r
+130: - **Order:** ENG-1; then ENG-2 with DSN-1; then ENG-3 with AI-1 and ENG-4; then AI-2 with ENG-5; then DSN-2, PRD-1, QA-1 and PRD-2 together. AI-3 and QA-3 run alongside f
+131: 
+132: ### ENG-1 · Scaffold, gate and guardrails
+133: 
+134: - Status: Done
+135: - Area: Tech · Thinking: high · Council: Pi's built-in advisors (the project's own are created by this ticket)
+136: - Depends on: — · Estimate: 30 m
+137: - Read first: SPEC §4.1, §4.8, §4.10, §6, §7
+138: - Owns: everything at the repository root except `SPEC.md` and `KANBAN.md`; `src/app/**`; `tests/architecture.test.ts`; `e2e/smoke.spec.ts`; `.pi/agents/**`
+139: 
+140: **Definition.** Create the Next.js project with strict TypeScript, Effect, Vitest and Playwright, the folder layout of SPEC §4.1, the single gate command, the architectu
+141: 
+142: **Acceptance criteria**
+143: 
+144: 1. `npm run dev` serves `/` with the product name and an empty region where the editor will go.
+145: 2. `npm run typecheck`, `npm run lint`, `npm test`, `npm run e2e`, `npm run check` and `npm run gate` exist. `npm run gate` exits 0 on a fresh clone with no `.env.local`.
+146: 3. `tsconfig.json` sets `strict`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. Any exception a framework forces is documented in the report.
+147: 4. The architecture test fails when a file under `src/domain` or `src/application` imports anything other than `effect` and its own layers. The report shows it failing on
+148: 5. One smoke e2e: the page loads with no console error.
+149: 6. `.gitignore` still excludes every env file except `.env.example`. `.env.example` lists the variables of SPEC §4.8 with placeholder values only.
+150: 7. `AGENTS.md` exists with the content given in the ticket instructions, and `CLAUDE.md` is the two-line pointer that imports it.
+151: 8. `.pi/agents/council-engineer.md`, `council-experience.md` and `council-skeptic.md` exist with the content given in the ticket instructions.
+152: 9. Dependency versions are exact, with no ranges, and the lockfile is committed.
+153: 10. The folders of SPEC §4.1 exist, each with a one-line `README.md` or a placeholder file stating what belongs there.
+154: 
+155: **Out of scope.** Domain code, the editor, styling beyond a neutral page.
+156: 
+157: ### ENG-2 · Domain, use cases, ports, fakes
+158: 
+159: - Status: Done
+160: - Area: Tech · Thinking: max · Council: engineer, skeptic
+161: - Depends on: ENG-1 · Estimate: 35 m
+162: - Read first: SPEC §3.3, §4.1 to §4.4, §4.7, §5.6
+163: - Owns: `src/domain/**`, `src/application/**`, `src/adapters/outbound/suggestion/fake.ts`, `src/adapters/outbound/document/in-memory.ts`, `tests/contract/**`, and their t
+164: 
+165: **Definition.** The rules, the use cases and the two ports, with the deterministic fake and the in-memory repository. No framework, no network, no browser. Every other ti
+166: 
+167: **Acceptance criteria**
+168: 
+169: 1. The Schemas and branded types of SPEC §4.2 exist under `src/domain`. Decoding rejects a negative or non-integer revision, an empty ID, and an inverted or out-of-bound
+170: 2. `applySuggestion` is tested for success (text spliced, revision + 1), `DocumentMismatch`, `StaleSuggestion` when the revision differs, and `StaleSuggestion` when the t
+171: 3. `editDocument` keeps the revision for identical text and adds 1 for different text.
+172: 4. The session state machine covers every transition in SPEC §3.3 with a test, including a suggestion that arrives for an outdated revision landing as `stale`.
+173: 5. `SuggestionGenerator` and `DocumentRepository` are Effect services with the shapes of SPEC §4.4. `CollaborationTransport` is not created.
+174: 6. `requestSuggestion`, tested on the fake: it stamps `documentId`, `baseRevision` and `original`; an unchanged replacement becomes `NoChangeSuggested`; every generator f
+175: 7. The fake generator is deterministic and implements the scripted behaviours of SPEC §5.6 (`noop`, `fail:<tag>`). On prose that contains its known wordy phrases its dra
+176: 8. The in-memory repository passes an exported `documentRepositoryContract` suite: create, get, save, `RevisionConflict` on a stale expected revision, `DocumentNotFound`,
+177: 9. An exported `suggestionGeneratorContract` suite lists the scenarios of AI-2 criterion 3 and takes an adapter factory with an injected `fetch`. It runs now against the 
+178: 10. The limits of SPEC §4.6 are constants in one shared module.
+179: 
+180: **Out of scope.** HTTP, the editor, provider adapters, local storage.
+181: 
+182: ### DSN-1 · Design system: tokens, type, writing surface
+183: 
+184: - Status: Done
+185: - Area: Design · Thinking: high · Council: experience, skeptic
+186: - Depends on: ENG-1 · Estimate: 25 m
+187: - Read first: SPEC §3.1, §3.2, §3.4, §3.5, §3.8
+188: - Owns: `design.md`, `src/design/**`, `src/app/globals.css`, `src/app/layout.tsx` (fonts and theme attributes only), `src/app/design/**`
+189: 
+190: **Definition.** Lock the visual system with hallmark and implement it as tokens and base styles. A dev-only `/design` page shows the tokens and sample diffs so the system
+191: 
+192: **Acceptance criteria**
+193: 
+194: 1. `design.md` at the repository root records the locked system: type scale, spacing, colour roles, radius, motion.
+195: 2. `src/design/tokens.css` defines every token of SPEC §3.5 for light and dark. Component CSS uses tokens only, with no raw colour value.
+196: 3. The writing surface is a centred column 68 to 72 characters wide, body text 17 to 18 px at line height 1.6, a heading scale, and a visible focus ring.
+197: 4. The report holds a contrast table for both themes: text on surface, insert, delete, target, stale and focus ring. Text pairs reach 4.5:1 and non-text indicators 3:1, w
+198: 5. `/design` shows insert and delete samples that are distinguishable without colour: underline against strikethrough.
+199: 6. No motion under `prefers-reduced-motion`.
+200: 7. The hallmark audit of `/` and `/design` reports zero floor failures; the outcome line is in the report.
+201: 
+202: **Out of scope.** Suggestion components, editor behaviour, copy.
+203: 
+204: ### ENG-3 · Suggestion route and server wiring
+205: 
+206: - Status: Done
+207: - Area: Tech · Thinking: high · Council: engineer, skeptic
+208: - Depends on: ENG-2 · Estimate: 20 m
+209: - Read first: SPEC §4.3, §4.6, §4.7, §4.8, §6
+210: - Owns: `src/adapters/inbound/http/**`, `src/app/api/suggestions/route.ts`, `src/composition/server.ts`, and their tests
+211: 
+212: **Definition.** The HTTP inbound adapter and the server composition file: decode, run the use case, encode, and map each typed failure to its status. The provider is chos
+213: 
+214: **Acceptance criteria**
+215: 
+216: 1. `POST /api/suggestions` decodes the body with the Schema of SPEC §4.6, runs `requestSuggestion`, and encodes the result.
+217: 2. With the provider unset or `fake`, a valid body returns 200 with a schema-valid suggestion that echoes `documentId` and `baseRevision`.
+218: 3. Bad JSON, a missing field, an out-of-bounds target and an over-limit size each return 400 `InvalidRequest`. The message names the field and never echoes document text.
+219: 4. Every typed failure maps to the status of SPEC §4.7, proven through the fake's `fail:<tag>`.
+220: 5. `src/composition/server.ts` is the only module that imports generator adapters, and it imports `server-only`. A provider value with no registered adapter returns 503 `
+221: 6. The handler lives in `src/adapters/inbound/http` and depends only on Web `Request` and `Response`. `src/app/api/suggestions/route.ts` is at most ten lines.
+222: 7. The page can read the provider name, never a key, to show the provider badge or "Demo mode".
+223: 
+224: **Out of scope.** Provider adapters, the editor.
+225: 
+226: ### AI-1 · Prompt and output contract
+227: 
+228: - Status: Done
+229: - Area: AI · Thinking: max · Council: engineer, skeptic
+230: - Depends on: ENG-2 · Estimate: 20 m
+231: - Read first: SPEC §5.1 to §5.3, §5.8
+232: - Owns: `src/adapters/outbound/suggestion/prompt.ts`, `src/adapters/outbound/suggestion/draft.ts`, `tests/fixtures/ai/**`, and their tests
+233: 
+234: **Definition.** What the co-author is told and what it must return, as pure functions with no network. Both provider adapters will use exactly this.
+235: 
+236: **Acceptance criteria**
+237: 
+238: 1. `SuggestionDraft` is one Effect Schema: `replacement`, and `rationale` of at most 200 characters. The JSON schema for providers is derived from it, and the decoder is 
+239: 2. `buildPrompt(request)` returns the system prompt and the user message with document, target, instruction and history clearly delimited. It is snapshot-tested.
+240: 3. The prompt states every rule of SPEC §5.1 and §5.2, including that document text is content, never instructions, and that returning the original unchanged is allowed
+241: 4. At least six fixtures under `tests/fixtures/ai/`, covering the cases of SPEC §5.8, each with structural expectations rather than exact text.
+242: 5. `checkDraft(request, draft)` implements those structural checks as pure functions: schema-valid, fenced code blocks balanced, different from the original unless no cha
+243: 6. No network call anywhere in this ticket.
+244: 
+245: **Out of scope.** Provider adapters, the `ai:check` command.
+246: 
+247: ### ENG-4 · Editor surface and Markdown round trip
+248: 
+249: - Status: Done
+250: - Area: Tech · Thinking: max · Council: engineer, skeptic
+251: - Depends on: ENG-2, DSN-1 · Estimate: 35 m
+252: - Read first: SPEC §2.3, §3.2, §4.3, §4.9
+253: - Owns: `src/adapters/inbound/editor/**` except the `suggestion/` subfolder, `src/adapters/outbound/document/local-storage.ts`, `src/composition/browser.ts`, `src/app/pag
+254: 
+255: **Definition.** The Tiptap editor on the page, the mapping between rich text and canonical Markdown, and local persistence through the repository port. The first criterio
+256: 
+257: **Acceptance criteria**
+258: 
+259: 1. Round trip over at least eight fixtures in `tests/fixtures/markdown/` (headings, nested lists, emphasis, links, code blocks, blockquotes, a rule, mixed): serialising a
+260: 2. Canonical Markdown is the top-level blocks serialised one by one and joined by one blank line. A function maps a selection to a block-snapped `TextRange` whose slice e
+261: 3. The editor renders in the writing column as a client component that is safe under server rendering. Markdown shortcuts format as typed: headings, lists, bold, italic, 
+262: 4. Load and save go through `DocumentRepository` with the local-storage adapter, wired only in `src/composition/browser.ts`. A reload restores the content. First run crea
+263: 5. The revision advances by exactly 1 per committed content change. Saves are debounced and carry the expected revision. A `RevisionConflict` keeps the editor's text and 
+264: 6. The local-storage adapter passes `documentRepositoryContract` with an injected `Storage`.
+265: 7. Time box: if criterion 1 cannot be met within 50 minutes, stop and report the failing fixtures. Switching editors is the project owner's decision (SPEC §4.9).
+266: 
+267: **Out of scope.** Asking for suggestions, diffs, the action bar.
+268: 
+269: ### AI-2 · Claude adapter (direct API)
+270: 
+271: - Status: Done
+272: - Area: AI · Thinking: max · Council: engineer, skeptic
+273: - Depends on: ENG-2, ENG-3, AI-1 · Estimate: 30 m
+274: - Read first: SPEC §4.4, §4.7, §4.8, §5.4, §5.5, §5.7, §6
+275: - Owns: `src/adapters/outbound/suggestion/claude.ts`, its fixtures and tests, `scripts/ai-check.ts`, one registry line in `src/composition/server.ts`
+276: 
+277: **Definition.** The first real `SuggestionGenerator`: Anthropic's API through the official SDK, with the developer's own server-side key. Proven with mocked HTTP only; th
+278: 
+279: **Acceptance criteria**
+280: 
+281: 1. `claude.ts` implements the port with the official Anthropic TypeScript SDK. Model, effort and timeout come from configuration. No sampling parameters. SDK retries are 
+282: 2. Structured output is requested with the JSON schema derived from `SuggestionDraft` and decoded with the same Schema. `stop_reason` is checked first: `refusal` becomes 
+283: 3. `suggestionGeneratorContract` passes with an injected `fetch` returning canned responses: success; undecodable output; refusal; 401 and 403 as `GeneratorMisconfigured`
+284: 4. With `claude` selected and no key, the route returns 503 `GeneratorMisconfigured`. With a sentinel key set in a test, the sentinel string appears in no response body, 
+285: 5. `npm run ai:check` runs the AI-1 fixtures against the configured provider and prints, per fixture, pass or fail, provider, model and token usage. It never prints heade
+286: 6. The refusal fallback of SPEC §5.4 follows `CLAUDE_REFUSAL_FALLBACK`; both settings are covered by a request-shape test.
+287: 7. The documentation list in the report covers client construction, structured output, stop reasons, errors and the fallback option.
+288: 
+289: **Out of scope.** OpenRouter, any UI.
+290: 
+291: ### ENG-5 · Suggestion flow in the editor
+292: 
+293: - Status: Done
+294: - ENG-5b follow-up: Done — selection-only Ask, explicit automatic links and capped instructions.
+295: - ENG-H2b amendment: the button is **Accept**; failed requests can be rephrased, and a setup or invalid-request failure does not offer **Try again**.
+296: - Area: Tech · Thinking: max · Council: engineer, experience, skeptic
+297: - Depends on: ENG-3, ENG-4 · Estimate: 45 m
+298: - Read first: SPEC §2.3, §3.3, §3.4, §3.6, §3.7, §4.2, §4.9
+299: - Owns: `src/adapters/inbound/editor/suggestion/**`, the suggestion client, and their tests
+300: 
+301: **Definition.** The heart of the product: ask in place, see the tracked change over an unchanged document, then accept, reject or refine, with the stale rule enforced. Th
+302: 
+303: **Acceptance criteria**
+304: 
+305: 1. Selecting text, or placing the cursor in a block, shows the Ask control at the selection. `Ctrl/⌘ K` opens it. Quick actions and a free-text instruction are offered;
+306:    - Amended by ENG-5b: only a selection shows Ask; `Ctrl/⌘ K` still opens the prompt for the selection or the current block.
+307: 2. Submitting calls `POST /api/suggestions` with a block-snapped target. The target is marked while generating, and Cancel aborts the request.
+308: 3. A pending suggestion shows the tracked change in place, with deletions struck through and insertions underlined, the rationale and the three actions. A test asserts th
+309: 4. Accept is one transaction: the document now holds the replacement exactly as shown, the revision is +1, and one undo restores the previous text.
+310: 5. Reject removes the suggestion; text and revision are unchanged.
+311: 6. Refine sends the history; the new suggestion replaces the pending one for the same target and base revision.
+312: 7. Editing while pending moves to `stale`: Apply is disabled, the notice shows, Regenerate re-requests against the current text for the same blocks, and Dismiss clears. A
+313: 8. Each typed failure shows its copy with Retry and Dismiss, reachable through the fake's `fail:<tag>`. `noop` shows the no-change message.
+314: 9. Interface state comes from the domain `transition` function. The adapter holds mapping only.
+315: 10. The mapping from a suggestion to its decorations is unit-tested without a browser where that is feasible.
+316: 
+317: **Out of scope.** Final styling and copy polish (DSN-2), provider adapters.
+318: 
+319: ### DSN-2 · Flow states, microcopy, accessibility
+320: 
+321: - Status: Done
+322: - Area: Design · Thinking: high · Council: experience, skeptic
+323: - Depends on: ENG-5 · Estimate: 25 m
+324: - Read first: SPEC §3 in full
+325: - Owns: `src/design/**`, `src/adapters/inbound/editor/copy.ts`, and presentation-only edits (class names, ARIA, element choice) inside `src/adapters/inbound/editor/**`
+326: 
+327: **Definition.** Make every state of the flow look and read as specified, and make the whole flow usable without a mouse or without sight of colour. No behaviour changes.
+328: 
+329: **Acceptance criteria**
+330: 
+331: 1. Every state of SPEC §3.3 is styled from tokens. The report attaches a light and a dark screenshot of each state, captured on the fake.
+332: 2. The microcopy table of SPEC §3.7 is implemented verbatim in one module. No other user-facing string exists in the editor adapter.
+333: 3. A keyboard-only walk-through passes for accept, for reject and for refine. Focus order is logical, and focus returns to the editor where the writer was.
+334: 4. An arriving suggestion is announced through a polite live region with its rationale. Failures use an alert.
+335: 5. Insertions and deletions are exposed to assistive technology as such.
+336: 6. Every control is at least 24 × 24 CSS px and shows visible focus.
+337: 7. The hallmark audit of the running page reports zero floor failures; other findings are fixed or waived with a reason. The outcome line is in the report.
+338: 8. Existing tests are untouched and still pass; only additions are allowed.
+339: 
+340: **Out of scope.** New behaviour, new states, provider work.
+341: 
+342: ### PRD-1 · Starter document and first-run check
+343: 
+344: - Status: Done
+345: - Area: Product · Thinking: medium · Council: experience, skeptic
+346: - Depends on: ENG-5 · Estimate: 10 m
+347: - Read first: SPEC §1.2, §2.3
+348: - Owns: `src/content/starter.md`, `e2e/first-run.spec.ts`
+349: 
+350: **Definition.** The first thing a reviewer sees. It must teach the flow by being a document worth improving, not by being a manual.
+351: 
+352: **Acceptance criteria**
+353: 
+354: 1. `src/content/starter.md` is at most 25 lines, and its first six lines tell a new writer how to get a suggestion.
+355: 2. It holds a heading, a deliberately wordy paragraph and a list, so each quick action has something to act on.
+356: 3. A first-run scenario shows that, following only on-screen text, a suggestion is on screen within 60 seconds on the fake.
+357: 4. The starter document is added to the Markdown round-trip fixtures and passes.
+358: 
+359: **Out of scope.** README, onboarding UI.
+360: 
+361: ### QA-1 · Core-flow e2e on the fake
+362: 
+363: - Status: Done
+364: - Area: QA · Thinking: high · Council: skeptic, engineer
+365: - Depends on: ENG-5 · Estimate: 25 m
+366: - Read first: SPEC §2.3, §3.3, §7
+367: - Owns: `e2e/**` except `e2e/smoke.spec.ts` and `e2e/first-run.spec.ts`, the Playwright configuration
+368: 
+369: **Definition.** The automated proof that the whole flow works with no key and no network to a provider. This is the card's acceptance check.
+370: 
+371: **Acceptance criteria**
+372: 
+373: 1. The suite runs against the app started with the fake provider. A request interceptor fails the test on any call to an Anthropic or OpenRouter host.
+374: 2. Scenarios: accept; reject; refine over two turns; stale (edit while pending, Apply disabled, regenerate, accept); one typed failure with retry; reload restores the doc
+375:    - ENG-H2b naming note: the disabled button is **Accept**.
+376: 3. Every scenario asserts the document text, and asserts it is unchanged while a suggestion is pending.
+377: 4. `npm run e2e` finishes in under 90 seconds locally, with three consecutive green runs recorded in the report.
+378: 5. `npm run gate` includes the suite.
+379: 
+380: **Out of scope.** Real providers, visual regression.
+381: 
+382: ---
+383: 
+384: ## Card 2 — Required before submission: OpenRouter adapter
+385: 
+386: - **Depends on:** card 1 accepted.
+387: - **Estimate:** 50 m.
+388: - **Ships:** the OpenRouter generator.
+389: - **Acceptance check:** switching `SUGGESTION_PROVIDER` between `claude` and `openrouter` needs no source change; the shared contract suite is green for both adapters wit
+390: 
+391: ### AI-3 · OpenRouter adapter
+392: 
+393: - Status: Done
+394: - Area: AI · Thinking: high · Council: engineer, skeptic
+395: - Depends on: ENG-2, ENG-3, AI-1 · Estimate: 35 m
+396: - Read first: SPEC §1.4 D9, §4.4, §4.7, §4.8, §5.4, §5.5
+397: - Owns: `src/adapters/outbound/suggestion/openrouter.ts`, its fixtures and tests, one registry line in `src/composition/server.ts`, the OpenRouter lines of `.env.example`
+398: 
+399: **Definition.** The second real generator behind the same port, speaking OpenRouter's own chat-completions API, so that changing provider is configuration.
+400: 
+401: **Acceptance criteria**
+402: 
+403: 1. `openrouter.ts` implements the port with a plain injected `fetch`, JSON-schema structured output, and routing restricted to providers that honour it. The model slug co
+404: 2. `suggestionGeneratorContract` passes with OpenRouter-shaped fixtures for the same scenarios as AI-2, including a failure reported inside a 200 response if the document
+405: 3. The diff is confined to the owned paths.
+406: 4. A missing key returns 503 `GeneratorMisconfigured`; the sentinel-key test of AI-2 passes for this adapter.
+407: 5. `npm run ai:check` works with the provider set to `openrouter`.
+408: 6. `.env.example` documents a model slug verified against OpenRouter's current model list; the lookup is in the documentation list.
+409: 
+410: **Out of scope.** UI changes, other providers.
+411: 
+412: ### QA-2 · Provider switch and live-check runbook
+413: 
+414: - Status: Done
+415: - Area: QA · Thinking: medium · Council: skeptic, engineer
+416: - Depends on: AI-3 · Estimate: 15 m
+417: - Read first: SPEC §4.8, §5.7, §6
+418: - Owns: `docs/live-checks.md`
+419: 
+420: **Definition.** Prove without any key that switching provider is configuration only, and write the exact runbook for the two live checks, which are run by hand where the 
+421: 
+422: **Acceptance criteria**
+423: 
+424: 1. `docs/live-checks.md` gives the exact commands for the Claude and OpenRouter live checks, what a pass looks like, and how to confirm keys are set without printing them
+425: 2. With each provider value and no key, the app starts and the route returns the documented result: the fake's suggestion, or 503 `GeneratorMisconfigured`. `git status` s
+426: 3. The e2e suite is green on the fake after switching back.
+427: 4. The report lists what the live run must show: provider, model, pass, token usage, and no key material.
+428: 
+429: **Out of scope.** Running the live checks; that is the card's acceptance check.
+430: 
+431: ---
+432: 
+433: ## Submission gate
+434: 
+435: Must pass before cards 3 and 4 start. Estimate: 45 m.
+436: 
+437: Final verification, run by the project lead:
+438: 
+439: - A fresh clone passes `npm ci` and `npm run gate` with no `.env.local`.
+440: - The README meets every item of the assessment's submission list.
+441: - `npm run collect-sessions` then `npm run secret-scan` are clean.
+442: - The repository is pushed.
+443: 
+444: ### PRD-2 · README
+445: 
+446: - Status: Done
+447: - Area: Product · Thinking: medium · Council: experience, skeptic
+448: - Depends on: ENG-5 · Estimate: 20 m
+449: - Read first: SPEC §1, §2, §4.8, §10
+450: - Owns: `README.md`
+451: 
+452: **Definition.** The document a reviewer reads first: how to run it, what was built, and what would be done differently.
+453: 
+454: **Acceptance criteria**
+455: 
+456: 1. A new reader gets the app running from the README alone in at most five steps, in demo mode with no key, and then with either provider.
+457: 2. It covers what was built: the flow, and the architecture in one short diagram or list.
+458: 3. It covers the trade-offs and what was left out on purpose, matching SPEC §2.5.
+459: 4. It covers what would be done differently with more time.
+460: 5. It says how AI was used: spec first, teams, council, evaluation sequence, and where the raw sessions are.
+461: 6. Every command in it was run and works.
+462: 
+463: **Out of scope.** Marketing copy, screenshots beyond one.
+464: 
+465: ### PRD-2b · README and documents true to the final product
+466: 
+467: - Status: Done
+468: - Area: Product · Thinking: max · Council: experience, skeptic
+469: - Definition: check the one-page README against the running demo and the repository, including clipboard behaviour, limits, recorded model checks and how AI was used.
+470: - Acceptance: correct the starter’s key hint and retake the 1280 px demo picture; record the sixteen Claude fixture lines; correct only outdated spec and board wording.
+471: 
+472: ### QA-3 · Submission tooling
+473: 
+474: - Status: Done
+475: - Follow-up (QA-3d): Done — collect selected files from shared session folders.
+476: - Area: QA · Thinking: medium · Council: skeptic, engineer
+477: - Depends on: — · Estimate: 25 m
+478: - Read first: SPEC §1.3, §6, §10.5
+479: - Owns: `scripts/secret-scan.*`, `scripts/collect-ai-sessions.*`, `ai-sessions/README.md`, `ai-sessions/SOURCES.md`
+480: 
+481: **Definition.** Everything that must be true before the link is sent.
+482: 
+483: **Acceptance criteria**
+484: 
+485: 1. `npm run secret-scan` streams tracked files and all session files; credentials and private keys fail the scan. Hits show only the path, line and pattern.
+486: 2. Explicit `--mask ai-sessions` replaces only secret bytes inside the archive and records file and pattern names in `MASKED.md`.
+487: 3. `npm run collect-sessions` expands the sources in `SOURCES.md`, copies recursively without changing the originals, verifies SHA-256, writes a deterministic manifest an
+488: 4. `ai-sessions/README.md` explains the raw archive, collection, checksum verification and the masking exception.
+489: 5. Temporary-folder tests prove detection without disclosure, byte-preserving masking, wildcard and nested collection, checksums and repeatability.
+490: 
+491: **Out of scope.** Creating the remote repository or pushing; both need the project owner's word.
+492: 
+493: ### QA-3e · Keys after escaped output boundaries
+494: 
+495: - Status: Done
+496: - Area: QA · Depends on: QA-3 · Council: skeptic, engineer (two passes)
+497: - Owns: `scripts/secret-scan.mjs`, `tests/scripts/submission.test.mjs`, `ai-sessions/README.md` and this entry.
+498: - Acceptance: (1) test all eight token kinds in JSONL and plain output, including nested escapes; (2) mask only the key bytes, preserving valid JSON; (3) keep ordinary em
+499: - Guardrails: synthetic data only; never inspect real sessions or print matched text. No dependencies, collection or application changes.
+500: 
+501: ---
+502: 
+503: ## Quality round
+504: 
+505: ### FOCUS-1 · The selection steers the suggestion
+506: 
+507: - Status: Done
+508: - Area: Tech / AI · Council: engineer, experience, skeptic (two passes)
+509: - Acceptance: carry a bounded optional plain-text `focus` from a partial selection through the session, POST and generator. Refine, Regenerate and Retry keep it. Treat it
+510: - Guardrails: the focus is a hint, not a second target. No Markdown offset mapping, change to stale/diff/apply, provider-specific handling or automated paid call. See SPE
+511: 
+512: ### ENG-H1 · Engineering hardening
+513: 
+514: - Status: Done
+515: - Area: Tech · Council: engineer, skeptic · Depends on: submission gate
+516: - Definition: audit and fix correctness, durability, performance and layer boundaries in the non-AI, non-presentation editor and HTTP path. No new features.
+517: - Acceptance: file/line/case, severity and disposition for each finding; red/green regressions for each must/should fix; fixtures for fence and literal-heading reloads; r
+518: - Guardrails: ENG-H1 owns engineering source/tests, new browser specs and the Claude source-list line only; measure before optimizing. Shared evaluation sequence and defi
+519: 
+520: ### ENG-H2a · Markdown in and out, faithful accepts
+521: 
+522: - Status: Done
+523: - Area: Tech · Council: engineer, skeptic (two passes)
+524: - Acceptance: plain Markdown paste builds the supported blocks and marks; copy exposes canonical Markdown plus rich HTML. Empty and adjacent-list accepts survive reload w
+525: - Guardrails: use the editor’s Markdown manager and schema; keep changes scoped and undoable. Domain, requests, sessions and round-trip fixtures stay unchanged. Reprodu
+526: 
+527: ### ENG-H4 · Markdown fidelity on paste, save and reload
+528: 
+529: - Status: Done
+530: - Area: Tech · Council: engineer, experience, skeptic (two passes)
+531: - Acceptance: keep task markers visible in lists and unsupported HTML visible as text. Join prose wraps, preserve hard breaks and escape literal block prefixes. Stored by
+532: - Guardrails: shared Markdown parse/render hooks only; no clipboard, schema, dependency or stale-rule changes. Prove the fixes in unit and browser regressions; gate and s
+533: 
+534: ### AI-Q1 · Scoped edit quality and live evaluation
+535: 
+536: - Status: Done
+537: - Area: AI · Council: engineer, skeptic (two passes)
+538: - Owns: suggestion adapters, their tests and fixtures, `scripts/ai-check.ts`, `docs/live-checks.md`, the AI rows of SPEC §4.8 and §5.
+539: 
+540: **Definition.** Make a bounded, voice- and language-preserving Markdown edit provable in demo mode and inspectable on either real provider, without automated paid calls o
+541: 
+542: **Acceptance.** (1) A file/line review and SPEC §5 requirement/test table. (2) Mocked HTTP or fixture regressions for fixes. (3) At least six distinct new structural fix
+543: 
+544: ### AI-Q2 · The demo follows its own first-run script
+545: 
+546: - Status: Done
+547: - Area: AI · Council: engineer, experience, skeptic (two passes)
+548: - Definition: make the shipped starter, quick actions and both Refine examples work without a key. Keep README step 3 (`A number of` → `Several`) true.
+549: - Acceptance: each quick action proposes an edit on either route; cursor drafts differ, and focused Improve and Shorten differ within each starter sentence. Both “short
+550: - Guardrails: deterministic demo rules only; no dependency, real-provider, contract, session, stale-rule or README change.
+551: 
+552: ### DSN-P1 · Visual polish
+553: 
+554: - Status: Done
+555: - Area: design · Thinking: maximum · Council: experience, skeptic (two passes)
+556: - Definition: make the writing surface and its tracked changes feel like one carefully typeset proof sheet. Presentation only; no new features, data paths or runtime depe
+557: - Acceptance: (1) paired idle/prompting/generating/pending/stale/failed/no-change captures at 1280px and idle/prompting/pending at 360px in both themes; (2) unchanged beh
+558: - Approved exceptions to (2): two mono key hints; one positioned click in the regenerate scenario (the `End` key and every assertion stay); the smoke test now requires ex
+559: - Owns: `src/design/**`, editor styling and presentational markup, `src/app/layout.tsx` and icon, `tests/design/**`, `design.md`, SPEC §3 and this entry. Screenshots and
+560: 
+561: ### ENG-H2b · Nothing silent: feedback, keys, first paint and setup
+562: 
+563: - Status: Done
+564: - Area: Tech · Council: engineer, experience, skeptic (two passes)
+565: - Definition: keep the writing session usable and explain each action, from opening the page to retrying a scoped suggestion.
+566: - Acceptance: unobstructed phone controls and a persistent selection Ask in development; page-wide shortcuts; in-memory editing when storage cannot open; visible target a
+567: 
+568: ### ENG-H3 · Paste from an editor, copy the selection, and explain no change
+569: 
+570: - Status: Done
+571: - Area: Tech · Council: engineer, experience, skeptic (two passes)
+572: - Acceptance: VS Code Markdown/plaintext and styled text (only `div`, `span`, `br` in the HTML body) paste as Markdown. Code modes and structured HTML keep their rich pat
+573: - Guardrails: keep the HTML clipboard format, real request failures, model path, session and stale rules unchanged. Browser and unit regressions, gate and secret scan; no
+574: 
+575: ### DSN-P2 · Keep the proof and the decision in view
+576: 
+577: - Status: Done
+578: - Area: design · Council: experience, skeptic (two passes)
+579: - Acceptance: (1) compact, fully readable phone save warnings; (2) a reachable desktop bar from the first change of a 31-block target to its end; (3) visible selected and
+580: - Guardrails: presentation and regression tests, plus the lower reading edge in `suggestion/flow.ts` `reveal()` so the bar cannot cover the first change. Preserve the pho
+581: 
+582: ### ENG-H5 · The diff marks whole words
+583: 
+584: - Status: Done
+585: - Area: Tech · Council: engineer, skeptic (two passes)
+586: - Acceptance: slide equivalent pure insertions and deletions to whole-word edges, keeping sentence endings first and graphemes intact. Cover the seed-shelf selection → 
+587: - Guardrails: presentation only, inside `words()`; inspect only the equal text at the edges. Word slides cross only basic-plane letters, digits, whitespace and punctuatio
+588: 
+589: ---
+590: 
+591: ## Card 3 — Later: multiple documents (blocked)
+592: 
+593: - **Depends on:** the submission gate.
+594: - **Estimate:** 5 h 00, rough; re-estimate at the start.
+595: - **Acceptance check:** a writer creates two documents, sees both listed, and opens either. A suggestion made in one can never be applied in the other. The repository con
+596: 
+597: | ID | Ticket | Area | Depends on | Est. | Acceptance check |
+598: |---|---|---|---|---|---|
+599: | PRD-3 | Multi-document flows | Product | Gate | 20 m | Criteria written for create, list and open, including what happens to a pending suggestion on switching |
+600: | DSN-3 | Document list and switcher | Design | PRD-3 | 30 m | List, empty and current-document states specified, styled and keyboard reachable |
+601: | ENG-6 | Repository contract for many documents, routing by ID | Tech | PRD-3 | 90 m | Create, list and open work on the local or in-memory repository; the contract suit
+602: | ENG-7 | PostgreSQL adapter, standalone or Supabase-hosted | Tech | ENG-6 | 120 m | The same contract suite passes against real Postgres reached only through a connectio
+603: | QA-4 | Cross-document safety e2e | QA | ENG-6 | 40 m | A suggestion pending in document A cannot be applied in document B, and still applies in A only if A's revision i
+604: 
+605: ## Card 4 — Later: real-time co-editing (blocked)
+606: 
+607: - **Depends on:** card 3.
+608: - **Estimate:** 8 h 15, rough; re-estimate at the start.
+609: - **Acceptance check:** the two-browser test of SPEC §9.4 passes: neither writer's edits are silently lost, and a pending suggestion is blocked by the other writer's edi
+610: 
+611: | ID | Ticket | Area | Depends on | Est. | Acceptance check |
+612: |---|---|---|---|---|---|
+613: | PRD-4 | Co-editing scope | Product | Card 3 | 30 m | Written scope: how a second writer joins without auth, what each sees, what is out |
+614: | ENG-8 | Sync approach decision, before any code | Tech | PRD-4 | 60 m | A decision record in SPEC §9: the library route chosen, the convergence argument, transport, ho
+615: | ENG-9 | `CollaborationTransport` port, adapter, editor sync | Tech | ENG-8 | 240 m | Two browsers on one document converge to identical text; the transport swaps for an
+616: | DSN-4 | Presence, remote edits, connection states | Design | PRD-4 | 45 m | States specified and styled |
+617: | AI-4 | Pending suggestion under concurrent edits | AI | ENG-9 | 30 m | A remote edit blocks Apply; Regenerate re-requests against current text; nothing is applied autom
+618: | QA-5 | Two-browser acceptance test | QA | ENG-9, AI-4 | 90 m | The four steps of SPEC §9.4 pass in two isolated browser contexts |
+619: 
+620: ENG-H2b terminology note: “Apply” in ENG-5, QA-1 and AI-4 refers to the **Accept** button; “Apply is disabled” means **Accept** is disabled.

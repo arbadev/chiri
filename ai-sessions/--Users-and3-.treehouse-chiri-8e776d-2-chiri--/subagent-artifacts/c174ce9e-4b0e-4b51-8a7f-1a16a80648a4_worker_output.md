@@ -1,0 +1,2 @@
+**Clear for council.** Both reported sentences now return `NoChangeSuggested` unchanged. The imperative still becomes “Please bring the signed form by Friday,” and the refinement still produces “comment beforehand.”
+All four cases passed independently at `a4333598`. Supplied logs confirm 80/80 focused tests, 827/827 unit tests, 271/271 e2e tests and zero secret hits; I did not rerun the gate.

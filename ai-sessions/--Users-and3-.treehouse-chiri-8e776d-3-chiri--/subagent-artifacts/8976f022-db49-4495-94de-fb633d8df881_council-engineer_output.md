@@ -1,0 +1,12 @@
+**Blockers**
+
+1. **Two measured models become anonymous.** `README.md:118–123` includes Claude Sonnet 5.5 and Mistral Small, but `src/adapters/inbound/http/contract.ts:10–15` returns their identifiers as their names. `src/adapters/inbound/editor/model-menu.tsx:21–30` therefore labels them by position, and `src/adapters/inbound/editor/suggestion/client.ts:63–68` omits their bylines. Offer just those two and the writer chooses between “Model 1” and “Model 2”; neither the menu nor the resulting edit identifies the choice. Give these measured IDs truthful presentation names and cover the actual discovery shape (`name === id`), without changing the IDs sent.
+2. **The original legacy-choice recovery check is no longer intact.** `e2e/models.spec.ts:111–118,133–141` now tests recovery only for a newly saved JSON choice. The identifier-only case at `e2e/models.spec.ts:144–158` keeps discovery at 503 and stops before recovery. A regression that restores the default in the menu after discovery recovers for an existing writer could now pass, redirecting their next request. Keep the new JSON case; extend the legacy case through recovery, asserting the Refine request ID, restored button and named rationale as the baseline did.
+
+**Recommendation**
+
+- `src/adapters/inbound/editor/editor-surface.tsx:556–557` announces only the bare stale notice, although the visible notice includes the model at `src/adapters/inbound/editor/suggestion/controls.tsx:381–385`. Someone still typing hears no byline unless they navigate to the controls. `e2e/user-journey.spec.ts:1426–1429` checks Refine’s description, not what is announced at that moment. Align the existing live region with the visible notice; no second announcement is needed.
+
+**Met on inspection:** `src/adapters/inbound/editor/suggestion/client.ts:55–61` still captures the ID before awaiting discovery and retains the previous membership, default and single-offer rules. The static badge remains, and the picker reuses Theme’s focus and dismissal behavior. No port, domain, application or provider-selection change appeared in the supplied diff.
+
+Read-only review against `7697bf9`. I did not run the app, browsers or gate; rendered geometry and actual assistive-technology speech remain unverified, not failed.

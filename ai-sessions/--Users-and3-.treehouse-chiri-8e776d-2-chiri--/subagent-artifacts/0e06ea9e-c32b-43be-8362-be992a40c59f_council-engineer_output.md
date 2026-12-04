@@ -1,0 +1,5 @@
+**P2 — Fix before landing:** `src/adapters/inbound/editor/suggestion/controls.tsx:49–51` keeps the margin button’s focus ring below the masthead but does not keep it above the viewport bottom. With the captured 22px line, 34px button and 5px ring, scrolling the focused selection until the line ends 1px above the viewport bottom clips 10px of the button and ring combined. Clamp the lower edge while the selected line is visible; leave offscreen selections unpinned. Add the bottom-edge counterpart to `e2e/editor-polish.spec.ts:150–168`, scrolling **after** Tab so focus-induced scrolling cannot mask the defect.
+
+**Met in the supplied evidence:** On-sheet placement at 1280, 1512 and 1728px; unchanged writing measure; resize fallback; 360px placement; and the coarse-pointer accessible description. The targeted suite passed 14/14.
+
+**Not independently verified:** I did not run the app, browser or gate, or verify the complete base diff. The final-commit gate, secret scan and counts remain landing evidence required by `KANBAN.md:61,688`.

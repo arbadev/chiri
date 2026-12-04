@@ -1,0 +1,202 @@
+# DSN-T1 report
+
+```text
+Ticket: DSN-T1   Commit: dbd87b9747226cf95e2d6904e5e42c84c7faadb1   Branch: fm/chiri-dsn-t1   On main: 99e0947cf1e9de3b051d7be28ac0551a130aa28d
+```
+
+Status: done. Landing approved by the project lead at this commit (inbox message 010: gate green in a clean copy on main 99e0947, 725 unit, 198 browser, scan 0). Every acceptance criterion met; gate, secret scan, five browser runs and the production check green on this commit; three review rounds and two council passes closed with no open blocker. The branch is one commit on current main.
+
+All paths are absolute. Screenshots and logs live beside this file, never in the repository:
+
+- `E` = `/Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/data/chiri-dsn-t1/evidence`: the sheets named below, captured on this commit (`COMMIT.txt`)
+- `B` = `/Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/data/chiri-dsn-t1/shots/before`: main a3da51e, where the ticket started
+- `A` = `/Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/data/chiri-dsn-t1/shots/after`: this commit
+- `L` = `/Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/data/chiri-dsn-t1/logs`; file names carry the commit they ran on
+- Review ledger (every finding and what became of it): `/Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/data/chiri-dsn-t1/review-ledger.md`
+
+A capture is named `<look>-<width>-<state>[@2x].png`. Before, the looks are `light` and `dark`; after, `system-light`, `system-dark`, `paper`, `slate`, `newsprint` and `lamplight`. Each named theme is captured against the opposite system scheme, so the picture also shows that the choice wins.
+
+## 1. Design read and dials
+
+Design read: reading this as a preserve-mode redesign of one writing screen, for a writer deciding on an AI co-author's tracked changes (and a reviewer judging taste), with a calm editorial proof-desk language, leaning toward native CSS tokens, the system serif for the manuscript, the system sans for controls and restrained motion; no packaged design system fits, and this is not a landing page.
+
+| Dial | Value | Why |
+|---|---|---|
+| DESIGN_VARIANCE | 3 | "Redesign, preserve": one centred sheet; the only asymmetry is the pen line in the left margin. |
+| MOTION_INTENSITY | 3 | The existing 140 ms state paint and one working loop, plus considered hover and press. No entrance choreography; reduced motion still disables everything. |
+| VISUAL_DENSITY | 3 | An airy manuscript with sparse chrome; the bar is the only dense object and keeps its two rows. |
+
+The taste skill names editors as outside its landing-page playbook. What transferred: the design read and dials, the redesign protocol (audit first, preserve the brand, evolve in the order type, spacing, colour, motion), one accent per theme with saturation under 80% and no pure black or white, the shape and colour locks, tinted shadows, full control states with a tactile press, contrast checks, dark mode, reduced motion, and its list of tells (no glow, gradient text, emoji, hand-drawn icon set, or em dash in the new interface words). Its hero, bento, logo-wall, image and marketing-copy rules do not apply; where it pulled against the brief (web fonts, an icon library), the brief won.
+
+## 2. Audit of what existed (criterion 1)
+
+Captured on main a3da51e, both themes, 1280 px and 360 px: masthead, sheet and type, floating button, prompt bar, working, pending (with and without a selection; short and 140-character reason), a refinement, out of date, failed (retryable and setup), no change, both not-saved states, the nothing-to-edit and recovered-draft notices, a long passage, and the states of every control. Each item below was fixed; each sheet shows before left, after right, light then dark (after = System by day and by night, the same palettes as before).
+
+| # | What looked unfinished, accidental or generic | Before and after |
+|---|---|---|
+| A01 | **The owner's item.** The bar's frame was three unconnected pen strokes: an L bracket on the passage, a short rule on the bar's top-left corner (32 × 2 px at 10 px from the left, over a 1 px border) and a 3 px spine that tapered round a 10 px corner. In the dark theme the rule floated over the corner. The hallmark lint flagged the spine as a side stripe. | `E/A01-bar-frame@2x.png`; the owner's screenshot `…/data/chiri-dsn-t1/owner-screenshot-bar.png`; the same scene in real Chrome at 2x: `…/data/chiri-dsn-t1/shots/chrome/slate-system-dark-prompting-crop@2x.png` |
+| A02 | On a phone the dock sat between two pen lines: its top edge and a second fixed line at the bottom of the screen. | `E/A02-phone-dock@2x.png` |
+| A03 | A control that is off was a dashed box that read as a drop zone (the prompt's Ask, the stale Accept, the setup failure's Ask). | `E/A03-disabled-keys@2x.png` |
+| A04 | A focused field wore a detached double frame (border, 3 px gap, 2 px ring) within 3 px of the Ask key; at 360 px it touched the dock's edge. The prompt field is focused whenever the bar opens. | `E/A04-field-focus@2x.png` |
+| A05 | Working was a tall empty box with its two items centred; Cancel jumped from the lower right to the middle right under the pointer. | `E/A05-working@2x.png`, `E/A08-phone-rows@2x.png` |
+| A06 | Out of date, the decisions lined up at the left; pending, they sit at the right. | `E/A06-out-of-date@2x.png` |
+| A07 | Pressed looked the same as hover, and under reduced motion a press showed nothing. | `E/A07-pressed-keys@2x.png` |
+| A08 | On a phone the keys had 4 px of padding and 4 px gaps, and the prompt row was pushed right. | `E/A02-phone-dock@2x.png`, `E/A08-phone-rows@2x.png` |
+| A09 | The masthead had no place for a control and its mark was a fixed image that could only follow the device. | `E/A09-masthead.png`, `E/A09-masthead-360.png`, `E/masthead-360.png` |
+| A10 | The two notices at the head of the sheet were muted caption grey, while the same out-of-date notice in the bar uses warning ink. | `E/A10-sheet-notices.png` |
+| A11 | The margin bracket was drawn per block: off axis on quotations and whole-block changes, a stray rule under a fence, and gaps wherever a list, quotation or rule kept its own margin. | `E/A14-mixed-blocks@2x.png` |
+
+Kept, with the reason: the dark filled key brightens strongly on hover (its token is also the link ink, which must stay 4.5:1 under a selection); in a 360 px window with a fine pointer the out-of-date row wraps Dismiss (on touch the hints hide and it fits); the target wash follows text lines while asking and is a whole block while refining (DSN-P2's decision).
+
+Reported, not mine: the page title in `src/app/layout.tsx` contains an em dash (product copy); `src/app/icon.svg` is a fixed favicon; the development specimen `src/app/design/page.tsx` does not show themes or the menu; `flow.ts` finds the masthead with `querySelector("header")`, which depends on no `<header>` ever appearing inside the sheet; the comment in DSN-P3's `reveal()` still mentions a "slip edge"; the floating Ask AI button covers part of the line above a selection (proposal: anchor it through the installed bubble menu's `getReferencedVirtualElement` just outside the sheet's right edge on wide screens, above the selection on a phone; this needs positioning props in `controls.tsx`, beyond this ticket's class names and markup order).
+
+## 3. What changed
+
+1. **The bar's frame (A01, A02, A11).** The slip has one even 1 px frame. One 2 px pen line runs down the margin beside the passage's changed blocks (all of its blocks while asking), across the gaps, to the foot of the slip; marked blocks share the stroke on one axis whatever border a block has of its own, and an unchanged block inside the passage is left without it. Every gap between blocks is exactly the next block's own; lists and quotations keep what they hold inside them (`flow-root`, with a quotation's first and last child flush so its rule still hugs its words); a fence wraps its code (Tiptap's `pre-wrap`), so its old `overflow-x: auto`, which only clipped the stroke, is gone. On a phone the dock's top edge is its only pen line.
+2. **Control states (A03, A04, A07).** Rest; hover inks the edge or deepens the fill; pressed seats by 1 px and inks the inner edge; focus is the 2 px ring, offset on a key, on its own edge for a field, inset on a menu row; off is hollow, hairline-framed and muted, keeps its size (nothing moves when it turns on) and answers neither hover nor press.
+3. **Rows (A05, A06, A08).** Working keeps the prompt's two rows; out of date keeps the decisions at the right; on a phone keys get 8 px padding and gaps and the prompt row reads as on a desktop.
+4. **The masthead and its menu (A09).** A labelled button and a short list, built as a pattern for a second menu (`src/adapters/inbound/editor/menu.tsx`, `.menu-button` and `.menu` in `src/design/base.css`, recorded in `design.md`). It opens on the current choice; Enter on a choice keeps it and closes the list, Esc closes it, both putting focus back where it was when the list opened and leaving a pending suggestion alone; a click elsewhere or focus moving anywhere else also closes it. On a phone the first line is the app's (wordmark, mode, menus, room for one more) and the second the document's (the title takes the line but for its save state). The sheet precedes the masthead in the page so the first Tab still reaches the manuscript; the body is a column and the masthead is drawn first. The mark is the app icon cut out of a rounded square in the theme's pen by a luminance mask.
+5. **Themes.** System (default), Paper, Slate, Newsprint and Lamplight, remembered under `chiri:theme`, applied by a script in `<head>`, held for the visit when storage is blocked. Changing theme lands on every control at once; a held arrow takes one step per press.
+6. **One rule each** for spacing, corners and shadow (`design.md`, "Measure and rhythm"); a `--control-height-compact` token for the masthead button.
+7. **Forced colours.** The masthead mark paints in the system text colour, the swatches keep their palettes, and only the chosen theme carries a tick (`E/forced-colours.png`; test "under forced colours the mark stays visible and only the chosen theme carries a tick").
+8. **The user journey.** `docs/user-journey.md` (PRD-J1, landed during this ticket): J1.1 names **Theme**, J10.6 holds "with **Theme** on **System**", and the new J10.7 chooses a theme; `e2e/user-journey.spec.ts` walks all three in the same commit.
+
+## 4. Acceptance evidence, by criterion
+
+**1. Audit.** Sections 1 and 2; before captures taken on main before any edit (`L/capture-before-1x.log`, `L/capture-before-2x.log`).
+
+**2. The bar's frame.** `E/A01-bar-frame@2x.png`, `E/A02-phone-dock@2x.png`, `E/A14-mixed-blocks@2x.png`; all named themes at 2x in `A/<theme>-1280-prompting-bar@2x.png`. Tests in `e2e/themes.spec.ts`: "the slip has one even frame, and one pen line runs from the passage to its foot"; "at 1280px / at 360px the pen line keeps one axis and one stroke across paragraphs, lists, quotations, rules, fences and whole-block changes, and leaves out an unchanged block" (asking: a paragraph, a list, a quotation ending in a rule, a paragraph, a marked rule, a fence; pending: a struck rule, a new paragraph after it, a list changed in place, a struck quotation; pending: a quotation ending in a rule, a list whose last item holds a quotation, a paragraph and a fence, each changed in place, with the quotation's rule ending at its words; pending: an unchanged middle block without a stroke; no stroked block clips its overflow); "on a phone the dock's top edge is its only pen line". Geometry is read in one evaluation after every animation has finished.
+
+**3. Polish, bounded.** Same controls, order, words and behaviour: `controls.tsx`, `flow.ts`, `decorations.ts`, the session, the Markdown layer and the copy other than the theme words are untouched. Every key in every state, in all six looks: `E/controls-<look>@2x.png` (Ask AI, Ask, Improve, Cancel, the prompt and Refine fields, Accept, Reject, Regenerate, Dismiss, Try again and Theme; rest, hover, pressed, focus and off where a key can be off). Test: "a key that is off is a hollow blank, not a dashed box, and turning on or off never moves the row". Motion: `tests/design/motion.test.ts` unchanged and green.
+
+**4. Themes.**
+
+- The control: `E/theme-menu-open.png`, `E/masthead-360.png`.
+- Remembered, first paint, no flash: "the system look is the default; a chosen theme is remembered apart from the document and worn from the first frame" samples every animation frame from the first body and requires each to be the chosen theme after a reload; it also compares the whole of local storage before and after a choice (only `chiri:theme` differs). Production build, all six looks including Paper under a dark system and Slate under a light one, painted colours checked against the tokens: six of six on `next build` of this commit (`L/final-dbd87b9747226cf95e2d6904e5e42c84c7faadb1/prod-check.log`).
+- Blocked storage: "a theme chosen where the browser cannot store holds for the visit".
+- Browser side only: `git diff 99e0947...dbd87b9 --stat -- src/domain src/application` is empty; `tests/architecture.test.ts` is green; the key is `chiri:theme`, apart from `chiri:document:*` (which ENG-6a's `list()` scans).
+- Keyboard, name, chosen theme: "the theme list works from the keyboard after the manuscript, and Esc closes it without rejecting a suggestion" (Tab reaches the button after the bar; Enter opens a group named Theme on the checked radio; arrows move and wear, one step per press when held; Enter keeps the choice and closes the list back on its button; Esc does the same; a second Esc rejects); "a list left open closes when focus moves on, so the next Esc reaches what has focus". Real Chrome's accessibility tree: `button "Theme" expandable expanded`, `radio "Newsprint" checked`.
+- 360 px: "the theme menu keeps the masthead's ordinary height, a second menu fits beside it, and its target is full size", on a fine and a coarse pointer with the longest provider name: the masthead is as tall with the menu as without it, and still with a second menu cloned beside it; both sit on the first row clear of the badge; the title keeps the second line but for its save state; the touch target is the full control size. Captures: 360 × 78 px before and after, 360 × 118 px with a save warning before and after.
+- Floors for every theme: `tests/design/contrast.test.ts` runs its 56 pairs and 34 selection rows for Paper, Slate, Newsprint and Lamplight (90 rows each); `tests/design/selection.test.ts` runs for the system look by day and by night and each named theme against the opposite scheme; `tests/design/themes.test.ts` checks that every named theme declares every colour role once. Section 5.
+- Never by colour alone: "`<theme>`: a tracked change is struck and underlined, and each wash stands off the paper", four themes.
+- Copy: six lines in `copy.ts` and six rows in SPEC 3.7 (`theme.label`, `theme.system`, `theme.paper`, `theme.slate`, `theme.newsprint`, `theme.lamplight`); the journey quotes all six, as its drift check requires.
+
+**5. Nothing that works changes.** Every existing browser test passes; the only existing one changed is the journey walk, which this ticket owes (section 6). Two design unit tests were extended and nothing was loosened. Gate, secret scan and five consecutive browser runs on this commit: section 7.
+
+**6. Documents and picture.** `design.md`; SPEC 3.2, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9; README (one clause in "What I built"); `docs/suggestion.png` retaken in the default light theme on the final design (cursor in the seed-shelf paragraph, Ctrl/⌘ K, Improve, 1280 px, whole page; it carries DSN-P3's starter wording; a retake on this commit is byte-identical); `docs/user-journey.md` gains J10.7 with its test, and J1.1 and J10.6 are brought up to date, in the same commit.
+
+**7. Evidence.** Matrix: `E/matrix-1280.png` (six looks × idle, prompting, pending with the words still selected, failed) and `E/matrix-360-pending.png`. Contrast: section 5. Before and after of each audit item: section 2.
+
+## 5. Contrast per theme, from the tokens
+
+`E/contrast-summary.md` (the unit test's arithmetic); all 90 rows per theme as the test prints them: `E/contrast-table.txt`.
+
+| Floor | Minimum | Paper | Slate | Newsprint | Lamplight |
+|---|---|---|---|---|---|
+| Body text on the sheet | 7:1 | 16.47 | 15.23 | 16.70 | 15.19 |
+| Body text on a slip or menu | 7:1 | 16.90 | 14.21 | 17.93 | 14.50 |
+| Body text on a marked passage | 7:1 | 14.24 | 14.39 | 14.67 | 14.73 |
+| Muted text on the sheet | 4.5:1 | 5.79 | 8.47 | 6.89 | 7.75 |
+| Muted text, lowest of its grounds | 4.5:1 | 4.53 | 5.30 | 5.47 | 4.69 |
+| Control edge, lowest of its grounds | 3:1 | 3.01 | 3.69 | 3.74 | 3.57 |
+| Focus ring, lowest of its grounds | 3:1 | 4.47 | 6.03 | 11.91 | 6.37 |
+| Insert wash against the paper | 1.2:1 | 1.27 | 1.55 | 1.23 | 1.65 |
+| Delete wash against the paper | 1.2:1 | 1.28 | 1.60 | 1.26 | 1.48 |
+| Inserted words on their wash | 7:1 | 12.64 | 9.60 | 13.51 | 9.23 |
+| Deleted words on their wash | 7:1 | 12.73 | 9.28 | 13.44 | 10.23 |
+| Selection against the paper | 3:1 | 3.23 | 3.10 | 3.29 | 3.20 |
+| Text on the selection | 4.5:1 | 5.10 | 4.90 | 5.08 | 4.75 |
+| Insert wash under a selection, against selected paper | 1.2:1 | 2.11 | 1.65 | 2.20 | 1.62 |
+| Delete wash under a selection, against selected paper | 1.2:1 | 2.10 | 1.61 | 2.16 | 1.76 |
+| Changed words on a selected wash, lower of the two | 7:1 | 10.47 | 7.68 | 11.11 | 7.72 |
+| Badge (pen on the target wash) | 4.5:1 | 7.32 | 9.59 | 10.94 | 9.53 |
+| Key hint on a filled key, rest and hover | 4.5:1 | 8.69 | 8.90 | 13.37 | 9.53 |
+| Key hint on a plain key, rest and hover | 4.5:1 | 14.02 | 14.21 | 14.12 | 14.50 |
+| Notice (warning ink) on a slip and on the sheet | 4.5:1 | 6.34 | 9.07 | 6.64 | 11.14 |
+| Alert (danger ink) on the masthead and a slip | 4.5:1 | 7.13 | 8.82 | 7.33 | 8.36 |
+
+Paper and Slate are today's light and dark with unchanged values. Lamplight's target wash differs from its paper by 1.03:1 in luminance (Slate on main: 1.06); it reads by hue, and the dotted underline and the pen line carry it without colour. A lighter wash would drop text on a selected target below 4.5:1.
+
+## 6. Test changes
+
+No existing assertion was removed, skipped or loosened. One existing browser assertion changed with its measured value, and the journey walk gained what this ticket owes it.
+
+| File | Change |
+|---|---|
+| `tests/design/contrast.test.ts` | The `light` and `dark` cases now read the shared `light-dark(Paper, Slate)` block under the names `paper` and `slate`, with the same pairs and minimums; `newsprint` and `lamplight` are added; seven stricter pairs added (body text 7:1 on the sheet, a slip, a hovered key and a marked passage; out-of-date ink 7:1 on the sheet and a marked passage; warning ink 4.5:1 on the sheet). |
+| `tests/design/selection.test.ts` | The same assertions for six looks instead of two, plus: named themes pin their palette and the palettes differ. |
+| `tests/design/themes.test.ts` (new) | The first-paint script against a store that answers, is empty, holds an unknown name or throws; the key and names; every named theme declares every colour role once. |
+| `e2e/themes.spec.ts` (new) | 16 scenarios (section 4). |
+| `e2e/user-journey.spec.ts` (PRD-J1) | J1.1: `e2e/user-journey.spec.ts:131` now checks the mark's masked SVG instead of the `icon.svg` background image this ticket replaced (the measured value changed; nothing loosened), and line 135 checks **Theme**; J10.6 starts on **System** (line 1027); J10.7 is new (from line 1033), and checks that **System** brings the night desk back under a dark system. |
+
+Red checks (each fix undone, its test run, the fix restored; run by script, results quoted here): margins kept on lists and quotations → the stroke test fails ("P after BLOCKQUOTE", both widths); nested margins escaping without `flow-root` → "P after UL" at 360 px; a quotation's rule running past its words → both widths fail; the fence clipping again → "a block that clipped its overflow" fails; unchecked ticks drawn with a transparent border → the forced-colours test fails; Enter reaching the button → the list reopens and the keyboard test fails; no close on focus leaving → the list stays open; held arrow unguarded → the theme runs on; weight on the off key → the row moves; the title in one column → the title-room assertion fails; the 0 ms palette step removed → 15 running transitions and the old Accept colour; the axis offsets removed → 2 px off axis; the marked rule's stroke short of its dotted edge → a 1 px break; the touch-target inset taken from the border box → a 32 px target.
+
+## 7. Gate
+
+```text
+Before, main 99e0947: unit 720 passed / 720 in 35 files; browser 182 passed / 182; gate exit 0   L/gate-main-99e0947cf1e9de3b051d7be28ac0551a130aa28d.log
+After, dbd87b9:       unit 725 passed / 725 in 36 files; browser 198 passed / 198; gate exit 0   L/final-dbd87b9747226cf95e2d6904e5e42c84c7faadb1/gate.log
+Secret scan:          0 hits, exit 0                                                       L/final-dbd87b9747226cf95e2d6904e5e42c84c7faadb1/secret-scan.log
+Browser suite, 5 runs: 198 passed in each of runs 1-5; none failed, flaky, skipped or unrun L/final-dbd87b9747226cf95e2d6904e5e42c84c7faadb1/e2e-run-1.log … e2e-run-5.log
+Production build:     next build exit 0; six looks 6 passed                                L/final-dbd87b9747226cf95e2d6904e5e42c84c7faadb1/build.log, prod-check.log
+Hallmark lint:        0 FAIL, 2 WARN; main 99e0947: 0 FAIL, 3 WARN                          L/final-dbd87b9747226cf95e2d6904e5e42c84c7faadb1/hallmark-lint-all.log, L/hallmark-lint-main-99e0947cf1e9de3b051d7be28ac0551a130aa28d-all.log
+```
+
+Unit +5 (`tests/design/contrast.test.ts` +2 cases, `tests/design/themes.test.ts` +3). Browser +16 (`e2e/themes.spec.ts`). The run script refuses a run that is not exactly 198 passed or that reports a failed, flaky, skipped or unrun test (`…/harness/final-runs.sh`). The tree was clean before and after.
+
+Hallmark lint is run only as a check (static tier, `--genre editorial --scope app`, the four stylesheets read as the one sheet the page loads; the render tier needs `puppeteer-core`, which was not added). The warning that went is the bar's side stripe; the two that stay are on main too and by design: the double margin rule of an inserted list item and the 16ch blank first line.
+
+## 8. Documentation consulted
+
+Context7 answered "Monthly quota exceeded" on the first call; the installed packages and official sites were read instead.
+
+| Library or platform | Topic | Source |
+|---|---|---|
+| Next.js 16.4.6 | Applying a stored theme before first paint: the inline script in `<head>`, `suppressHydrationWarning`, development re-application | `/Users/and3/.treehouse/chiri-8e776d/6/chiri/node_modules/next/dist/docs/01-app/02-guides/preventing-flash-before-hydration.md` |
+| React 19.3 (`@types/react` 19.3.3) | `useSyncExternalStore`; `popover`, `popoverTarget`, `onToggle`, `onBeforeToggle` | `/Users/and3/.treehouse/chiri-8e776d/6/chiri/node_modules/@types/react/index.d.ts` lines 1931–1935, 2557–2558, 2940–2942 |
+| Tiptap 3.35.1 | Injected editor CSS (`.ProseMirror pre { white-space: pre-wrap }`, `word-wrap: break-word`); bubble menu positioning options (for the follow-up proposal only) | `/Users/and3/.treehouse/chiri-8e776d/6/chiri/node_modules/@tiptap/core/dist/index.js` lines 6540–6559; `/Users/and3/.treehouse/chiri-8e776d/6/chiri/node_modules/@tiptap/extension-bubble-menu/dist/index.d.ts` |
+| Web platform, MDN | Popover API: toggling, light dismiss, Esc, focus return, implicit expanded state | https://developer.mozilla.org/en-US/docs/Web/API/Popover_API/Using, https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/popover |
+| Web platform, MDN | `position-area` and anchor positioning (Baseline 2026) | https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/position-area, https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Anchor_positioning/Using |
+| Web platform, MDN | `light-dark()` and `color-scheme` (Baseline widely available) | https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/color_value/light-dark |
+| Lightning CSS (installed with Next) | How `light-dark()`, the feature queries and the `mask` shorthand with `luminance` compile for Next's default targets | Measured with the installed `lightningcss` `transform`; the lowered `light-dark()` is why each theme lists its own selector |
+| Playwright 1.65.1 | `Locator.check`, `emulateMedia` (incl. `forcedColors`), `addInitScript`, `keyboard.down` repeat, `hasTouch` | `/Users/and3/.treehouse/chiri-8e776d/6/chiri/node_modules/playwright-core/types/types.d.ts` and the repository's specs |
+| Effect | Not used: nothing in the domain or application layer changed | |
+
+One finding against documentation, measured: the Next guide says Strict Mode resets `<html>` attributes on a development remount; a mutation observer showed it does not here. The menu still re-applies the theme in a layout effect, because React does reset `<html>` when it client-renders a root after a hydration error.
+
+Browsers: Chromium (Playwright's build and real Chrome through `chrome-devtools-axi`) and WebKit 27.2 (Playwright's build). In WebKit on this commit (`L/final-dbd87b9747226cf95e2d6904e5e42c84c7faadb1/webkit-run.log`: theme spec, journey walk, accessibility and first-run walks), 24 passed and 5 failed, none a defect of this branch. Two fail where Tab skips buttons, WebKit's and Safari's default (the existing `accessibility.spec.ts:4` and `themes.spec.ts:71`); two are main's own journey steps J3.5 and J5.6, which expect Chromium's `net::ERR_ABORTED` where WebKit reports `cancelled`; one is the walk's J10.7, whose list is opened by a mouse click: WebKit does not focus a clicked button, so closing the list puts focus back where the writer was rather than on the button (the step does not promise the button; SPEC 3.6 and design.md say "where it was when the list opened"). With the button focused by script, as Option+Tab would focus it in Safari, the whole keyboard path passes in WebKit, the list sits under its button and right-aligned, and the theme survives a reload (`…/webkit-keys.log`, `…/shots/webkit/`). The reviewer's round 3 also measured the mark crisp in WebKit at 2x and confirmed that Chrome before 120, which lacks luminance masks, shows it as a plain square (noted in design.md).
+
+## 9. Changes outside owned paths
+
+None. `git diff 99e0947...dbd87b9 --stat`: `KANBAN.md`, `README.md`, `SPEC.md` (section 3), `design.md`, `docs/suggestion.png`, `docs/user-journey.md` (J1.1, J10.6, J10.7 and the stage-10 row), `e2e/themes.spec.ts` (new), `e2e/user-journey.spec.ts` (J1.1, J10.6, J10.7), `src/adapters/inbound/editor/copy.ts` (six theme lines), `editor-surface.module.css`, `editor-surface.tsx` (the masthead markup and one import), `menu.tsx` (new), `suggestion/suggestion.module.css` (one media query removed), `theme-menu.tsx` (new), `src/app/layout.tsx` (the first-paint script), `src/design/README.md`, `base.css`, `themes.ts` (new), `tokens.css`, `tests/design/contrast.test.ts`, `selection.test.ts`, `themes.test.ts` (new). Nothing in `src/domain` or `src/application`.
+
+The journey files are PRD-J1's; the brief makes the theme step this ticket's once the journey landed ("with its test, in the same commit"), and the drift check requires every `copy.ts` string to be quoted there. `suggestion/controls.tsx` is unchanged; the floating Ask AI button's label, mark, key hint and `.ask` rules are DSN-P3's and untouched.
+
+## 10. Team review, council and open decisions
+
+**Team review: three fresh-context rounds, on Claude subagents (read-only; the loop's maximum).**
+
+- Round 1 (d491ca4): 1 BLOCKER (README picture not retaken), 2 SHOULD (the pen line broke where a list, quotation or rule kept its own margin; the phone title squeezed to half the row), 7 NIT (stroke missing beside a marked rule, a `:popover-open` query that throws in old browsers, the masthead depending on `:has()`, the off key changing width, a held arrow flashing the page, a two-toned focused field, weak test checks and two design.md inaccuracies). All fixed with tests.
+- Round 2 (b727567): 0 BLOCKER, 2 SHOULD (the mark blurry in WebKit at 2x; the pen line still breaking beside nested blocks), 1 NIT (the fence's anchoring was unnecessary because a fence never scrolls). All fixed: plain-shape luminance mask, `flow-root` on lists and quotations, the fence's scroll removed.
+- Round 3 (b2760c7): 0 BLOCKER, 1 SHOULD (with `flow-root` a quotation's own rule ran past its words when it opened or ended with a nested block), 3 NIT (Chrome 111–119 shows the mark without its caret; J10.7's last sentence proved only an attribute; "back on its button" holds only for a keyboard-opened list), plus stale report lines. All fixed: a quotation's first and last child sit flush (red-checked), the walk now checks the night desk, the wording is "where it was when the list opened", design.md notes the old-Chrome mark, and this report was rewritten. Round 3 also confirmed every round-2 fix in Chromium and WebKit, and that renaming a theme trips the journey's drift check.
+
+**Council: `council-experience` and `council-skeptic`, two passes, run on Claude subagents with the role text of `.pi/agents/council-<name>.md`.**
+
+- Pass 1 (d491ca4). Experience: blockers were the README picture and the final-commit evidence; recommendations taken: close the list when focus leaves it, docs for the menu spacing and the fence and the inset ring, `[aria-current]` first and a scrolling list for the next menu, a token for the compact height. Skeptic: blockers were the rebase with re-measured counts, final-commit evidence including a production check of Paper under a dark system and Slate under a light one, the picture, and the landing order with PRD-J1; recommendations taken: a relative 360 px room test (which found a 32 px touch target), looser Tab-order assertions, the colour-role completeness test, a storage snapshot, the layout-effect re-apply, forced-colours handling, honest report claims.
+- Pass 2 (b727567, each advisor given the other's and the reviewer's findings through the ledger). Experience: one blocker, every theme row ticked under forced colours: fixed, tick drawn only on the chosen row, guarded by a forced-colours test; the final runs: done (section 7). Recommendations taken: Enter closes the list; "beside the changed blocks" in SPEC 3.4 and design.md, with a test for the unchanged middle block; Newsprint's wording. Skeptic: blockers were the final-commit runs (done, with the run script widened to catch skipped and unrun tests) and four false report claims (corrected). It confirmed no regression on the unhappy paths it checked, that only PRD-J1's J1.1 conflicted (handled here, since PRD-J1 landed first), and that each new test fails without its fix. Its warning for card 3, that two masthead menus would overlap their touch targets, was measured on this commit with a second menu cloned beside Theme: no overlap on a fine or a coarse pointer at 360 px or 1280 px, because every button is at least the control height wide and a masthead target grows only in height (`L/final-dbd87b9747226cf95e2d6904e5e42c84c7faadb1/menu-overlap.log`).
+
+No council blocker is open.
+
+**Open decisions for the owner.** Decided by the project lead when approving the landing (inbox message 010): 1, keep the reading order (the first Tab goes into the manuscript; the banner stays a landmark); 2, keep the off state; 3 and 4 go to the card 3 build; 5, accepted (hue, plus the dotted underline and the pen line).
+
+1. **Reading order.** The masthead now follows the sheet in the page so the first Tab reaches the manuscript (three existing tests require it). A screen reader therefore meets the document before the banner, and Shift+Tab from the editor leaves the page instead of reaching the menu. The alternative (masthead first, the first Tab on the Theme button) would change those three tests' behaviour.
+2. **The off state of a secondary key.** Against its own live state, an off key changes form: a filled key becomes hollow, a frameless text key (Try again) gains a hairline frame. Next to the paper keys, an off Ask differs mainly by its muted ink and empty ground, and Try again's new frame is a quiet hairline (about 1.45:1 in Paper). A louder cue (the old dashed edge) was the drop-zone look the owner rejected.
+3. **The floating Ask AI button** covers part of the line above a selection (DSN-P3 flagged it). Proposal in section 2; it needs positioning in `controls.tsx`.
+4. **For card 3's document menu:** build "close after a choice" for links and commands (not built, nothing uses it yet); give its button a mark of its own, because at 360 px a menu shows only its mark; swap the cloned button in the 360 px test for the real menu.
+5. **Lamplight's target wash** reads by hue (1.03:1 in luminance), with the dotted underline and the pen line as its non-colour cues.
+
+## 11. Things a reader should know
+
+- **Block spacing is one rule now.** Lists, quotations, fences and h4–h6 add no margin of their own between blocks: the gap after a list or quotation on a phone is 16 px instead of 18, and after an h4–h6 it is the next block's gap (24 px, 16 on a phone) instead of 25–28. A document that opens with a rule sits 8 px higher on a phone. Rules keep 32 px on both sides. What a list holds keeps its margins inside it, so a list whose last item ends in a fence, a quotation or an h4–h6 is 13–24 px taller than on main; a quotation's first and last child sit flush, so its rule hugs its words.
+- **Browsers.** Popovers (all engines since April 2024) and anchor positioning (Baseline 2026) are used; without popovers the menu is left out and the system look kept; without anchoring the list opens at a fixed place under the masthead's end. Chrome before 120 shows the mark as a plain square. In WebKit, as in Safari by default, Tab skips buttons; the menu is reached with the pointer or Option+Tab.
+- **Not done on purpose:** live sync of the choice between two open tabs (each reads it when it loads); a theme section in the development specimen page (not an owned path).

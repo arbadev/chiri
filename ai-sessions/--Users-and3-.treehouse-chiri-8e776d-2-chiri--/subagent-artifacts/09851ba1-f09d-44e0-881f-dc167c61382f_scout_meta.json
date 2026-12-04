@@ -1,0 +1,107 @@
+{
+  "runId": "09851ba1-f09d-44e0-881f-dc167c61382f",
+  "parentSessionId": "01a23d0f-0eef-75ab-bd05-5ca8fdde6cb6",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:low",
+  "usage": {
+    "input": 19093,
+    "output": 1575,
+    "cacheRead": 78464,
+    "cacheWrite": 0,
+    "cost": 0.24712959999999998,
+    "turns": 7
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Artifact identifies presence integration, browser proofs, ENG-H14 constraints and redraw traps with file:line references."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [],
+      "validationOutput": [],
+      "residualRisks": [
+        "Flag duration and new identity requirements were not established by the existing DSN-4 contract."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Output artifact only; no repository edits.",
+      "reviewFindings": [],
+      "manualNotes": "Inspected source and test assertions; did not run tests."
+    }
+  },
+  "launchContractDigest": "388ddc1643cedadf5fcb6b6ab4a6a949432575340dc9d940c5d76a54e037286c",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/09851ba1-f09d-44e0-881f-dc167c61382f_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796320800865
+}

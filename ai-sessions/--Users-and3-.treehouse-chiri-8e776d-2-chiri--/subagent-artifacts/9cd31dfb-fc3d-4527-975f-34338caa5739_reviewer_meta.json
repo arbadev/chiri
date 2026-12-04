@@ -1,0 +1,123 @@
+{
+  "runId": "9cd31dfb-fc3d-4527-975f-34338caa5739",
+  "parentSessionId": "01a23d0f-0eef-75ab-bd05-5ca8fdde6cb6",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 116345,
+    "output": 8200,
+    "cacheRead": 905984,
+    "cacheWrite": 0,
+    "cost": 1.6211536000000006,
+    "turns": 26
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Six line-anchored findings with user impact and minimal fixes; current behavior distinguished from ENG-10 readiness."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git -C /Users/and3/.treehouse/chiri-8e776d/2/chiri rev-parse HEAD",
+          "result": "passed",
+          "summary": "Exact requested head."
+        },
+        {
+          "command": "git -C /Users/and3/.treehouse/chiri-8e776d/2/chiri diff --stat bbc460977e7e4fad622bb45645211ade168e448c..1a34eb7d5543aac01eb07068e1a99d80015a3efb",
+          "result": "passed",
+          "summary": "18 changed paths."
+        }
+      ],
+      "validationOutput": [
+        "Final gate and four isolated repeat logs support the reported pass counts."
+      ],
+      "residualRisks": [
+        "No independent browser run; shared-storage enablement and the council memo remain pending."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no changes.",
+      "reviewFindings": [
+        "W1–W5: focus, availability, identity, dismissal and touch target.",
+        "W6: criterion 9 still depends on a storage-mode guard."
+      ],
+      "manualNotes": "Inspected the source diff, connected editor and installed widget code, tests, authorized logs and sampled phone captures. No tests or servers started."
+    }
+  },
+  "launchContractDigest": "acdfaf592e0b618f2929e71de209d213dbac06643a9c991a371dd5d38376f5df",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/9cd31dfb-fc3d-4527-975f-34338caa5739_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796323274960
+}

@@ -1,0 +1,119 @@
+{
+  "runId": "08bef461-f972-4876-b3bf-57fcf38d6c88",
+  "parentSessionId": "01a23de3-ed30-726c-9e2f-f62c53671c73",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 119613,
+    "output": 5710,
+    "cacheRead": 659712,
+    "cacheWrite": 0,
+    "cost": 1.4491888000000004,
+    "turns": 22
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Two line-specific findings, explicit blocker disposition, and supplied red/green evidence distinguished from static reasoning."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git -C /Users/and3/.treehouse/chiri-8e776d/2/chiri diff 2baad217b0628bc1e3ce9ad77e03e20247b3a0ec fc2313689f45c27b0ea151c1ca4761d91e3903ab -- src",
+          "result": "passed",
+          "summary": "Read the production changes; inspected callers, tests and proof logs separately using read-only commands."
+        }
+      ],
+      "validationOutput": [
+        "Supplied shared sample: 7 passed. Supplied expanding-seam sample: 1 passed. No tests independently executed."
+      ],
+      "residualRisks": [
+        "Shrinking-seam example was checked against the join and serialization code, not run in a browser.",
+        "Full gates and repeat results were not assessed."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no changes made or staged.",
+      "reviewFindings": [
+        "Correctness: src/application/request-suggestion.ts:26 rejects a fitting ordinary list rewrite.",
+        "Test fidelity: src/adapters/inbound/editor/collaboration/shared-accept.ts:37–44 has an object-form path used only by tests."
+      ],
+      "manualNotes": "Assumed the documented two-writer workflow. No servers, browsers, test runners or paid APIs invoked."
+    }
+  },
+  "launchContractDigest": "0baf4f6a736111836014d6e8ccfeb283b0cea6268b89042452078f20eea7250b",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/08bef461-f972-4876-b3bf-57fcf38d6c88_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796336195069
+}

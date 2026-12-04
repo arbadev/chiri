@@ -1,0 +1,118 @@
+{
+  "runId": "5565e617-541d-4323-9327-4f469fc5025a",
+  "parentSessionId": "01a23d56-4363-75be-a8fe-32ed0dd0bd96",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "usage": {
+    "input": 34776,
+    "output": 3829,
+    "cacheRead": 200448,
+    "cacheWrite": 0,
+    "cost": 0.1278868,
+    "turns": 13
+  },
+  "model": "openai-codex/gpt-6.2-sol:low",
+  "durationMs": 94463,
+  "toolCount": 12,
+  "launchContractDigest": "c92d4254d19f9cd4c4308b7257ca34eb71a43c4c4eba89368872d365e4619c20",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": true,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "The report identifies the minimal change surface, source locations, concrete risks, and regression hooks at ENG-11 HEAD 7697bf9."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git log, git status --short, git diff --cached --name-only",
+          "result": "passed",
+          "summary": "Confirmed baseline and a clean repository."
+        }
+      ],
+      "validationOutput": [
+        "Static source inspection only; browser tests not run."
+      ],
+      "residualRisks": [
+        "Long mobile model names can crowd adjacent controls without causing page overflow.",
+        "DSN-5 scope was not found in the inspected docs; shared header geometry needs coordination.",
+        "Native focus restoration and announcement timing still need browser and assistive technology checks."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "External scouting artifact only.",
+      "reviewFindings": [],
+      "manualNotes": "The report distinguishes the next selected model from the serving model named in the pending suggestion, and identifies where to test both."
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-3-chiri--/subagent-artifacts/5565e617-541d-4323-9327-4f469fc5025a_scout_0_transcript.jsonl",
+  "timestamp": 1796325525458
+}

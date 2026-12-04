@@ -1,0 +1,22 @@
+# Code Context
+
+`fm/chiri-eng-h3` at `435ed81`; line references below are to that baseline.
+
+## Files Retrieved
+
+- `src/adapters/inbound/editor/editor-surface.tsx:55-90` — the only application paste and plain-copy hooks. `src/adapters/inbound/editor/markdown/extensions.ts:35-45` extends the stock CodeBlock; its fence renderer calls `language.includes`. `src/adapters/inbound/editor/markdown/blocks.ts:14-29` is the canonical block renderer.
+- `node_modules/@tiptap/extension-code-block/package.json:2-3`, `node_modules/@tiptap/extension-code-block/src/code-block.ts:457-509` — 3.35.1 installs one VS Code paste plugin. It runs unguarded `JSON.parse(vscode)` **before** checking `text`, then fences **any truthy** `mode`, normalizing CRLF/CR and positioning the cursor. It does not inspect HTML.
+- `node_modules/prosemirror-view/src/index.ts:279-304`, `node_modules/prosemirror-view/src/input.ts:745-761,784-794`, `node_modules/prosemirror-view/src/clipboard.ts:6-40` — direct view props run before plugins; `false` continues the chain. HTML and plain copy are serialized independently; the text hook receives the original-context slice, not the HTML-unwrapped fragment.
+- `e2e/markdown-io.spec.ts:17-32,63-85,87-109,123-167` — reuse the DataTransfer helpers and keep the existing rich-HTML, literal code, marked partial, selected numbering and nested full-item assertions.
+
+## Key Code / Architecture
+
+**Paste:** Keep the literal code-block/inline-code branch first and plain-only Markdown handling as today. Only override the HTML preference when nonempty plain text and an exact VS Code `mode` of `markdown` or `plaintext` coexist; feed that text through the existing parse/check/replace path. Genuine code mode + HTML should reach the stock fence handler; ordinary HTML should reach normal PM paste. Guard the inherited VS Code handler at its entry in the existing `CodeBlock.extend`: parse metadata defensively and delegate to the original handler only for a valid, nonempty code-mode string. Otherwise decline *that plugin*, not the entire paste. This keeps the native cursor/transaction and all existing early fallbacks (no text, parse failure, selected URL) without changing clipboard data. Merely catching JSON in the view and returning `false` still throws downstream. A truthy numeric mode also breaks Chiri’s fence renderer.
+
+**Plain copy:** Before the existing list transform, use ordered `$from/$to`, `$from.sameParent($to)` and `parent.isTextblock`. Inside one code block return `parent.textBetween($from.parentOffset, $to.parentOffset)` **before** checking whole-block coverage. Otherwise, for a strict partial (`fromOffset > 0 || toOffset < parent.content.size`), cut the inline fragment at those offsets and render it as a neutral paragraph via `manager.renderNodeToMarkdown`; this keeps marks and removes heading/list/quote wrappers. Whole non-code textblocks and cross-block selections retain the existing canonical path and numbering. Do not change HTML. `node_modules/prosemirror-view/src/input.ts:262-273` triple-clicks the entire textblock contents; `node_modules/@tiptap/core/src/commands/selectAll.ts:17-24` uses a root `AllSelection`, so Mod+A stays fenced even in a one-code-block document. Do not infer whole/partial from `slice.openStart`.
+
+## Start Here
+
+Extend `e2e/markdown-io.spec.ts:17-22` to accept raw metadata. Contrast identical Markdown-looking plain text and divergent HTML with modes `markdown`, `plaintext`, `typescript` and malformed `{`; assert Markdown blocks, Markdown blocks, literal language fence and rich HTML respectively, and no `pageerror`. Include HTML-only malformed and non-string mode. For copy, contrast a reversed marked substring in a nested list/heading with its complete line and a cross-item selection; require exact plain text **and** rich HTML marks. Compare partial and full code text (tabs, newline, Markdown punctuation and trailing spaces) with Mod+A on that same document: raw/raw/fenced, with `<pre><code…>` in HTML.
+
+Confirmed in memory against installed code: all three modes fence upstream; malformed metadata with no text throws `SyntaxError`; numeric mode reaches `language.includes is not a function`; nested reversed marked offsets yield `**nne**` and full code-text vs AllSelection have distinct parents. No repository edits, browser/server or paid calls. Browser clipboard behavior remains unexecuted here.

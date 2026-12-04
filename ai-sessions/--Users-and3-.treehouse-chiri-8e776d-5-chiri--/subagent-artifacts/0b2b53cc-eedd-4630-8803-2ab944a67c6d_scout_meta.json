@@ -1,0 +1,117 @@
+{
+  "runId": "0b2b53cc-eedd-4630-8803-2ab944a67c6d",
+  "parentSessionId": "01a23206-e548-75de-9d57-fa1ce3979f6a",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:low",
+  "usage": {
+    "input": 10581,
+    "output": 936,
+    "cacheRead": 33664,
+    "cacheWrite": 0,
+    "cost": 0.1355536,
+    "turns": 5
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Compared README claims with ticket criteria, provider configuration, app entry point and gate configuration."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git branch --show-current",
+          "result": "passed",
+          "summary": "Confirmed fm/chiri-prd-2."
+        }
+      ],
+      "validationOutput": [
+        "Static source comparison completed."
+      ],
+      "residualRisks": [
+        "Setup and gate commands were not executed; runtime success is unverified."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Only the requested external report was written.",
+      "reviewFindings": [
+        "Live-provider setup is missing from README.md:5-13."
+      ],
+      "manualNotes": "No server started and no private environment file was read."
+    }
+  },
+  "launchContractDigest": "75151802d914513647bae285750d250f95db8d4d36341a7c99e450fbee5a919e",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-5-chiri--/subagent-artifacts/0b2b53cc-eedd-4630-8803-2ab944a67c6d_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796135713851
+}

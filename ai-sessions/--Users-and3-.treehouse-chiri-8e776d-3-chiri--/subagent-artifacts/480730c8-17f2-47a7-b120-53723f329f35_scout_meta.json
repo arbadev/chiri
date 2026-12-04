@@ -1,0 +1,117 @@
+{
+  "runId": "480730c8-17f2-47a7-b120-53723f329f35",
+  "parentSessionId": "01a2392e-0ad5-72fa-9448-ce08b5276d28",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:low",
+  "usage": {
+    "input": 25633,
+    "output": 2009,
+    "cacheRead": 107648,
+    "cacheWrite": 0,
+    "cost": 0.3284832,
+    "turns": 7
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Mapped edit, Accept, checkpoint, exit and navigation paths, with local/shared tests and candidate seams."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git rev-parse --short HEAD",
+          "result": "passed",
+          "summary": "Confirmed e027026."
+        }
+      ],
+      "validationOutput": [
+        "Requested artifact written."
+      ],
+      "residualRisks": [
+        "Timing hazards were identified statically, not reproduced."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Report only; no project edits.",
+      "reviewFindings": [
+        "Accept currently dispatches the replacement before persistence acknowledges it."
+      ],
+      "manualNotes": "No tests or servers run."
+    }
+  },
+  "launchContractDigest": "9c6334c0af4ef1a68afb0f63b9e4c2e328176407ff9006baa82f44744ec01764",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-3-chiri--/subagent-artifacts/480730c8-17f2-47a7-b120-53723f329f35_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796255717572
+}

@@ -1,0 +1,493 @@
+=== src/adapters/inbound/editor/suggestion/flow.ts
+  1 │ import { closeHistory } from "@tiptap/pm/history";
+  2 │ import type { Fragment, Node } from "@tiptap/pm/model";
+  3 │ import { Selection, type Transaction } from "@tiptap/pm/state";
+  4 │ import { Mapping } from "@tiptap/pm/transform";
+  5 │ import { DecorationSet } from "@tiptap/pm/view";
+  6 │ import type { Editor } from "@tiptap/react";
+  7 │ import { Effect, Result } from "effect";
+  8 │ import { useState } from "react";
+  9 │ import { carrySuggestion } from "../../../../domain/document";
+ 10 │ import { InvalidGeneratorOutput, NoChangeSuggested } from "../../../../domain/errors";
+ 11 │ import type { Document, Suggestion, TextRange } from "../../../../domain/model";
+ 12 │ import type { Session } from "../../../../domain/session";
+ 13 │ import { blockRange, canonicalMarkdown, markdownBlocks } from "../markdown/blocks";
+ 14 │ import { postSuggestion } from "./client";
+ 15 │ import { diffDecorations, emptyOverlay, listJoins, overlayKey, overlayPlugin } from "./decorations";
+ 16 │ import { focusKey, focusPlugin, selectionFocus } from "./focus";
+ 17 │ import { wireSession } from "./session";
+ 18 │ 
+ 19 │ export const acceptedEdit = "chiri-accept";
+ 20 │ type Documents = {
+ 21 │   current(): Document;
+ 22 │   flush(): Promise<Document | null>;
+ 23 │   accept(suggestion: Suggestion, transaction: Transaction): boolean;
+ 24 │ };
+ 25 │ 
+ 26 │ // A top-level block's Markdown reads only the type of the block before it, whether that one is empty and, back through
+ 27 │ // adjacent bullet lists, their alternating markers. Equal keys mean the block at `index` renders the same.
+ 28 │ export function precedingKey(doc: Node, index: number) {
+ 29 │   let start = Math.max(0, index - 1);
+ 30 │   while (start > 0 && doc.child(start).type.name === "bulletList") start--;
+ 31 │   return doc.content.content.slice(start, index).map(node => `${node.type.name}:${node.content.size > 0}`);
+ 32 │ }
+ 33 │ 
+ 34 │ export function selectionTarget(editor: Editor, selection: TextRange = editor.state.selection) {
+ 35 │   const blocks = markdownBlocks(editor.state.doc, editor.markdown!);
+ 36 │   const target = blockRange(blocks, selection);
+ 37 │   if (!target) return null;
+ 38 │   const from = blocks.find(block => block.from === target.from)!.editorFrom;
+ 39 │   const to = blocks.find(block => block.to === target.to)!.editorTo;
+ 40 │   return { target, range: { from, to } };
+ 41 │ }
+ 42 │ 
+ 43 │ type Notice = "stale.notice" | "ask.nothingToEdit" | null;
+ 44 │ 
+ 45 │ export function connectSuggestion(editor: Editor, documents: Documents, render: (session: Session) => void, notice: (message: Notice) => void) {
+ 46 │   editor.registerPlugin(overlayPlugin);
+ 47 │   editor.registerPlugin(focusPlugin);
+ 48 │   const overlay = () => overlayKey.getState(editor.state)!;
+ 49 │   const bar = document.createElement("div");
+ 50 │   bar.contentEditable = "false";
+ 51 │   const previews = new WeakMap<Suggestion, Fragment>();
+ 52 │   let requestNumber = 0;
+ 53 │   let submitted: { base: Document; target: TextRange; range: TextRange };
+ 54 │   let mapping: Mapping | undefined;
+ 55 │   // The passage's blocks, and what their Markdown reads of the blocks before them, when the shown diff was last carried.
+ 56 │   let carriedBlocks: ReadonlyArray<Node | string> = [];
+ 57 │   // The ordered lists a drawn preview would join, and how far they number: Accept numbers the proposal from them.
+ 58 │   let drawnSeams = "";
+ 59 │   const parse = (markdown: string) => editor.schema.nodeFromJSON(editor.markdown!.parse(markdown));
+ 60 │   const around = ({ from, to }: TextRange) => {
+ 61 │     const { doc } = editor.state, first = doc.resolve(from).index();
+ 62 │     return [...precedingKey(doc, first), ...doc.content.content.slice(first, doc.resolve(to).index())];
+ 63 │   };
+ 64 │   const seams = (range: TextRange, preview: Fragment) => {
+ 65 │     const { left, right } = listJoins(editor.state.doc, range, preview);
+ 66 │     return [left, right].map(list => list?.type.name === "orderedList" ? `${list.attrs.start}:${list.childCount}` : "").join("|");
+ 67 │   };
+ 68 │   // Who edited elsewhere doesn't matter: only the Markdown of the passage, wherever the mapping put it.
+ 69 │   // The session keeps a suggestion as it last carried; whatever applies one carries it again first, as Accept does.
+ 70 │   function carry(suggestion: Suggestion, document: Document, range: TextRange) {
+ 71 │     const live = selectionTarget(editor, range);
+ 72 │     const carried = live && Effect.runSync(Effect.result(carrySuggestion(suggestion, document, live.target)));
+ 73 │     if (!carried || Result.isFailure(carried)) return null;
+ 74 │     carriedBlocks = around(range);
+ 75 │     return carried.success;
+ 76 │   }
+ 77 │   const session = wireSession((state, event, drawing) => {
+ 78 │     const { range = overlay().range, diff = overlay().diff } = drawing ?? {};
+ 79 │     const attempting = state._tag === "generating" || state._tag === "failed";
+ 80 │     const dim = state._tag === "stale" || (attempting && !!state.attempt.previous &&
+ 81 │       (state._tag === "generating" || state.attempt.previous._tag === "stale"));
+ 82 │     bar.classList.toggle("stale", dim);
+ 83 │     const tr = editor.state.tr;
+ 84 │     if (event._tag === "ask" || state._tag === "idle") tr.setMeta(focusKey, event._tag === "ask" && range && event.focus ? { block: range, focus: event.focus } : false);
+ 85 │     tr.setMeta(overlayKey, range && state._tag !== "idle" ? {
+ 86 │       range, diff: attempting && !state.attempt.previous ? DecorationSet.empty : diff,
+ 87 │       bar, mark: state._tag === "prompting" || state._tag === "generating", dim,
+ 88 │     } : emptyOverlay);
+ 89 │     // Fence subsequent typing out of the accept undo step too.
+ 90 │     editor.view.dispatch(event._tag === "accept" ? closeHistory(tr) : tr);
+ 91 │     render(state);
+ 92 │   }, async ({ requestId, instruction, history, focus }, signal) => {
+ 93 │     const { base, range, target } = submitted;
+ 94 │     if (focus && !focusKey.getState(editor.state)?.find().length) return targetGone();
+ 95 │     const input = { documentId: base.id, baseRevision: base.revision, markdown: base.markdown, target, instruction, history, ...(focus && { focus }) };
+ 96 │     const source = editor.state.doc;
+ 97 │     const sinceRequest = mapping = new Mapping();
+ 98 │     const result = await Effect.runPromise(Effect.result(postSuggestion(input, signal)));
+ 99 │     if (mapping === sinceRequest) mapping = undefined;
+100 │     if (signal.aborted || editor.isDestroyed) return;
+101 │     if (Result.isFailure(result)) return session.dispatch({ _tag: "failure", requestId, error: result.failure });
+102 │     const raw = result.success;
+103 │     try {
+104 │       const parsed = parse(raw.replacement);
+105 │       const replacement = canonicalMarkdown(parsed, editor.markdown!);
+106 │       if (replacement === raw.original || parsed.content.eq(source.slice(range.from, range.to).content)) return session.dispatch({ _tag: "failure", requestId, error: new NoChangeSuggested({ rationale: raw.rationale }) });
+107 │       const current = documents.current(), liveRange = overlay().range;
+108 │       if (!liveRange) return targetGone();
+109 │       const made = { ...raw, replacement }, carried = carry(made, current, liveRange);
+110 │       const diff = carried
+111 │         ? diffDecorations(editor.state.doc, liveRange, parsed.content)
+112 │         : diffDecorations(source, range, parsed.content).map(sinceRequest, editor.state.doc);
+113 │       if (carried) drawnSeams = seams(liveRange, parsed.content);
+114 │       const suggestion = carried ?? made;
+115 │       previews.set(suggestion, parsed.content);
+116 │       session.dispatch({ _tag: "received", requestId, suggestion, document: current }, { diff });
+117 │     } catch {
+118 │       session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
+119 │     }
+120 │   });
+121 │   function ask() {
+122 │     const selection = selectionTarget(editor);
+123 │     if (session.current()._tag !== "idle") return;
+124 │     if (!selection) return notice("ask.nothingToEdit");
+125 │     const focus = selectionFocus(editor.state.doc, editor.state.selection, selection.range);
+126 │     if (focus === "") return notice("ask.nothingToEdit");
+127 │     notice(null);
+128 │     session.dispatch({ _tag: "ask", target: selection.target, focus }, { range: selection.range });
+129 │   }
+130 │   function close() {
+131 │     const tag = session.current()._tag;
+132 │     session.dispatch({ _tag: tag === "pending" ? "reject" : tag === "stale" || tag === "failed" ? "dismiss" : "cancel" });
+133 │     editor.view.focus();
+134 │   }
+135 │   function closeAll() {
+136 │     // Closing a failed refinement restores its old diff; dismiss that too.
+137 │     while (session.current()._tag !== "idle") close();
+138 │   }
+139 │   function targetGone() {
+140 │     closeAll();
+141 │     notice("stale.notice");
+142 │   }
+143 │   // Start from a committed revision with no write in flight, and from the passage where it is now.
+144 │   async function flushed(before: Session) {
+145 │     let base: Document | null, snapshot: Node;
+146 │     do {
+147 │       snapshot = editor.state.doc;
+148 │       base = await documents.flush();
+149 │       if (editor.isDestroyed || session.current() !== before) return;
+150 │       if (!base) return closeAll();
+151 │     } while (snapshot !== editor.state.doc);
+152 │     if (base !== documents.current()) return;
+153 │     const { range } = overlay();
+154 │     const live = range && selectionTarget(editor, range);
+155 │     if (!live) return targetGone();
+156 │     return { base, ...live };
+157 │   }
+158 │   async function request(action: "submit" | "refine" | "retry" | "regenerate", instruction = ""): Promise<void> {
+159 │     const before = session.current(), ready = await flushed(before);
+160 │     if (!ready || session.current() !== before) return;
+161 │     const requestId = String(++requestNumber);
+162 │     const original = before._tag === "stale" ? before.suggestion.original : before._tag === "failed"
+163 │       ? submitted.base.markdown.slice(submitted.target.from, submitted.target.to) : undefined;
+164 │     const resetHistory = original !== undefined && original !== ready.base.markdown.slice(ready.target.from, ready.target.to);
+165 │     submitted = ready;
+166 │     session.dispatch({ _tag: action, requestId, target: ready.target, instruction, resetHistory });
+167 │     editor.view.focus();
+168 │   }
+169 │   async function accept() {
+170 │     const before = session.current();
+171 │     if (before._tag !== "pending") return;
+172 │     // Typing elsewhere may still be saving; Accept applies on top of that stored revision.
+173 │     const ready = await flushed(before);
+174 │     if (!ready || session.current() !== before) return;
+175 │     const { base, range } = ready, carried = Effect.runSync(Effect.result(carrySuggestion(before.suggestion, base, ready.target)));
+176 │     if (Result.isFailure(carried)) return session.dispatch({ _tag: "documentChanged" });
+177 │     let suggestion = carried.success;
+178 │     const tr = closeHistory(editor.state.tr).setMeta("preventAutolink", true);
+179 │     const replacement = previews.get(before.suggestion)!;
+180 │     const joins = listJoins(tr.doc, range, replacement);
+181 │     tr.replaceWith(range.from, range.to, replacement);
+182 │     if (joins.right) tr.join(tr.mapping.map(range.to));
+183 │     if (joins.left && replacement.size) tr.join(tr.mapping.map(range.from));
+184 │     const accepted = canonicalMarkdown(tr.doc, editor.markdown!);
+185 │     const { markdown } = base;
+186 │     // Include only the separators/list numbering that the scoped transaction also changed.
+187 │     let start = 0, oldEnd = markdown.length, end = accepted.length;
+188 │     while (start < suggestion.target.from && markdown[start] === accepted[start]) start++;
+189 │     while (oldEnd > suggestion.target.to && end > start && markdown[oldEnd - 1] === accepted[end - 1]) { oldEnd--; end--; }
+190 │     suggestion = { ...suggestion, target: { from: start, to: oldEnd }, original: markdown.slice(start, oldEnd), replacement: accepted.slice(start, end) };
+191 │     const { from, to } = editor.state.selection;
+192 │     if (from >= range.from && to <= range.to) tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(range.to)), -1));
+193 │     if (documents.accept(suggestion, tr.setMeta(acceptedEdit, true))) session.dispatch({ _tag: "accept" });
+194 │     else session.dispatch({ _tag: "documentChanged" });
+195 │     editor.view.focus();
+196 │   }
+197 │   editor.on("transaction", ({ transaction, appendedTransactions }) => {
+198 │     if (!mapping) return;
+199 │     mapping.appendMapping(transaction.mapping);
+200 │     for (const tr of appendedTransactions) mapping.appendMapping(tr.mapping);
+201 │   });
+202 │   editor.on("update", ({ transaction }) => {
+203 │     notice(null);
+204 │     const state = session.current();
+205 │     if (transaction.getMeta(acceptedEdit) || state._tag === "idle") return;
+206 │     const { range } = overlay();
+207 │     const first = range && editor.state.doc.nodeAt(range.from);
+208 │     // Multiple blocks always have a Markdown separator. Only a lone target can serialize to nothing.
+209 │     if (!range || !first || (range.to - range.from === first.nodeSize && !editor.markdown!.serialize(first.toJSON()))) return targetGone();
+210 │     const shown = state._tag === "pending" ? state : "attempt" in state && state.attempt.previous?._tag === "pending" ? state.attempt.previous : null;
+211 │     if (!shown) return;
+212 │     // Untouched blocks keep their identity, so typing elsewhere, even just above, renders no other block.
+213 │     const blocks = around(range);
+214 │     const unchanged = blocks.length === carriedBlocks.length && blocks.every((block, i) => block === carriedBlocks[i]);
+215 │     if (!unchanged && !carry(shown.suggestion, documents.current(), range)) return session.dispatch({ _tag: "documentChanged" });
+216 │     const preview = previews.get(shown.suggestion)!, seam = seams(range, preview);
+217 │     if (seam === drawnSeams) return;
+218 │     drawnSeams = seam;
+219 │     editor.view.dispatch(editor.state.tr.setMeta(overlayKey, { ...overlay(), diff: diffDecorations(editor.state.doc, range, preview) }));
+220 │   });
+221 │   editor.on("destroy", () => session.destroy());
+222 │   function reveal(prompting: boolean) {
+223 │     const { range } = overlay(), controls = bar.querySelector(".action-bar");
+224 │     if (!range || !controls) return;
+225 │     const docked = getComputedStyle(controls).position === "fixed";
+226 │     if (prompting && !docked) return;
+227 │     const line = ((prompting && editor.view.dom.querySelector("[data-selection-focus]")) || editor.view.dom.querySelector(prompting ? "mark" : "del, ins"))?.getClientRects()[0];
+228 │     if (!line) return;
+229 │     const top = Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
+230 │     const bottom = Math.min(window.innerHeight, controls.getBoundingClientRect().top);
+231 │     const start = Math.min(editor.view.coordsAtPos(range.from).top, line.top);
+232 │     const end = prompting ? editor.view.coordsAtPos(range.to, -1).bottom : line.bottom;
+233 │     // Show the whole passage when it fits; otherwise prioritize the first changed line.
+234 │     const fits = end - start <= bottom - top;
+235 │     const y = fits ? start : line.top;
+236 │     if (y < top || (fits ? end : line.bottom) > bottom) window.scrollBy(0, Math.floor(y - top));
+237 │     if (session.current()._tag !== "pending") return;
+238 │     // A whole pending change that fits between the header and the bar also brings its last line above the bar,
+239 │     // measured where the bar comes to rest once its arrival animation ends.
+240 │     const clearLastLine = () => void Promise.allSettled(controls.getAnimations().map(animation => animation.finished)).then(() => {
+241 │       if (!controls.isConnected) return;
+242 │       const changes = Array.from(editor.view.dom.querySelectorAll("del, ins"), change => change.getBoundingClientRect());
+243 │       const first = Math.min(...changes.map(change => change.top)), last = Math.max(...changes.map(change => change.bottom));
+244 │       const barTop = Math.min(window.innerHeight, controls.getBoundingClientRect().top);
+245 │       // Past the overlap, the bar's own gap lets it rest in the page below the passage, where its slip edge meets it.
+246 │       const gap = parseFloat(getComputedStyle(bar).marginBlockStart) || 0;
+247 │       if (last > barTop && last - first <= barTop - top) window.scrollBy(0, Math.min(Math.ceil(last - barTop + gap), Math.floor(first - top)));
+248 │     });
+249 │     // The bar takes its final shape when Tiptap applies the editor's state attribute, after this layout effect.
+250 │     if (editor.view.dom.getAttribute("data-session-state") === "pending") return clearLastLine();
+251 │     const settled = new MutationObserver(() => { settled.disconnect(); clearLastLine(); });
+252 │     settled.observe(editor.view.dom, { attributeFilter: ["data-session-state"] });
+253 │   }
+254 │   return { bar, ask, close, request, accept: () => void accept(), reveal, current: session.current };
+255 │ }
+256 │ 
+257 │ export type SuggestionFlow = ReturnType<typeof connectSuggestion>;
+258 │ 
+259 │ export function useSuggestionSession() {
+260 │   const [session, setSession] = useState<Session>({ _tag: "idle" });
+261 │   const [flow, setFlow] = useState<SuggestionFlow | null>(null);
+262 │   const [notice, setNotice] = useState<Notice>(null);
+263 │   function connect(editor: Editor, documents: Documents) {
+264 │     editor.on("selectionUpdate", () => setNotice(message => message === "ask.nothingToEdit" ? null : message));
+265 │     setFlow(connectSuggestion(editor, documents, setSession, setNotice));
+266 │   }
+267 │   return { session, flow, notice, connect };
+268 │ }
+=== src/adapters/inbound/editor/suggestion/controls.tsx
+  1 │ import type { Editor } from "@tiptap/react";
+  2 │ import { BubbleMenu } from "@tiptap/react/menus";
+  3 │ import { type FormEvent, useLayoutEffect, useState } from "react";
+  4 │ import { createPortal } from "react-dom";
+  5 │ import type { SuggestionRequestError } from "../../../../domain/errors";
+  6 │ import { MAX_INSTRUCTION_LENGTH } from "../../../../domain/limits";
+  7 │ import type { Session } from "../../../../domain/session";
+  8 │ import { copy } from "../copy";
+  9 │ import { selectionTarget, type SuggestionFlow } from "./flow";
+ 10 │ import styles from "./suggestion.module.css";
+ 11 │ 
+ 12 │ const messages = {
+ 13 │   NoChangeSuggested: copy.noChange, GeneratorRefused: copy["error.refused"], GeneratorUnavailable: copy["error.unavailable"],
+ 14 │   GeneratorRateLimited: copy["error.rateLimited"], GeneratorMisconfigured: copy["error.misconfigured"],
+ 15 │   InvalidGeneratorOutput: copy["error.invalidOutput"], InvalidRequest: copy["error.invalidRequest"],
+ 16 │ } satisfies Record<SuggestionRequestError["_tag"], string>;
+ 17 │ 
+ 18 │ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
+ 19 │   if (event.isComposing) return;
+ 20 │   const tag = flow.current()._tag, mod = event.metaKey || event.ctrlKey;
+ 21 │   const focusBar = (selector: string) => flow.bar.querySelector<HTMLElement>(selector)?.focus();
+ 22 │   if (mod && event.key.toLowerCase() === "k") {
+ 23 │     if (tag === "idle") flow.ask();
+ 24 │     else focusBar("input, button:not(:disabled)");
+ 25 │   }
+ 26 │   else if (mod && event.key === "Enter" && tag === "pending") flow.accept();
+ 27 │   else if (event.key === "Escape" && tag !== "idle") flow.close();
+ 28 │   else if (event.key === "Tab" && !event.shiftKey && tag !== "idle" && event.target instanceof Element && event.target.closest("[contenteditable=true]") && !flow.bar.contains(event.target)) {
+ 29 │     focusBar(tag === "pending" || tag === "prompting" ? "input" : "button:not(:disabled)");
+ 30 │   } else return;
+ 31 │   event.preventDefault();
+ 32 │   event.stopPropagation();
+ 33 │ }
+ 34 │ 
+ 35 │ export function SuggestionControls({ editor, flow, session }: { editor: Editor; flow: SuggestionFlow; session: Session }) {
+ 36 │   const { _tag: tag } = session;
+ 37 │   const idle = tag === "idle", prompting = tag === "prompting";
+ 38 │   const suggestion = "suggestion" in session ? session.suggestion : null;
+ 39 │   useLayoutEffect(() => {
+ 40 │     // Keep one plugin: a remount's delayed Strict Mode cleanup can remove the new menu.
+ 41 │     if (!idle) editor.commands.setMeta("selection-ask", "hide");
+ 42 │     else if (editor.view.hasFocus() && !editor.state.selection.empty && selectionTarget(editor)) {
+ 43 │       editor.commands.setMeta("selection-ask", "show");
+ 44 │       editor.commands.setMeta("selection-ask", "updatePosition");
+ 45 │     }
+ 46 │   }, [editor, idle]);
+ 47 │   useLayoutEffect(() => { if (prompting || suggestion) flow.reveal(prompting); }, [flow, prompting, suggestion]);
+ 48 │   return <>
+ 49 │     <BubbleMenu pluginKey="selection-ask" editor={editor} updateDelay={0} options={{ placement: "top", offset: 8 }}
+ 50 │       shouldShow={({ view, state }) => flow.current()._tag === "idle" && view.hasFocus() && !state.selection.empty && !!selectionTarget(editor)}>
+ 51 │       <button type="button" data-testid="ask" className={`primary ${styles.ask}`} title={copy["ask.open.tooltip"]} aria-keyshortcuts="Control+K Meta+K"
+ 52 │         onMouseDown={e => e.preventDefault()} onClick={flow.ask}>{copy["ask.open"]}<kbd aria-hidden="true">{copy["key.ask"]}</kbd></button>
+ 53 │     </BubbleMenu>
+ 54 │     {!idle && createPortal(<Actions key={tag} session={session} flow={flow} />, flow.bar)}
+ 55 │   </>;
+ 56 │ }
+ 57 │ 
+ 58 │ function Actions({ session, flow }: { session: Exclude<Session, { _tag: "idle" }>; flow: SuggestionFlow }) {
+ 59 │   const { _tag: tag } = session;
+ 60 │   const [value, setValue] = useState(tag === "failed" ? session.attempt.instruction : "");
+ 61 │   const retryable = tag !== "failed" || (session.error._tag !== "GeneratorMisconfigured" && session.error._tag !== "InvalidRequest");
+ 62 │   const instruction = value.trim();
+ 63 │   const canSubmit = !!instruction && (retryable || (tag === "failed" && instruction !== session.attempt.instruction));
+ 64 │   const submit = (e: FormEvent<HTMLFormElement>) => {
+ 65 │     e.preventDefault();
+ 66 │     if (canSubmit) void flow.request(tag === "failed" ? "retry" : tag === "prompting" ? "submit" : "refine", instruction);
+ 67 │   };
+ 68 │   const button = (id: string, text: string, action: () => void, primary = false) => {
+ 69 │     const accept = id === "accept", escape = id === "cancel" || id === "reject" || id === "dismiss";
+ 70 │     return <button key={id} type="button" data-testid={id} className={primary ? "primary" : undefined} onClick={action}
+ 71 │       aria-keyshortcuts={accept ? "Control+Enter Meta+Enter" : escape ? "Escape" : undefined} aria-describedby={accept ? "suggestion-reason" : undefined}>
+ 72 │       {text}{(accept || escape) && <kbd aria-hidden="true">{copy[accept ? "key.accept" : "key.escape"]}</kbd>}
+ 73 │     </button>;
+ 74 │   };
+ 75 │   const field = (id: string, label: string) => <input name="instruction" maxLength={MAX_INSTRUCTION_LENGTH} data-testid={id} aria-label={label}
+ 76 │     aria-describedby={tag === "pending" ? "suggestion-reason" : tag === "failed" ? "suggestion-message" : undefined}
+ 77 │     placeholder={label} value={value} onChange={e => setValue(e.target.value)} autoFocus={tag === "prompting"} />;
+ 78 │   let controls;
+ 79 │   switch (tag) {
+ 80 │     case "prompting": controls = <form className="action-bar" onSubmit={submit}>
+ 81 │       <div className={styles.promptLine}>
+ 82 │         {field("prompt", copy["ask.placeholder"])}
+ 83 │         <button type="submit" className="primary" disabled={!canSubmit}>{copy["ask.button"]}</button>
+ 84 │       </div>
+ 85 │       {([['improve', copy['ask.improve']], ['shorten', copy['ask.shorten']], ['tone', copy['ask.tone']]] as const).map(([id, label]) =>
+ 86 │         button(`quick-${id}`, label, () => void flow.request("submit", label)))}
+ 87 │       {button("cancel", copy["generating.cancel"], flow.close)}
+ 88 │     </form>; break;
+ 89 │     case "generating": controls = <div className="action-bar">
+ 90 │       <span role="status" aria-label={copy.generating}>{copy.generating}</span>{button("cancel", copy["generating.cancel"], flow.close)}
+ 91 │     </div>; break;
+ 92 │     case "pending": controls = <form className="action-bar" onSubmit={submit}>
+ 93 │       <span id="suggestion-reason" className={styles.rationale}>{session.suggestion.rationale}</span>
+ 94 │       {field("refine", copy["pending.refine.placeholder"])}
+ 95 │       {button("accept", copy["pending.accept"], flow.accept, true)}{button("reject", copy["pending.reject"], flow.close)}
+ 96 │     </form>; break;
+ 97 │     case "stale": controls = <div className="action-bar">
+ 98 │       <span data-testid="stale-notice" role="status" aria-label={copy["stale.notice"]} className={styles.rationale}>{copy["stale.notice"]}</span>
+ 99 │       <button data-testid="accept" type="button" disabled>{copy["pending.accept"]}<kbd aria-hidden="true">{copy["key.accept"]}</kbd></button>
+100 │       {button("regenerate", copy["stale.regenerate"], () => void flow.request("regenerate"), true)}{button("dismiss", copy["stale.dismiss"], flow.close)}
+101 │     </div>; break;
+102 │     case "failed": controls = <form className="action-bar" onSubmit={submit}>
+103 │       <div role={session.error._tag === "NoChangeSuggested" ? "status" : "alert"}
+104 │         aria-labelledby="suggestion-message" aria-describedby={session.error._tag === "NoChangeSuggested" && session.error.rationale ? "suggestion-reason" : undefined}
+105 │         className={styles.rationale}>
+106 │         <p id="suggestion-message" data-testid="failure-message">{session.error._tag === "InvalidRequest" && session.error.field === "markdown" ? copy["error.documentTooLong"] : messages[session.error._tag]}</p>
+107 │         {session.error._tag === "NoChangeSuggested" && session.error.rationale && <p id="suggestion-reason" className="caption">{session.error.rationale}</p>}
+108 │       </div>
+109 │       {field("refine", copy["ask.placeholder"])}
+110 │       <button type="submit" data-testid={retryable ? "retry" : undefined} disabled={!canSubmit}>{retryable ? copy.retry : copy["ask.button"]}</button>
+111 │       {button("dismiss", copy["stale.dismiss"], flow.close)}
+112 │     </form>; break;
+113 │   }
+114 │   // Chromium otherwise flattens a noneditable group inside the document textbox.
+115 │   return <div role="group" aria-label={copy.wordmark} tabIndex={-1}>{controls}</div>;
+116 │ }
+=== src/adapters/inbound/editor/suggestion/session.ts
+ 1 │ import type { DecorationSet } from "@tiptap/pm/view";
+ 2 │ import type { TextRange } from "../../../../domain/model";
+ 3 │ import { transition, type Session, type SessionEvent } from "../../../../domain/session";
+ 4 │ 
+ 5 │ export type Attempt = Extract<Session, { _tag: "generating" }>["attempt"];
+ 6 │ 
+ 7 │ // React and editor transactions share this synchronous cursor; an edit must disable Accept before the next render.
+ 8 │ export function wireSession(changed: (state: Session, event: SessionEvent, drawing?: { range?: TextRange; diff?: DecorationSet }) => void,
+ 9 │   generate: (attempt: Attempt, signal: AbortSignal) => void) {
+10 │   let state: Session = { _tag: "idle" };
+11 │   let controller: AbortController | undefined;
+12 │   return {
+13 │     current: () => state,
+14 │     dispatch(event: SessionEvent, drawing?: Parameters<typeof changed>[2]) {
+15 │       const before = state;
+16 │       state = transition(before, event);
+17 │       if (state === before) return;
+18 │       changed(state, event, drawing);
+19 │       if (state._tag === "generating" && before._tag === "generating" && before.attempt.requestId === state.attempt.requestId) return;
+20 │       controller?.abort();
+21 │       if (state._tag === "generating") {
+22 │         controller = new AbortController();
+23 │         generate(state.attempt, controller.signal);
+24 │       }
+25 │     },
+26 │     destroy: () => controller?.abort(),
+27 │   };
+28 │ }
+=== src/domain/session.ts
+ 1 │ import type { SuggestionRequestError } from "./errors";
+ 2 │ import { isStale } from "./document";
+ 3 │ import { MAX_HISTORY_TURNS } from "./limits";
+ 4 │ import type { Document, Suggestion, TextRange, Turn } from "./model";
+ 5 │ 
+ 6 │ type Focus = { readonly focus?: string | undefined };
+ 7 │ type Diff = Focus & { readonly _tag: "pending" | "stale"; readonly suggestion: Suggestion };
+ 8 │ type Attempt = Focus & {
+ 9 │   readonly requestId: string;
+10 │   readonly target: TextRange;
+11 │   readonly instruction: string;
+12 │   readonly history: ReadonlyArray<Turn>;
+13 │   readonly previous?: Diff;
+14 │ };
+15 │ export type Session =
+16 │   | { readonly _tag: "idle" }
+17 │   | (Focus & { readonly _tag: "prompting"; readonly target: TextRange })
+18 │   | { readonly _tag: "generating"; readonly attempt: Attempt }
+19 │   | Diff
+20 │   | { readonly _tag: "failed"; readonly attempt: Attempt; readonly error: SuggestionRequestError };
+21 │ 
+22 │ export type SessionEvent =
+23 │   | (Focus & { readonly _tag: "ask"; readonly target: TextRange })
+24 │   | { readonly _tag: "regenerate"; readonly target: TextRange; readonly requestId: string; readonly resetHistory?: boolean }
+25 │   | { readonly _tag: "submit" | "refine"; readonly instruction: string; readonly requestId: string; readonly target?: TextRange }
+26 │   | { readonly _tag: "retry"; readonly requestId: string; readonly instruction?: string; readonly resetHistory?: boolean }
+27 │   | { readonly _tag: "received"; readonly requestId: string; readonly suggestion: Suggestion; readonly document: Document }
+28 │   | { readonly _tag: "failure"; readonly requestId: string; readonly error: SuggestionRequestError }
+29 │   | { readonly _tag: "accept" | "reject" | "documentChanged" | "cancel" | "dismiss" };
+30 │ 
+31 │ const idle = { _tag: "idle" } as const;
+32 │ 
+33 │ export function transition(state: Session, event: SessionEvent): Session {
+34 │   switch (state._tag) {
+35 │     case "idle":
+36 │       if (event._tag === "ask") return { _tag: "prompting", target: event.target, focus: event.focus };
+37 │       break;
+38 │     case "prompting":
+39 │       if (event._tag === "submit") return { _tag: "generating", attempt: { requestId: event.requestId, target: event.target ?? state.target, focus: state.focus, instruction: event.instruction, history: [] } };
+40 │       if (event._tag === "cancel") return idle;
+41 │       break;
+42 │     case "generating":
+43 │       if ((event._tag === "received" || event._tag === "failure") && event.requestId !== state.attempt.requestId) return state;
+44 │       if (event._tag === "received") return {
+45 │         _tag: isStale(event.suggestion, event.document) ? "stale" : "pending", suggestion: event.suggestion, focus: state.attempt.focus,
+46 │       };
+47 │       if (event._tag === "failure") return { _tag: "failed", attempt: state.attempt, error: event.error };
+48 │       if (event._tag === "cancel") return state.attempt.previous ?? idle;
+49 │       break;
+50 │     case "pending": {
+51 │       if (event._tag === "accept" || event._tag === "reject") return idle;
+52 │       if (event._tag === "documentChanged") return { ...state, _tag: "stale" };
+53 │       if (event._tag === "refine") {
+54 │         const { target, history, instruction, replacement } = state.suggestion;
+55 │         return { _tag: "generating", attempt: { requestId: event.requestId, target, focus: state.focus, instruction: event.instruction,
+56 │           history: [...history, { instruction, replacement }].slice(-MAX_HISTORY_TURNS), previous: state } };
+57 │       }
+58 │       break;
+59 │     }
+60 │     case "stale":
+61 │       if (event._tag === "dismiss") return idle;
+62 │       if (event._tag === "regenerate") return { _tag: "generating", attempt: {
+63 │         requestId: event.requestId, target: event.target, focus: state.focus, instruction: state.suggestion.instruction, history: event.resetHistory ? [] : state.suggestion.history,
+64 │       } };
+65 │       break;
+66 │     case "failed":
+67 │       if (event._tag === "retry") return { _tag: "generating", attempt: { ...state.attempt, requestId: event.requestId,
+68 │         instruction: event.instruction ?? state.attempt.instruction, history: event.resetHistory ? [] : state.attempt.history } };
+69 │       if (event._tag === "dismiss") return state.attempt.previous ?? idle;
+70 │       break;
+71 │   }
+72 │   // A cancelled or failed refinement must not re-enable Accept on a superseded draft.
+73 │   if (event._tag === "documentChanged" && (state._tag === "generating" || state._tag === "failed") && state.attempt.previous?._tag === "pending") {
+74 │     return { ...state, attempt: { ...state.attempt, previous: { ...state.attempt.previous, _tag: "stale" } } };
+75 │   }
+76 │   return state;
+77 │ }

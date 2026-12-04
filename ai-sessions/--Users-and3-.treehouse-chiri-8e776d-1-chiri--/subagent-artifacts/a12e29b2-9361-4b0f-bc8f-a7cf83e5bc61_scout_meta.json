@@ -1,0 +1,107 @@
+{
+  "runId": "a12e29b2-9361-4b0f-bc8f-a7cf83e5bc61",
+  "parentSessionId": "01a23018-396b-75c6-a393-56e6f418dce0",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:low",
+  "usage": {
+    "input": 11924,
+    "output": 1074,
+    "cacheRead": 66048,
+    "cacheWrite": 0,
+    "cost": 0.1647712,
+    "turns": 8
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Six source-cited bullets cover scaffold guardrails, shared schemas, use cases, ports and reusable adapter contracts."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [],
+      "validationOutput": [],
+      "residualRisks": [
+        "Scaffold requirements were read from the specifications, not verified against implementation."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Only the requested external artifact was written.",
+      "reviewFindings": [],
+      "manualNotes": "Read-only orientation from SPEC.md and KANBAN.md; no network or worktree actions."
+    }
+  },
+  "launchContractDigest": "a83310b1bda7bb765b0a4dfff14d1edf6447a89ed2381f4d51dc07d10f1f3619",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/a12e29b2-9361-4b0f-bc8f-a7cf83e5bc61_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796103291634
+}

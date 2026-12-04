@@ -1,0 +1,458 @@
+== port, domain, use case
+-import type { SuggestionGeneratorError } from "../../domain/errors";
++import type { GeneratorMisconfigured, SuggestionGeneratorError } from "../../domain/errors";
++  readonly model?: string;
++  /** Server offers in default-first order. Generate-only consumers such as the eval runner need no catalogue. */
++  readonly models?: Effect.Effect<ReadonlyArray<string>, GeneratorMisconfigured>;
+-import { InvalidGeneratorOutput, NoChangeSuggested } from "../domain/errors";
++import { GeneratorMisconfigured, InvalidGeneratorOutput, InvalidRequest, NoChangeSuggested } from "../domain/errors";
+-/** Returns the outcome with what it cost; only an invalid request fails, before anything is generated. */
++export const listModels = Effect.gen(function*() {
++  const generator = yield* SuggestionGenerator;
++  return yield* (generator.models ?? Effect.fail(new GeneratorMisconfigured()));
++});
++
++/** Returns the outcome with what it cost. Validate any model choice before generating. */
++    if (request.model !== undefined && !(yield* listModels).includes(request.model)) return yield* new InvalidRequest({ field: "model" });
+-      return Result.succeed({ id, documentId, baseRevision, target, original, replacement, rationale, instruction, history });
++      return Result.succeed({ id, documentId, baseRevision, target, original, replacement, rationale, model: usage.model, instruction, history });
+-  field: Schema.Literals(["body", "documentId", "baseRevision", "markdown", "target", "focus", "instruction", "history"]),
++  field: Schema.Literals(["body", "documentId", "baseRevision", "markdown", "target", "focus", "instruction", "history", "model"]),
++export const ModelId = Schema.String.check(Schema.isMaxLength(200), Schema.isPattern(/^[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)?(?::[a-z0-9-]+)?$/i));
++
++  model: Schema.optionalKey(ModelId),
+-import { coversEmptyLine, DocumentId, Instruction, Revision, TextRange, Turn } from "./model";
++import { coversEmptyLine, DocumentId, Instruction, ModelId, Revision, TextRange, Turn } from "./model";
++  model: Schema.optionalKey(ModelId),
+== models.ts + route + composition
+commit 7697bf9df5df43a4b83e8f8b4f408066f09a563c
+Author: Andres Barradas <and3@andress-mbp-2.lan>
+Date:   Thu Dec 3 13:47:33 2026 -0500
+
+    Validate public models before discovery or generation
+
+diff --git a/README.md b/README.md
+index 8a0d35b..b581cd6 100644
+--- a/README.md
++++ b/README.md
+@@ -12,14 +12,14 @@ Chiri is a Markdown editor with an AI co-author. You can compare two wordings of
+ 
+ In demo mode, the instruction `noop` shows the no-change state, and `fail:GeneratorRateLimited` or another of the five failure names in [journey stage 7](docs/user-journey.md#7-when-it-cannot-help) shows that failure.
+ 
+-For a real model, set one row privately in `.env.local` and restart; an organization-scoped Claude key also needs `ANTHROPIC_WORKSPACE_ID` ([live checks](docs/live-checks.md)).
++For the [single-model walkthrough](docs/user-journey.md#11-a-real-model), set one row privately in `.env.local` and restart. These rows keep the provider badge. An organization-scoped Claude key also needs `ANTHROPIC_WO
+ 
+ | Provider | Settings |
+ | --- | --- |
+ | Claude | `SUGGESTION_PROVIDER=claude` and your own `ANTHROPIC_API_KEY`. Defaults to Haiku 5.5 at low effort; set `CLAUDE_MODEL=claude-opus-5-5` to use Opus instead. |
+-| OpenRouter | `SUGGESTION_PROVIDER=openrouter`, your own `OPENROUTER_API_KEY`, and either `OPENROUTER_MODEL=openai/gpt-6-luna` (optional `OPENROUTER_EFFORT`) or `OPENROUTER_MODELS` below. |
++| OpenRouter | `SUGGESTION_PROVIDER=openrouter`, your own `OPENROUTER_API_KEY`, and `OPENROUTER_MODEL=openai/gpt-6-luna` (optional `OPENROUTER_EFFORT`). Leave `OPENROUTER_MODELS` unset. |
+ 
+-To offer a model menu, uncomment the measured `OPENROUTER_MODELS` example in `.env.example` **in your private copy**, then restart. It lists `provider/model` identifiers separated by commas, default first. Append `@none
++To offer a model menu **instead of the single-model badge**, uncomment the measured `OPENROUTER_MODELS` example in `.env.example` **in your private copy**, then restart. It lists `provider/model` identifiers separated b
+ 
+ Stop the dev server (Ctrl C), run `npx playwright install chromium` once, then `npm run gate` (about 90 seconds on my machine) for typechecking, lint, unit and browser tests without a paid call.
+ 
+diff --git a/src/adapters/outbound/suggestion/claude.ts b/src/adapters/outbound/suggestion/claude.ts
+index 5b1b74f..cbe2c2c 100644
+--- a/src/adapters/outbound/suggestion/claude.ts
++++ b/src/adapters/outbound/suggestion/claude.ts
+@@ -11,11 +11,14 @@ import { publicModel } from "./models";
+ import { estimateCost, usInferenceMultiplier } from "./prices";
+ import { buildPrompt } from "./prompt";
+ 
+-const modelSetting = Config.schema(Schema.NonEmptyString, "CLAUDE_MODEL").pipe(Config.withDefault("claude-haiku-5-5"));
++const configuredModel = Effect.gen(function*() {
++  const setting = Config.schema(Schema.NonEmptyString, "CLAUDE_MODEL").pipe(Config.withDefault("claude-haiku-5-5"));
++  const id = yield* setting.parse(ConfigProvider.fromEnv()).pipe(Effect.mapError(() => new GeneratorMisconfigured()));
++  return (yield* publicModel(id)) ?? (yield* new GeneratorMisconfigured());
++});
+ const settings = Config.all({
+   key: Config.schema(Schema.Redacted(Schema.String.check(Schema.isPattern(/^\S+$/))), "ANTHROPIC_API_KEY"),
+   workspace: Config.schema(Schema.String.check(Schema.isPattern(/^[!-~]+$/)), "ANTHROPIC_WORKSPACE_ID").pipe(Config.option),
+-  model: modelSetting,
+   effort: Config.schema(Schema.Literals(["low", "medium", "high", "xhigh", "max"]), "CLAUDE_EFFORT").pipe(Config.withDefault("low")),
+   fallback: Config.schema(Schema.Literals(["default", "off"]), "CLAUDE_REFUSAL_FALLBACK").pipe(Config.withDefault("default")),
+ });
+@@ -49,10 +52,8 @@ const isUsInference = Schema.is(Schema.Struct({ inference_geo: Schema.Literal("u
+ const claudeModel = /^claude-(?:[a-z]+-)?(?:preview|\d+(?:-\d+)*(?:-[a-z]+)?(?:-\d+)?)$/;
+ 
+ function claudeUsage(
+-  message: { readonly model?: unknown; readonly stop_reason?: unknown; readonly usage?: unknown } | null, sent: (field: string) => boolean,
++  message: { readonly stop_reason?: unknown; readonly usage?: unknown } | null, model: string,
+ ): Usage {
+-  const served = message?.model;
+-  const model = publicModel(served) && claudeModel.test(served) && !sent(served) ? served : "unavailable";
+   const usage = message?.usage;
+   // A fallback's serving attempt occurs in both places. Never add the top level to the iterations.
+   const attempts: unknown = usage && typeof usage === "object" && "iterations" in usage && usage.iterations != null ? usage.iterations : [usage];
+@@ -75,7 +76,9 @@ export function callClaude(
+   request: GenerateRequest, fetch: typeof globalThis.fetch = globalThis.fetch, privateField?: (field: string) => boolean, timeout = 60_000,
+ ): Effect.Effect<Generation> {
+   return Effect.gen(function*() {
+-    const { key, workspace, model, effort, fallback } = yield* settings.parse(ConfigProvider.fromEnv()).pipe(
++    const model = yield* configuredModel;
++    if (request.model !== undefined && request.model !== model) return yield* new GeneratorMisconfigured();
++    const { key, workspace, effort, fallback } = yield* settings.parse(ConfigProvider.fromEnv()).pipe(
+       Effect.mapError(() => new GeneratorMisconfigured()),
+     );
+     const { system, user } = buildPrompt(request, model);
+@@ -100,17 +103,15 @@ export function callClaude(
+     }).pipe(Effect.timeoutOrElse({ duration: timeout, orElse: () => Effect.fail(new GeneratorUnavailable()) }));
+     // A proxy or provider that echoes request headers would hand the key or workspace back: never pass either to the browser or the log.
+     const sent = (field: string) => field.includes(apiKey) || (Option.isSome(workspace) && field.includes(workspace.value));
+-    return { draft: yield* Effect.result(readDraft(message, field => privateField?.(field) || sent(field))), usage: claudeUsage(message, sent) };
++    const served = yield* publicModel(message?.model);
++    return { draft: yield* Effect.result(readDraft(message, field => privateField?.(field) || sent(field))),
++      usage: claudeUsage(message, served && claudeModel.test(served) && !sent(served) ? served : "unavailable") };
+   }).pipe(Effect.catch(error => Effect.succeed({ draft: Result.fail(error), usage: unreportedUsage })));
+ }
+ 
+ export function makeClaudeGenerator(fetch?: typeof globalThis.fetch, timeout?: number): typeof SuggestionGenerator.Service {
+   return {
+-    models: Effect.gen(function*() {
+-      const model = yield* modelSetting.parse(ConfigProvider.fromEnv()).pipe(Effect.mapError(() => new GeneratorMisconfigured()));
+-      if (!publicModel(model)) return yield* new GeneratorMisconfigured();
+-      return [model];
+-    }),
++    models: Effect.map(configuredModel, model => [model]),
+     generate: request => callClaude(request, fetch, undefined, timeout),
+   };
+ }
+diff --git a/src/adapters/outbound/suggestion/models.ts b/src/adapters/outbound/suggestion/models.ts
+index 855f51b..606ffc6 100644
+--- a/src/adapters/outbound/suggestion/models.ts
++++ b/src/adapters/outbound/suggestion/models.ts
+@@ -1,9 +1,16 @@
+-import { Schema } from "effect";
++import { Config, ConfigProvider, Effect, Schema } from "effect";
+ import { ModelId } from "../../../domain/model";
+ 
+ const isModelId = Schema.is(ModelId);
+-// A model setting is public. Even a syntactically valid id must not publish a misplaced credential.
+-export function publicModel(id: unknown): id is string {
+-  return isModelId(id) && ![process.env.OPENROUTER_API_KEY, process.env.ANTHROPIC_API_KEY, process.env.ANTHROPIC_WORKSPACE_ID]
+-    .some(value => value?.trim() && id.includes(value.trim()));
++const privateSettings = ["OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_WORKSPACE_ID"];
++
++/** A model id is public even when the provider's own key is missing or different. */
++export function publicModel(id: unknown) {
++  return Effect.gen(function*() {
++    if (!isModelId(id) || /sk-(?:ant-|or-v1-)|sk-[a-z0-9_-]{32,}/i.test(id)) return;
++    // Validate against redacted configuration without unwrapping credentials into the list or its diagnostics.
++    const unrelated = Schema.Redacted(Schema.String.check(Schema.makeFilter(value => !value.trim() || !id.includes(value.trim()))));
++    const settings = privateSettings.map(name => Config.schema(unrelated, name).pipe(Config.option));
++    return (yield* Effect.isSuccess(Config.all(settings).parse(ConfigProvider.fromEnv()))) ? id : undefined;
++  });
+ }
+diff --git a/src/adapters/outbound/suggestion/openrouter.ts b/src/adapters/outbound/suggestion/openrouter.ts
+index 449355e..8c1d835 100644
+--- a/src/adapters/outbound/suggestion/openrouter.ts
++++ b/src/adapters/outbound/suggestion/openrouter.ts
+@@ -17,8 +17,9 @@ const models = Effect.gen(function*() {
+   const entries = list === undefined ? [[process.env.OPENROUTER_MODEL, effort?.trim() ? effort : undefined]]
+     : list.split(",").map(entry => entry.trim().split("@"));
+   const offered = new Map<string, string | undefined>();
+-  for (const [id, setting, extra] of entries) {
+-    if (!publicModel(id) || (list !== undefined && !slug.test(id)) || offered.has(id) || extra !== undefined || (setting !== undefined && !efforts.has(setting))) {
++  for (const [candidate, setting, extra] of entries) {
++    const id = yield* publicModel(candidate);
++    if (!id || (list !== undefined && !slug.test(id)) || offered.has(id) || extra !== undefined || (setting !== undefined && !efforts.has(setting))) {
+       return yield* new GeneratorMisconfigured();
+     }
+     offered.set(id, setting);
+@@ -52,8 +53,7 @@ const isCacheCounts = Schema.is(Schema.Struct({ cached_tokens: tokens, cache_wri
+ const isCost = Schema.is(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)));
+ const slug = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*(?::[a-z0-9-]+)?$/i;
+ 
+-function openRouterUsage({ model: served, usage }: { readonly model?: unknown; readonly usage?: unknown }, sent: (field: string) => boolean): Usage {
+-  const model = publicModel(served) && slug.test(served) && !sent(served) ? served : "unavailable";
++function openRouterUsage(model: string, usage: unknown): Usage {
+   if (!isMetered(usage)) return { ...unreportedUsage, model };
+   const details = usage.prompt_tokens_details;
+   // Unreadable cache counts keep the token totals but rule out an estimate.
+@@ -157,11 +157,13 @@ export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fe
+     // A proxy or provider that echoes request headers would hand the key back in its reply: never pass it to the browser or the log.
+     const sent = (field: string) => field.includes(apiKey);
+     // The call was paid even if the rest of the completion is malformed, so its usage is read either way.
++    const meter = Predicate.isObject(json) ? json : {};
++    const served = yield* publicModel(meter.model);
+     return {
+       draft: Result.isFailure(completion)
+         ? Result.fail(new InvalidGeneratorOutput())
+         : yield* Effect.result(readDraft(completion.success, field => privateField?.(field) || sent(field))),
+-      usage: openRouterUsage(Predicate.isObject(json) ? json : {}, sent),
++      usage: openRouterUsage(served && slug.test(served) && !sent(served) ? served : "unavailable", meter.usage),
+     };
+   }).pipe(Effect.catch(error => Effect.succeed({ draft: Result.fail(error), usage: unreportedUsage })));
+ }
+diff --git a/tests/adapters/http/models.test.ts b/tests/adapters/http/models.test.ts
+index de8f3ce..9aee372 100644
+--- a/tests/adapters/http/models.test.ts
++++ b/tests/adapters/http/models.test.ts
+@@ -58,6 +58,32 @@ test.each(["", " ", "test/one,", "no-provider", "test/one@", "test/one@@low", "t
+   },
+ );
+ 
++test.each(["claude", "openrouter"])("%s refuses a misplaced credential even when its key is absent or different", async provider => {
++  const keySetting = provider === "claude" ? "ANTHROPIC_API_KEY" : "OPENROUTER_API_KEY";
++  const misplaced = ["sk", provider === "claude" ? "ant" : "or-v1", "x".repeat(32)].join("-");
++  vi.stubEnv("SUGGESTION_PROVIDER", provider);
++  vi.stubEnv("OPENROUTER_MODELS", undefined);
++  vi.stubEnv(provider === "claude" ? "CLAUDE_MODEL" : "OPENROUTER_MODEL", misplaced);
++  for (const key of [undefined, "different-sentinel"]) {
++    vi.stubEnv(keySetting, key);
++    for (const response of [await GET(), await ask()]) {
++      expect(response.status).toBe(503);
++      expect(await response.json()).toEqual({ error: { _tag: "GeneratorMisconfigured", message: "Check the suggestion provider, model and credentials." } });
++    }
++  }
++  expect(send).not.toHaveBeenCalled();
++  expect(JSON.stringify(vi.mocked(console.log).mock.calls).includes(misplaced)).toBe(false);
++});
++
++test("Claude shares its safe configured default between listing and generation", async () => {
++  vi.stubEnv("SUGGESTION_PROVIDER", "claude");
++  vi.stubEnv("ANTHROPIC_API_KEY", "test-claude");
++  vi.stubEnv("CLAUDE_MODEL", "model-test-sentinel");
++  expect((await GET()).status).toBe(503);
++  expect((await ask()).status).toBe(503);
++  expect(send).not.toHaveBeenCalled();
++});
++
+ test("a configured list failure during membership validation is not logged as generation", async () => {
+   vi.stubEnv("OPENROUTER_MODELS", "test/invalid@");
+   expect((await ask(first)).status).toBe(503);
+commit 7697bf9df5df43a4b83e8f8b4f408066f09a563c
+Author: Andres Barradas <and3@andress-mbp-2.lan>
+Date:   Thu Dec 3 13:47:33 2026 -0500
+
+    Validate public models before discovery or generation
+
+diff --git a/README.md b/README.md
+index 8a0d35b..b581cd6 100644
+--- a/README.md
++++ b/README.md
+@@ -12,14 +12,14 @@ Chiri is a Markdown editor with an AI co-author. You can compare two wordings of
+ 
+ In demo mode, the instruction `noop` shows the no-change state, and `fail:GeneratorRateLimited` or another of the five failure names in [journey stage 7](docs/user-journey.md#7-when-it-cannot-help) s
+ 
+-For a real model, set one row privately in `.env.local` and restart; an organization-scoped Claude key also needs `ANTHROPIC_WORKSPACE_ID` ([live checks](docs/live-checks.md)).
++For the [single-model walkthrough](docs/user-journey.md#11-a-real-model), set one row privately in `.env.local` and restart. These rows keep the provider badge. An organization-scoped Claude key also
+ 
+ | Provider | Settings |
+ | --- | --- |
+ | Claude | `SUGGESTION_PROVIDER=claude` and your own `ANTHROPIC_API_KEY`. Defaults to Haiku 5.5 at low effort; set `CLAUDE_MODEL=claude-opus-5-5` to use Opus instead. |
+-| OpenRouter | `SUGGESTION_PROVIDER=openrouter`, your own `OPENROUTER_API_KEY`, and either `OPENROUTER_MODEL=openai/gpt-6-luna` (optional `OPENROUTER_EFFORT`) or `OPENROUTER_MODELS` below. |
++| OpenRouter | `SUGGESTION_PROVIDER=openrouter`, your own `OPENROUTER_API_KEY`, and `OPENROUTER_MODEL=openai/gpt-6-luna` (optional `OPENROUTER_EFFORT`). Leave `OPENROUTER_MODELS` unset. |
+ 
+-To offer a model menu, uncomment the measured `OPENROUTER_MODELS` example in `.env.example` **in your private copy**, then restart. It lists `provider/model` identifiers separated by commas, default 
++To offer a model menu **instead of the single-model badge**, uncomment the measured `OPENROUTER_MODELS` example in `.env.example` **in your private copy**, then restart. It lists `provider/model` ide
+ 
+ Stop the dev server (Ctrl C), run `npx playwright install chromium` once, then `npm run gate` (about 90 seconds on my machine) for typechecking, lint, unit and browser tests without a paid call.
+ 
+diff --git a/src/adapters/outbound/suggestion/claude.ts b/src/adapters/outbound/suggestion/claude.ts
+index 5b1b74f..cbe2c2c 100644
+--- a/src/adapters/outbound/suggestion/claude.ts
++++ b/src/adapters/outbound/suggestion/claude.ts
+@@ -11,11 +11,14 @@ import { publicModel } from "./models";
+ import { estimateCost, usInferenceMultiplier } from "./prices";
+ import { buildPrompt } from "./prompt";
+ 
+-const modelSetting = Config.schema(Schema.NonEmptyString, "CLAUDE_MODEL").pipe(Config.withDefault("claude-haiku-5-5"));
++const configuredModel = Effect.gen(function*() {
++  const setting = Config.schema(Schema.NonEmptyString, "CLAUDE_MODEL").pipe(Config.withDefault("claude-haiku-5-5"));
++  const id = yield* setting.parse(ConfigProvider.fromEnv()).pipe(Effect.mapError(() => new GeneratorMisconfigured()));
++  return (yield* publicModel(id)) ?? (yield* new GeneratorMisconfigured());
++});
+ const settings = Config.all({
+   key: Config.schema(Schema.Redacted(Schema.String.check(Schema.isPattern(/^\S+$/))), "ANTHROPIC_API_KEY"),
+   workspace: Config.schema(Schema.String.check(Schema.isPattern(/^[!-~]+$/)), "ANTHROPIC_WORKSPACE_ID").pipe(Config.option),
+-  model: modelSetting,
+   effort: Config.schema(Schema.Literals(["low", "medium", "high", "xhigh", "max"]), "CLAUDE_EFFORT").pipe(Config.withDefault("low")),
+   fallback: Config.schema(Schema.Literals(["default", "off"]), "CLAUDE_REFUSAL_FALLBACK").pipe(Config.withDefault("default")),
+ });
+@@ -49,10 +52,8 @@ const isUsInference = Schema.is(Schema.Struct({ inference_geo: Schema.Literal("u
+ const claudeModel = /^claude-(?:[a-z]+-)?(?:preview|\d+(?:-\d+)*(?:-[a-z]+)?(?:-\d+)?)$/;
+ 
+ function claudeUsage(
+-  message: { readonly model?: unknown; readonly stop_reason?: unknown; readonly usage?: unknown } | null, sent: (field: string) => boolean,
++  message: { readonly stop_reason?: unknown; readonly usage?: unknown } | null, model: string,
+ ): Usage {
+-  const served = message?.model;
+-  const model = publicModel(served) && claudeModel.test(served) && !sent(served) ? served : "unavailable";
+   const usage = message?.usage;
+   // A fallback's serving attempt occurs in both places. Never add the top level to the iterations.
+   const attempts: unknown = usage && typeof usage === "object" && "iterations" in usage && usage.iterations != null ? usage.iterations : [usage];
+@@ -75,7 +76,9 @@ export function callClaude(
+   request: GenerateRequest, fetch: typeof globalThis.fetch = globalThis.fetch, privateField?: (field: string) => boolean, timeout = 60_000,
+ ): Effect.Effect<Generation> {
+   return Effect.gen(function*() {
+-    const { key, workspace, model, effort, fallback } = yield* settings.parse(ConfigProvider.fromEnv()).pipe(
++    const model = yield* configuredModel;
++    if (request.model !== undefined && request.model !== model) return yield* new GeneratorMisconfigured();
++    const { key, workspace, effort, fallback } = yield* settings.parse(ConfigProvider.fromEnv()).pipe(
+       Effect.mapError(() => new GeneratorMisconfigured()),
+     );
+     const { system, user } = buildPrompt(request, model);
+@@ -100,17 +103,15 @@ export function callClaude(
+     }).pipe(Effect.timeoutOrElse({ duration: timeout, orElse: () => Effect.fail(new GeneratorUnavailable()) }));
+     // A proxy or provider that echoes request headers would hand the key or workspace back: never pass either to the browser or the log.
+     const sent = (field: string) => field.includes(apiKey) || (Option.isSome(workspace) && field.includes(workspace.value));
+-    return { draft: yield* Effect.result(readDraft(message, field => privateField?.(field) || sent(field))), usage: claudeUsage(message, sent) };
++    const served = yield* publicModel(message?.model);
++    return { draft: yield* Effect.result(readDraft(message, field => privateField?.(field) || sent(field))),
++      usage: claudeUsage(message, served && claudeModel.test(served) && !sent(served) ? served : "unavailable") };
+   }).pipe(Effect.catch(error => Effect.succeed({ draft: Result.fail(error), usage: unreportedUsage })));
+ }
+ 
+ export function makeClaudeGenerator(fetch?: typeof globalThis.fetch, timeout?: number): typeof SuggestionGenerator.Service {
+   return {
+-    models: Effect.gen(function*() {
+-      const model = yield* modelSetting.parse(ConfigProvider.fromEnv()).pipe(Effect.mapError(() => new GeneratorMisconfigured()));
+-      if (!publicModel(model)) return yield* new GeneratorMisconfigured();
+-      return [model];
+-    }),
++    models: Effect.map(configuredModel, model => [model]),
+     generate: request => callClaude(request, fetch, undefined, timeout),
+   };
+ }
+diff --git a/src/adapters/outbound/suggestion/models.ts b/src/adapters/outbound/suggestion/models.ts
+index 855f51b..606ffc6 100644
+--- a/src/adapters/outbound/suggestion/models.ts
++++ b/src/adapters/outbound/suggestion/models.ts
+@@ -1,9 +1,16 @@
+-import { Schema } from "effect";
++import { Config, ConfigProvider, Effect, Schema } from "effect";
+ import { ModelId } from "../../../domain/model";
+ 
+ const isModelId = Schema.is(ModelId);
+-// A model setting is public. Even a syntactically valid id must not publish a misplaced credential.
+-export function publicModel(id: unknown): id is string {
+-  return isModelId(id) && ![process.env.OPENROUTER_API_KEY, process.env.ANTHROPIC_API_KEY, process.env.ANTHROPIC_WORKSPACE_ID]
+-    .some(value => value?.trim() && id.includes(value.trim()));
++const privateSettings = ["OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_WORKSPACE_ID"];
++
++/** A model id is public even when the provider's own key is missing or different. */
++export function publicModel(id: unknown) {
++  return Effect.gen(function*() {
++    if (!isModelId(id) || /sk-(?:ant-|or-v1-)|sk-[a-z0-9_-]{32,}/i.test(id)) return;
++    // Validate against redacted configuration without unwrapping credentials into the list or its diagnostics.
++    const unrelated = Schema.Redacted(Schema.String.check(Schema.makeFilter(value => !value.trim() || !id.includes(value.trim()))));
++    const settings = privateSettings.map(name => Config.schema(unrelated, name).pipe(Config.option));
++    return (yield* Effect.isSuccess(Config.all(settings).parse(ConfigProvider.fromEnv()))) ? id : undefined;
++  });
+ }
+diff --git a/src/adapters/outbound/suggestion/openrouter.ts b/src/adapters/outbound/suggestion/openrouter.ts
+index 449355e..8c1d835 100644
+--- a/src/adapters/outbound/suggestion/openrouter.ts
++++ b/src/adapters/outbound/suggestion/openrouter.ts
+@@ -17,8 +17,9 @@ const models = Effect.gen(function*() {
+   const entries = list === undefined ? [[process.env.OPENROUTER_MODEL, effort?.trim() ? effort : undefined]]
+     : list.split(",").map(entry => entry.trim().split("@"));
+   const offered = new Map<string, string | undefined>();
+-  for (const [id, setting, extra] of entries) {
+-    if (!publicModel(id) || (list !== undefined && !slug.test(id)) || offered.has(id) || extra !== undefined || (setting !== undefined && !efforts.has(setting))) {
++  for (const [candidate, setting, extra] of entries) {
++    const id = yield* publicModel(candidate);
++    if (!id || (list !== undefined && !slug.test(id)) || offered.has(id) || extra !== undefined || (setting !== undefined && !efforts.has(setting))) {
+       return yield* new GeneratorMisconfigured();
+     }
+     offered.set(id, setting);
+@@ -52,8 +53,7 @@ const isCacheCounts = Schema.is(Schema.Struct({ cached_tokens: tokens, cache_wri
+ const isCost = Schema.is(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)));
+ const slug = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*(?::[a-z0-9-]+)?$/i;
+ 
+-function openRouterUsage({ model: served, usage }: { readonly model?: unknown; readonly usage?: unknown }, sent: (field: string) => boolean): Usage {
+-  const model = publicModel(served) && slug.test(served) && !sent(served) ? served : "unavailable";
++function openRouterUsage(model: string, usage: unknown): Usage {
+   if (!isMetered(usage)) return { ...unreportedUsage, model };
+   const details = usage.prompt_tokens_details;
+   // Unreadable cache counts keep the token totals but rule out an estimate.
+@@ -157,11 +157,13 @@ export function callOpenRouter(request: GenerateRequest, send: typeof fetch = fe
+     // A proxy or provider that echoes request headers would hand the key back in its reply: never pass it to the browser or the log.
+     const sent = (field: string) => field.includes(apiKey);
+     // The call was paid even if the rest of the completion is malformed, so its usage is read either way.
++    const meter = Predicate.isObject(json) ? json : {};
++    const served = yield* publicModel(meter.model);
+     return {
+       draft: Result.isFailure(completion)
+         ? Result.fail(new InvalidGeneratorOutput())
+         : yield* Effect.result(readDraft(completion.success, field => privateField?.(field) || sent(field))),
+-      usage: openRouterUsage(Predicate.isObject(json) ? json : {}, sent),
++      usage: openRouterUsage(served && slug.test(served) && !sent(served) ? served : "unavailable", meter.usage),
+     };
+   }).pipe(Effect.catch(error => Effect.succeed({ draft: Result.fail(error), usage: unreportedUsage })));
+ }
+diff --git a/tests/adapters/http/models.test.ts b/tests/adapters/http/models.test.ts
+index de8f3ce..9aee372 100644
+--- a/tests/adapters/http/models.test.ts
++++ b/tests/adapters/http/models.test.ts
+@@ -58,6 +58,32 @@ test.each(["", " ", "test/one,", "no-provider", "test/one@", "test/one@@low", "t
+   },
+ );
+ 
++test.each(["claude", "openrouter"])("%s refuses a misplaced credential even when its key is absent or different", async provider => {
++  const keySetting = provider === "claude" ? "ANTHROPIC_API_KEY" : "OPENROUTER_API_KEY";
++  const misplaced = ["sk", provider === "claude" ? "ant" : "or-v1", "x".repeat(32)].join("-");
++  vi.stubEnv("SUGGESTION_PROVIDER", provider);
++  vi.stubEnv("OPENROUTER_MODELS", undefined);
++  vi.stubEnv(provider === "claude" ? "CLAUDE_MODEL" : "OPENROUTER_MODEL", misplaced);
++  for (const key of [undefined, "different-sentinel"]) {
++    vi.stubEnv(keySetting, key);
++    for (const response of [await GET(), await ask()]) {
++      expect(response.status).toBe(503);
++      expect(await response.json()).toEqual({ error: { _tag: "GeneratorMisconfigured", message: "Check the suggestion provider, model and credentials." } });
++    }
++  }
++  expect(send).not.toHaveBeenCalled();
++  expect(JSON.stringify(vi.mocked(console.log).mock.calls).includes(misplaced)).toBe(false);
++});
++
++test("Claude shares its safe configured default between listing and generation", async () => {
++  vi.stubEnv("SUGGESTION_PROVIDER", "claude");
++  vi.stubEnv("ANTHROPIC_API_KEY", "test-claude");
++  vi.stubEnv("CLAUDE_MODEL", "model-test-sentinel");
++  expect((await GET()).status).toBe(503);
++  expect((await ask()).status).toBe(503);
++  expect(send).not.toHaveBeenCalled();
++});
++
+ test("a configured list failure during membership validation is not logged as generation", async () => {
+   vi.stubEnv("OPENROUTER_MODELS", "test/invalid@");
+   expect((await ask(first)).status).toBe(503);
+-import { makeSuggestionHandler } from "../adapters/inbound/http/handler";
++import { makeModelsHandler, makeSuggestionHandler } from "../adapters/inbound/http/handler";
+-export const postSuggestion = makeSuggestionHandler(() => {
++function generator() {
+-  if (name !== null) return { name, layer: providers[name] };
+-  return { _tag: "GeneratorMisconfigured", message: `Accepted providers: ${names.join(", ")}.` };
+-});
++  if (name !== null) return { name, label: { fake: "Demo mode", openrouter: "OpenRouter", claude: "Claude" }[name], layer: providers[name] };
++  return { _tag: "GeneratorMisconfigured" as const, message: `Accepted providers: ${names.join(", ")}.` };
++}
++
++export const postSuggestion = makeSuggestionHandler(generator);
++export const getModels = makeModelsHandler(generator);
+== handler
++import { listModels, requestSuggestion, suggestionTags } from "../../../application/request-suggestion";
++import { GeneratorMisconfigured, InvalidRequest } from "../../../domain/errors";
++import { FailureResponse, failureStatus, modelName, SuggestionResponse } from "./contract";
++type Provider = { readonly name: string; readonly layer: Layer.Layer<SuggestionGenerator> };
++type Misconfigured = { _tag: "GeneratorMisconfigured"; message: string };
++
++export function makeModelsHandler(generator: () => (Provider & { label: string }) | Misconfigured) {
++  return async function getModels() {
++    const provider = generator();
++    if ("message" in provider) return failure(provider);
++    return Effect.runPromise(listModels.pipe(Effect.provide(provider.layer), Effect.map(ids => ids[0] === undefined
++      ? failure(new GeneratorMisconfigured()) : Response.json({ provider: provider.label, default: ids[0], models: ids.map(id => ({ id, name: modelName(id) })) },
++        { headers: { "Cache-Control": "private, no-cache" } })), Effect.catch(error => Effect.succeed(failure(error)))));
++  };
++}
++
++export function makeSuggestionHandler(generator: () => Provider | Misconfigured) {
++            if (Exit.isFailure(exit)) {
++              const failure = Cause.squash(exit.cause);
++              if (failure instanceof InvalidRequest || failure instanceof GeneratorMisconfigured) return;
++            }

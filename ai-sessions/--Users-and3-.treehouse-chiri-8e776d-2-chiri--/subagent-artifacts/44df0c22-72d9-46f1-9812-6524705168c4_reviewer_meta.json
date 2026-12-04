@@ -1,0 +1,123 @@
+{
+  "runId": "44df0c22-72d9-46f1-9812-6524705168c4",
+  "parentSessionId": "01a2392b-d18d-7681-8f28-f9782f59aa29",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 86513,
+    "output": 2610,
+    "cacheRead": 184832,
+    "cacheWrite": 0,
+    "cost": 0.8704368,
+    "turns": 5
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Verified W1's three artifacts, traced both ordered-list transitions, and reproduced the inverse marker-size mismatch with production code."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git -C /Users/and3/.treehouse/chiri-8e776d/2/chiri rev-parse HEAD",
+          "result": "passed",
+          "summary": "Confirmed requested tip."
+        },
+        {
+          "command": "node --input-type=module (read-only stdin probe)",
+          "result": "passed",
+          "summary": "Measured raw and canonical sizes and domain carry before and after a distant edit."
+        }
+      ],
+      "validationOutput": [
+        "After edit: raw 100001, canonical 99995, target and predecessor unchanged, carry Failure: StaleSuggestion."
+      ],
+      "residualRisks": [
+        "Pending draft can remain enabled until Accept; final guard prevents saving it.",
+        "Browser cases and gate not independently rerun."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no files changed.",
+      "reviewFindings": [
+        "src/adapters/inbound/editor/suggestion/flow.ts:269–274 — unchanged surroundings bypass the raw live-room check when canonical serialization releases a neighboring marker."
+      ],
+      "manualNotes": "The size and carry outcomes were observed directly. The UI consequence was traced in source, not browser-run."
+    }
+  },
+  "launchContractDigest": "80b165823cab029c5f517626cf40b466eb629317ad87fd158fbe1aed478653ec",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/44df0c22-72d9-46f1-9812-6524705168c4_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796258414146
+}

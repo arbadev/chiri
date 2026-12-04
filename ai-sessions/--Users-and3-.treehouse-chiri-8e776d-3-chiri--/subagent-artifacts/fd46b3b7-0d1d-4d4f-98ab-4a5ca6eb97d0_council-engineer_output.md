@@ -1,0 +1,7 @@
+**Fix — OPS-1 team review, round 1, `762ed5ae`.** One blocker.
+
+**AC2: `dist/` reaches the Docker builder.** The repository identifies `dist/` as build output (`.gitignore:8–13`), but `.dockerignore:7–15` omits it. If a developer has a local `dist/`, `Dockerfile:8` copies its contents into the build stage. The name-only proof does not exercise that case (`context-proof.sh:12–14`). Add `**/dist` to `.dockerignore` and a `dist/` probe to the existing external context check. This is a build-context exposure; there is no evidence those files reached the runtime image.
+
+**AC1 and AC3–8 are met.** The final image runs as UID 1000, reads the starter, serves the hydrated editor at `/` and its saved address, returns a validated fake suggestion, and accepts the port override (`container-smoke.log:9–20,29–37`). Provider selection remains server-side at request time (`src/app/page.tsx:7–10`, `src/composition/server.ts:11–20`). Compose binds to loopback and makes `.env.local` optional (`compose.yaml:4–10`). The ordinary production build still runs with `npm start` (`next.config.ts:7–8`, `host-production.log:1–8`). Gate counts held at 784 unit and 271 browser tests; the secret scan found zero hits (`gate.log:25–26,311`, `secret-scan.log:5`). No source, port, dependency or test changed.
+
+Keep the smoke harness outside the repo; no new script or dependency is needed. I reviewed the supplied evidence without rerunning containers, browsers or paid providers.

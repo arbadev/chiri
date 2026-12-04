@@ -1,0 +1,115 @@
+{
+  "runId": "d38ea2f0-3e9e-46d3-882e-ce52549aa2d9",
+  "parentSessionId": "01a23889-7890-7784-8a2a-eb0fa8c3122b",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-sol:low",
+  "usage": {
+    "input": 34149,
+    "output": 2364,
+    "cacheRead": 73216,
+    "cacheWrite": 0,
+    "cost": 0.0992596,
+    "turns": 7
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Mapped deployment entrypoints, provider timing, runtime files and assets, and existing-schema API and browser smoke checks."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git rev-parse HEAD; git diff --cached --name-only",
+          "result": "passed",
+          "summary": "Requested ref confirmed; no staged files."
+        }
+      ],
+      "validationOutput": [
+        "Source inspection only; no build or smoke execution."
+      ],
+      "residualRisks": [
+        "Verify starter Markdown inclusion and generated static asset serving in the actual standalone artifact."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "No changes.",
+      "reviewFindings": [],
+      "manualNotes": "Browser deep-link verification must reuse the origin and storage context that created the document."
+    }
+  },
+  "launchContractDigest": "dde899ae2078fdd3de3d7f5cbda2dbdddfdb0bf9f8ee7a18169b44e7a749eb8b",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-3-chiri--/subagent-artifacts/d38ea2f0-3e9e-46d3-882e-ce52549aa2d9_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796244937708
+}

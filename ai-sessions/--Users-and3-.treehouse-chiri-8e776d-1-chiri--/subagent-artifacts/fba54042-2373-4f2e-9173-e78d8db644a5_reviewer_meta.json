@@ -1,0 +1,111 @@
+{
+  "runId": "fba54042-2373-4f2e-9173-e78d8db644a5",
+  "parentSessionId": "01a23018-396b-75c6-a393-56e6f418dce0",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 42333,
+    "output": 1816,
+    "cacheRead": 62720,
+    "cacheWrite": 0,
+    "cost": 0.43639199999999995,
+    "turns": 3
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Matched both reported inputs to passing exact-output assertions and traced the changed St. branch on a contrasting input."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [],
+      "validationOutput": [
+        "Recorded gate: 117/117 Vitest; 1/1 Playwright smoke."
+      ],
+      "residualRisks": [
+        "The St. Louis counterexample was traced, not executed."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no changes.",
+      "reviewFindings": [
+        "Blocker: Shorten now truncates the first sentence at St. in St. Louis."
+      ],
+      "manualNotes": "Commit identity taken from the supplied landing record. No shell, tests, network, or delegation used."
+    }
+  },
+  "launchContractDigest": "1dcd57ce4d86cd0e40d643aefa80248cce4b3b5256be3d8e6869d66a7dfd97a6",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-1-chiri--/subagent-artifacts/fba54042-2373-4f2e-9173-e78d8db644a5_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796106698716
+}

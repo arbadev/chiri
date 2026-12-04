@@ -1,0 +1,125 @@
+{
+  "runId": "ef129c6e-2136-419f-bcc9-777fee2fe14c",
+  "parentSessionId": "01a238b8-d1b4-74da-9583-47af615ba0dd",
+  "agent": "delegate",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra",
+  "usage": {
+    "input": 56500,
+    "output": 4187,
+    "cacheRead": 728192,
+    "cacheWrite": 0,
+    "cost": 0.9107568,
+    "turns": 19
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Four line-referenced findings identify the observable effect or evidence gap and a targeted fix."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git diff 4a97adff99e959dbb1be7a85414914f8e5ac9692..ad7a4bf63dd8b2e3c6f7e4f0060fa83da19c34bb",
+          "result": "passed",
+          "summary": "Inspected the requested change."
+        },
+        {
+          "command": "git show ad7a4bf:tests/shared/documents.browser.ts",
+          "result": "passed",
+          "summary": "Verified the browser proof at the requested revision rather than relying on a later worktree change."
+        }
+      ],
+      "validationOutput": [
+        "Static comparison of shared open/save/reload flows, server composition, SQL, Compose and test wiring."
+      ],
+      "residualRisks": [
+        "No gate, PostgreSQL, HTTP server or browser was run; runtime results and startup behavior were not independently verified."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no edits.",
+      "reviewFindings": [
+        "High: checkpoint inaccessible on failed reload",
+        "Medium: obsolete open can replace last-opened pointer",
+        "Medium: failed shared create has no feedback",
+        "Medium: database race test uses only one PostgreSQL session"
+      ],
+      "manualNotes": "No environment file, secret, remote service or paid provider was accessed."
+    }
+  },
+  "launchContractDigest": "72371037c6bd0312e98fddec8bdd868fe4ae095219be588494abd123f15facfd",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-3-chiri--/subagent-artifacts/ef129c6e-2136-419f-bcc9-777fee2fe14c_delegate_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796248930187
+}

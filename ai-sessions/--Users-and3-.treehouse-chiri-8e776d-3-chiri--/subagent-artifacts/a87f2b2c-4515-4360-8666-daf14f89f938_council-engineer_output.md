@@ -1,0 +1,7 @@
+**PASS — OPS-1 team review, round 2, commit `70ee702916da941354757e8b7931776589ff030d`.** The round-1 blocker is closed. No other material defect found.
+
+- **Build context:** Before the fix, both `dist/` and `nested/dist/` reached the builder. With `**/dist` at `.dockerignore:10`, neither reached it, while both control files remained. The actual checkout also passed the name-only check (`context-missing-dist.log:28–35`; `context-proof.log:28–37`).
+- **Runtime:** The image ran as UID 1000. The editor, static asset, schema-validated demo suggestion and reopened document all returned 200. The port override and loopback-only Compose service passed, as did the ordinary host build and start (`container-smoke.log:9–20,29–38`; `host-production.log:1–8`).
+- **Regression and scope:** The exact-head gate passed all 784 unit tests and 271 browser tests, unchanged from baseline. The secret scan found zero hits. All seven changed paths are owned; no application code, ports, dependencies or tests changed (`gate.log:1,26–27,312`; `report.md:29–35`; `secret-scan.log:1–6`; `diff-name-status.txt:1–7`).
+
+Read-only evidence review; no commands rerun or private env files opened. This is the team-review verdict, not council or landing sign-off.

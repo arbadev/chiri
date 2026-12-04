@@ -1,0 +1,588 @@
+KANBAN.md                                          |   8 ++
+ README.md                                          |   2 +-
+ docs/user-journey.md                               |   7 +-
+ e2e/user-journey.spec.ts                           |  36 +++++-
+ src/adapters/inbound/editor/copy.ts                |   6 +
+ .../inbound/editor/editor-surface.module.css       | 111 +++++++++++------
+ src/adapters/inbound/editor/editor-surface.tsx     |  17 +--
+ src/adapters/inbound/editor/menu.tsx               |  36 ++++++
+ .../editor/suggestion/suggestion.module.css        |   4 +-
+ src/adapters/inbound/editor/theme-menu.tsx         |  43 +++++++
+ src/app/layout.tsx                                 |   7 +-
+ src/design/README.md                               |   2 +-
+ src/design/base.css                                |  58 ++++++++-
+ src/design/themes.ts                               |   9 ++
+ src/design/tokens.css                              | 134 +++++++++++++--------
+ tests/design/contrast.test.ts                      |  16 ++-
+ tests/design/selection.test.ts                     |  22 +++-
+ tests/design/themes.test.ts                        |  36 ++++++
+ 18 files changed, 437 insertions(+), 117 deletions(-)
+
+Changes:
+
+KANBAN.md
+@@ -625,6 +625,14 @@ Final verification, run by the project lead:
+ - Acceptance: a pending or in-flight suggestion is carried onto the current revision while the Markdown of its passage, wherever the passage has moved, is byte for byte its `original` (`carrySuggestion`, with unit tests). Editing, joining, splitting or deleting the passage still makes it stale or closes it. Accept saves the writer's edits first, applies exactly the preview on top, and one undo takes back only the acceptance. Refine and Regenerate send the current document, its revision and the present target; the focus stays marked. The notice reads "This passage changed since the suggestion was made."; SPEC §3.7, §9.3, D12 and the README agree. Browser scenarios for each case; gate and secret scan pass.
+ - Guardrails: the rule ignores who made the edit. Saving, the tab-conflict rule, the write barrier and the exit save are unchanged. No rebasing, merging, automatic apply or new dependency.
+ 
++### DSN-T1 · A beautiful editor: a taste pass and themes
++
++- Status: Done
++- Area: design · Method: taste skill, audit first · Council: experience, skeptic (two passes)
++- Definition: redraw the action bar's frame as one deliberate shape, finish every control state, and let the writer choose a theme. Same controls, order, words and behaviour; the only new copy is the Theme label and the five theme names in SPEC §3.7.
++- Acceptance: (1) an audit of every surface in both existing themes at 1280px and 360px, with the taste skill's design read and dials; (2) the bar's frame before and after at 2x: an even slip tied to its passage by one pen line in the margin, and on a phone a dock with one pen edge; (3) rest, hover, pressed, focus and off for every control, with one stated rule each for spacing, corners and shadow; (4) a Theme menu in the masthead (System, Paper, Slate, Newsprint, Lamplight), remembered in this browser under its own key, applied before the first paint, kept for the visit when storage is blocked, operable by keyboard, and no taller masthead at 360px with room for a second menu; (5) the contrast and selection floors computed for every theme; (6) no existing test changed in behaviour, gate and secret scan pass; (7) `design.md`, SPEC §3 and the README picture agree with what ships.
++- Guardrails: no dependency, icon library, web font or image generation; nothing in `src/domain` or `src/application`; the stale rule, the session, the Markdown layer and the product's other copy stay as they were. Owns `src/design/**`, the editor's style sheets, the masthead markup and its theme module, `src/app/layout.tsx` for the first-paint script, their tests, `design.md`, SPEC §3 and this entry. Screenshots and review evidence stay outside the repository.
++
+ ---
+ 
+ ## Card 3 — Later: multiple documents (in progress)
+  +8 -0
+
+README.md
+@@ -23,7 +23,7 @@ Stop the dev server with **Ctrl C**. Run `npx playwright install chromium` once,
+ 
+ ## What I built
+ 
+-1. Markdown pasted from VS Code’s Markdown mode or as plain text becomes editable headings, lists and prose. Copy a few words and get just the selection. Whole blocks and documents copy as Markdown; text selected inside a code block copies without fences. The draft saves in this browser.
++1. Markdown pasted from VS Code’s Markdown mode or as plain text becomes editable headings, lists and prose. Copy a few words and get just the selection. Whole blocks and documents copy as Markdown; text selected inside a code block copies without fences. The draft saves in this browser, and the **Theme** menu offers five looks: System, Paper, Slate, Newsprint and Lamplight.
+ 2. Select words and choose **Ask AI** for an edit to just those words, or press **Ctrl/⌘ K** to target the block containing the cursor (the whole list or quote if you’re in one). Type an instruction or pick a quick action. Read the tracked change and its reason in place. The preview isn’t saved.
+ 3. **Accept** replaces the touched blocks in one undoable edit. **Reject** keeps the original. **Refine** requests another version for the same passage.
+ 
+  +1 -1
+
+docs/user-journey.md
+@@ -11,7 +11,7 @@ Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is
+ 
+ ## 1. Open it
+ 
+-- **J1.1** Open the page. The header shows the **Chiri** mark, the title “A shelf for spare seeds”, the badge “Demo mode” and “Saved”.
++- **J1.1** Open the page. The header shows the **Chiri** mark, the title “A shelf for spare seeds”, the badge “Demo mode”, “Saved” and **Theme**.
+ - **J1.2** Read the sheet. The starter note has that title, a paragraph of instructions, the seed-shelf paragraph and a list of two items.
+ 
+ ## 2. Write
+@@ -118,7 +118,8 @@ const n = 2
+ - **J10.3** Click the header, so the cursor leaves the text, and press Ctrl/⌘ K, then Ctrl/⌘ Enter. The keys work from anywhere on the page: the first moves to the open bar, the second accepts.
+ - **J10.4** Narrow the window to a phone's width, click in the seed-shelf paragraph, press Ctrl/⌘ K and choose **Fix tone**. The title drops to a second header line, the bar docks to the bottom edge, and the passage with its changes stays in view above it.
+ - **J10.5** Press Esc and widen the window again. Copy the seed-shelf paragraph and paste it at its end until the paragraph is taller than the window, a dozen times or so; then press Ctrl/⌘ K and choose **Shorten**. The bar stays at the foot of the window with the first change in view, and settles under the passage when you scroll to its end.
+-- **J10.6** Switch your system between light and dark. The page follows.
++- **J10.6** With **Theme** on **System**, as it starts, switch your system between light and dark. The page follows.
++- **J10.7** Open **Theme** in the header. It lists **System**, **Paper**, **Slate**, **Newsprint** and **Lamplight**, with **System** chosen. Choose **Lamplight**: at once the page and the waiting suggestion take a deep blue desk and an amber pen. Reload, and the page opens that way. With the list open, the arrow keys try each look in turn, and Enter or Esc closes it. Choose **System** to follow your system again.
+ 
+ ## 11. A real model
+ 
+@@ -149,5 +150,5 @@ Retired identifiers: none.
+ | 7 When it cannot help | Stage 7: when it cannot help | `e2e/suggestion-flow.spec.ts`, `e2e/core-flow.spec.ts`, `e2e/save-states.spec.ts`, `e2e/selection-focus.spec.ts` |
+ | 8 Markdown in and out | Stage 8: Markdown in and out | `e2e/markdown-io.spec.ts`, `e2e/markdown-fidelity.spec.ts`, `e2e/editor-polish.spec.ts` |
+ | 9 Saving and tabs | Stage 9: saving and tabs | `e2e/save-states.spec.ts`, `e2e/engineering-hardening.spec.ts`, `e2e/core-flow.spec.ts` |
+-| 10 Keys, long passages and small screens | Stage 10: keys, long passages and small screens | `e2e/accessibility.spec.ts`, `e2e/editor-polish.spec.ts`, `e2e/selection-focus.spec.ts` |
++| 10 Keys, long passages and small screens | Stage 10: keys, long passages and small screens | `e2e/accessibility.spec.ts`, `e2e/editor-polish.spec.ts`, `e2e/selection-focus.spec.ts`, `e2e/themes.spec.ts` |
+ | 11 A real model | Not walked: it needs your own provider setup | `tests/adapters/http/provider-switch.test.ts`, `docs/live-checks.md` |
+  +4 -3
+
+e2e/user-journey.spec.ts
+@@ -127,10 +127,12 @@ test("Stage 1: open it", async ({ page }) => {
+     await page.goto("/");
+     const mark = header.getByText("Chiri", { exact: true });
+     await expect(mark).toBeVisible();
+-    expect(await mark.evaluate(el => getComputedStyle(el, "::before").backgroundImage)).toContain("icon.svg");
++    // The app's insertion mark, cut out of a rounded square in the theme's pen.
++    expect(await mark.evaluate(el => getComputedStyle(el, "::before").maskImage)).toContain("data:image/svg+xml");
+     await expect(header.getByText("A shelf for spare seeds", { exact: true })).toBeVisible();
+     await expect(header.getByText("Demo mode", { exact: true })).toBeVisible();
+     await expect(header.getByText("Saved", { exact: true })).toBeVisible();
++    await expect(header.getByRole("button", { name: "Theme", exact: true })).toBeVisible();
+   });
+   await step("J1.2", async () => {
+     await expect(editor.getByRole("heading", { level: 1 })).toHaveText("A shelf for spare seeds");
+@@ -1022,9 +1024,41 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
+       const { backgroundColor, color } = getComputedStyle(document.body);
+       return brightness(backgroundColor) > brightness(color);
+     });
++    expect(await page.evaluate(() => document.documentElement.dataset.theme ?? "system")).toBe("system");
+     await page.emulateMedia({ colorScheme: "dark" });
+     expect(await paperLighterThanInk()).toBe(false);
+     await page.emulateMedia({ colorScheme: "light" });
+     expect(await paperLighterThanInk()).toBe(true);
+   });
++  await step("J10.7", async () => {
++    const theme = page.getByRole("banner").getByRole("button", { name: "Theme", exact: true });
++    const choice = (name: string) => page.getByRole("radio", { name, exact: true });
++    const look = () => page.evaluate(() => ({
++      theme: document.documentElement.dataset.theme ?? "system", desk: getComputedStyle(document.body).backgroundColor,
++      pen: getComputedStyle(document.querySelector(".wordmark")!, "::before").backgroundColor,
++      accept: getComputedStyle(document.querySelector('[data-testid="accept"]') ?? document.body).backgroundColor,
++    }));
++    await theme.click();
++    for (const name of ["System", "Paper", "Slate", "Newsprint", "Lamplight"]) await expect(choice(name)).toBeVisible();
++    await expect(choice("System")).toBeChecked();
++    await state(editor, "pending");
++    await choice("Lamplight").check();
++    expect(await look()).toEqual({ theme: "lamplight", desk: "rgb(13, 21, 34)", pen: "rgb(233, 194, 131)", accept: "rgb(233, 194, 131)" });
++    await page.reload();
++    await expect(editor).toHaveAttribute("data-save-state", "saved");
++    expect(await look()).toMatchObject({ theme: "lamplight", desk: "rgb(13, 21, 34)" });
++    await theme.click();
++    await expect(choice("Lamplight")).toBeFocused();
++    await page.keyboard.press("ArrowUp");
++    await expect(choice("Newsprint")).toBeChecked();
++    expect((await look()).theme).toBe("newsprint");
++    await page.keyboard.press("Enter");
++    await expect(choice("Newsprint")).toBeHidden();
++    await expect(theme).toBeFocused();
++    await theme.click();
++    await choice("System").check();
++    await page.keyboard.press("Escape");
++    await expect(choice("System")).toBeHidden();
++    expect((await look()).theme).toBe("system");
++  });
+ });
+  +35 -1
+
+src/adapters/inbound/editor/copy.ts
+@@ -43,4 +43,10 @@ export const copy = {
+   "save.conflict": "Another tab saved a newer version. Copy your edits before closing this tab.",
+   "save.unavailable": "Can't save in this browser. Copy your text before leaving.",
+   "save.recovered": "The previous draft was unreadable. A backup was kept and a new draft opened.",
++  "theme.label": "Theme",
++  "theme.system": "System",
++  "theme.paper": "Paper",
++  "theme.slate": "Slate",
++  "theme.newsprint": "Newsprint",
++  "theme.lamplight": "Lamplight",
+ } as const;
+  +6 -0
+
+src/adapters/inbound/editor/editor-surface.module.css
+@@ -1,12 +1,19 @@
+ /* Hallmark · genre: editorial · shape: app screen · theme: custom (the proof desk) · posture: restrained */
++/* The manuscript comes first in the page and in the Tab order; the masthead is drawn above it (the body is a column). */
+ .header {
+-  position: sticky; top: 0; z-index: 2;
++  position: sticky; top: 0; z-index: 2; order: -1;
+   display: grid;
+-  grid-template-columns: auto minmax(0, 1fr) fit-content(36ch) fit-content(46ch);
++  grid-template-columns: auto minmax(0, 1fr) fit-content(36ch) fit-content(46ch) auto;
+   gap: var(--space-4);
+ }
+ .header :global(.wordmark) { display: flex; align-items: center; gap: var(--space-2); }
+-.header :global(.wordmark)::before { content: ""; width: var(--space-6); height: var(--space-6); background: url("/icon.svg") center / contain no-repeat; }
++/* The app's icon in the theme's own pen: the rounded square of app/icon.svg, its insertion mark cut out by luminance. */
++.header :global(.wordmark)::before {
++  content: ""; width: var(--space-6); height: var(--space-6); background: var(--accent);
++  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='white'/%3E%3Cpath d='M6 11h7m6 0h7M11 23l5-9 5 9' fill='none' stroke='black' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat luminance;
++}
++/* Forced colours would paint the mark in the page's own background. */
++@media (forced-colors: active) { .header :global(.wordmark)::before { background: CanvasText; forced-color-adjust: none; } }
+ .title {
+   padding-inline-start: var(--space-4);
+   border-inline-start: 1px solid var(--border);
+@@ -22,6 +29,21 @@
+   border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: rotate(-45deg);
+ }
+ .save:is([data-save="conflict"], [data-save="unavailable"]) { color: var(--danger); }
++/* Masthead menus sit together at the end, their marks and words on the page margin. They speak at the masthead's
++   size and never set the row's height: compact to the eye, a full target to the hand. */
++.tools { display: flex; gap: var(--space-1); margin-inline-end: calc(-1 * var(--space-2)); }
++.tools :global(.menu-button) { position: relative; min-height: 0; block-size: var(--control-height-compact); padding-inline: var(--space-2); font-size: var(--text-size-small); font-weight: 500; }
++.tools :global(.menu-button)::after { content: ""; position: absolute; inset: min(0px, calc((100% - var(--control-height)) / 2)); }
++/* A half-inked disc: the ink and paper of whichever theme is worn. */
++.theme::before {
++  content: ""; inline-size: 1em; block-size: 1em; border: 1.5px solid; border-radius: 50%;
++  background: linear-gradient(90deg, currentColor 50%, transparent 0);
++}
++/* Each row shows its own paper and pen, whatever the page is wearing, and even under forced colours. */
++.swatch {
++  flex: none; inline-size: 1em; block-size: 1em; border: 1px solid var(--control-border); border-radius: 50%;
++  background: linear-gradient(90deg, var(--surface) 50%, var(--accent) 0); forced-color-adjust: none;
++}
+ 
+ main.sheet {
+   width: min(calc(var(--measure) + 2 * var(--page-margin) + 2px), calc(100% - 2 * var(--space-6)));
+@@ -37,7 +59,7 @@ main.sheet {
+   background: linear-gradient(to right, var(--accent) var(--space-6), transparent var(--space-6));
+   border-block-end: 1px solid var(--border);
+ }
+-.writing { min-height: 42svh; }
++.writing { --flow-gap: var(--space-5); min-height: 42svh; }
+ /* Translucent selection preserves each word’s ink, even across tracked changes. */
+ .writing::selection, .writing :not(input)::selection { color: var(--proof-ink, var(--text)); background: var(--proof-wash, var(--selection-wash)); }
+ /* Insertion widgets are siblings of mark: let the target itself back the transparent dimmed diff. */
+@@ -45,8 +67,12 @@ main.sheet {
+ /* Echo the text caret in the existing headrule, without boxing in the manuscript. */
+ .writing:focus { outline: none; }
+ .sheet:has(.writing:focus-visible)::before { border-block-end-color: var(--focus-ring); }
+-.writing > * + * { margin-block-start: var(--space-5); }
+-.writing > * + :is(h1, h2, h3, h4, h5, h6) { margin-block-start: var(--space-7); }
++/* Each gap between blocks is the next block's --block-gap and nothing else, so the pen line can span it exactly. */
++.writing > *, .writing > :is(ins, del, mark) > * { margin-block: 0; }
++.writing > * + * { --block-gap: var(--flow-gap); margin-block-start: var(--block-gap); }
++/* A rule keeps more air on both sides, bare or inside a proof mark; a heading keeps the most. */
++.writing > :where(hr, :is(ins, del, mark):has(> hr)), .writing > :where(hr, :is(ins, del, mark):has(> hr)) + * { --block-gap: var(--space-6); }
++.writing > * + :is(h1, h2, h3, h4, h5, h6) { --block-gap: var(--space-7); }
+ .writing h1 { font-weight: 500; text-wrap: balance; }
+ .writing a { --proof-ink: var(--accent-hover); color: var(--proof-ink); text-decoration: underline; text-underline-offset: 0.16em; }
+ .writing :is(ins, del) a { --proof-ink: inherit; color: inherit; }
+@@ -62,48 +88,57 @@ main.sheet {
+   background: var(--surface-raised);
+ }
+ .writing pre {
+-  overflow-x: auto;
+   padding: var(--space-4);
+   border-inline-start: 2px solid var(--control-border);
+   background: var(--surface-raised);
+ }
+ .writing :is(ins, del) :is(code, pre) { background: transparent; }
+ .writing :is(ol, ul) { padding-inline-start: var(--space-5); }
++/* What a list or quotation holds keeps its margins inside it, so the pen line beside it covers them. */
++.writing :is(ul, ol, blockquote) { display: flow-root; }
+ .writing li::marker { color: var(--text-muted); }
+ .writing :is(ul, ol) > :is(li, ins, del) + :is(li, ins, del), .writing li > :is(ul, ol) { margin-block-start: var(--space-1); }
+-.writing hr { margin-block: var(--space-6); border: 0; border-top: 1px solid var(--control-border); }
++.writing hr { border: 0; border-top: 1px solid var(--control-border); }
++.writing :is(blockquote, li) hr { margin-block: var(--space-6); }
+ /* A blank first line, not placeholder copy or document content. */
+ .writing > p:only-child:has(> br:only-child) { max-width: 16ch; border-bottom: 1px dashed var(--control-border); }
+ 
+-/* Passage bracket and slip edge can outlast the widget, without ghost text or live controls. */
+-.writing > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, ins, del) {
++/* One pen line in the margin runs beside the marked passage and on beside its slip. On the passage it can
++   outlast the slip and fade, without ghost text or live controls. */
++.writing > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, ins, del, mark) {
+   position: relative;
+-  &::before, &::after {
++  &::before {
+     content: ""; position: absolute; pointer-events: none;
++    inset: 0 auto 0 calc(-1 * var(--space-4)); border-inline-start: 2px solid var(--accent);
+     opacity: 0; transition: opacity var(--duration-fast) var(--easing-standard);
+   }
+-  &::before {
+-    inset: 0 auto 0 calc(-1 * var(--space-4)); width: var(--space-2);
+-    border-inline-start: 2px solid var(--accent); border-block-end: 2px solid var(--accent);
+-  }
+-  &::after {
+-    top: calc(100% + var(--space-5)); left: var(--radius-m); width: var(--space-6); height: 2px;
+-    background: var(--accent); z-index: 1;
++  &:is(ins, del, mark, :has(mark, ins, del), :has(+ :global(.ProseMirror-widget) :global(.action-bar))) {
++    &::before { opacity: 1; }
++    /* Neighbouring marked blocks share the stroke across the gap between them. */
++    & + :is(ins, del, mark, :has(mark, ins, del), :has(+ :global(.ProseMirror-widget) :global(.action-bar)))::before { top: calc(-1 * var(--block-gap, 0px)); }
+   }
+ }
+-/* Keep a fence’s attachment inside its horizontal scrollport, even when the paint is transparent. */
+-.writing > pre::before { inset: var(--space-1) auto var(--space-1) var(--space-1); }
+-.writing > pre::after { top: auto; bottom: 0; }
+-.writing > :is(ins, del, :has(mark, ins, del), :has(+ :global(.ProseMirror-widget) :global(.action-bar)))::before,
+-.writing > :has(+ :global(.ProseMirror-widget) :global(.action-bar))::after { opacity: 1; }
++/* A block with a rule of its own keeps the pen line on the same axis: a quotation, a fence or a proof mark (2px), an insertion (4px). */
++.writing > :is(blockquote, pre, del, mark)::before { left: calc(-1 * var(--space-4) - 2px); }
++.writing > ins::before { left: calc(-1 * var(--space-4) - 4px); }
++/* A marked rule or empty block keeps the target's dotted edge below it: the stroke runs on through that edge. */
++.writing > mark::before { bottom: -1px; }
+ 
+ .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+-.notice { margin-block-end: var(--space-4); }
++p.notice { margin-block-end: var(--space-4); color: var(--warning); }
+ 
+ @media (width > 40rem) {
+   .writing > :global(.ProseMirror-widget):has(:global(.action-bar)) { position: sticky; bottom: var(--space-4); }
+-  /* Reserve the prompt’s two control rows while the request is in flight. */
+-  .writing[data-session-state="generating"] :global(.action-bar) { min-height: calc(2 * var(--control-height) + var(--space-2) + 2 * var(--space-3) + 2px); }
++  /* The same line carries on from the passage, across the gap, to the foot of the slip. */
++  .writing :global(.action-bar) { position: relative; }
++  .writing :global(.action-bar)::before {
++    content: ""; position: absolute; pointer-events: none;
++    inset: calc(-1px - var(--block-gap, 0px)) auto -1px calc(-1px - var(--space-4)); border-inline-start: 2px solid var(--accent);
++  }
++  /* Working keeps the prompt’s two rows: the status where the field was, Cancel where Cancel was. */
++  .writing[data-session-state="generating"] :global(.action-bar) > [role="status"] {
++    display: flex; flex-direction: column; justify-content: center; flex-basis: 100%; min-height: var(--control-height);
++  }
+   /* Pack both decisions from the lower right; a reason that cannot fit wraps above the pair. */
+   .writing[data-session-state="pending"] :global(.action-bar) {
+     flex-flow: row-reverse wrap-reverse;
+@@ -111,30 +146,32 @@ main.sheet {
+     & > span { order: 2; flex: 1 1 auto; min-width: 0; }
+     & > input { order: 3; flex-basis: 100%; }
+   }
++  /* Out of date, the decisions stay where they were: at the right, under the notice. */
++  .writing[data-session-state="stale"] :global(.action-bar) { justify-content: flex-end; }
+ }
+ 
+ @media (max-width: 40rem) {
++  /* The app above, the document below: wordmark, mode and menus, then the title with its save state. */
+   .header { grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--space-1) var(--space-3); padding: var(--space-3) var(--space-5); }
+   .header :global(.wordmark)::before { width: var(--space-5); height: var(--space-5); }
+-  .title { grid-column: 1 / -1; grid-row: 2; border: 0; padding: 0; font-size: var(--text-size-small); }
+-  .save:is([data-save="conflict"], [data-save="unavailable"]) { grid-column: 1 / -1; }
++  .title { grid-column: 1 / 3; grid-row: 2; border: 0; padding: 0; font-size: var(--text-size-small); }
++  .save { grid-column: 3; grid-row: 2; justify-self: end; }
++  .save:is([data-save="conflict"], [data-save="unavailable"]) { grid-column: 1 / -1; grid-row: auto; justify-self: start; }
++  .tools { grid-column: 3; grid-row: 1; justify-self: end; }
++  /* Room for a second menu: here a menu is its mark alone, and keeps its name for assistive technology. */
++  .tools :global(.menu-button) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+   main.sheet { width: 100%; min-height: calc(100svh - var(--space-8)); margin: 0; padding-block: var(--space-6) var(--space-7); border: 0; }
+   .sheet::before { margin-block-end: var(--space-5); }
+-  .writing > * + * { margin-block-start: var(--space-4); }
+-  .writing > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, ins, del)::after { display: none; }
+-  .sheet::after {
+-    content: ""; position: fixed; inset: auto 0 0; height: 2px; z-index: 2; pointer-events: none;
+-    background: var(--accent); opacity: 0; transition: opacity var(--duration-fast) var(--easing-standard);
+-  }
+-  .sheet:has(:global(.action-bar))::after { opacity: 1; }
++  .writing { --flow-gap: var(--space-4); }
+   /* The last paragraph must still be scrollable above the dock, including a wrapped failure. */
+   .writing:has(:global(.action-bar)) { padding-bottom: 45dvh; }
++  /* On a phone the slip is a dock; its top edge is the pen line. */
+   .writing :global(.action-bar) {
+     position: fixed; z-index: 1; inset: auto 0 0; max-height: 45dvh; overflow-y: auto;
+     padding: var(--space-3) var(--space-3) max(var(--space-3), env(safe-area-inset-bottom));
+     border: 0; border-block-start: 2px solid var(--accent); border-radius: 0;
+-    justify-content: flex-end; column-gap: var(--space-1);
++    justify-content: flex-end;
+   }
+   .writing [data-testid="refine"] { flex-basis: 100%; }
+-  .writing button { padding-inline: var(--space-1); }
++  .writing button { padding-inline: var(--space-2); }
+ }
+  +74 -37
+
+src/adapters/inbound/editor/editor-surface.tsx
+@@ -16,6 +16,7 @@ import { canonicalMarkdown } from "./markdown/blocks";
+ import { extensions } from "./markdown/extensions";
+ import { SuggestionControls, shortcut } from "./suggestion/controls";
+ import { acceptedEdit, useSuggestionSession } from "./suggestion/flow";
++import { ThemeMenu } from "./theme-menu";
+ 
+ const saveDelay = 300;
+ 
+@@ -244,14 +245,8 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
+     });
+   }
+ 
++  // The sheet precedes the masthead in the page so that the first Tab reaches the manuscript; CSS draws the masthead on top.
+   return <>
+-    <header className={styles.header}>
+-      <span className="wordmark">{copy.wordmark}</span>
+-      <span className={`caption ${styles.title}`}>{title}</span>
+-      <span className={`caption ${styles.provider}`}>{provider === "fake" ? copy["demo.badge"] : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`] : copy["provider.unconfigured"]}</span>
+-      <span className={`state-name ${styles.save}`} data-save={displaySaveState} role={displaySaveState === "conflict" || displaySaveState === "unavailable" ? "alert" : "status"}>{displaySaveState !== "opening" && copy[`save.${displaySaveState}`]}</span>
+-      {suggestions.notice === "ask.nothingToEdit" && <span className="caption" style={{ gridColumn: "1 / -1", contain: "inline-size" }} role="status">{copy["ask.nothingToEdit"]}</span>}
+-    </header>
+     <main className={styles.sheet}>
+       {recovered && <p className={`caption ${styles.notice}`} role="status">{copy["save.recovered"]}</p>}
+       {suggestions.notice === "stale.notice" && <p className={`caption ${styles.notice}`} data-testid="stale-notice" role="status">{copy["stale.notice"]}</p>}
+@@ -261,5 +256,13 @@ export function EditorSurface({ starterMarkdown, openDocument, provider }: { sta
+       <EditorContent editor={editor} />
+       {editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} />}
+     </main>
++    <header className={styles.header}>
++      <span className="wordmark">{copy.wordmark}</span>
++      <span className={`caption ${styles.title}`}>{title}</span>
++      <span className={`caption ${styles.provider}`}>{provider === "fake" ? copy["demo.badge"] : provider === "claude" || provider === "openrouter" ? copy[`provider.${provider}`] : copy["provider.unconfigured"]}</span>
++      <span className={`state-name ${styles.save}`} data-save={displaySaveState} role={displaySaveState === "conflict" || displaySaveState === "unavailable" ? "alert" : "status"}>{displaySaveState !== "opening" && copy[`save.${displaySaveState}`]}</span>
++      <div className={styles.tools}><ThemeMenu /></div>
++      {suggestions.notice === "ask.nothingToEdit" && <span className="caption" style={{ gridColumn: "1 / -1", contain: "inline-size" }} role="status">{copy["ask.nothingToEdit"]}</span>}
++    </header>
+   </>;
+ }
+  +10 -7
+
+src/adapters/inbound/editor/menu.tsx
+@@ -0,0 +1,36 @@
++import { type ReactNode, useEffect, useId, useRef } from "react";
++
++/** A masthead menu: a labelled button and its short list. The list takes radios, links or buttons. */
++export function Menu({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
++  const id = useId(), button = useRef<HTMLButtonElement>(null), list = useRef<HTMLDivElement>(null), open = useRef(false);
++  useEffect(() => {
++    // One Esc closes the open list. It must not go on to the suggestion shortcuts and reject a proposal.
++    const keep = (event: KeyboardEvent) => { if (event.key === "Escape" && open.current) event.stopPropagation(); };
++    // A list left behind, by Tab or by a shortcut that moves focus, closes, so the next Esc reaches what has focus.
++    const leave = (event: FocusEvent) => {
++      const to = event.target as Node;
++      if (open.current && !list.current?.contains(to) && !button.current?.contains(to)) list.current?.hidePopover();
++    };
++    window.addEventListener("keydown", keep, true);
++    document.addEventListener("focusin", leave);
++    return () => { window.removeEventListener("keydown", keep, true); document.removeEventListener("focusin", leave); };
++  }, []);
++  return <>
++    <button ref={button} type="button" className={`menu-button ${className ?? ""}`} popoverTarget={id}><span>{label}</span></button>
++    <div ref={list} id={id} popover="auto" className="menu"
++      onBeforeToggle={event => { open.current = event.newState === "open"; }}
++      onToggle={event => {
++        const items = event.currentTarget;
++        // Open on the current choice, else on the first item.
++        if (open.current) (items.querySelector<HTMLElement>(":checked, [aria-current]") ?? items.querySelector<HTMLElement>("a, button, input"))?.focus();
++      }}
++      // Enter on a choice keeps it and closes the list; focus goes back to the button, which must not take the same key.
++      onKeyDown={event => {
++        if (event.key !== "Enter" || (event.target as HTMLInputElement).type !== "radio") return;
++        event.preventDefault();
++        event.currentTarget.hidePopover();
++      }}>
++      {children}
++    </div>
++  </>;
++}
+  +36 -0
+
+src/adapters/inbound/editor/suggestion/suggestion.module.css
+@@ -4,9 +4,7 @@
+ .promptLine ~ button:where(:not(:last-child)) { background: var(--surface); border-color: var(--border); }
+-@media (width > 40rem) {
+-  .promptLine ~ button:last-child, :global(.action-bar) > span[role="status"] + [data-testid="cancel"] { margin-inline-start: auto; }
+-}
++.promptLine ~ button:last-child, :global(.action-bar) > span[role="status"] + [data-testid="cancel"] { margin-inline-start: auto; }
+ .rationale { flex-basis: 100%; color: var(--text-muted); white-space: normal; }
+ span.rationale:not([role]) { font: italic var(--text-size-note)/var(--line-height-ui) var(--font-prose); }
+ .rationale[role="alert"] { color: var(--danger); }
+  +1 -3
+
+src/adapters/inbound/editor/theme-menu.tsx
+@@ -0,0 +1,43 @@
++import { useLayoutEffect, useSyncExternalStore } from "react";
++import { themeKey, themes, type Theme } from "../../../design/themes";
++import { copy } from "./copy";
++import styles from "./editor-surface.module.css";
++import { Menu } from "./menu";
++
++const listeners = new Set<() => void>();
++const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
++// The <head> script has already applied a remembered choice. From here this tab holds it, with or without storage.
++let chosen: Theme = typeof document === "undefined" ? "system" : themes.find(theme => theme === document.documentElement.dataset.theme) ?? "system";
++
++function wear(theme: Theme) {
++  if (theme === "system") delete document.documentElement.dataset.theme;
++  else document.documentElement.dataset.theme = theme;
++}
++
++function choose(theme: Theme) {
++  chosen = theme;
++  const root = document.documentElement;
++  // Keys and fields ease their own colours. A new palette has to land on all of them at once, with the page.
++  root.style.setProperty("--duration-fast", "0ms");
++  wear(theme);
++  void root.offsetHeight;
++  root.style.removeProperty("--duration-fast");
++  try { localStorage.setItem(themeKey, theme); } catch { /* Kept for this visit; the next one starts from the system look. */ }
++  listeners.forEach(listener => listener());
++}
++
++export function ThemeMenu() {
++  const theme = useSyncExternalStore(subscribe, () => chosen, () => "system");
++  // If React ever renders <html> afresh, it drops the attribute the head script set: put the choice back before paint.
++  useLayoutEffect(() => wear(chosen), []);
++  return <Menu label={copy["theme.label"]} className={styles.theme!}>
++    {/* A held arrow would flash the whole page between light and dark: one step per press. */}
++    <fieldset aria-label={copy["theme.label"]} onKeyDown={event => { if (event.repeat && event.key.startsWith("Arrow")) event.preventDefault(); }}>
++      {themes.map(id => <label key={id}>
++        <span className={styles.swatch} data-theme={id} aria-hidden="true" />
++        {copy[`theme.${id}`]}
++        <input type="radio" name="theme" value={id} checked={id === theme} onChange={() => choose(id)} />
++      </label>)}
++    </fieldset>
++  </Menu>;
++}
+  +43 -0
+
+src/app/layout.tsx
+@@ -1,4 +1,5 @@
++import { themeScript } from "../design/themes";
+ import "./globals.css";
+ 
+ export const metadata: Metadata = {
+@@ -7,7 +8,11 @@ export const metadata: Metadata = {
+-    <html lang="en">
++    <html lang="en" suppressHydrationWarning>
++      <head>
++        {/* A remembered theme goes on before the first paint; React must accept the attribute it did not render. */}
++        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
++      </head>
+       <body>{children}</body>
+     </html>
+   );
+  +6 -1
+
+src/design/README.md
+@@ -1 +1 @@
+-Semantic design tokens and base styles belong here.
++Semantic design tokens, the list of themes and base styles belong here.
+  +1 -1
+
+src/design/base.css
+@@ -3,7 +3,10 @@
++/* A column, so that a page can draw its masthead above content that comes first in reading and Tab order. */
+ body {
++  display: flex;
++  flex-direction: column;
+   margin: 0;
+   background: var(--desk);
+   color: var(--text);
+@@ -76,11 +79,14 @@ input::placeholder { color: var(--text-muted); opacity: 1; }
+-button:not(:disabled):active { translate: 0 1px; }
++/* A pressed key seats by 1px and inks its inner edge, so the press still shows without motion. */
++button:not(:disabled):active { translate: 0 1px; box-shadow: inset 0 0 0 1px currentColor; }
+ button:focus-visible, input:focus-visible { transition: none; }
+-button:disabled, input:disabled {
+-  background: var(--surface); color: var(--text-muted); border: 1px dashed var(--control-border); cursor: not-allowed;
+-}
++/* A field wears the ring on its own edge: one frame, clear of its neighbours, also under the pointer. */
++input:not(:disabled):is(:focus-visible, [data-preview="focus"]) { outline-offset: 0; border-color: var(--focus-ring); }
++/* A key that is off is a blank: hollow, framed by a quiet hairline, muted. It answers neither hover nor press. */
++button:disabled, input:disabled { color: var(--text-muted); border-color: var(--border); cursor: not-allowed; }
++button:disabled { background: transparent; }
+ .action-bar {
+   display: flex;
+   flex-wrap: wrap;
+@@ -88,7 +94,6 @@ button:disabled, input:disabled {
+-  border-inline-start: 3px solid var(--accent);
+   border-radius: var(--radius-m);
+   background: var(--surface-raised);
+   color: var(--text);
+@@ -103,6 +108,49 @@ button:disabled, input:disabled {
++/* A masthead menu: a labelled button and its short list, for a choice that belongs to the whole page.
++   The list is a native popover anchored under its button; Esc or a click elsewhere closes it. */
++.menu-button { display: inline-flex; align-items: center; gap: var(--space-2); }
++.menu-button:has(+ .menu:popover-open) { background: var(--desk); border-color: var(--control-border); }
++.menu {
++  inset: auto;
++  position-area: block-end span-inline-start;
++  position-try-fallbacks: flip-block;
++  margin: var(--space-2) 0 0;
++  min-inline-size: 12rem;
++  max-block-size: 70dvh;
++  overflow-y: auto;
++  padding: var(--space-1);
++  border: 1px solid var(--border);
++  border-radius: var(--radius-m);
++  background: var(--surface-raised);
++  color: var(--text);
++  box-shadow: var(--shadow-raised);
++  font: var(--text-size-ui)/var(--line-height-ui) var(--font-ui);
++}
++/* Without anchor positioning the list still opens under the masthead's end. */
++@supports not (position-area: block-end) { .menu { inset: calc(var(--space-8) + var(--space-3)) var(--space-5) auto auto; } }
++/* A browser without popovers would show the list for ever: there the menu is left out. */
++@supports not selector(:popover-open) { .menu-button, .menu { display: none; } }
++.menu fieldset { margin: 0; padding: 0; border: 0; }
++.menu :is(label, a, button) {
++  display: flex; align-items: center; gap: var(--space-2);
++  min-height: var(--control-height); padding-inline: var(--space-3);
++  border-radius: var(--radius-s); cursor: pointer;
++  transition: background-color var(--duration-fast) var(--easing-standard);
++}
++.menu :is(label, a, button):hover { background: var(--desk); }
++.menu label:active { box-shadow: inset 0 0 0 1px currentColor; }
++.menu label:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
++.menu label:has(:checked) { font-weight: 550; }
++/* The radio is the tick itself, the one a saved draft wears, drawn only on the chosen row: forced colours would
++   paint even a transparent border. */
++.menu input[type="radio"] {
++  all: unset; display: block; inline-size: 0.75em; block-size: 0.42em; margin: 0 0 0.2em auto;
++  border: 0 solid currentColor; transform: rotate(-45deg);
++}
+
+... (more changes truncated)
+  +51 -5
+[full diff: rtk git diff --no-compact]

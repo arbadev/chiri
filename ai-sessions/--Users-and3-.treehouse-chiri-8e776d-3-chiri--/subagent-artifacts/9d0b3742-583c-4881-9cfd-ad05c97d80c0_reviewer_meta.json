@@ -1,0 +1,118 @@
+{
+  "runId": "9d0b3742-583c-4881-9cfd-ad05c97d80c0",
+  "parentSessionId": "01a232eb-6fb2-7461-9da1-deb97ba00d7c",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 24117,
+    "output": 3181,
+    "cacheRead": 116864,
+    "cacheWrite": 0,
+    "cost": 0.3669216,
+    "turns": 9
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Two synthetic exact-byte failures reproduced on the requested commit."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "node --input-type=module (in-memory inspect probe)",
+          "result": "passed",
+          "summary": "Both multiline JSON cases mismatched; plain own-line and compact nested controls matched."
+        }
+      ],
+      "validationOutput": [
+        "pretty-truncated exact=false hitLines=2",
+        "pretty-sibling-footer exact=false hitLines=2 keepPreserved=false"
+      ],
+      "residualRisks": [
+        "Actual archive exposure is unknown; only the owner should assess it."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only review; no writes or staging.",
+      "reviewFindings": [
+        "blocker: scripts/secret-scan.mjs:154-159 — physical-line JSON detection permits cross-field masking and incomplete redaction."
+      ],
+      "manualNotes": "Verified candidate HEAD and source/test match; fixture contents were not printed."
+    }
+  },
+  "launchContractDigest": "67a857afece975da4fb8a32f453b4e6b88932f864e30f7b0be5ad41c746dbf5f",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-3-chiri--/subagent-artifacts/9d0b3742-583c-4881-9cfd-ad05c97d80c0_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796154888982
+}

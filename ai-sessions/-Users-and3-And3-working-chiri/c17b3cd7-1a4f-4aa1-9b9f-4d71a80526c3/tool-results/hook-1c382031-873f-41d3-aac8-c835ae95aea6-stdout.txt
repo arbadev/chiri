@@ -1,0 +1,482 @@
+RE-EMIT CUE: if this output ends with "Output too large ... Full output saved to <path>",
+read that whole file now, before acting. Otherwise read data/captain.md, data/captain-shared.md,
+and data/learnings.md under /Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/data now if any of them is missing below.
+
+================================================================================
+SESSION START (CONTEXT RE-EMIT) - /Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b
+================================================================================
+This session already took the helm at its own startup and has only lost its
+context. Lock ownership is re-verified and the durable records below are
+reprinted, but the sweeps startup already reconciled - project clone refresh,
+secondmate convergence and liveness, pending remote handoff
+retry, X-mode artifact writes, and stale Herdr child cleanup - are NOT repeated.
+Queued wakes ARE still drained: they arrived after startup and are this turn work.
+
+LOCK
+--------------------------------------------------------------------------------
+lock acquired: harness pid 55410
+
+HOME ROLE
+--------------------------------------------------------------------------------
+fm-role: user (default)
+
+BOOTSTRAP
+--------------------------------------------------------------------------------
+(silent - all good)
+
+WAKE QUEUE
+--------------------------------------------------------------------------------
+BRANCH OUTCOMES, ROUTINE (handled by the supervision session since your last drain; for your awareness, nothing to acknowledge):
+[seq 199] chiri-dsn-p3: Design worker's full gate passed (516 unit, 121 browser) with a clean secret scan; it is committing for review and has a helper agent running. Not ready for review yet.
+[seq 201] chiri-eng-h6: Fix-round worker implemented the validation fixes (551 unit and 143 browser tests pass locally) and is waiting on its first fresh review at f089a75; not ready for review yet.
+[seq 203] chiri-prd-j1: User-journey worker committed the journey document, its step-by-step browser test and the drift check (655ebef) with the gate green; it is waiting on its fresh review, so not ready for review yet.
+================================================================================
+SUPERVISION OPERATING INSTRUCTIONS - primary harness: claude
+================================================================================
+Current state:
+- Lock: held by this session; this session owns normal supervision unless away mode says otherwise.
+- Away/quiet mode: inactive.
+- X mode: inactive; use the default watcher cadence.
+- Supervision host: on; it takes away-posture wakes and, where the dialog mirror is verified, eligible attended wakes itself, and hands the rest to you (protocol at the end of this block).
+- Ordinary wake: the Stop-owned auto-arm (bin/fm-claude-stop-autoarm.sh) already owns watcher continuity; drain and handle the wake, and do not arm another cycle yourself.
+
+Mode: Claude Stop-hook-owned supervision.
+
+When this session owns supervision and away mode is not active:
+1. Drain first with `bin/fm-wake-drain.sh`.
+   After handling all emitted wakes and reconciling open decisions and unread status lines, run the exact `--ack-through` command printed as `WAKE_ACK_REQUIRED`; until then the work remains durable for idempotent re-handling after interruption.
+2. Routine watcher arm and re-arm are owned by the Stop `asyncRewake` hook (`bin/fm-claude-stop-autoarm.sh`), never by you.
+   Every turn end while supervision is needed launches or attaches one home-scoped watcher cycle with no model command and no model tokens.
+   An actionable close wakes you through the hook's exit-2 rewake, delivered as a `Stop hook feedback` message.
+3. On a `Stop hook feedback` wake (`signal:`, `stale:`, `check:`, or `heartbeat`), run `bin/fm-wake-drain.sh` first and handle the wake.
+   Do not run `bin/fm-watch-arm.sh` after an ordinary wake; the next turn end re-arms automatically when supervision is still needed.
+   Do not invent a wake from an attach-status line alone; drain and act only on real wake records, the drain's `OPEN DECISIONS` and `UNREAD STATUS` entries, or a real watcher reason line.
+4. On the one `Stop hook feedback` automatic-mechanism failure notice (`firstmate watcher auto-arm FAILED ...`), drain, inspect the automatic mechanism failure, and do not turn the notice into a repeating manual-arm loop.
+5. If the Stop hook does not claim the home or reports an exhausted failure, inspect its registration and watcher startup path before ending blind.
+   Keep the Stop-owned automatic mechanism as the only Claude arm owner.
+6. Treat `watcher: started ...` and `watcher: attached ...` inside automatic arm output as proof that one live cycle exists.
+   On attach, the arm follows verified identity-matched successors instead of exiting when the first cycle ends.
+7. The durable wake queue preserves actionable events between a rewake and the next Stop-launched arm, while the bounded turn-end guard prevents a blind Stop when recovery did not start.
+   No PreToolUse hook denies fleet commands based on watcher status.
+   [`watcher-continuity.md`](../watcher-continuity.md) owns the exact session-lock recovery boundary.
+8. The turn-end guard (`bin/fm-turnend-guard.sh --claude`) remains the final backstop.
+   It requires the PID-strict live-watcher and fresh-beacon predicate at the Stop boundary, except for the Claude-specific foreign-live-owner safe exit owned by [`turnend-guard.md`](../turnend-guard.md#guard-predicates); that document also owns the distinct model-aware mid-turn pull-guard rules.
+   Otherwise, it allows the stop when a watcher is healthy or an open auto-arm generation claim owns recovery, while fresh failure epochs advance the bounded one-time attended fail-open progression described there.
+9. Waiting on the hook-owned cycle is silent: do not send idle progress while the watcher is parked.
+
+The watcher itself remains `bin/fm-watch.sh`, and `bin/fm-watch-arm.sh` remains the verified arm wrapper that the Stop hook foregrounds on a home that opted out of the [supervision host](../supervision-host.md) (`config/supervision-host-off`).
+Re-arm attaches to an existing healthy cycle when one is already present and follows its verified successor chain.
+See [`watcher-continuity.md`](../watcher-continuity.md) for the arm-layer successor and clean-close failure contract and the Claude ownership model.
+
+Supervision host: on for this home (`config/supervision-host-off` turns it off; [`supervision-host.md`](../supervision-host.md) owns the design).
+The Stop hook runs the supervision host in the arm's place, and everything above still holds with these additions:
+1. Attended (no away record, including a quiet-mode record; see [Postures](../supervision-host.md#postures)): a headless supervision session takes the wakes the supervision branch may take and never wakes you for a routine outcome, so fewer wakes reach you; check wakes, decision wakes, and whatever it cannot take still reach you exactly as above.
+   `supervision-host: branch-outcome: ...` means it handled a wake and recorded captain outcomes for you: run `bin/fm-wake-drain.sh`, process each entry of its `BRANCH OUTCOMES` section as firstmate from the task's current state, because each entry says how long ago it was recorded (tell the captain, land or merge what is ready, answer or escalate a decision, or act on a blocker; your reply covers only entries still open, as if a settled one, such as a PR since merged, had never been listed), then run the `mark-processed` acknowledgement it prints; every drain presents them again until you do.
+   `supervision-host: the supervision session could not take this wake ...` means the wake is yours: handle it as above.
+   A failing turn may include a `supervision-host:` health note about repeated engine errors: tell the captain when it matters and handle the handed-back wake as usual; during cooldown later attended closes reach you unchanged.
+   Routine outcomes never wake you; your next drain lists only visible routine outcomes under `BRANCH OUTCOMES, ROUTINE` for awareness, with nothing to acknowledge. Silent rows do not appear there, but remain available through `bin/fm-branch-outcome.sh list`.
+2. Away (an away record exists and no daemon runs): the host hands each wake to a headless away session that runs the supervision branch's contract under the record, and you are parked.
+   Only a wake the host hands back reaches you, as `Stop hook feedback` carrying the close plus one `supervision-host: <why>` line.
+   That wake is automatic supervision, not the captain's return: drain and handle it under the away posture, and never run the return from it.
+   After the return, a `supervision-host:` line naming the captain's return during a turn means that turn has visible outcomes missing from the return brief, whether the wake was handled or handed back: relay every following `supervision-host: outcome ...` line to the captain (the rows also remain in `bin/fm-branch-outcome.sh list`), then drain and handle any queued wake before acknowledging.
+   Each such visible outcome is also a queued `check: supervision-host outcome <n> ... was recorded after the captain returned` wake, which the drain presents until acknowledged: relay each outcome once, whichever arrives first, and acknowledge its `BRANCH OUTCOMES` entry too when it has one. Silent outcomes remain in the store but do not generate a handoff line or check wake.
+3. `supervision-host: cycle boundary ...` means the host ended its park at its bound: run `bin/fm-wake-drain.sh`, handle whatever it presents, run its printed acknowledgement (an empty queue prints `--ack-through 0`), and end the turn; the next park starts at that turn end.
+4. A guarded command that exits 6 naming the branch actor's lease means the supervision session is handling that task right now: leave the lease alone and retry after it releases, which it does when its turn ends.
+5. Captain outcomes the away session records stay in the outcome store until the return drain presents them; the return brief (`bin/fm-afk-return.sh`) counts them and points you to the `BRANCH OUTCOMES` section for processing and acknowledgement ([Captain outcomes](../supervision-host.md#captain-outcomes)).
+6. `/afk` writes only the record here (`bin/fm-afk-launch.sh start-native` refuses the away daemon on this home); for `/quiet`, follow the [quiet skill](../../.agents/skills/quiet/SKILL.md).
+
+
+================================================================================
+READ-ONCE CONTRACT
+================================================================================
+Everything below is printed in full for this session start: every state/*.meta,
+a compact data/backlog.md listing, a bounded tail of every state/*.status,
+data/projects.md, data/secondmates.md, data/captain.md, data/captain-shared.md,
+and data/learnings.md.
+Do NOT re-read any of them after reading this digest, and do NOT bulk-read
+data/backlog.md or state/*.status: re-reading everything defeats the entire
+point of this command.
+
+Go to a source directly only when:
+  - this digest flagged it ABSENT (then rebuild or create it per AGENTS.md),
+  - its contents looked unparseable or corrupt,
+  - an individual full status log is needed for older wake-event history, or a
+    status line was capped and its tail matters (each task's full log path is
+    printed with its tail),
+  - a full task body is needed (bin/fm-tasks-axi.sh show <id> --full, or data/backlog.md),
+  - the backlog listing disclosed omitted queued items and this turn needs them,
+  - the NETWORK CHECKS section reported its checks still IN PROGRESS and this
+    turn needs their verdict (bin/fm-startup-network.sh report),
+  - or a STARTUP TRUNCATED banner named the stage that would have printed it, in
+    which case that stage's sources were never emitted and must be reconciled,
+  - or a context re-emit opened with a read cue because the
+    harness cut the digest short.
+
+================================================================================
+FLEET STATE
+================================================================================
+
+data/backlog.md
+--------------------------------------------------------------------------------
+compact backlog listing (tasks-axi; done rows omitted; every in-flight, held, and blocked row shown in full; ready queued bounded to 20; task bodies omitted)
+
+in flight:
+count: 9
+tasks[9]{id,state,kind,repo,title,blocked_by,hold_kind,hold_reason}:
+  chiri-sub-1,in_flight,ship,chiri,"SUB-1 The session archive: what it shows, where it lives, how to read it",none,"-","-"
+  chiri-eng-s1,in_flight,ship,chiri,"ENG-S1 The out-of-date rule, narrowed: a suggestion survives edits outside its p\n... (truncated, 86 chars total - use show chiri-eng-s1 --full to see complete text)",none,"-","-"
+  chiri-dsn-x1,in_flight,scout,chiri,"DSN-X1 Exploration: creating and finding documents (taste skill, Claude Fable, m\n... (truncated, 83 chars total - use show chiri-dsn-x1 --full to see complete text)",none,"-","-"
+  chiri-eng-6a,in_flight,ship,chiri,"ENG-6a Many documents: the repository contract and use cases (no UI yet)",none,"-","-"
+  chiri-eng-8,in_flight,scout,chiri,"ENG-8 Co-editing: the sync approach, decided before any code (Claude Fable, max)",none,"-","-"
+  chiri-dsn-t1,in_flight,ship,chiri,"DSN-T1 A beautiful editor: a taste pass and themes",none,"-","-"
+  chiri-dsn-p3,in_flight,ship,chiri,DSN-P3 The Ask button says what it is,none,"-","-"
+  chiri-eng-h6,in_flight,ship,chiri,"ENG-H6 Code in numbered steps keeps its bytes, and four more Markdown shapes",none,"-","-"
+  chiri-prd-j1,in_flight,ship,chiri,"PRD-J1 The user journey, written down and walked by a test",none,"-","-"
+
+held (captain- or time-gated; an in-flight item that is also held appears in both groups):
+count: 1
+tasks[1]{id,state,kind,repo,title,blocked_by,hold_kind,hold_reason}:
+  chiri-publish-consent,queued,captain,chiri,"Before publishing: the owner's yes to the exact repository values, and the defer\n... (truncated, 100 chars total - use show chiri-publish-consent --full to see complete text)",none,captain,"Parked by the owner's word of 2026-12-01 ('you dont need open router key yet'; the rest delegated to the lead). At publishing time the lead proposes: GitHub, private, under the owner's account, a concrete name, the session archive attached as one file. Creating the repository, pushing and inviting reviewers each need the owner's explicit yes to those exact values. The OpenRouter live check with the assessment's key is still not run; raise it again then."
+
+blocked queued:
+count: 0
+tasks: 0 blocked queued tasks in this backlog
+
+ready queued (dispatchable now):
+count: 0
+ready: 0 unblocked queued tasks
+ready_public_followups: 0 delivery-ready obligations
+Full task bodies remain available on demand: bin/fm-tasks-axi.sh show <id> --full when compatible tasks-axi is available, or data/backlog.md.
+
+Work under way (state/*.meta)
+--------------------------------------------------------------------------------
+
+--- chiri-dsn-p3 ---
+window=default:w12T:p2
+endpoint_task_id=chiri-dsn-p3
+worktree=/Users/and3/.treehouse/chiri-8e776d/5/chiri
+project=/Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/projects/chiri
+harness=claude
+approval_mode=bypass
+kind=ship
+mode=local-only
+yolo=on
+branch=fm/chiri-dsn-p3
+tasktmp=/tmp/fm-chiri-dsn-p3
+model=claude-opus-5-5
+effort=max
+busy_gen=g1796166026.78995.13908
+spawn_gen=s1796166026.77285.26364
+backend=herdr
+herdr_session=default
+herdr_workspace_id=w12T
+herdr_tab_id=w12T:t2
+herdr_pane_id=w12T:p2
+endpoint: alive (backend=herdr window=default:w12T:p2)
+status tail (last 5 line(s), each capped at 220 characters, wake-EVENT history, not current state; full log: /Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/state/chiri-dsn-p3.status):
+working [at=1796166499]: owner's caret reproduced; Control K and Command K proven on macOS Chrome 158 (selection and cursor, no text lost); implementing
+paused [at=1796166986]: baseline e2e run on unchanged main; resumes when it finishes, until 2026-12-01T23:31Z
+resolved [at=1796167052]: baseline e2e finished (120 passed; unit 516 passed); implementing
+paused [at=1796168150]: full gate run on the implemented change; resumes when it exits, until 2026-12-01T23:50Z
+resolved [at=1796168220]: gate passed (516 unit, 121 e2e) and secret scan 0 hits; committing for review
+
+--- chiri-dsn-t1 ---
+window=default:w12V:p2
+endpoint_task_id=chiri-dsn-t1
+worktree=/Users/and3/.treehouse/chiri-8e776d/6/chiri
+project=/Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/projects/chiri
+harness=claude
+approval_mode=bypass
+kind=ship
+mode=local-only
+yolo=on
+branch=fm/chiri-dsn-t1
+tasktmp=/tmp/fm-chiri-dsn-t1
+model=claude-fable-5-2
+effort=max
+busy_gen=g1796166156.15652.16992
+spawn_gen=s1796166156.13479.7824
+backend=herdr
+herdr_session=default
+herdr_workspace_id=w12V
+herdr_tab_id=w12V:t2
+herdr_pane_id=w12V:p2
+endpoint: alive (backend=herdr window=default:w12V:p2)
+status tail (last 5 line(s), each capped at 220 characters, wake-EVENT history, not current state; full log: /Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/state/chiri-dsn-t1.status):
+working [at=1796166970]: setup done on fm/chiri-dsn-t1; baseline gate green (516 unit, 120 e2e); auditing surfaces before any change
+
+--- chiri-dsn-x1 ---
+window=default:w12Y:p2
+endpoint_task_id=chiri-dsn-x1
+worktree=/Users/and3/.treehouse/chiri-8e776d/9/chiri
+project=/Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/projects/chiri
+harness=claude
+approval_mode=bypass
+kind=scout
+tasktmp=/tmp/fm-chiri-dsn-x1
+model=claude-fable-5-2
+effort=max
+busy_gen=g1796166450.4269.9077
+spawn_gen=s1796166451.2678.10768
+backend=herdr
+herdr_session=default
+herdr_workspace_id=w12Y
+herdr_tab_id=w12Y:t2
+herdr_pane_id=w12Y:p2
+endpoint: alive (backend=herdr window=default:w12Y:p2)
+status tail (last 5 line(s), each capped at 220 characters, wake-EVENT history, not current state; full log: /Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/state/chiri-dsn-x1.status):
+working [at=1796166492]: DSN-X1 scout started; reading SPEC/KANBAN/design record, then auditing the live masthead
+
+--- chiri-eng-6a ---
+window=default:w12X:p2
+endpoint_task_id=chiri-eng-6a
+worktree=/Users/and3/.treehouse/chiri-8e776d/8/chiri
+project=/Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/projects/chiri
+harness=claude
+approval_mode=bypass
+kind=ship
+mode=local-only
+yolo=on
+branch=fm/chiri-eng-6a
+tasktmp=/tmp/fm-chiri-eng-6a
+model=claude-opus-5-5
+effort=max
+busy_gen=g1796166361.74427.7757
+spawn_gen=s1796166361.72721.26542
+backend=herdr
+herdr_session=default
+herdr_workspace_id=w12X
+herdr_tab_id=w12X:t2
+herdr_pane_id=w12X:p2
+endpoint: alive (backend=herdr window=default:w12X:p2)
+status tail (last 5 line(s), each capped at 220 characters, wake-EVENT history, not current state; full log: /Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/state/chiri-eng-6a.status):
+working [at=1796166378]: setup done, branch fm/chiri-eng-6a created in isolated worktree; reading SPEC/KANBAN
+working [at=1796167977]: implemented and committed 1eadc2e (list/create/open, title rule, contract, composition library); check 566 unit (was 516), e2e 120/120; starting team review
+paused [key=team-review] [at=1796168153]: waiting on my fresh-context reviewer subagent for 1eadc2e until 2026-12-02T00:00Z
+
+--- chiri-eng-8 ---
+window=default:w12W:p2
+endpoint_task_id=chiri-eng-8
+worktree=/Users/and3/.treehouse/chiri-8e776d/7/chiri
+project=/Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/projects/chiri
+harness=claude
+approval_mode=bypass
+kind=scout
+tasktmp=/tmp/fm-chiri-eng-8
+model=claude-fable-5-2
+effort=max
+busy_gen=g1796166357.70142.8933
+spawn_gen=s1796166357.66441.27829
+backend=herdr
+herdr_session=default
+herdr_workspace_id=w12W
+herdr_tab_id=w12W:t2
+herdr_pane_id=w12W:p2
+endpoint: alive (backend=herdr window=default:w12W:p2)
+status tail: (no status file yet: /Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/state/chiri-eng-8.status)
+
+--- chiri-eng-h6 ---
+window=default:w12S:p2
+endpoint_task_id=chiri-eng-h6
+worktree=/Users/and3/.treehouse/chiri-8e776d/1/chiri
+project=/Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/projects/chiri
+harness=claude
+approval_mode=bypass
+kind=ship
+mode=local-only
+yolo=on
+branch=fm/chiri-eng-h6
+tasktmp=/tmp/fm-chiri-eng-h6
+model=claude-opus-5-5
+effort=max
+busy_gen=g1796166022.75551.3485
+spawn_gen=s1796166022.72370.25432
+backend=herdr
+herdr_session=default
+herdr_workspace_id=w12S
+herdr_tab_id=w12S:t2
+herdr_pane_id=w12S:p2
+endpoint: alive (backend=herdr window=default:w12S:p2)
+status tail (last 5 line(s), each capped at 220 characters, wake-EVENT history, not current state; full log: /Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/state/chiri-eng-h6.status):
+working [at=1796166064]: setup done on fm/chiri-eng-h6 at a3da51e; reproducing findings 1-5
+working [at=1796168298]: fixes for criteria 1-5 and 7 implemented; 551 unit + 143 browser tests green locally; review and council next
+paused [at=1796168539]: waiting for my fresh-context reviewer (round 1) on f089a75; resumes when it reports
+
+--- chiri-eng-s1 ---
+window=default:w120:p2
+endpoint_task_id=chiri-eng-s1
+worktree=/Users/and3/.treehouse/chiri-8e776d/2/chiri
+project=/Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/projects/chiri
+harness=claude
+approval_mode=bypass
+kind=ship
+mode=local-only
+yolo=on
+branch=fm/chiri-eng-s1
+tasktmp=/tmp/fm-chiri-eng-s1
+model=claude-opus-5-5
+effort=max
+busy_gen=g1796168189.29541.8730
+spawn_gen=s1796168190.23303.30990
+backend=herdr
+herdr_session=default
+herdr_workspace_id=w120
+herdr_tab_id=w120:t2
+herdr_pane_id=w120:p2
+endpoint: alive (backend=herdr window=default:w120:p2)
+status tail (last 5 line(s), each capped at 220 characters, wake-EVENT history, not current state; full log: /Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/state/chiri-eng-s1.status):
+working [at=1796168213]: setup done on branch fm/chiri-eng-s1 at a3da51e; reading SPEC and KANBAN
+
+--- chiri-prd-j1 ---
+window=default:w12R:p2
+endpoint_task_id=chiri-prd-j1
+worktree=/Users/and3/.treehouse/chiri-8e776d/4/chiri
+project=/Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/projects/chiri
+harness=claude
+approval_mode=bypass
+kind=ship
+mode=local-only
+yolo=on
+branch=fm/chiri-prd-j1
+tasktmp=/tmp/fm-chiri-prd-j1
+model=claude-fable-5-2
+effort=max
+busy_gen=g1796164200.24373.26567
+spawn_gen=s1796164201.22113.16322
+backend=herdr
+herdr_session=default
+herdr_workspace_id=w12R
+herdr_tab_id=w12R:t2
+herdr_pane_id=w12R:p2
+endpoint: alive (backend=herdr window=default:w12R:p2)
+status tail (last 5 line(s), each capped at 220 characters, wake-EVENT history, not current state; full log: /Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/state/chiri-prd-j1.status):
+working [at=1796164225]: setup done, branch fm/chiri-prd-j1 at a3da51e; reading contract
+paused [at=1796168670]: journey, walk and drift check committed (655ebef), gate green; waiting for my fresh-context reviewer subagent to report, resumes on its completion notice
+
+--- chiri-sub-1 ---
+window=default:w131:p2
+endpoint_task_id=chiri-sub-1
+worktree=/Users/and3/.treehouse/chiri-8e776d/3/chiri
+project=/Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/projects/chiri
+harness=claude
+approval_mode=bypass
+kind=ship
+mode=local-only
+yolo=on
+branch=fm/chiri-sub-1
+tasktmp=/tmp/fm-chiri-sub-1
+model=claude-opus-5-5
+effort=max
+busy_gen=g1796168199.40575.12585
+spawn_gen=s1796168200.36539.26567
+backend=herdr
+herdr_session=default
+herdr_workspace_id=w131
+herdr_tab_id=w131:t2
+herdr_pane_id=w131:p2
+endpoint: alive (backend=herdr window=default:w131:p2)
+status tail (last 5 line(s), each capped at 220 characters, wake-EVENT history, not current state; full log: /Users/and3/.firstmate-projects/8e776d9a503bd6e79c15f04a833fac9f38923fc13bc3990d8569e2592a32477b/state/chiri-sub-1.status):
+working [at=1796169012]: setup done on fm/chiri-sub-1; studying session structure before writing the three definitions
+
+Orphan status logs (state/*.status without matching .meta)
+--------------------------------------------------------------------------------
+(none)
+
+AFK
+--------------------------------------------------------------------------------
+absent
+
+================================================================================
+NETWORK CHECKS
+================================================================================
+completed off the startup path in 1s: GitHub authentication.
+(silent - no problems found)
+
+================================================================================
+CONTEXT
+================================================================================
+
+data/projects.md
+--------------------------------------------------------------------------------
+# Projects
+
+- chiri [local-only +yolo] - Chiri take-home: AI co-author Markdown editor (Next.js, Effect, Tiptap); the owner's working folder is [MASKED-PATH] (added 2026-12-01)
+
+data/secondmates.md
+--------------------------------------------------------------------------------
+ABSENT
+
+data/captain.md
+--------------------------------------------------------------------------------
+# Captain preferences — chiri
+
+Recorded 2026-12-01 from the captain's own instructions in the first session.
+
+- Secrets: never ask for a key to be pasted into a session, never display or log one. The captain puts a key on the clipboard and I write it to `.env.local` in the chiri folder without displaying it. The Claude key is in place (2026-12-01); the OpenRouter key comes later.
+- Documentation first: use https://effect.website/ (v4 docs) and Context7 for every library, framework or SDK; no code written without consulting them.
+- Stack: strict TypeScript, Effect, hexagonal from the first slice; ports only where an implementation really changes (SuggestionGenerator, DocumentRepository, later CollaborationTransport).
+- Process: spec first (SPEC.md, KANBAN.md); tickets split by area (Product, Design, Tech, AI, QA); every delegated ticket has a definition, acceptance criteria, definition of done, guardrails and an evaluation pattern.
+- Execution: Pi agents in teams. Designers use the hallmark skill, engineers use ponytail. Pi's council helps evaluate. Model `openai-codex/gpt-6.2-astra`, max thinking when the ticket needs it (explicit permission for max).
+- Review: I review each completion with my own ponytail review and the taste skill.
+- Merging: I merge a finished ticket myself when its checks pass on the exact commit, the council has no open blocker and my review is clean; one-line note per merge. Destructive, security-sensitive or out-of-scope matters still go to the captain.
+- Skills: I may install what the development cycle needs.
+- Roadmap order: card 1 MVP, card 2 OpenRouter, submission gate; cards 3 and 4 stay blocked until those pass.
+- Submission: raw AI session files must be committed unedited (masking secrets only); creating the GitHub or GitLab repository needs the captain's explicit yes with name, owner and visibility.
+- Quality round (owner's words, 2026-12-01): designers are Pi agents on GPT-6.2 Astra at max thinking with hallmark, "to make it look pretty"; engineering and AI work is Pi agents on GPT-6.2 Astra at max thinking with sub-agents and ponytail; I may also launch Claude Opus 5.5 and Claude Fable agents at max "to align and correct, validate the results". Max effort is explicitly allowed for all of these.
+- Keys, update 2026-12-01: the owner told me to create the Claude API key myself by controlling their browser at the Console's keys page, without seeing it ("you can just copy to clipboard and then use it"). That instruction covers creating that one key; it is not a standing permission for other account actions (I did not use the organization-scoped key on the admin API, and I do not delete or disable keys).
+- Worker choice, update 2026-12-01 (owner's words): "i reset the reseted on codex subs so you have back the full weekly limit on pi agents with gpt models. but now focus more on spending what we have left in the claude that its about to reset and we have plenty of those", and shortly after: "I want you to use mostly the cloud subscription because in about 8 hours it will reset once again, so better use whatever we have left in here. Use Max Thinking. If you need to use Fable for some things, you can use it." My reading: until the owner says otherwise, or the Claude allowance has reset (about 8 hours from 2026-12-01 22:30 UTC), new work goes to Claude Code workers at max effort: `claude-opus-5-5` by default, `claude-fable-5-2` where judgement matters most (validation, design critique, hard reviews). Pi on GPT-6.2 Astra stays available and has its full weekly limit again; use it only when a Claude worker cannot do the job.
+- Design, update 2026-12-01 (owner's words, after first running the editor): "i want yoou to use the /taste skill in order to deliver beautiful editor and also some kind of theme with couple of those added would bea nice feature". From this point the taste skill is the design method for design tickets and for my reviews of visible work (hallmark's lint stays only as a check), and a theme feature with a couple of new themes is wanted.
+- Roadmap, update 2026-12-01 (owner's words): "lets work on new document creation and also the multiediting (for colaboration)". This opens card 3 (multiple documents: create, list, open) and card 4 (real-time co-editing), which the first roadmap kept blocked until the submission gate. The sync approach for co-editing is still decided before any code, by the owner, from a decision record (SPEC 9.1).
+- Decisions, update 2026-12-01 (owner's words): "you dont need open router key yet, you make the definitions of 2 with /ponytail:ponytail agents also reoslve the "3. Then the earlier ones"". The owner wants the lead to make product and submission calls instead of asking, with ponytail-minded agents defining the smallest complete solution; what was decided is in `data/decisions/2026-12-01-owner-delegation.txt`. This does not cover actions the owner must state explicitly: creating or publishing the repository, anything touching their keys or accounts, discarding work.
+
+data/captain-shared.md (shared, main-authoritative, read-only in secondmate homes)
+--------------------------------------------------------------------------------
+ABSENT
+
+data/learnings.md
+--------------------------------------------------------------------------------
+# Learnings — chiri home
+
+- 2026-12-01: The chiri folder is the origin of the managed copy at `projects/chiri`. Work merges into the managed copy's `main`; after each merge, fast-forward the owner's folder with `git -C "<owner folder>" pull --ff-only "<managed copy>" main` (captain-approved, fast-forward only).
+- 2026-12-01: hallmark is installed for Pi at `[MASKED-PATH]`, copied from github.com/Nutlope/hallmark at commit 04977e15f3dfd6ee4b74c887dac3eb52665d6c92 after reading it. Never run its `install.mjs` or `install-hook.mjs`. Its image generation only runs with `TOGETHER_API_KEY`, which is not set.
+- 2026-12-01: Pi lists hallmark, ponytail and council-mode (checked with a one-off non-interactive run). Pi models: `openai-codex/gpt-6.2-astra` and `openai-codex/gpt-6.2-sol`.
+- 2026-12-01: git has no configured identity on this machine; commits use the auto-detected one, as in the owner's other repositories. Mention it before the first push.
+- 2026-12-01: Council advisor profiles live in the project at `.pi/agents/council-*.md` (created by the scaffold ticket). Project-level Pi resources can raise a trust prompt on a new copy; check each launch.
+- 2026-12-01: The demo generator applies only tightening rules (filler removal, wordy-phrase replacement, first sentence for shorten) and returns the original otherwise. The starter document (PRD-1) must therefore contain several of its known wordy phrases and one multi-sentence paragraph, and the browser tests (QA-1) must use such text.
+- 2026-12-01: A locally delivered task is bound to the first commit it reports as ready. If my landing check finds a defect after that, do not send the same task back: either merge the reported commit when it is safe and open a follow-up ticket for the fix, or open a carry-over ticket that merges the corrected branch under a new record (done for the submission tooling: chiri-qa-3 to chiri-qa-3b).
+- 2026-12-01: An Anthropic key can be scoped to the whole organization instead of one workspace. Such a key gets HTTP 400 on every Claude API request unless the request names a workspace in the `anthropic-workspace-id` header (docs: platform.claude.com/docs/en/manage-claude/api-keys, "Select a workspace"). The key stored for chiri on 2026-12-01 is of that kind; the live Claude check waits on the owner's choice (held item chiri-claude-key). An organization-scoped personal key also works on the organization's admin API with its owner's permissions, so do not use it for anything but suggestion requests without the owner's word.
+- 2026-12-01 (for the submission gate): a count-only check of the raw session files found no key-shaped text, but they do contain the owner's email address (lead session and the helper sessions), the machine's user and host name, and folder names of the owner's other projects that startup tools listed. Say this when asking the owner for the repository name, owner and visibility, and recommend a private repository; the assessment allows masking secrets only. Commit hashes are quoted all through the sessions, so rewriting commit authorship before pushing would break that link.
+- 2026-12-01: this home's notification-helper sessions are stored in `[MASKED-PATH]`, a folder shared with other homes' sessions. Only files that mention this home belong in the chiri archive (three so far, ids starting cf82c198, d3570354, 94383d98; the current one is named in `state/.supervision-host-engine`). Re-check for new ones before the final collection and list each by file, never the folder.
+- 2026-12-01: One worker read the role contract's "do not delegate the task" as forbidding reviewer and council helpers and reported without them. The standing additions (`config/brief-include.md`, "Team") now say explicitly that those helpers are authorised and expected; check each report for the team review and the council memo before landing.
+- 2026-12-01: For my own browser checks of a dev server, open `http://localhost:<port>`, not `127.0.0.1`: Next.js blocks its development resources for other hosts and the editor never mounts (PRD-1 adds the host to `allowedDevOrigins`). Run the server from a clean scratch copy with `SUGGESTION_PROVIDER=fake`, use a named browser session (`CHROME_DEVTOOLS_AXI_SESSION`), and use the platform shortcut for undo (`Meta+z` on this Mac); the app's own shortcuts accept Ctrl or ⌘.
+- 2026-12-01: Context7 ran out of its monthly quota for this machine mid-build ("Monthly quota exceeded. Create a free API key at https://context7.com/dashboard"), for my connection and for the teams'. Fallback authorised and written into the standing additions: the installed package at the pinned version plus the official documentation sites, listed in each report. A key is the owner's to create; asked on 2026-12-01.
+- 2026-12-01: The owner's Chrome (v158) has remote debugging on port 9222, but every new connection waits for the owner to click "Allow" in Chrome; `chrome-devtools-axi` with `CHROME_DEVTOOLS_AXI_AUTO_CONNECT=1` reports `BRIDGE_NOT_READY` until then. No Claude-in-Chrome or computer-use tools were available in this session. Anything I print from that browser ends up in the raw session files that get submitted, so use targeted `eval` calls that return only booleans and generic labels, never page snapshots or screenshots of the Console, and discard all tool output while a secret is on screen.
+- 2026-12-01: Quality round tasks: chiri-dsn-p1, chiri-eng-h1, chiri-ai-q1 (Pi, Astra, max) and scouts chiri-val-opus (claude-opus-5-5, max) and chiri-val-fable (claude-fable-5-2, max). Claude worker sessions are stored under `~/.claude/projects/-Users-and3--treehouse-chiri-8e776d-*-chiri`; ENG-H1 adds that line to `ai-sessions/SOURCES.md`. The README ticket (chiri-prd-2) waits for all three ship tickets, then retakes its screenshot.
+- 2026-12-01: The browser-control bridge on port 9224 (default session, auto-connect) belongs to the owner's other home (`[MASKED-PATH]`); never use the default session for chiri. My sessions are `chiri-lead` (own headless browser) and `chiri-console` (the owner's Chrome, needs their Allow click each time).
+- 2026-12-01: Driving the owner's Chrome: a single long-lived raw connection (my helper in the session scratchpad) keeps the Allow prompt up; `chrome-devtools-axi` auto-connect recycles its bridge and makes the prompt vanish. The Console is in Spanish. Lesson from a stray click: after any click that can close a dialog, re-check that the dialog is still open before the next coordinate click, and prefer closing the tab over clicking a close button; the owner then said not to touch other keys. A working workspace-scoped Claude key (expires 2026-12-08) is in `.env.local`; live results are in `data/live-runs/`.
+- 2026-12-01: Quality round, both waves merged; main is 409198b (FOCUS-1 038c639, ENG-H2a 409198b). Second validation launched on that main: `chiri-val-opus-2` (Claude Opus 5.5, max; engineering and AI) and `chiri-val-fable-2` (Claude Fable, max; product and design), reports under `data/<task>/report.md`. PRD-2 resumed with a ten-point list (facts it may state are in `data/live-runs/NOTES.md`); its time statement stays the owner's call.
+- 2026-12-01: Rehearsed the session collection in a scratch clone of main 435ed81 (`node scripts/collect-ai-sessions.mjs`): 978 files, about 375 MB, largest file 29 MB (no host size limit is near), 2 seconds. The scan reports 12 hits, none a real key: 11 chance matches of the GitHub, Slack and Google shapes inside encrypted model-reasoning data, 1 made-up bearer value from the scan's own test output; no Anthropic- or OpenRouter-shaped string exists in the files with or without a boundary rule. Found on the way: the scan misses `sk-` keys right after a JSON escape (line break, tab, colour code); ticket `chiri-qa-3e` fixes it and its landing check is a fresh rehearsal (the three `sk-` patterns must still report nothing). To judge a hit without displaying it, print shape, a short hash and masked context only. Delete rehearsal copies after use. The collector refuses to overwrite a copied file whose source has grown, so the real collection runs once, last. README merged (PRD-2, main 435ed81); a final small README ticket will carry the owner's time statement, the OpenRouter result and the final live-check line.
+- 2026-12-01: Second engineering and AI validation done (`data/chiri-val-opus-2/report.md`): ready to send; all 14 earlier engineering findings closed; 0 must fix, 4 should fix, 5 nice to have. Routed: findings 1, 2, 6, 7 to `chiri-eng-h3` (VS Code paste, copy rule, no-target message, demo reason for a twice-occurring selection); findings 3, 8, 9 to `chiri-qa-3e` (percent-encoding, PGP block, archive README sentence; Anthropic and OpenRouter patterns lose their boundary rule); finding 4 to the owner (delete the take-home key after the last live check); findings 5 and 7 need README limit lines in the final README ticket (a long paragraph over about 2,500 characters with far-apart edits shows as one replacement; a twice-occurring word cannot steer by itself). Left on purpose: a Host allow-list against DNS rebinding (not reproduced, local demo). Notes for the OpenRouter check: Sonnet 5.5 defaults to high effort, so expect slower and costlier calls than Claude at low; a model without strict structured output may answer 503 and get a misleading retry.
+- 2026-12-01: Second product and design validation done (`data/chiri-val-fable-2/report.md`, 86 screenshots): not ready yet, close; 24 of 34 earlier findings closed, 9 changed, 1 the owner's (stale rule). Must fix: (1) the starter's 'refine with shorter' gives No change in demo mode on the README's route (regression from the selection focus); (2) Markdown copied from a code editor does not paste as Markdown. Routed: `chiri-ai-q2` (demo script, starter wording says who is asked and mentions undo), `chiri-eng-h3` extended (paste with structure-free HTML), `chiri-eng-h4` (task lists, soft line breaks read as spaces, HTML kept as literal text, block markers escaped at paragraph start, angle brackets), `chiri-dsn-p2` (phone header in the not-saved states, sticky bar on long targets, diff tints at least 1.2:1 and visible under selection, full wash on inserted blocks, Refine field width, bar height steadiness, key hints off on touch). For the final README ticket: limits (long-paragraph diff, twice-occurring word, line wrapping not kept, task lists as text, dev server on a network address is an empty page: use build and start), the two KANBAN lines that still say Apply (312, 374), the KANBAN budget table (17-26) against the time statement, and a retake of `docs/suggestion.png` after everything lands. Design verdict: clearly better; the diff is fainter than before. Validator's evidence supports narrowing the stale rule.
+- 2026-12-01: QA-3e merged (main abeaa87): Anthropic and OpenRouter key shapes are reported wherever they appear; the generic sk shape accepts JSON, percent and colour-code escapes as boundaries; PGP blocks are covered; a private-key block without a footer is masked to the end of its JSON string (or its body in plain text) and the scan continues. Rehearsal on the real files at merge time: 1,154 files, 3 s, 14 look-alike hits (13 chance matches inside opaque data, 1 made-up test value), no real key, no error. Chance matches of the Google, Slack and GitHub shapes keep appearing as sessions grow (about one more per hour): the owner's choice stays mask-and-list or a boundary rule for those shapes. My probes for this live in the session scratchpad under `scan-tools/` (`classify.py`, `probe2.py`, `probe3.py`).
+- 2026-12-01: ENG-H3 merged (main 43bc02f; 467 unit, 103 browser): Markdown pastes as Markdown from VS Code (markdown or plaintext mode) and from any clipboard whose HTML holds only div, span and br; code modes and a pre still give a code block; part of one block copies as the selected words, code copies without fences, a whole block or more copies canonical Markdown; new header notice `ask.nothingToEdit`; the demo's reason for a twice-occurring selection (plain prose only; a README limit). DSN-P2 returned once for a timing-dependent test (two bounding boxes read at two moments, exact equality); its design passed my browser look in both themes. Probe scripts for paste and copy: session scratchpad `verify/paste-probe.js`, `verify/copy-probe.js`. Note for my own probes: select and ask with real key presses; a programmatic focus plus selectAll scrolls the page and looked like a product jump.
+- 2026-12-01: AI-Q2 merged (main 6c1e2a0; 478 unit, 103 browser): in demo mode the starter's whole script works on both routes (Improve, refine 'shorter', refine 'more formal', Accept, Undo), the three quick actions differ, and the starter now says an AI co-author is asked and mentions undo. The demo's 'shorter' on one sentence and 'more formal' are listed phrases written for the starter paragraph, marked as a shortcut; elsewhere the generic demo message appears. Both of the product validator's blocking findings are closed on main. Seen on that path and routed: the diff drew a trimmed phrase as pea[s in small paper bag]s (ticket `chiri-eng-h5`, placement on word boundaries in `decorations.ts`); the no-break space I asked for after the command sign renders 10.5 px wide against a 5 px space in Charter, so the final README ticket writes the starter's hint as "⌘K" and updates the tests that pin the starter text. For the final README ticket as well: retake `docs/suggestion.png` last.
+- 2026-12-01: ENG-H4 merged (main e2ae736; 496 unit, 116 browser): a single line end inside a paragraph is read as a space (line wrapping is not kept), task-list markers and unsupported HTML stay visible as text, a paragraph that begins with a block marker is stored escaped so a reload never reshapes it or moves the revision. Limits for the README: line wrapping not kept; task lists, HTML, tables and images are text; angle brackets are stored and copied as entities (Tiptap's own encoder; no small hook). DSN-P2 returned a second time: with a reason as long as a real model's, the new bar set the reason in a 244 px column of four lines beside the buttons; asked for a content-decided layout (short reason beside the buttons, long reason full width above them). Lesson: judge a layout with real-length model text, not only the demo's short strings.
+- 2026-12-01: DSN-P2 merged (main ff3e8a6; 496 unit, 120 browser) after two returns: insert and delete tints at least 1.2:1 from paper and visible under a selection, a full-height insert wash, a sticky action bar above phone width, the Refine field on its own row, a reason that takes the full width when it does not fit beside the buttons, the phone header fixed in the two not-saved states, key hints hidden on coarse pointers. Final paid checks on that main: 16 of 16 fixtures on Claude (9,401 in, 9,605 out, 103 s) and one browser round trip on a selected sentence (8 s). In flight: `chiri-eng-h5` (whole-word diff marks) and `chiri-prd-2b` (README truth pass, limits, starter hint as "⌘K", picture retake, KANBAN and SPEC corrections). Then: one last validation by both validators, then the owner's steps.
+- 2026-12-01: ENG-H5 merged (main d58b092; 516 unit, 120 browser): a pure insertion or deletion is drawn on whole-word edges when an equivalent placement exists (the starter's 'shorter' now marks " in small paper bags"; 'banana bandana' marks "banana "), never sliding over anything but letters, digits, spaces and punctuation, so flags, accents and Hangul are drawn as before. Its team reviewer tool failed three times (runtime errors and a timeout); I reviewed it myself with eighteen scripted-reply cases compared against main (probe: session scratchpad `verify/diff-probe.js` and `verify/diff-cases2.json`; it answers the page's own request inside the page in the route's shape). PRD-2b's content is verified at 4aaedff and is being brought onto d58b092. Final validation tasks are queued and scaffolded (`chiri-val-opus-3`, `chiri-val-fable-3`); fill them with `python3 <scratchpad>/final-validation.py <home> <main sha>` once PRD-2b has merged.
+- 2026-12-01: PRD-2b merged (main a3da51e; 516 unit, 120 browser): README limits grouped and complete, the final live figures, sixteen recorded fixture lines in `docs/live-checks.md`, the starter hint as "⌘K", a new picture (cursor route, three tracked changes), KANBAN budget table labelled as the pre-build estimate, the Apply terminology note widened. Two placeholders remain for the owner: the time statement (absent) and the OpenRouter sentence. Third wave complete: QA-3e, ENG-H3, AI-Q2, ENG-H4, DSN-P2, ENG-H5, PRD-2b all on main. Final validation launched on a3da51e: `chiri-val-opus-3` and `chiri-val-fable-3` (reports under `data/<task>/report.md`, verdict first).
+- 2026-12-01: Owner asked for a full user journey, as their own guide to using the product and as the baseline validation tracks so the flow is not broken. Ticket `chiri-prd-j1` (the first ship worker on Claude Code: `claude-fable-5-2`, max) writes `docs/user-journey.md` with stable step identifiers, `e2e/user-journey.spec.ts` (one test per stage, one `test.step` per journey step) and a unit test that fails when the two drift apart; my draft of the eleven stages is in its brief. Also on Claude now: `chiri-val-reviewer` (the submission as Chiri's reviewer will read it). `config/brief-include.md` has a paragraph for Claude Code workers (skills, team review, council on subagents with the repo's advisor profiles).
+- 2026-12-01: Running for the owner to test, from the session scratchpad clone `verify/prd-2b` (main a3da51e, production build, both bound to 127.0.0.1): demo mode at http://localhost:3210 and real Claude at http://localhost:3211 (that folder holds a symbolic link to the owner's `.env.local`). They are background tasks of the lead's session. When the owner is done: stop both, remove the link, and do not leave a key link in the scratchpad. `npx next start -H` fails here with "unknown option '-H'" (a wrapper eats the short flag); start with `node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port N`.
+- 2026-12-01 (about 23:00 UTC), the owner used the editor for the first time and sent five messages; all work now runs on Claude Code workers at max. (1) The caret drawn on the floating Ask button reads as the Mac Control key: `chiri-dsn-p3` removes it, labels the button "Ask AI" and prints "Ctrl/⌘ K". (2) "improve the ui" with the taste skill, plus themes: `chiri-dsn-t1` (Fable). (3) Cards 3 and 4 opened: `chiri-eng-6a` (storage core for many documents, Opus), `chiri-eng-8` (co-editing decision record with a proof by running, Fable scout; the owner picks), `chiri-dsn-x1` (taste-skill exploration of creating and finding documents, presented on a review board; the owner picks). (4) "enable the claude api": the Claude copy of the running editor at http://localhost:3211 answered a real suggestion in 8 s; opened in the owner's browser. Also from the final engineering validation (`data/chiri-val-opus-3/report.md`): one must fix (a code block inside a numbered step gains a space per reload) and smaller Markdown shapes: `chiri-eng-h6`. Still to build after the design tickets land: ENG-6b (the route `/d/<id>`, the document menu from the chosen direction, e2e, journey steps). The validated single-document baseline for submission is whatever main is once ENG-H6, DSN-P3 and PRD-J1 have landed; note that commit when it exists. When fixes land, rebuild and restart the two running editors (ports 3210 and 3211) so the owner sees them.
+- 2026-12-01: Reviewer's-eye read done (`data/chiri-val-reviewer/report.md`): grade B+, A- within about three hours of mostly writing. The product is the strongest part (a tracked change on screen two minutes after cloning, no key). What holds it back: legibility (171 of 2,397 source lines over 120 characters; `suggestion/flow.ts`, `words()` in `decorations.ts`, `connect()` in `editor-surface.tsx` and `fake.ts` read as machine-written), a process larger than the app, the owner's own decisions impossible to find in a 532 MB archive, nothing accounting for the distance from the 4 to 6 hour guidance, and OpenRouter unproven. Its three recommendations, all scheduled for after the code tickets in flight have landed: (1) `ai-sessions/GUIDE.md` generated after the final collection and the README's AI section rewritten around it (what the owner decided, what agents did, the names glossed, the orchestrator named); (2) the README's 'differently' section as reflection instead of roadmap, a six-line map of what to read, one sentence that SPEC and KANBAN are the agents' brief, links to design.md and .pi/agents, the gate's runtime, a sentence on the commit history, three named risks; (3) a readability pass: four comments, one extracted function in `flow.ts`, 25 wrapped lines. Do not rewrite history, do not move SPEC or KANBAN, do not add a formatter. Owner calls held in `chiri-val7-owner-calls`: what the archive exposes beyond credentials (hook output listing 26 paths of unrelated projects; account and organization identifiers in three files), where the archive lives (the lead session file is 40 MB and growing; GitHub refuses files over 100 MiB), and whether to publish a guide listing the owner's own messages. Also noted: no `engines` or `.nvmrc` for Node 24.
+- 2026-12-01: Final product and design validation done (`data/chiri-val-fable-3/report.md`): not yet, one small defect in the way; 12 of the second validation's 16 findings closed, 3 now stated limits, 1 closed for Markdown source only; the first minute works to its end on both routes; the design holds in both themes and at phone width. Must fix: a code span inside a link, bold, italic or strikethrough makes the whole paste literal and a code-formatted link loses its address (cause: the starter kit's code mark excludes every other mark; fix `Code.extend({ excludes: "" })`), routed to `chiri-eng-h6` with the image rewrite, the second-tab lockout it causes, and a new rule that opening never writes. Routed to `chiri-dsn-p3`: inserted blocks hidden under the sticky bar (a rule in `reveal()`), and three README sentences (demo selection steers by sentence; rendered-page and preformatted pastes are not Markdown source). Both final validators agree: after this short round, ready to send once the owner's steps are done.
+- 2026-12-01 (23:35 UTC): the owner delegated the open decisions ("you dont need open router key yet, you make the definitions of 2 with /ponytail:ponytail agents also reoslve the '3. Then the earlier ones'"); what I decided is in `data/decisions/2026-12-01-owner-delegation.txt`. Held lists `chiri-val2-owner-calls` and `chiri-val7-owner-calls` are answered and closed; `chiri-publish-consent` is parked until 2026-12-02 (the owner's yes to exact repository values at publishing, and the deferred OpenRouter check). New tickets on Claude Opus at max with ponytail: `chiri-eng-s1` (the out-of-date rule narrowed to the passage; notice becomes "This passage changed since the suggestion was made.") and `chiri-sub-1` (session archive: mask private paths, account identifiers and a lead-supplied private list; one packed file attached at publishing instead of committing 500 MB; a generated GUIDE.md listing the owner's messages). At collection time I must supply the private list from a local file (names seen in hook output and the Console panel title), and the README time statement is mine to word from facts. Do not ask for the OpenRouter key again until publishing.
+
+================================================================================
+NEXT STEP
+================================================================================
+Follow the supervision operating instructions block above for harness 'claude'.
+This script never starts supervision itself.
+
+The digest above is complete for this session start. The READ-ONCE CONTRACT
+section near the top of it governs what may still be read from disk.

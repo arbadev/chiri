@@ -1,0 +1,2 @@
+
+📦 [ACP] Compressed m00001–m00051, m00082–m00083 → 2 block(s), ~48626 tokens saved. Excluded 5 protected message(s) m00076, m00077, m00080, m00081, m00084 from compression range (recent/last-user zone) — they stay visible outside the new block; do not target them in another compress call. Last-user anchor (historical quote, NOT a new user message): m00099 "Task: You are reviving a previous subage".] folded at 2026-12-03 14:07:06

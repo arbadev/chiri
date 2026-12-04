@@ -1,0 +1,120 @@
+{
+  "runId": "ad1873b4-b53f-4439-bba5-39c76814cdb6",
+  "parentSessionId": "01a2322b-971b-7668-b795-1103f1d615e9",
+  "agent": "scout",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:max",
+  "requestedModel": "openai-codex/gpt-6.2-astra:max",
+  "usage": {
+    "input": 91692,
+    "output": 22083,
+    "cacheRead": 2229248,
+    "cacheWrite": 0,
+    "cost": 2.5085552000000004,
+    "turns": 79
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "The artifact compares two mark treatments and identifies metadata, responsive layout, accessibility and selector constraints."
+        }
+      ],
+      "changedFiles": [
+        "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-3-chiri--/subagent-artifacts/outputs/6da75cbd-42da-4435-8939-0d3b6270e6f1/task-3.md"
+      ],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git -C /Users/and3/.treehouse/chiri-8e776d/3/chiri rev-parse --short HEAD",
+          "result": "passed",
+          "summary": "Confirmed baseline 7fed06b."
+        }
+      ],
+      "validationOutput": [
+        "Verified the requested artifact exists and is nonempty."
+      ],
+      "residualRisks": [
+        "360px warning reflow and 16px favicon legibility in both tab themes remain visually unverified."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Only the external findings artifact was written by this scout.",
+      "reviewFindings": [
+        "No blockers in the proposed direction."
+      ],
+      "manualNotes": "Read-only source review. No browser, server, pipeline or tests run; concurrent unstaged source changes were left untouched."
+    }
+  },
+  "launchContractDigest": "c63f70391da549242d3064f60f16f56639b7f59f38b1fffe31d905c2345a228d",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-3-chiri--/subagent-artifacts/ad1873b4-b53f-4439-bba5-39c76814cdb6_scout_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796138839617
+}

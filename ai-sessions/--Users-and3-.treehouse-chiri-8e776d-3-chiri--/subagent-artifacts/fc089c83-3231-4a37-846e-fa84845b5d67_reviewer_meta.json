@@ -1,0 +1,128 @@
+{
+  "runId": "fc089c83-3231-4a37-846e-fa84845b5d67",
+  "parentSessionId": "01a23059-bda8-73e6-a46e-b43d5727cefc",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 27739,
+    "output": 4262,
+    "cacheRead": 225920,
+    "cacheWrite": 0,
+    "cost": 0.48275999999999997,
+    "turns": 9
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Reviewed the exact range against all seven criteria; distinguished manual evidence from gate coverage and identified two localized failure modes."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git diff 364204b..43eb9b7 -- ':!package-lock.json' | cmp -s - <supplied-review.diff>",
+          "result": "passed",
+          "summary": "Matched."
+        },
+        {
+          "command": "git merge-base --is-ancestor main HEAD; git rev-parse main; git status --porcelain",
+          "result": "passed",
+          "summary": "Main is 364204b; worktree clean."
+        },
+        {
+          "command": "npm run gate",
+          "result": "not-run",
+          "summary": "Read-only audit used the supplied gate transcript."
+        }
+      ],
+      "validationOutput": [
+        "Supplied gate: 211/211 Vitest; 1/1 Playwright smoke."
+      ],
+      "residualRisks": [
+        "Auxiliary checkpoint failure can mask a conflict warning or prevent a valid saved document from being displayed.",
+        "No independent browser or gate rerun in this audit."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Read-only; no changes.",
+      "reviewFindings": [
+        "No blocker under the stated scope. Preserve conflict notice priority if checkpointing fails."
+      ],
+      "manualNotes": "Cross-checked report language, browser output, source and fixture assertions. Manual observations are not additional Playwright scenarios; pass 2 and the landing check remain separate."
+    }
+  },
+  "launchContractDigest": "3ecab3eac6d7c1b06054d813ca03e55028895842759a104c662583a89351af94",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-3-chiri--/subagent-artifacts/fc089c83-3231-4a37-846e-fa84845b5d67_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796131318712
+}

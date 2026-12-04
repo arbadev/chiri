@@ -1,0 +1,554 @@
+=== e2e/accessibility.spec.ts
+ 1 │ import { expect, test } from "@playwright/test";
+ 2 │ import { copy } from "../src/adapters/inbound/editor/copy";
+ 3 │ 
+ 4 │ test("a writer can hear a suggestion, review it and accept without leaving the keyboard", async ({ page }) => {
+ 5 │   await page.goto("/");
+ 6 │   const editor = page.getByRole("textbox", { name: copy["document.label"] });
+ 7 │   const announcement = page.getByRole("main").locator('[role="status"][aria-live="polite"]');
+ 8 │   await expect(editor).toHaveAttribute("data-save-state", "saved");
+ 9 │   await expect(announcement).toBeEmpty();
+10 │   await page.keyboard.press("Tab");
+11 │   await expect(editor).toBeFocused();
+12 │   await page.keyboard.press("ControlOrMeta+a");
+13 │   await page.keyboard.insertText("We utilize very clear words.");
+14 │   await page.keyboard.press("Enter");
+15 │   await page.keyboard.insertText("Next paragraph.");
+16 │   await page.keyboard.press("ArrowUp");
+17 │   await page.keyboard.press("Home");
+18 │   await page.keyboard.press("ControlOrMeta+k");
+19 │   await expect(page.getByRole("textbox", { name: copy["ask.placeholder"] })).toBeFocused();
+20 │   await page.keyboard.insertText("Improve");
+21 │   await page.keyboard.press("Enter");
+22 │ 
+23 │   await expect(announcement).toHaveText("Suggestion ready: Demo mode: tightened the wording.");
+24 │   await expect(editor.getByRole("deletion").first()).toBeVisible();
+25 │   await expect(editor.getByRole("insertion").first()).toBeVisible();
+26 │   await page.keyboard.press("Tab");
+27 │   await expect(page.getByRole("textbox", { name: copy["pending.refine.placeholder"] })).toBeFocused();
+28 │   await page.keyboard.press("Tab");
+29 │   await expect(page.getByRole("button", { name: copy["pending.accept"] })).toBeFocused();
+30 │   await page.keyboard.press("Enter");
+31 │   await expect(editor).toBeFocused();
+32 │   await expect(announcement).toBeEmpty();
+33 │   await page.keyboard.insertText(" Still writing.");
+34 │   await expect(editor.locator(":scope > :first-child")).toHaveText("We use clear words. Still writing.");
+35 │   await expect(editor.locator(":scope > :last-child")).toHaveText("Next paragraph.");
+36 │ });
+=== e2e/core-flow.spec.ts
+  1 │ import { expect, test, type Page } from "@playwright/test";
+  2 │ import type { TiptapEditorHTMLElement } from "@tiptap/react";
+  3 │ import { copy } from "../src/adapters/inbound/editor/copy";
+  4 │ 
+  5 │ const title = "Trail notes";
+  6 │ const original = "We utilize local maps. Bring a compass.";
+  7 │ const improved = "We use local maps. Bring a compass.";
+  8 │ const markdown = (paragraph: string) => `# ${title}\n\n${paragraph}`;
+  9 │ const id = "ec4fa2de-390f-457c-a713-85568d3e2911";
+ 10 │ const revision = 7;
+ 11 │ const record = (paragraph: string, rev: number) => ({ id, markdown: markdown(paragraph), revision: rev });
+ 12 │ 
+ 13 │ test.use({
+ 14 │   serviceWorkers: "block",
+ 15 │   // Chromium follows redirects outside route handlers; keep non-local hosts unreachable.
+ 16 │   launchOptions: { args: ["--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost"] },
+ 17 │   storageState: async ({ baseURL }, provide) => {
+ 18 │     await provide({ cookies: [], origins: [{ origin: new URL(baseURL!).origin, localStorage: [
+ 19 │       { name: "chiri:current-document", value: id },
+ 20 │       { name: `chiri:document:${id}`, value: JSON.stringify(record(original, revision)) },
+ 21 │     ] }] });
+ 22 │   },
+ 23 │ });
+ 24 │ 
+ 25 │ const editor = (page: Page) => page.getByTestId("editor");
+ 26 │ const state = (page: Page, value: string) => expect(editor(page)).toHaveAttribute("data-session-state", value);
+ 27 │ 
+ 28 │ async function saved(page: Page, paragraph: string, rev: number) {
+ 29 │   await expect(editor(page)).toHaveAttribute("data-save-state", "saved");
+ 30 │   await expect(editor(page)).toHaveAttribute("data-revision", String(rev));
+ 31 │   const document = await page.evaluate(() => {
+ 32 │     const current = localStorage.getItem("chiri:current-document");
+ 33 │     return JSON.parse(localStorage.getItem(`chiri:document:${current}`) ?? "null") as unknown;
+ 34 │   });
+ 35 │   expect(document).toEqual(record(paragraph, rev));
+ 36 │ }
+ 37 │ 
+ 38 │ test.beforeEach(async ({ context, page }) => {
+ 39 │   const provider = (url: URL) => /(^|\.)(anthropic\.com|openrouter\.ai)\.?$/i.test(url.hostname);
+ 40 │   await context.route(provider, route => route.abort());
+ 41 │   context.on("request", request => {
+ 42 │     const url = new URL(request.url());
+ 43 │     if (provider(url)) test.abort(`Unexpected browser request to ${url.hostname}`);
+ 44 │   });
+ 45 │   await page.goto("/");
+ 46 │   await expect(page.getByRole("banner").getByText(copy["demo.badge"], { exact: true })).toBeVisible();
+ 47 │   await saved(page, original, revision);
+ 48 │   await editor(page).getByText(original, { exact: true }).dblclick();
+ 49 │   await page.getByTestId("ask").click();
+ 50 │ });
+ 51 │ 
+ 52 │ async function ask(page: Page, instruction: string) {
+ 53 │   const prompt = page.getByTestId("prompt");
+ 54 │   await prompt.fill(instruction);
+ 55 │   await prompt.press("Enter");
+ 56 │ }
+ 57 │ 
+ 58 │ async function pending(page: Page, paragraph = original, rev = revision) {
+ 59 │   await state(page, "pending");
+ 60 │   await expect(editor(page).getByRole("insertion").first()).toBeVisible();
+ 61 │   await expect(editor(page).getByRole("deletion").first()).toBeVisible();
+ 62 │   expect(await editor(page).evaluate(el => (el as TiptapEditorHTMLElement).editor?.getMarkdown())).toBe(markdown(paragraph));
+ 63 │   await saved(page, paragraph, rev);
+ 64 │ }
+ 65 │ 
+ 66 │ test("accept saves only the proposed edit; one undo restores the whole draft", async ({ page }) => {
+ 67 │   await ask(page, "Improve");
+ 68 │   await pending(page);
+ 69 │   await page.getByTestId("accept").click();
+ 70 │   await state(page, "idle");
+ 71 │   await saved(page, improved, revision + 1);
+ 72 │   await editor(page).press("ControlOrMeta+z");
+ 73 │   await saved(page, original, revision + 2);
+ 74 │ });
+ 75 │ 
+ 76 │ test("reject removes the diff without saving a new revision", async ({ page }) => {
+ 77 │   await ask(page, "Improve");
+ 78 │   await pending(page);
+ 79 │   await page.getByTestId("reject").click();
+ 80 │   await state(page, "idle");
+ 81 │   await expect(editor(page).getByRole("insertion")).toHaveCount(0);
+ 82 │   await expect(editor(page).getByText(original, { exact: true })).toBeVisible();
+ 83 │   await saved(page, original, revision);
+ 84 │ });
+ 85 │ 
+ 86 │ test("a shorter second draft replaces the first proposal on the same paragraph", async ({ page }) => {
+ 87 │   await ask(page, "Improve");
+ 88 │   await pending(page);
+ 89 │   const removedSentence = editor(page).getByRole("deletion").filter({ hasText: "Bring" });
+ 90 │   await expect(removedSentence).toHaveCount(0);
+ 91 │   await page.getByTestId("refine").fill("shorter");
+ 92 │   await page.getByTestId("refine").press("Enter");
+ 93 │   await expect(removedSentence).toBeVisible();
+ 94 │   await pending(page);
+ 95 │   await page.getByTestId("accept").click();
+ 96 │   await saved(page, "We use local maps.", revision + 1);
+ 97 │ });
+ 98 │ 
+ 99 │ test("regenerate keeps what I typed while the first diff was pending", async ({ page }) => {
+100 │   await ask(page, "Improve");
+101 │   await pending(page);
+102 │   await editor(page).getByRole("paragraph").filter({ hasText: "compass" }).click();
+103 │   await page.keyboard.press("End");
+104 │   const addition = " Pack water.";
+105 │   await page.keyboard.insertText(addition);
+106 │   await state(page, "stale");
+107 │   await expect(page.getByTestId("accept")).toBeDisabled();
+108 │   await expect(page.getByTestId("stale-notice")).toBeVisible();
+109 │   await saved(page, original + addition, revision + 1);
+110 │   await page.getByTestId("regenerate").click();
+111 │   await pending(page, original + addition, revision + 1);
+112 │   await page.getByTestId("accept").click();
+113 │   await saved(page, improved + addition, revision + 2);
+114 │ });
+115 │ 
+116 │ test("a temporary failure leaves my draft intact; retry reaches the fake", async ({ page }) => {
+117 │   await page.route("/api/suggestions", route => route.fulfill({ status: 429, json: {
+118 │     error: { _tag: "GeneratorRateLimited", message: "Rate limited" },
+119 │   } }), { times: 1 });
+120 │   await ask(page, "Improve");
+121 │   await state(page, "failed");
+122 │   await expect(page.getByTestId("failure-message")).toHaveText(copy["error.rateLimited"]);
+123 │   await saved(page, original, revision);
+124 │   await page.getByTestId("retry").click();
+125 │   await pending(page);
+126 │   await page.getByTestId("accept").click();
+127 │   await saved(page, improved, revision + 1);
+128 │ });
+129 │ 
+130 │ for (const [instruction, message] of [["fail:GeneratorRefused", copy["error.refused"]], ["noop", copy.noChange]] as const) {
+131 │   test(`${instruction} explains why there is no edit and preserves the draft`, async ({ page }) => {
+132 │     await ask(page, instruction);
+133 │     await state(page, "failed");
+134 │     await expect(page.getByTestId("failure-message")).toHaveText(message);
+135 │     await page.getByTestId("dismiss").click();
+136 │     await state(page, "idle");
+137 │     await saved(page, original, revision);
+138 │   });
+139 │ }
+140 │ 
+141 │ test("reopening an accepted draft restores its text, identity and revision", async ({ page }) => {
+142 │   await ask(page, "Improve");
+143 │   await pending(page);
+144 │   await page.getByTestId("accept").click();
+145 │   await saved(page, improved, revision + 1);
+146 │   await page.reload();
+147 │   await state(page, "idle");
+148 │   await expect(editor(page).getByRole("heading", { name: title })).toBeVisible();
+149 │   await expect(editor(page).getByText(improved, { exact: true })).toBeVisible();
+150 │   await saved(page, improved, revision + 1);
+151 │ });
+=== e2e/editor-polish.spec.ts
+ 1 │ import { expect, test, type Page } from "@playwright/test";
+ 2 │ import { MAX_INSTRUCTION_LENGTH } from "../src/domain/limits";
+ 3 │ 
+ 4 │ async function openDocument(page: Page, markdown: string) {
+ 5 │   await page.addInitScript(markdown => {
+ 6 │     if (localStorage.getItem("chiri:current-document")) return;
+ 7 │     const id = crypto.randomUUID();
+ 8 │     localStorage.setItem("chiri:current-document", id);
+ 9 │     localStorage.setItem(`chiri:document:${id}`, JSON.stringify({ id, revision: 0, markdown }));
+10 │   }, markdown);
+11 │   await page.goto("/");
+12 │   const editor = page.getByTestId("editor");
+13 │   await expect(editor).toHaveAttribute("data-save-state", "saved");
+14 │   return editor;
+15 │ }
+16 │ 
+17 │ test("Ask floats only for a selection; the shortcut also works at the cursor", async ({ page }) => {
+18 │   const editor = await openDocument(page, "# Notes\n\nWe utilize clear words.");
+19 │   const ask = page.getByTestId("ask"), prompt = page.getByTestId("prompt");
+20 │   await editor.getByText("Notes").dblclick();
+21 │   await expect(ask).toBeVisible();
+22 │   await editor.press("ArrowRight");
+23 │   await expect(ask).toBeHidden();
+24 │   await editor.getByText("Notes").dblclick();
+25 │   await editor.press("ControlOrMeta+k");
+26 │   await expect(prompt).toBeFocused();
+27 │   await prompt.press("Escape");
+28 │   await editor.getByText("We utilize clear words.").click();
+29 │   await expect(ask).toBeHidden();
+30 │   await editor.press("ControlOrMeta+k");
+31 │   await expect(prompt).toBeFocused();
+32 │   const limit = "x".repeat(MAX_INSTRUCTION_LENGTH);
+33 │   await prompt.fill(limit + "x");
+34 │   await expect(prompt).toHaveValue(limit);
+35 │   await page.getByTestId("quick-improve").click();
+36 │   const refine = page.getByTestId("refine");
+37 │   await refine.fill(limit + "x");
+38 │   await expect(refine).toHaveValue(limit);
+39 │ });
+40 │ 
+41 │ for (const action of ["type", "paste"] as const) {
+42 │   test(`${action}: save only intentional links, including existing and explicit Markdown links`, async ({ page }) => {
+43 │     const existing = "[Read me](https://example.com/docs)";
+44 │     const text = " writing here.In order. Keep www.école.fr and mailto:local plain. See http://one.com https://two.com ftp://three.com www.four.com a@five.com and [notes](https://six.com) today.";
+45 │     const editor = await openDocument(page, `${existing}\n\nStart${text}\n\nStart`);
+46 │     const links = editor.locator("a");
+47 │     const parsed = ["http://one.com", "https://two.com", "ftp://three.com", "www.four.com", "a@five.com", "notes"];
+48 │     await expect(links).toHaveText(["Read me", ...parsed]);
+49 │     await expect(editor.getByRole("link", { name: "Read me" })).toHaveAttribute("href", "https://example.com/docs");
+50 │     await editor.getByText("Start", { exact: true }).click();
+51 │     await editor.press("End");
+52 │     if (action === "type") await editor.pressSequentially(text);
+53 │     else await editor.evaluate((el, text) => {
+54 │       const clipboardData = new DataTransfer();
+55 │       clipboardData.setData("text/plain", text);
+56 │       el.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
+57 │     }, text);
+58 │     const canonical = "Start writing here.In order. Keep www.école.fr and mailto:local plain. See [http://one.com](http://one.com) [https://two.com](https://two.com) [ftp://three.com](ftp://three.com) [www.four.com](http://www.four.com) [a@five.com](mailto:a@five.com) and [notes](https://six.com) today.";
+59 │     const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem(`chiri:document:${localStorage.getItem("chiri:current-document")}`)!));
+60 │     await expect(links).toHaveText(["Read me", ...parsed, ...parsed]);
+61 │     await expect.poll(stored).toMatchObject({ markdown: `${existing}\n\n${canonical}\n\n${canonical}` });
+62 │     const before = await stored();
+63 │     await page.reload();
+64 │     await expect(editor).toHaveAttribute("data-save-state", "saved");
+65 │     await expect(links).toHaveText(["Read me", ...parsed, ...parsed]);
+66 │     expect(await stored()).toEqual(before);
+67 │   });
+68 │ }
+=== e2e/first-run.spec.ts
+ 1 │ import { expect, test } from "@playwright/test";
+ 2 │ 
+ 3 │ for (const route of ["selection and Ask", "cursor and shortcut"]) {
+ 4 │   test(`a new writer gets a visible demo edit via ${route}`, async ({ page }) => {
+ 5 │     test.setTimeout(60_000);
+ 6 │     await page.goto("/");
+ 7 │     await expect(page.getByText("Demo mode", { exact: true })).toBeVisible();
+ 8 │     const draft = page.getByText(/^We are able to make use of the seed shelf/);
+ 9 │     if (route === "selection and Ask") {
+10 │       await draft.dblclick();
+11 │       await page.getByRole("button", { name: "Ask", exact: true }).click();
+12 │     } else {
+13 │       await draft.click();
+14 │       await page.keyboard.press("ControlOrMeta+k");
+15 │     }
+16 │     await page.getByRole("button", { name: "Improve" }).click();
+17 │     await expect(page.getByRole("deletion").first()).toBeVisible();
+18 │     await expect(page.getByRole("insertion").first()).toBeVisible();
+19 │   });
+20 │ }
+=== e2e/smoke.spec.ts
+ 1 │ import { expect, test } from "@playwright/test";
+ 2 │ 
+ 3 │ test("the writing surface loads without browser errors", async ({ page }) => {
+ 4 │   const errors: string[] = [];
+ 5 │   page.on("console", (message) => {
+ 6 │     if (message.type() === "error") errors.push(message.text());
+ 7 │   });
+ 8 │   page.on("pageerror", (error) => errors.push(error.message));
+ 9 │ 
+10 │   const response = await page.goto("/");
+11 │   expect(response?.ok()).toBe(true);
+12 │   await expect(page.getByRole("banner").getByRole("heading", { name: "Chiri", exact: true })).toBeVisible();
+13 │   await expect(page.getByRole("main")).toBeVisible();
+14 │   expect(errors).toEqual([]);
+15 │ });
+=== e2e/suggestion-flow.spec.ts
+  1 │ import { expect, test, type Locator, type Page } from "@playwright/test";
+  2 │ import type { TiptapEditorHTMLElement } from "@tiptap/react";
+  3 │ import { Effect, Schema } from "effect";
+  4 │ import { SuggestionResponse } from "../src/adapters/inbound/http/contract";
+  5 │ import { applySuggestion } from "../src/domain/document";
+  6 │ import { copy } from "../src/adapters/inbound/editor/copy";
+  7 │ import { SuggestionRequest } from "../src/domain/request";
+  8 │ 
+  9 │ const source = "# Notes\n\nWe utilize very clear words. A second sentence stays.\n\nUnrelated ending.";
+ 10 │ async function setup(page: Page, md = source, click = "We utilize very clear words.") {
+ 11 │   await page.goto("/");
+ 12 │   const editor = page.getByTestId("editor");
+ 13 │   await expect(editor).toHaveAttribute("data-save-state", "saved");
+ 14 │   await editor.evaluate((el, md) => (el as TiptapEditorHTMLElement).editor!.commands.setContent(md, { contentType: "markdown" }), md);
+ 15 │   await editor.getByText(click, { exact: false }).click();
+ 16 │   return editor;
+ 17 │ }
+ 18 │ const markdown = (editor: Locator) => editor.evaluate(el => {
+ 19 │   const editor = (el as TiptapEditorHTMLElement).editor!;
+ 20 │   return editor.state.doc.content.content.map(node => editor.markdown!.serialize(node.toJSON())).join("\n\n");
+ 21 │ });
+ 22 │ const prefix = (editor: Locator, text: string) => editor.evaluate((el, insert) => {
+ 23 │   const editor = (el as TiptapEditorHTMLElement).editor!;
+ 24 │   editor.view.dispatch(editor.state.tr.insertText(insert, 1));
+ 25 │ }, text);
+ 26 │ const state = (editor: Locator, name: string) => expect(editor).toHaveAttribute("data-session-state", name);
+ 27 │ const request = (page: Page) => page.waitForRequest(req => req.url().endsWith("/api/suggestions"));
+ 28 │ 
+ 29 │ test("a scoped diff overlays byte-identical Markdown; Accept commits exactly the domain result and one undo restores it", async ({ page }) => {
+ 30 │   const editor = await setup(page);
+ 31 │   expect(await markdown(editor)).toBe(source);
+ 32 │   await expect(page.getByText("Demo mode", { exact: true })).toBeVisible();
+ 33 │   await editor.press("Shift+ArrowLeft");
+ 34 │   await page.getByTestId("ask").click();
+ 35 │   await expect(page.getByTestId("prompt")).toBeFocused();
+ 36 │   const req = request(page);
+ 37 │   await page.getByTestId("quick-improve").click();
+ 38 │   const sent = await req;
+ 39 │   const input = Schema.decodeUnknownSync(SuggestionRequest)(sent.postDataJSON());
+ 40 │   const { suggestion } = Schema.decodeUnknownSync(SuggestionResponse)(await (await sent.response())!.json());
+ 41 │   expect(input.markdown).toBe(source);
+ 42 │   expect(input.markdown.slice(input.target.from, input.target.to)).toBe("We utilize very clear words. A second sentence stays.");
+ 43 │   await state(editor, "pending");
+ 44 │   await expect(editor.locator("del").first()).toBeVisible();
+ 45 │   await expect(editor.locator("ins").first()).toBeVisible();
+ 46 │   await expect(editor.getByText(suggestion.rationale)).toBeVisible();
+ 47 │   expect(await markdown(editor)).toBe(source);
+ 48 │   await expect(editor).toHaveAttribute("data-revision", String(input.baseRevision));
+ 49 │   const applied = Effect.runSync(applySuggestion({ id: input.documentId, revision: input.baseRevision, markdown: source }, suggestion));
+ 50 │   await page.keyboard.press("Tab");
+ 51 │   await expect(page.getByTestId("refine")).toBeFocused();
+ 52 │   await page.keyboard.press("ControlOrMeta+Enter");
+ 53 │   await state(editor, "idle");
+ 54 │   await expect(editor).toHaveAttribute("data-revision", String(input.baseRevision + 1));
+ 55 │   expect(await markdown(editor)).toBe(applied.markdown);
+ 56 │   await page.keyboard.press("ControlOrMeta+z");
+ 57 │   expect(await markdown(editor)).toBe(source);
+ 58 │   await expect(editor).toHaveAttribute("data-revision", String(input.baseRevision + 2));
+ 59 │ });
+ 60 │ 
+ 61 │ test("refine sends the previous draft, reject writes nothing, and no change shows the demo rationale", async ({ page }) => {
+ 62 │   const editor = await setup(page);
+ 63 │   await page.keyboard.press("ControlOrMeta+k");
+ 64 │   await page.getByTestId("quick-improve").click();
+ 65 │   await state(editor, "pending");
+ 66 │   const revision = await editor.getAttribute("data-revision");
+ 67 │   const req = request(page);
+ 68 │   await page.getByTestId("refine").fill("Shorter");
+ 69 │   await page.getByTestId("refine").press("Enter");
+ 70 │   const input = Schema.decodeUnknownSync(SuggestionRequest)((await req).postDataJSON());
+ 71 │   expect(input.history).toEqual([{ instruction: "Improve", replacement: "We use clear words. A second sentence stays." }]);
+ 72 │   expect(String(input.baseRevision)).toBe(revision);
+ 73 │   await state(editor, "pending");
+ 74 │   await page.getByTestId("reject").click();
+ 75 │   await state(editor, "idle");
+ 76 │   expect(await markdown(editor)).toBe(source);
+ 77 │   expect(await editor.getAttribute("data-revision")).toBe(revision);
+ 78 │   await editor.getByText("Unrelated ending.").click();
+ 79 │   await page.keyboard.press("ControlOrMeta+k");
+ 80 │   await page.getByTestId("quick-improve").click();
+ 81 │   await state(editor, "failed");
+ 82 │   await expect(page.getByTestId("failure-message")).toHaveText("No change suggested.");
+ 83 │   await expect(editor.getByText(/an API key enables real suggestions/)).toBeVisible();
+ 84 │   await expect(editor.getByRole("alert")).toHaveCount(0);
+ 85 │   await page.getByTestId("dismiss").click();
+ 86 │   await state(editor, "idle");
+ 87 │ });
+ 88 │ 
+ 89 │ test("parser-equivalent replacements are information, and formatted replacements match the preview on Accept", async ({ page }) => {
+ 90 │   const editor = await setup(page);
+ 91 │   let equivalent = true;
+ 92 │   await page.route("**/api/suggestions", async route => {
+ 93 │     const response = await route.fetch();
+ 94 │     const { suggestion } = Schema.decodeUnknownSync(SuggestionResponse)(await response.json());
+ 95 │     const replacement = equivalent ? `${suggestion.original}\n` : "A __better__ draft.";
+ 96 │     await route.fulfill({ json: { suggestion: { ...suggestion, replacement } } });
+ 97 │   });
+ 98 │   await page.keyboard.press("ControlOrMeta+k");
+ 99 │   await page.getByTestId("quick-improve").click();
+100 │   await expect(page.getByTestId("failure-message")).toHaveText(copy.noChange);
+101 │   expect(await markdown(editor)).toBe(source);
+102 │   equivalent = false;
+103 │   await page.getByTestId("retry").click();
+104 │   await state(editor, "pending");
+105 │   await expect(editor.locator("ins strong")).toHaveText("better");
+106 │   await page.getByTestId("accept").click();
+107 │   await state(editor, "idle");
+108 │   expect(await markdown(editor)).toBe("# Notes\n\nA **better** draft.\n\nUnrelated ending.");
+109 │ });
+110 │ 
+111 │ test("Accept commits the two previewed lists even when canonical Markdown would reparse as one", async ({ page }) => {
+112 │   const editor = await setup(page);
+113 │   await page.route("**/api/suggestions", async route => {
+114 │     const { suggestion } = Schema.decodeUnknownSync(SuggestionResponse)(await (await route.fetch()).json());
+115 │     await route.fulfill({ json: { suggestion: { ...suggestion, replacement: "- Paper\n\n* Pencil" } } });
+116 │   });
+117 │   await page.keyboard.press("ControlOrMeta+k");
+118 │   await page.getByTestId("quick-improve").click();
+119 │   await state(editor, "pending");
+120 │   await expect(editor.locator("ins ul")).toHaveText(["Paper", "Pencil"]);
+121 │   const revision = Number(await editor.getAttribute("data-revision"));
+122 │   await page.getByTestId("accept").click();
+123 │   await state(editor, "idle");
+124 │   await expect(editor.locator(":scope > ul")).toHaveText(["Paper", "Pencil"]);
+125 │   expect(await markdown(editor)).toBe("# Notes\n\n- Paper\n\n- Pencil\n\nUnrelated ending.");
+126 │   await expect(editor).toHaveAttribute("data-revision", String(revision + 1));
+127 │ });
+128 │ 
+129 │ test("after a structural accept and reload, requests and the next accept use the stored revision", async ({ page }) => {
+130 │   const editor = await setup(page, "# Field notes 📖\n\n> Write down the very important details.\n\n- Paper\n- A pencil", "Write down");
+131 │   await page.route("**/api/suggestions", async route => {
+132 │     const { suggestion } = Schema.decodeUnknownSync(SuggestionResponse)(await (await route.fetch()).json());
+133 │     await route.fulfill({ json: { suggestion: { ...suggestion, replacement: "- Note the very important details." } } });
+134 │   }, { times: 1 });
+135 │   await page.keyboard.press("ControlOrMeta+k");
+136 │   await page.getByTestId("quick-improve").click();
+137 │   await page.getByTestId("accept").click();
+138 │   await expect(editor).toHaveAttribute("data-save-state", "saved");
+139 │   expect(await markdown(editor)).toContain("details.\n\n- Paper");
+140 │   await page.reload();
+141 │   await expect(editor).toHaveAttribute("data-save-state", "saved");
+142 │   const reopened = await markdown(editor);
+143 │   expect(reopened).toContain("details.\n- Paper");
+144 │   await editor.getByText("Paper", { exact: true }).click();
+145 │   await page.keyboard.press("ControlOrMeta+k");
+146 │   await page.getByTestId("prompt").fill("fail:GeneratorRateLimited");
+147 │   await page.getByTestId("prompt").press("Enter");
+148 │   await state(editor, "failed");
+149 │   await page.keyboard.press("Tab");
+150 │   await expect(page.getByTestId("retry")).toBeFocused();
+151 │   expect(await markdown(editor)).toBe(reopened);
+152 │   await page.keyboard.press("Escape");
+153 │   await page.keyboard.press("ControlOrMeta+k");
+154 │   const sent = request(page);
+155 │   await page.getByTestId("quick-improve").click();
+156 │   const input = Schema.decodeUnknownSync(SuggestionRequest)((await sent).postDataJSON());
+157 │   const stored = () => page.evaluate(id => JSON.parse(localStorage.getItem(`chiri:document:${id}`)!), input.documentId);
+158 │   expect(await stored()).toMatchObject({ markdown: input.markdown, revision: input.baseRevision });
+159 │   await page.getByTestId("accept").click();
+160 │   await expect(editor).toHaveAttribute("data-save-state", "saved");
+161 │   expect(await stored()).toMatchObject({ markdown: await markdown(editor), revision: input.baseRevision + 1 });
+162 │ });
+163 │ 
+164 │ test("a generating rule stays marked when the caret leaves it", async ({ page }) => {
+165 │   const editor = await setup(page, "Before the break.\n\n---\n\nAfter the break.", "Before the break.");
+166 │   await editor.evaluate(el => {
+167 │     const editor = (el as TiptapEditorHTMLElement).editor!;
+168 │     editor.commands.setNodeSelection(editor.state.doc.firstChild!.nodeSize);
+169 │   });
+170 │   let release!: () => void;
+171 │   const hold = new Promise<void>(resolve => { release = resolve; });
+172 │   await page.route("**/api/suggestions", async route => { await hold; await route.abort(); });
+173 │   try {
+174 │     await page.keyboard.press("ControlOrMeta+k");
+175 │     const sent = request(page);
+176 │     await page.getByTestId("quick-improve").click();
+177 │     const input = Schema.decodeUnknownSync(SuggestionRequest)((await sent).postDataJSON());
+178 │     expect(input.markdown.slice(input.target.from, input.target.to)).toBe("---");
+179 │     await editor.getByText("After the break.").click();
+180 │     await state(editor, "generating");
+181 │     await expect(editor.locator("mark > hr")).toBeVisible();
+182 │     await expect(editor.locator("p mark")).toHaveCount(0);
+183 │     await page.getByTestId("cancel").click();
+184 │     await state(editor, "idle");
+185 │     await expect(editor.locator("mark")).toHaveCount(0);
+186 │   } finally { release(); }
+187 │ });
+188 │ 
+189 │ test("edits while prompting, in flight and pending use mapped blocks, never the old offsets or revision", async ({ page }) => {
+190 │   const editor = await setup(page);
+191 │   await page.keyboard.press("ControlOrMeta+k");
+192 │   await prefix(editor, "Longer ");
+193 │   let release!: () => void;
+194 │   const hold = new Promise<void>(resolve => { release = resolve; });
+195 │   await page.route("**/api/suggestions", async route => { await hold; await route.continue(); }, { times: 1 });
+196 │   const first = request(page);
+197 │   await page.getByTestId("quick-improve").click();
+198 │   const sent = Schema.decodeUnknownSync(SuggestionRequest)((await first).postDataJSON());
+199 │   const original = "We utilize very clear words. A second sentence stays.";
+200 │   expect(sent.markdown).toBe(source.replace("# Notes", "# Longer Notes"));
+201 │   expect(sent.markdown.slice(sent.target.from, sent.target.to)).toBe(original);
+202 │   await state(editor, "generating");
+203 │   await expect(editor.locator("mark").first()).toBeVisible();
+204 │   await prefix(editor, "Again ");
+205 │   release();
+206 │   await state(editor, "stale");
+207 │   await expect(page.getByTestId("accept")).toBeDisabled();
+208 │   await expect(page.getByTestId("stale-notice")).toBeVisible();
+209 │   const regenerated = request(page);
+210 │   await page.getByTestId("regenerate").click();
+211 │   const next = Schema.decodeUnknownSync(SuggestionRequest)((await regenerated).postDataJSON());
+212 │   expect(next.target.from).toBe(sent.target.from + "Again ".length);
+213 │   expect(next.markdown.slice(next.target.from, next.target.to)).toBe(original);
+214 │   expect(next.baseRevision).toBe(sent.baseRevision + 1);
+215 │   await state(editor, "pending");
+216 │   await prefix(editor, "Third ");
+217 │   await state(editor, "stale");
+218 │   await expect(editor).toHaveAttribute("data-save-state", "saving");
+219 │   await editor.evaluate(el => {
+220 │     const editor = (el as TiptapEditorHTMLElement).editor!, doc = editor.state.doc;
+221 │     const start = doc.firstChild!.nodeSize;
+222 │     editor.view.dispatch(editor.state.tr.delete(start, start + doc.child(1).nodeSize));
+223 │   });
+224 │   await state(editor, "idle");
+225 │   await expect(page.getByText(copy["stale.notice"])).toBeVisible();
+226 │   await expect(page.getByTestId("regenerate")).toHaveCount(0);
+227 │ });
+228 │ 
+229 │ test("retry after an edit sends current text and revision; every fake failure is actionable", async ({ page }) => {
+230 │   const editor = await setup(page);
+231 │   for (const [tag, message] of [
+232 │     ["GeneratorRateLimited", copy["error.rateLimited"]], ["GeneratorUnavailable", copy["error.unavailable"]],
+233 │     ["GeneratorRefused", copy["error.refused"]], ["InvalidGeneratorOutput", copy["error.invalidOutput"]],
+234 │     ["GeneratorMisconfigured", copy["error.misconfigured"]], ["noop", copy.noChange],
+235 │   ]) {
+236 │     await page.keyboard.press("ControlOrMeta+k");
+237 │     const field = page.getByTestId("prompt");
+238 │     await field.fill(tag === "noop" ? tag : `fail:${tag}`);
+239 │     const first = request(page);
+240 │     await field.press("Enter");
+241 │     const sent = Schema.decodeUnknownSync(SuggestionRequest)((await first).postDataJSON());
+242 │     await state(editor, "failed");
+243 │     await expect(page.getByTestId("failure-message")).toHaveText(message!);
+244 │     await expect(page.getByTestId("retry")).toBeEnabled();
+245 │     if (tag === "GeneratorRateLimited") {
+246 │       await prefix(editor, "Shift ");
+247 │       const retry = request(page);
+248 │       await page.getByTestId("retry").click();
+249 │       const next = Schema.decodeUnknownSync(SuggestionRequest)((await retry).postDataJSON());
+250 │       expect(next.target.from).toBe(sent.target.from + "Shift ".length);
+251 │       expect(next.markdown.slice(next.target.from, next.target.to)).toBe(sent.markdown.slice(sent.target.from, sent.target.to));
+252 │       expect(next.baseRevision).toBe(sent.baseRevision + 1);
+253 │       await state(editor, "failed");
+254 │     }
+255 │     await page.getByTestId("dismiss").press("Escape");
+256 │     await state(editor, "idle");
+257 │   }
+258 │ });

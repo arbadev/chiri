@@ -1,0 +1,123 @@
+{
+  "runId": "79a8d6d7-a1b1-44e4-90bb-ab2976cd0792",
+  "parentSessionId": "01a23205-197a-76a1-897f-e76b958667d3",
+  "agent": "reviewer",
+  "task": "[prompt redacted]",
+  "exitCode": 0,
+  "model": "openai-codex/gpt-6.2-astra:high",
+  "usage": {
+    "input": 30603,
+    "output": 3253,
+    "cacheRead": 162560,
+    "cacheWrite": 0,
+    "cost": 0.43996799999999997,
+    "turns": 10
+  },
+  "acceptance": {
+    "status": "attested",
+    "evidenceStatus": "attested",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "attested",
+      "explicit": false,
+      "inferredReason": [
+        "default lightweight attestation"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Return a concise result and residual risks when applicable",
+          "evidence": [
+            "manual-notes",
+            "residual-risks"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "manual-notes",
+        "residual-risks"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "default lightweight attestation"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Return a concise result and residual risks when applicable",
+        "evidence": [
+          "manual-notes",
+          "residual-risks"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "Verified the submitted regression and reproduced two distinct caret failures with production mapping logic."
+        }
+      ],
+      "changedFiles": [],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "git diff --check 2423df1..f39309ae2ae753c8a115b44c938d199ea7c9befe",
+          "result": "passed",
+          "summary": "No whitespace errors."
+        },
+        {
+          "command": "node -e (read-only EditorState probe)",
+          "result": "passed",
+          "summary": "Executed the selection-mapping block from flow.ts against three paragraph replacements; resulting caret positions were 9, 2720, and 8."
+        }
+      ],
+      "validationOutput": [
+        "Fixture: 9 expected, 9 actual. Surviving word: 9 expected, 2720 actual. Deleted letter: previous local boundary 2716, new position 8."
+      ],
+      "residualRisks": [
+        "No browser or full gate rerun; probes exercised selection mapping, not DOM focus or assistive technology."
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Review only; no writes.",
+      "reviewFindings": [
+        "Blocker: a surviving unique word loses its caret when nearby edits invalidate both snippets.",
+        "Blocker: a deleted character can falsely anchor to distant prose."
+      ],
+      "manualNotes": "Both counterexamples use the existing fake generator’s phrase replacements and the submitted fixture’s paragraph length."
+    }
+  },
+  "launchContractDigest": "4d48b57f4fd15becbba6f1dce885c1c16b8109d9680532848ee3b682e17299b1",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:11833acee06d5620"
+    ],
+    "configured": [],
+    "required": [
+      "bili"
+    ],
+    "effective": [
+      "sha256:11833acee06d5620",
+      "sha256:203d6228071e90a3"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "required": 0,
+      "effective": 0
+    }
+  },
+  "transcriptPath": "/Users/and3/.pi/agent/sessions/--Users-and3-.treehouse-chiri-8e776d-2-chiri--/subagent-artifacts/79a8d6d7-a1b1-44e4-90bb-ab2976cd0792_reviewer_transcript.jsonl",
+  "skills": [],
+  "timestamp": 1796136595969
+}
