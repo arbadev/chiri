@@ -2,11 +2,21 @@ import { Clock, Effect, Result } from "effect";
 import { TestClock } from "effect/testing";
 import { describe, expect, test } from "vitest";
 import type { DocumentRepository } from "../../src/application/ports/document-repository";
-import { DocumentId, Revision } from "../../src/domain/model";
+import { type Document, DocumentId, Revision } from "../../src/domain/model";
 import { documentOpening } from "../../src/domain/title";
 import { document, otherId } from "../fixtures/eng-2";
 
 type Repository = typeof DocumentRepository.Service;
+
+// A store other browsers write to creates a document only at revision 0, so a document at a later revision is
+// created at 0 and saved up to it, as writers' saves bring a document there.
+function seed(repo: Repository, doc: Document) {
+  return Effect.gen(function*() {
+    let stored = yield* repo.create({ ...doc, revision: Revision.make(0) });
+    while (stored.revision < doc.revision) stored = yield* repo.save({ ...doc, revision: Revision.make(stored.revision + 1) }, stored.revision);
+    return stored;
+  });
+}
 
 // `openTwoTabs` opens two tabs on one new store; a store no other tab can reach hands out the same repository twice.
 export function documentRepositoryContract(name: string, make: (clock?: Clock.Clock) => Repository, openTwoTabs = (clock?: Clock.Clock): readonly [Repository, Repository] => {
@@ -26,7 +36,8 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
     test("a document lists with its id, the title from its opening heading and when it was saved", () => timed(Effect.gen(function*() {
       const repo = make(yield* Clock.Clock);
       yield* TestClock.adjust("1 second");
-      yield* repo.create(document);
+      // Created directly, at the revision every store takes: what the list shows here is what create itself stored.
+      yield* repo.create({ ...document, revision: Revision.make(0) });
       expect(yield* repo.list()).toEqual([{ id: document.id, title: "📝 Notes", opening: "Deadlines are very important.", savedAt: 1000 }]);
     })));
 
@@ -34,7 +45,7 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
       const repo = make(yield* Clock.Clock);
       for (const each of [document, { ...document, id: otherId }, third]) {
         yield* TestClock.adjust("1 second");
-        yield* repo.create(each);
+        yield* seed(repo, each);
       }
       expect((yield* repo.list()).map(({ id, savedAt }) => [id, savedAt])).toEqual([[third.id, 3000], [otherId, 2000], [document.id, 1000]]);
       yield* TestClock.adjust("1 second");
@@ -47,7 +58,7 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
       const repo = make(yield* Clock.Clock);
       const renamed = next("# Field notes\n\nDeadlines are very important.");
       const untitled = next("Deadlines first.\n\n# A later heading", renamed);
-      yield* repo.create(document);
+      yield* seed(repo, document);
       yield* repo.save(renamed, document.revision);
       expect((yield* repo.list()).map(({ title, opening }) => [title, opening])).toEqual([["Field notes", "Deadlines are very important."]]);
       yield* repo.save(untitled, renamed.revision);
@@ -56,8 +67,8 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
 
     test("each document lists with its first words after the title, bounded, and an empty one with neither title nor words", () => timed(Effect.gen(function*() {
       const repo = make(yield* Clock.Clock);
-      const long = { ...third, markdown: `# Long\n\n${"Seed swap notes ".repeat(40)}` };
-      const empty = { ...document, id: otherId, markdown: "" };
+      const long = { ...third, revision: Revision.make(0), markdown: `# Long\n\n${"Seed swap notes ".repeat(40)}` };
+      const empty = { ...document, id: otherId, revision: Revision.make(0), markdown: "" };
       yield* repo.create(long);
       yield* repo.create(empty);
       const listed = new Map((yield* repo.list()).map(summary => [summary.id, summary]));
@@ -71,10 +82,10 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
     test("a document created or saved in another tab appears in this tab's next list", () => timed(Effect.gen(function*() {
       const [here, there] = openTwoTabs(yield* Clock.Clock);
       yield* TestClock.adjust("1 second");
-      yield* here.create(third);
+      yield* seed(here, third);
       expect(yield* here.list()).toEqual([{ id: third.id, title: null, opening: "Notes without a heading.", savedAt: 1000 }]);
       yield* TestClock.adjust("1 second");
-      yield* there.create(document);
+      yield* seed(there, document);
       expect(yield* here.list()).toEqual([
         { id: document.id, title: "📝 Notes", opening: "Deadlines are very important.", savedAt: 2000 },
         { id: third.id, title: null, opening: "Notes without a heading.", savedAt: 1000 },
@@ -86,18 +97,19 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
 
     test("create, get and save agree; other documents stay untouched", async () => {
       const repo = make();
-      const other = { ...document, id: otherId };
-      const updated = { ...document, markdown: "revised", revision: Revision.make(document.revision + 1) };
-      expect(await Effect.runPromise(repo.create(document))).toEqual(document);
+      // Every store takes a new document at revision 0.
+      const created = { ...document, revision: Revision.make(0) }, other = { ...created, id: otherId };
+      const updated = { ...created, markdown: "revised", revision: Revision.make(created.revision + 1) };
+      expect(await Effect.runPromise(repo.create(created))).toEqual(created);
       await Effect.runPromise(repo.create(other));
-      expect(await Effect.runPromise(repo.get(document.id))).toEqual(document);
-      expect(await Effect.runPromise(repo.save(updated, document.revision))).toEqual(updated);
+      expect(await Effect.runPromise(repo.get(document.id))).toEqual(created);
+      expect(await Effect.runPromise(repo.save(updated, created.revision))).toEqual(updated);
       expect(await Effect.runPromise(repo.get(document.id))).toEqual(updated);
       expect(await Effect.runPromise(repo.get(other.id))).toEqual(other);
     });
     test("a cancelled write changes neither the document nor its save time", () => timed(Effect.gen(function*() {
       const repo = make(yield* Clock.Clock);
-      yield* repo.create(document);
+      yield* seed(repo, document);
       const listed = yield* repo.list();
       yield* TestClock.adjust("1 second");
       expect(yield* Effect.flip(repo.save(next("cancelled"), document.revision, Effect.fail("cancelled")))).toBe("cancelled");
@@ -107,21 +119,21 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
     test("a stale expected revision fails without overwriting the winning edit", async () => {
       const repo = make();
       const winner = { ...document, revision: Revision.make(document.revision + 1), markdown: "winner" };
-      await Effect.runPromise(repo.create(document));
+      await Effect.runPromise(seed(repo, document));
       await Effect.runPromise(repo.save(winner, document.revision));
       expect((await Effect.runPromise(Effect.flip(repo.save({ ...winner, markdown: "late" }, document.revision))))._tag).toBe("RevisionConflict");
       expect(await Effect.runPromise(repo.get(document.id))).toEqual(winner);
     });
     test("when two writers save against one revision, exactly one wins", async () => {
       const [a, b] = openTwoTabs();
-      await Effect.runPromise(a.create(document));
+      await Effect.runPromise(seed(a, document));
       const results = await Promise.all([a, b].map((r, i) => Effect.runPromise(Effect.result(r.save(next(`writer ${i}`), document.revision)))));
       expect(results.filter(Result.isFailure).map(r => r.failure._tag)).toEqual(["RevisionConflict"]);
       expect(results.filter(Result.isSuccess).map(r => r.success)).toEqual([await Effect.runPromise(b.get(document.id))]);
     });
     test("a save cannot reuse or roll back a revision", async () => {
       const repo = make();
-      await Effect.runPromise(repo.create(document));
+      await Effect.runPromise(seed(repo, document));
       for (const revision of [document.revision, Revision.make(document.revision - 1)]) {
         const next = { ...document, revision, markdown: "unversioned change" };
         expect((await Effect.runPromise(Effect.flip(repo.save(next, document.revision))))._tag).toBe("RevisionConflict");
@@ -131,7 +143,7 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
     // SEC-2: a save that named the largest revision used to leave a document that no later save could follow.
     test("a save cannot skip a revision: it is refused like a stale one, and the next save still lands", async () => {
       const repo = make();
-      await Effect.runPromise(repo.create(document));
+      await Effect.runPromise(seed(repo, document));
       for (const revision of [document.revision + 2, Number.MAX_SAFE_INTEGER]) {
         const jump = { ...document, revision: Revision.make(revision), markdown: "jumped" };
         expect((await Effect.runPromise(Effect.flip(repo.save(jump, document.revision))))._tag).toBe("RevisionConflict");
@@ -148,8 +160,8 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
     });
     test("duplicate create fails without replacing the original", async () => {
       const repo = make();
-      await Effect.runPromise(repo.create(document));
-      expect((await Effect.runPromise(Effect.flip(repo.create({ ...document, markdown: "collision" }))))._tag).toBe("DocumentAlreadyExists");
+      await Effect.runPromise(seed(repo, document));
+      expect((await Effect.runPromise(Effect.flip(repo.create({ ...document, revision: Revision.make(0), markdown: "collision" }))))._tag).toBe("DocumentAlreadyExists");
       expect(await Effect.runPromise(repo.get(document.id))).toEqual(document);
     });
 
@@ -157,7 +169,7 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
     const failure = <A, E extends { readonly _tag: string }>(operation: Effect.Effect<A, E>) => Effect.runPromise(Effect.flip(operation)).then(error => error._tag);
     test("a document has no history until one is saved with its text; the two are read back together", async () => {
       const repo = make();
-      await Effect.runPromise(repo.create(document));
+      await Effect.runPromise(seed(repo, document));
       expect(await Effect.runPromise(repo.getEntry(document.id))).toEqual({ document, sync: null });
       const edited = next("with a history");
       expect(await Effect.runPromise(repo.saveEntry(edited, "AAAA", document.revision))).toEqual(edited);
@@ -167,7 +179,7 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
     test("a first history is added once, to the same text, keeping its revision and save time", () => timed(Effect.gen(function*() {
       const repo = make(yield* Clock.Clock);
       yield* TestClock.adjust("1 second");
-      yield* repo.create(document);
+      yield* seed(repo, document);
       yield* TestClock.adjust("1 second");
       expect(yield* Effect.flip(repo.saveEntry({ ...document, markdown: "other text" }, "AAAA", document.revision))).toMatchObject({ _tag: "RevisionConflict" });
       expect(yield* repo.saveEntry(document, "AAAA", document.revision)).toEqual(document);
@@ -177,7 +189,7 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
     })));
     test("when two writers add a first history at once, exactly one is kept", async () => {
       const [a, b] = openTwoTabs();
-      await Effect.runPromise(a.create(document));
+      await Effect.runPromise(seed(a, document));
       const results = await Promise.all([a, b].map((r, i) => Effect.runPromise(Effect.result(r.saveEntry(document, `AAA${i}`, document.revision)))));
       expect(results.filter(Result.isFailure).map(r => r.failure._tag)).toEqual(["RevisionConflict"]);
       const kept = results.findIndex(Result.isSuccess);
@@ -185,7 +197,7 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
     });
     test("a history replaces another only over the revision it was read at, and only by advancing it", async () => {
       const repo = make();
-      await Effect.runPromise(repo.create(document));
+      await Effect.runPromise(seed(repo, document));
       const first = next("first");
       await Effect.runPromise(repo.saveEntry(first, "AAAA", document.revision));
       expect(await failure(repo.saveEntry(next("late"), "BBBB", document.revision))).toBe("RevisionConflict");
@@ -199,7 +211,7 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
     });
     test("a history cannot skip a revision either, before or after the first history", async () => {
       const repo = make();
-      await Effect.runPromise(repo.create(document));
+      await Effect.runPromise(seed(repo, document));
       const jumps = async (sync: string) => {
         for (const revision of [document.revision + 2, Number.MAX_SAFE_INTEGER]) {
           expect(await failure(repo.saveEntry({ ...document, revision: Revision.make(revision) }, sync, document.revision))).toBe("RevisionConflict");
@@ -226,10 +238,24 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
 export function sharedHistoryContract(name: string, make: () => Repository) {
   test(`${name}: text alone never replaces a document that has a history`, async () => {
     const repo = make(), edited = { ...document, markdown: "with a history", revision: Revision.make(document.revision + 1) };
-    await Effect.runPromise(repo.create(document));
+    await Effect.runPromise(seed(repo, document));
     await Effect.runPromise(repo.saveEntry(edited, "AAAA", document.revision));
     const plain = { ...edited, markdown: "text only", revision: Revision.make(edited.revision + 1) };
     expect((await Effect.runPromise(Effect.flip(repo.save(plain, edited.revision))))._tag).toBe("RevisionConflict");
     expect(await Effect.runPromise(repo.getEntry(document.id))).toEqual({ document: edited, sync: "AAAA" });
+  });
+}
+
+// SEC-2: stores other browsers write to take a new document only at revision 0. A browser's own stores take any
+// revision, since only that browser writes them, as when a page copies a document it already holds into memory.
+export function sharedCreateContract(name: string, make: () => Repository) {
+  test(`${name}: a new document starts at revision 0; any other is refused like a stale save, and nothing is stored`, async () => {
+    const repo = make();
+    for (const created of [{ ...document, revision: Revision.make(1) }, { ...document, markdown: "", revision: Revision.make(Number.MAX_SAFE_INTEGER) }]) {
+      expect((await Effect.runPromise(Effect.flip(repo.create(created))))._tag).toBe("RevisionConflict");
+    }
+    expect(await Effect.runPromise(repo.list())).toEqual([]);
+    const created = { ...document, revision: Revision.make(0) };
+    expect(await Effect.runPromise(repo.create(created))).toEqual(created);
   });
 }

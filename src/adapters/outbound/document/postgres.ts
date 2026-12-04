@@ -34,6 +34,7 @@ export function makePostgresRepository(sql: postgres.Sql): typeof DocumentReposi
     }),
     create: document => Effect.gen(function*() {
       const now = new Date(yield* Clock.currentTimeMillis), { id, markdown, revision } = document;
+      if (revision !== 0) return yield* Effect.fail(new RevisionConflict());
       const rows = yield* query(() => sql`INSERT INTO documents (id, markdown, revision, title, opening, created_at, updated_at)
         VALUES (${id}, ${markdown}, ${revision}, ${documentTitle(markdown)}, ${documentOpening(markdown)}, ${now}, ${now})
         ON CONFLICT (id) DO NOTHING RETURNING id`);

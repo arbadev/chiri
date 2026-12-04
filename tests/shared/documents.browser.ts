@@ -929,3 +929,18 @@ test("a save that skips revisions is refused, with or without a history, and the
   await saved(page);
   expect(refused).toEqual([409, 409]);
 });
+
+// SEC-2: one crafted create used to leave a blank document that no save could follow, and New document reused it.
+test("a document created at a later revision is refused, so New document still opens one that saves", async ({ page, request }) => {
+  const crafted = randomUUID(), missing = `/d/${randomUUID()}`, words = "Words after the crafted create.";
+  const refused = (await request.post("/api/documents", { data: { id: crafted, revision: Number.MAX_SAFE_INTEGER, markdown: "" } })).status();
+  await page.goto(missing);
+  await page.getByRole("button", { name: copy["documents.new"], exact: true }).click();
+  await expect.poll(() => new URL(page.url()).pathname).not.toBe(missing);
+  await saved(page);
+  const id = new URL(page.url()).pathname.slice("/d/".length);
+  await page.keyboard.insertText(words);
+  await expect.poll(async () => (await (await request.get(`/api/documents/${id}`)).json()).markdown).toContain(words);
+  await saved(page);
+  expect([refused, id === crafted]).toEqual([409, false]);
+});

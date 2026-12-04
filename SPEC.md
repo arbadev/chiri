@@ -491,7 +491,7 @@ type SuggestionGeneratorError =
 
 interface DocumentRepository {
   get(id: DocumentId): Effect<Document, DocumentNotFound | RepositoryError>
-  create(document: Document): Effect<Document, DocumentAlreadyExists | RepositoryError>
+  create(document: Document): Effect<Document, DocumentAlreadyExists | RevisionConflict | RepositoryError>
   save(document: Document, expectedRevision: Revision):
     Effect<Document, RevisionConflict | DocumentNotFound | RepositoryError>
   list(): Effect<ReadonlyArray<DocumentSummary>, RepositoryError>   // card 3; newest save first
@@ -505,7 +505,7 @@ interface DocumentSummary { id: DocumentId; title: string | null; opening: strin
 interface CollaborationTransport { /* connect(documentId, clientId): send updates and presence; receive events */ }
 ```
 
-Ports are Effect services (`Context.Service`) provided by `Layer`s. `save` takes the expected revision from day one, so storage with real concurrency keeps the same contract. The saved document names the next revision, `expectedRevision + 1`. Every store refuses any other as a `RevisionConflict`, as it refuses a stale save, so no save can move a document to a revision the next save cannot follow (SEC-2). `create` still stores the revision it is given, so one request can still make a document, a blank one New document would reuse included, that no save can follow; closing that is a follow-up.
+Ports are Effect services (`Context.Service`) provided by `Layer`s. `save` takes the expected revision from day one, so storage with real concurrency keeps the same contract. The saved document names the next revision, `expectedRevision + 1`. Every store refuses any other as a `RevisionConflict`, as it refuses a stale save, so no save can move a document to a revision the next save cannot follow (SEC-2). A store other browsers write to (PostgreSQL, behind `POST /api/documents`) creates a document only at revision 0 and refuses any other as a `RevisionConflict`, while a browser's own stores take a document at its own revision, since only that browser writes them, as when a page copies a document it already holds into memory (§8).
 
 Card 4 (ENG-10) added `getEntry` and `saveEntry` so shared storage keeps a document's co-editing history beside its text. The history is opaque text (base64 of the editor's sync bytes), never a field of `Document`, and every adapter only stores it. The two are read together and written together under `save`'s revision check: a write advances the revision by one, except the first history added to a document that has none, which must leave its text, revision and save time unchanged. PostgreSQL and the in-memory store refuse a text-only `save` over a document that has a history. Browser storage implements the pair over its own record; its editor must use its history store, not a plain save, to preserve the history (§9).
 
@@ -552,7 +552,7 @@ The HTTP reader stops at 4 MiB of UTF-8 JSON, including streamed bodies. All POS
 
 Limits, enforced when decoding: `markdown` up to 100,000 characters; the target inside the document and up to 20,000 characters (normally non-empty; `emptyLine: true` covers exactly a blank block at paragraph boundaries, either zero UTF-16 units or a whole `&nbsp;` storage marker, without a focus); optional `focus` 1 to 20,000 UTF-16 units (plain text, not Markdown offsets); `instruction` 1 to 500 characters; `history` up to 5 turns. These constants live in one shared module.
 
-The handlers use Web `Request` and `Response`; the Next.js route files only re-export them. With shared storage, `GET /api/documents` lists summaries, `POST` creates from a document (201), `GET /api/documents/<uuid>` reads (with `?history`, the document and its `sync` history, or `null` for none), and `PUT` there saves `{ document, expectedRevision }`, or with `sync` the document and its history together; the address and body id must match, and the document names the next revision (§4.4), or the same one only to add a first history. Successful writes return the document. A history is base64 of at most 2 MiB, the size of a relay room, so a save with the longest Markdown still fits the body limit. Bodies must be JSON, at most 4 MiB; Markdown is limited to 100,000 UTF-16 units of PostgreSQL text (valid Unicode, no NUL). Responses are not cached. Errors contain only `{ error: { _tag } }`, not SQL, credentials or the document.
+The handlers use Web `Request` and `Response`; the Next.js route files only re-export them. With shared storage, `GET /api/documents` lists summaries, `POST` creates from a document at revision 0 (201; any other revision is a 409 `RevisionConflict`), `GET /api/documents/<uuid>` reads (with `?history`, the document and its `sync` history, or `null` for none), and `PUT` there saves `{ document, expectedRevision }`, or with `sync` the document and its history together; the address and body id must match, and the document names the next revision (§4.4), or the same one only to add a first history. Successful writes return the document. A history is base64 of at most 2 MiB, the size of a relay room, so a save with the longest Markdown still fits the body limit. Bodies must be JSON, at most 4 MiB; Markdown is limited to 100,000 UTF-16 units of PostgreSQL text (valid Unicode, no NUL). Responses are not cached. Errors contain only `{ error: { _tag } }`, not SQL, credentials or the document.
 
 Every page, asset and API response carries `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, and none says `X-Powered-By` (`next.config.ts`, SEC-2). There is no content security policy: the inline theme script and Next's own inline scripts would need hashes or nonces.
 
@@ -569,7 +569,7 @@ Every page, asset and API response carries `X-Frame-Options: DENY`, `X-Content-T
 | `GeneratorMisconfigured` | Adapter, composition | 503 | Missing or rejected key, unknown provider or model. Never contains key material. |
 | `UnexpectedFailure` | Route | 500 | Anything unexpected; a fixed generic message, nothing from the request or the environment. |
 | `DocumentMismatch`, `StaleSuggestion` | Domain | — | Apply refused, in the browser. |
-| `RevisionConflict`, `DocumentNotFound`, `DocumentAlreadyExists`, `RepositoryError` | Document routes | 409, 404, 409, 503 | Stale save, missing id, duplicate create, unavailable storage. |
+| `RevisionConflict`, `DocumentNotFound`, `DocumentAlreadyExists`, `RepositoryError` | Document routes | 409, 404, 409, 503 | Stale save (or one that skips a revision, or a create not at revision 0), missing id, duplicate create, unavailable storage. |
 
 ### 4.8 Composition and configuration
 

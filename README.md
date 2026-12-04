@@ -42,7 +42,7 @@ Compose reads `.env.local` if present and publishes only on loopback. Use a trus
 
 ### Co-editing limits
 
-- Shared storage has no accounts. As the invitation says, anyone who can reach the server can open and edit **every** shared document. Each save must name the next revision, so a save can no longer push a document so high that no later save fits. One request can still create a document that high, and New document reuses it if it is blank; only the database can repair a document in that state.
+- Shared storage has no accounts. As the invitation says, anyone who can reach the server can open and edit **every** shared document. A new document must start at revision 0 and each save must name the next one, so no request can push a document so high that no later save fits; a document an earlier version let that happen to can only be repaired in the database.
 - Deleted words stay readable on the server until it restarts, even in a document only you have open, to anyone with its address: every open document’s edits pass through the live relay, which keeps them in memory.
 - A hidden or covered window stays in the other writers’ headers while its browser holds at most four Chiri pages. With more, or where the browser has no Web Locks (plain HTTP at a network address), a hidden page leaves until it is shown again, as it also does if its connection drops while hidden. A writer whose network dies without closing the connection stays listed until the server notices, which can take minutes.
 - The supported case is two writers on one app process; deleting a block or changing its kind while someone types in it can lose those words.

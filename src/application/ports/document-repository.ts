@@ -19,7 +19,10 @@ export interface DocumentEntry { readonly document: Document; readonly sync: str
 
 export class DocumentRepository extends Context.Service<DocumentRepository, {
   readonly get: (id: DocumentId) => Effect.Effect<Document, DocumentNotFound | RepositoryError>;
-  readonly create: (document: Document) => Effect.Effect<Document, DocumentAlreadyExists | RepositoryError>;
+  // A store other browsers write to (PostgreSQL, behind POST /api/documents) takes a new document only at revision 0,
+  // refusing any other as a RevisionConflict; a browser's own stores take any revision, since only that browser writes
+  // them, as when a page copies a document it already holds into memory.
+  readonly create: (document: Document) => Effect.Effect<Document, DocumentAlreadyExists | RevisionConflict | RepositoryError>;
   // The document names the next revision, expectedRevision + 1; any other is refused as a RevisionConflict.
   // Check under the storage lock (before sending a remote write). Once submitted, return its real acknowledgement.
   readonly save: <E = never>(document: Document, expectedRevision: Revision, beforeWrite?: Effect.Effect<void, E>) =>

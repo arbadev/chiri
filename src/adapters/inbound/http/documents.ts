@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { DocumentRepository } from "../../../application/ports/document-repository";
-import { InvalidRequest, RepositoryError } from "../../../domain/errors";
+import { InvalidRequest, RepositoryError, RevisionConflict } from "../../../domain/errors";
 import { DocumentId } from "../../../domain/model";
 import { readBody } from "./body";
 import { documentStatus, SaveDocument, StoredDocument } from "./document-contract";
@@ -34,6 +34,8 @@ export function makeDocumentHandlers(source: Effect.Effect<typeof DocumentReposi
     })),
     create: (request: Request) => respond(request, Effect.gen(function*() {
       const document = yield* Schema.decodeUnknownEffect(StoredDocument)(yield* body(request)).pipe(Effect.mapError(invalid));
+      // Every new document starts at revision 0, so no request can create one that no save can follow.
+      if (document.revision !== 0) return yield* Effect.fail(new RevisionConflict());
       return yield* (yield* DocumentRepository).create(document);
     }), 201),
     save: (request: Request, address: Address) => respond(request, Effect.gen(function*() {

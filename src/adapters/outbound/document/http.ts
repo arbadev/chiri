@@ -31,7 +31,8 @@ export function makeHttpRepository(send: typeof fetch = (...args) => fetch(...ar
       Effect.flatMap(json => Schema.decodeUnknownEffect(Summaries)(json).pipe(Effect.mapError(unavailable))),
     ),
     get: id => request(address(id), "GET", undefined, missing).pipe(Effect.flatMap(documentAt(id))),
-    create: document => request("/api/documents", "POST", document, tag => tag === "DocumentAlreadyExists" ? new DocumentAlreadyExists() : unavailable())
+    create: document => request("/api/documents", "POST", document, tag => tag === "DocumentAlreadyExists" ? new DocumentAlreadyExists()
+      : tag === "RevisionConflict" ? new RevisionConflict() : unavailable())
       .pipe(Effect.flatMap(documentAt(document.id))),
     save: (document, expectedRevision, beforeWrite = Effect.void) => Effect.andThen(beforeWrite,
       request(address(document.id), "PUT", { document, expectedRevision }, conflict).pipe(Effect.flatMap(documentAt(document.id)))),

@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import postgres from "postgres";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { initializeDocuments, makePostgresRepository } from "../../src/adapters/outbound/document/postgres";
-import { documentRepositoryContract, sharedHistoryContract } from "../contract/document-repository";
+import { documentRepositoryContract, sharedCreateContract, sharedHistoryContract } from "../contract/document-repository";
 import { document } from "../fixtures/eng-2";
 
 let sql: postgres.Sql;
@@ -21,6 +21,7 @@ afterEach(async () => { await sql?.end({ timeout: 1 }); });
 const open = () => makePostgresRepository(sql);
 documentRepositoryContract("PostgreSQL", open, () => [open(), open()]);
 sharedHistoryContract("PostgreSQL", open);
+sharedCreateContract("PostgreSQL", open);
 
 test("a table from before co-editing gains the history column on start and keeps every row", async () => {
   // A table of the shape ENG-7 created, in this connection's own temporary schema.

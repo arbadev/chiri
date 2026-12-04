@@ -4,7 +4,7 @@ import { makeDocumentHandlers } from "../../../src/adapters/inbound/http/documen
 import { makeHttpRepository } from "../../../src/adapters/outbound/document/http";
 import { makeInMemoryRepository } from "../../../src/adapters/outbound/document/in-memory";
 import { MAX_MARKDOWN_LENGTH } from "../../../src/domain/limits";
-import { documentRepositoryContract, sharedHistoryContract } from "../../contract/document-repository";
+import { documentRepositoryContract, sharedCreateContract, sharedHistoryContract } from "../../contract/document-repository";
 import { document, otherId } from "../../fixtures/eng-2";
 
 const address = (documentId: string) => ({ params: Promise.resolve({ documentId }) });
@@ -31,8 +31,19 @@ documentRepositoryContract("HTTP to document handlers", clock => server(clock).c
   return [client(), client()];
 });
 sharedHistoryContract("HTTP to document handlers", () => server().client());
+sharedCreateContract("HTTP to document handlers", () => server().client());
 
 describe("document routes", () => {
+  // SEC-2: one crafted create could leave a document, a blank one New document reuses included, that no save can follow.
+  test("POST creates only at revision 0: any other is a 409 RevisionConflict that stores nothing", async () => {
+    const { handlers, store } = server();
+    for (const revision of [1, Number.MAX_SAFE_INTEGER]) {
+      const refused = await handlers.create(post(JSON.stringify({ ...document, markdown: "", revision })));
+      expect([refused.status, await refused.json()]).toEqual([409, { error: { _tag: "RevisionConflict" } }]);
+    }
+    expect(await Effect.runPromise(store.list())).toEqual([]);
+    expect((await handlers.create(post(JSON.stringify({ ...document, revision: 0 })))).status).toBe(201);
+  });
   test.each([
     ["bad id", { ...document, id: "not-an-id" }], ["negative revision", { ...document, revision: -1 }],
     ["oversized markdown", { ...document, markdown: "x".repeat(MAX_MARKDOWN_LENGTH + 1) }],
