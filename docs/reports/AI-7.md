@@ -1,6 +1,6 @@
 # AI-7 report: a co-author worth asking
 
-Ticket: AI-7   Commit: the commit that carries this report   Branch: fm/chiri-ai-7 (on main `cad007a`)
+Ticket: AI-7   Commit: the commit that carries this report   Branch: fm/chiri-ai-7 (on main `1f71ea0`)
 
 ## In short
 
@@ -17,7 +17,7 @@ The goal of nine passages in ten is not met. The misses are explained below. The
 
 | Run | Wording | When (UTC) | What |
 | --- | --- | --- | --- |
-| Baseline | main at `b7121b3` | 15:38–15:43, and 16:26–16:27 for the e-mail and trip passages | writing set ×3, eval suite ×1 |
+| Baseline | main at `af80436` | 15:38–15:43, and 16:26–16:27 for the e-mail and trip passages | writing set ×3, eval suite ×1 |
 | Final | this commit | 16:28–16:33 | tone-only set ×3 (all 10 text passages), writing set ×3 (9 passages complete), eval suite ×2 |
 | Final, other models | this commit | 16:30–16:33 | eval suite ×1 on Haiku 5.5, DeepSeek V4.1 Flash and GPT 6.1 Terra |
 
@@ -167,7 +167,7 @@ From the drafts alone:
 
 Run on the rebased commit as the shared-host rule asks: `npm run check` on its own, then `npx playwright test --workers=4`, then `npm run secret-scan` and a build. Lint has one warning, in `presence.tsx` from main (DSN-9); this ticket changed no `.tsx` file.
 
-| Check | Before (main `cad007a`) | After |
+| Check | Before (main `1f71ea0`) | After |
 | --- | --- | --- |
 | Unit tests | 1,215 passed | 1,243 passed (+28, none removed or skipped) |
 | Browser tests | 504 listed | 504 passed (3.3 min); no browser test changed |

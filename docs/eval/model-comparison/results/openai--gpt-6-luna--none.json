@@ -3,7 +3,7 @@
   "provider": "openrouter",
   "configuration": "openai/gpt-6-luna@none",
   "name": "GPT Luna, effort none (the default at the time)",
-  "commit": "b7121b3",
+  "commit": "af80436",
   "date": "2026-12-04",
   "suite": "eval (model-comparison cases)",
   "sampleSize": 73,

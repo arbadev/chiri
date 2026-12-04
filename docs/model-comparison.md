@@ -6,10 +6,10 @@ menu: GPT Luna with effort none, Claude Haiku 5.5, DeepSeek V4.1 Flash and GPT 6
 low. ("Effort" is how much the model reasons before it answers.) Five more were picked from OpenRouter's public model
 list (section 7 says how).
 
-**When and how.** On 4 December 2026, at commit `b7121b3`, through the assessment's OpenRouter key, which had a cap of
+**When and how.** On 4 December 2026, at commit `af80436`, through the assessment's OpenRouter key, which had a cap of
 5 dollars. Every suggestion went through the product's own prompt and OpenRouter adapter. The key expired later the
-same day, at about 16:33 UTC. A second round on a reworded prompt (a change made after `b7121b3`) was planned and
-could not run. So each model answered each case once, on the prompt of `b7121b3`.
+same day, at about 16:33 UTC. A second round on a reworded prompt (a change made after `af80436`) was planned and
+could not run. So each model answered each case once, on the prompt of `af80436`.
 
 **Who judged.** Three Claude judges, working blind. Each scored in fresh sessions, never saw the other judges'
 scores, and never saw a model's name, price or speed. Rule checks, such as "did every date survive?", count defects
@@ -182,7 +182,7 @@ Three calls rest on small gaps:
 - Terra over Luna effort low: +0.11. All three judges agree, but it missed the "clearly better" test by less than 0.01,
   which is within the test's own noise. Had it passed, Terra would join the menu as a slower third choice.
 
-**The second round that could not run.** Every model was measured once per case, on the prompt of `b7121b3`. A later
+**The second round that could not run.** Every model was measured once per case, on the prompt of `af80436`. A later
 change rewords the instructions the model is given. A second round was planned: the leaders and the default again, two
 samples per case, on the reworded prompt. It could not run, because the assessment's OpenRouter key expired on
 4 December 2026 at about 16:33 UTC. That leaves open:

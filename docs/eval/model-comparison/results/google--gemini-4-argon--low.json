@@ -3,7 +3,7 @@
   "provider": "openrouter",
   "configuration": "google/gemini-4-argon@low",
   "name": "Gemini 4 Argon, effort low",
-  "commit": "b7121b3",
+  "commit": "af80436",
   "date": "2026-12-04",
   "suite": "eval (model-comparison cases)",
   "sampleSize": 40,

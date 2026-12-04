@@ -3,7 +3,7 @@
   "provider": "openrouter",
   "configuration": "qwen/qwen3.8-flash",
   "name": "Qwen3.8 Flash",
-  "commit": "b7121b3",
+  "commit": "af80436",
   "date": "2026-12-04",
   "suite": "eval (model-comparison cases)",
   "sampleSize": 73,

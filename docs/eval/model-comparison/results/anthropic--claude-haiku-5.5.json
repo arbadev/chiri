@@ -3,7 +3,7 @@
   "provider": "openrouter",
   "configuration": "anthropic/claude-haiku-5.5",
   "name": "Claude Haiku 5.5",
-  "commit": "b7121b3",
+  "commit": "af80436",
   "date": "2026-12-04",
   "suite": "eval (model-comparison cases)",
   "sampleSize": 73,

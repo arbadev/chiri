@@ -2,7 +2,7 @@
 
 These files back [docs/model-comparison.md](../../model-comparison.md). They hold every generation, every judge's
 answer and every table, so a reader can check each number in that report. All runs were made on 4 December 2026 at
-commit `b7121b3`, through the assessment's OpenRouter key.
+commit `af80436`, through the assessment's OpenRouter key.
 
 | File | What it holds |
 | --- | --- |

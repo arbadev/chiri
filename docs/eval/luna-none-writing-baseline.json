@@ -1,7 +1,7 @@
 {
  "model": "openai/gpt-6-luna",
  "effort": "none",
- "wording": "main at b7121b3, before AI-7",
+ "wording": "main at af80436, before AI-7",
  "measured": "2026-12-04 between 15:38 and 16:23 UTC",
  "samples": [
   {

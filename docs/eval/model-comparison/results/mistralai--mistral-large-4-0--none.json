@@ -3,7 +3,7 @@
   "provider": "openrouter",
   "configuration": "mistralai/mistral-large-4-0@none",
   "name": "Mistral Large 4, effort none (refused; pilot only)",
-  "commit": "b7121b3",
+  "commit": "af80436",
   "date": "2026-12-04",
   "suite": "eval (model-comparison cases)",
   "sampleSize": 5,

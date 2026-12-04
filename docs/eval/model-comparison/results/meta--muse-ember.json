@@ -3,7 +3,7 @@
   "provider": "openrouter",
   "configuration": "meta/muse-ember",
   "name": "Meta Muse Ember",
-  "commit": "b7121b3",
+  "commit": "af80436",
   "date": "2026-12-04",
   "suite": "eval (model-comparison cases)",
   "sampleSize": 73,
