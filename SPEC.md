@@ -48,8 +48,8 @@ Required behaviour, from the assessment:
 | D7 | Accept and reject act on the whole suggestion in the MVP. | Suggestions are scoped and small; refine covers "almost right". |
 | D8 | The server is stateless in the MVP; the document lives in the browser. | One document needs no hosted database. |
 | D9 | The OpenRouter adapter speaks OpenRouter's own chat-completions API. | Any OpenRouter model works by configuration, and the two adapters differ on the wire, which is what the shared contract tests are for. |
-| D10 | The co-editing sync approach is decided before any code, from existing libraries. Current lean: Yjs through Tiptap's collaboration extension. | No hand-built CRDT; the decision is recorded with its convergence argument first (§9). |
-| D11 | Work is split by area and run by agent teams under a fixed evaluation sequence (§10). | Specialised agents per area, no regressions, tickets that advance on evidence. |
+| D10 | Before implementation, ENG-8 chose Yjs through Tiptap's Collaboration extension. | No hand-built CRDT; the convergence argument is in §9.1. |
+| D11 | Early work was split by area and run by agent teams under a fixed evaluation sequence (§10). | Specialised agents per area, no regressions, tickets that advance on evidence. |
 | D12 | A pending or in-flight suggestion survives edits outside its passage: it is carried onto the current revision while the Markdown of its passage, wherever that has moved, is byte for byte its `original`; it goes stale when that text changes, and closes with a notice when the passage is gone (§9.3). Applying still requires the current revision (D5). This replaces rule v1, under which any edit made a suggestion stale; this document and KANBAN.md now state the narrowed rule. | In the browser on 1 December, a real model took 8 to 18 seconds per suggestion, and one keystroke anywhere during that wait discarded it. Comparing the passage's exact Markdown still means a suggestion is never applied to text other than what it was made for, and the rule ignores who made the edit, so co-editing needs no special case in it; §9.3 says what the editor needs from the sync binding. |
 
 ## 2. Product
@@ -730,11 +730,11 @@ No CRDT is built from scratch. ENG-8 compared two library routes on Tiptap's Pro
 |---|---|---|
 | How the editor syncs | Each client holds a Yjs document; local edits become updates relayed to the other client and applied by the binding | Clients send unconfirmed steps tagged with the version they are based on; the authority accepts only steps based on its current version and broadcasts them |
 | How conflicting edits converge | The CRDT merge is commutative and idempotent, so both clients reach the same text whatever the delivery order; concurrent inserts at one position are ordered deterministically | The authority fixes one total order; a client with stale steps rebases them over the accepted ones and resends |
-| Revision | The revision is each browser's own count of saved text states. It advances once per committed change of the text, whoever made the change, and is never shared. | The authority's version is the document revision |
+| Revision | Each browser's suggestion revision advances once per committed change of the text, whoever made the change. Shared storage has a separate server revision. | The authority's version is the document revision |
 | What must be hosted | A relay in the app's one Node process | An authority holding the ordered step log |
 | Presence and cursors | Built in | Custom |
 
-Decided (ENG-8): Yjs through Tiptap's Collaboration extension. Updates carry named characters, so they merge in any order and may arrive twice. The relay is one route handler: updates are POSTed and a server-sent event stream brings the other writers' back. No new process or custom server. Rejected: ProseMirror collab with a central authority (ordering, recovery and cursors would be ours), a custom-server WebSocket and a separate relay process (both change how the project is run). This settles the sync choice in D10 and §11. ENG-9a pinned five direct MIT dependencies, and they bring two more. The library does the merging.
+Decided (ENG-8): Yjs through Tiptap's Collaboration extension. Updates carry named characters, so they merge in any order and may arrive twice. The relay is one route handler: updates are POSTed and a server-sent event stream brings the other writers' back. No new process or custom server. Rejected: ProseMirror collab with a central authority (ordering, recovery and cursors would be ours), a custom-server WebSocket and a separate relay process (both change how the project is run). This settles the sync choice in D10. ENG-9a pinned five direct MIT dependencies, and they bring two more. The library does the merging.
 
 - **Joining:** the link is the invitation. Anyone with the document's address who can reach the same app can read and edit it. The address holds a long random ID. There are no accounts, no switch to turn sharing on and no way to take back a link. A browser that opens a valid document address with no local copy waits read-only until the relay has the document. It never makes a new document in its place. A bad address or a storage read failure is not a wait for another writer. Presence decision 1.4: writers are named automatically and a writer may set a name, kept only in this browser; the app still chooses the colour (§3.9).
 - **Saving in browser mode:** each browser keeps the text and its sync record in one saved entry; the relay keeps a working copy in memory. With storage working, edits made offline or just before closing the tab survive reopening or a restart of the app. While disconnected, keep writing in an open editor. If the app loads without the relay, a writer can open and edit a saved copy. This does not promise a fresh page load while the app's host is down. Copies of the same edit history merge when they meet again, whoever comes back first. A first-time guest may have to wait after a restart for a writer with a copy to return. If the browser cannot save (including on plain HTTP on another device), don't count on local recovery; follow the save warning and copy the text before leaving.
@@ -778,7 +778,7 @@ Two isolated browser contexts open the same document on the fake provider. Write
 
 ### 10.1 Teams
 
-Tickets are split by area, and each area is worked by a small agent team: a lead, a scout, a fresh-context reviewer, and a council of read-only advisors. KANBAN.md lists the teams, their skills and their tickets.
+Early tickets were split by area among small agent teams: a lead, a scout, a fresh-context reviewer, and a council of read-only advisors. On 3 December, the owner moved the remaining review to an audit of main. KANBAN.md lists the teams, their skills and their tickets.
 
 ### 10.2 Ticket contract
 
@@ -786,7 +786,7 @@ Every ticket states its definition, acceptance criteria, definition of done, gua
 
 ### 10.3 Evaluation sequence
 
-A ticket advances only when all of these pass, in order: self-check with the gate, regression guard, team review, council, the design audit for design tickets, and a landing check on the exact commit in a clean copy. A failed step returns specific findings to the same team.
+Before the audit of main, the evaluation sequence was self-check with the gate, regression guard, team review, council, the design audit for design tickets, and a landing check on the exact commit in a clean copy. A failed step returned specific findings to the same team.
 
 ### 10.4 Documentation rule
 
@@ -812,4 +812,3 @@ No code that uses a library, framework or SDK API is written from memory. The AP
 |---|---|
 | Repository host, name and visibility | Submission gate |
 | Keep the Claude refusal fallback on? | After measuring live refusals |
-| Co-editing sync approach | Card 4, before any code |

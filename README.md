@@ -17,7 +17,7 @@ Chiri is a Markdown editor that shows an AI co-author’s changes in place befor
 ## What I built
 
 - **Write in Markdown.** Paste Markdown or format as you type; copy it back as Markdown. Pick a look from the Theme menu.
-- **Ask for an edit in place.** Select words, or press **Ctrl/⌘ K** in a block. Give the co-author an idea on an empty line or a change to make on existing text. Read the tracked change and its reason, then **Accept**, **Reject** or type a refinement and press **Enter**. **Ctrl/⌘ Z** undoes an accepted change.
+- **Ask for an edit in place.** Select words, or press **Ctrl/⌘ K** in a block. Give the co-author an idea on an empty line or a change to make on existing text. Read the tracked change and its reason, then **Accept**, **Reject** or type a refinement and press **Enter**. **Ctrl/⌘ Z** undoes an accepted change in the same editor session.
 - **Keep more than one draft.** Use the title or **Ctrl/⌘ O** to find, switch or start a document. Each has its own address.
 - **Write together.** Open a draft’s address in a private window on the same app and type in both. See the other writer’s name and caret. Only the person who asked sees the suggestion before it’s accepted.
 - **Choose the model.** With OpenRouter, uncomment the `OPENROUTER_MODELS` example in your private config and restart. The list replaces the single-model settings. An entry with `@effort` sets its own effort; without it, the request omits reasoning settings. The header remembers the choice in this browser, and the suggestion names the model that answered.
@@ -35,15 +35,17 @@ I added live co-editing so two people could write in one draft, and Docker with 
 - **Default: browser storage.** Copy the document’s URL from the address bar to another browser that can reach the same app. Both writers save their own copies, and the app relays live edits. After a server restart or if the relay has forgotten the draft, a guest with no copy waits until a browser with one opens it.
 - **Optional: shared storage.** Run `docker compose up --build` (Compose 2.24+), open <http://localhost:3000>, and create or open a draft. Both browsers can open the shared library and see live edits without reloading. PostgreSQL saves the text and its edit history together. It does not import browser drafts. Use `PORT=3100 docker compose up --build` for a different port.
 
-Compose reads `.env.local` if present and publishes only on loopback. Anyone who can reach the app can list, read and edit **every** shared document. Use a trusted server, not a public deployment. `docker compose down` keeps the documents; **`docker compose down -v` deletes them**. In browser mode, anyone with the document link and access to the app can edit that draft.
+Compose reads `.env.local` if present and publishes only on loopback. Use a trusted server, not a public deployment. `docker compose down` keeps the documents; **`docker compose down -v` deletes them**. In browser mode, anyone with the document link and access to the app can edit that draft.
 
 ### Co-editing limits
 
+- Shared storage has no accounts. As the invitation says, anyone who can reach the server can open and edit **every** shared document.
 - The supported case is two writers on one app process; deleting a block or changing its kind while someone types in it can lose those words.
-- Changes to a proposal’s passage can disable Accept; Regenerate asks about the current words rather than applying the old edit.
+- In browser storage, if a copy left by a closed tab cannot merge, its backup stays in that browser. The app does not show it.
+- Accept rechecks the stored passage even if a peer edit has not arrived live. Changes neither received nor saved cannot be checked. If the passage changed but is still identifiable, Accept is disabled and Regenerate asks about the current words.
 - When one update replaces a block in place, Regenerate can target the replacement; an update that edits the passage and creates a unique copy of the old text can move the marks to that copy.
-- In shared storage, you cannot withdraw a sent Accept while its result is unknown, but you can keep writing outside its passage.
-- One Undo takes back the confirmed Accept, not the other writer’s inserts; it can revive a letter both writers deleted, and reload resets undo history.
+- In shared storage, you cannot withdraw a sent Accept while the store’s answer is unknown, but you can keep writing outside its passage.
+- Undo works on a confirmed Accept only in the same editor session, not after reloading or reopening. It keeps the other writer’s inserts but can revive a letter both writers deleted.
 - If only letters were removed and the shared save reply was lost, the store cannot tell who removed them, so the editor does not offer to undo that deletion.
 - The editor can ignore a jump to the very start within 200 ms of gaining focus.
 - The relay and shared saves cap edit history at 2 MiB, independent of Markdown length; browser copies are subject to browser storage quotas.
@@ -66,7 +68,7 @@ The editor, storage and model adapters sit outside the document and suggestion r
 
 ### OpenRouter live — 2026-12-03
 
-The lead ran the 16 fixtures twice per model, with effort unset. Spend per 1,000 requests includes failed edits; output totals include reasoning tokens. Median latency is the upper middle observation.
+In these historical results recorded at `9794c6a`, the lead ran the 16 fixtures twice per model, with effort unset. Spend per 1,000 requests includes failed edits; output totals include reasoning tokens. Median latency is the upper middle observation.
 
 | Model | Passed / 32 | USD / 1,000 | Mean input / output tokens | Median latency |
 | --- | ---: | ---: | ---: | ---: |
@@ -89,30 +91,35 @@ I kept `none` in `.env.example`: it tied for most passes and used fewer output t
 
 ### Claude and repeat runs
 
-[Haiku 5.5 / low](docs/eval/claude-haiku-5-5-low-k1-final.json) passed 16/16 in the later writing and editing sample: 11,691 input and 2,385 output tokens, $0.0023616 estimated, 1,860 ms mean. Rescoring the [older nine-case runs](docs/live-checks.md#live-provider-checks) with stronger fact checks gave Opus 9/9 and Haiku 7/9. The [human rubric](docs/eval-rubric.md) is still unscored.
+[Haiku 5.5 / low](docs/eval/claude-haiku-5-5-low-k1-final.json) passed 16/16 in the writing and editing sample on `d5aca70`: 11,691 input and 2,385 output tokens, $0.0023616 estimated, 1,860 ms mean. Rescoring the [older nine-case runs](docs/live-checks.md#live-provider-checks) with stronger fact checks gave Opus 9/9 and Haiku 7/9. The [human rubric](docs/eval-rubric.md) is still unscored.
 
 See [live checks](docs/live-checks.md) to repeat a paid fixture. For an OpenRouter batch, use the OpenRouter settings above. Leave `OPENROUTER_MODELS` unset and set the row’s model and effort (empty for unset). Run `npm run eval -- --live --out /tmp/luna-r1.json` twice with different output paths. The app reports model, outcome, latency, usage and cost per provider request, never document text or keys; missing usage is not zero ([SPEC §5.7](SPEC.md#57-cost-and-latency)).
 
 ## How I used AI
 
-I approved the plan first. The lead compared editors and proposed Tiptap, then used Firstmate to run tickets in isolated worktrees. Pi and Claude Code workers used small diffs, fresh reviews and repeatable gates. Ponytail kept changes narrow; Hallmark and the taste skill helped with the writing surface and themes. Early tickets used a read-only council. On 3 December I moved the remaining review to an audit of main.
+I approved the plan first. The lead compared editors and proposed Tiptap, then used Firstmate to run tickets in isolated worktrees. Pi and Claude Code workers used small diffs, fresh reviews and repeatable gates. Ponytail kept changes narrow; Hallmark and the taste skill helped with the writing surface and themes. Early tickets used a read-only council.
 
-**Archive pending.** [The session README](ai-sessions/README.md) describes collection, masking and verification. This snapshot has the tooling and source list, not the raw transcripts, checksums or generated index.
+On 3 December I moved the review to main; the interface and engineering audits at `2baad21` found 13 issues each. The worst was Accept writing an out-of-date suggestion over the other writer’s stored words; ENG-12 to ENG-14 and DSN-7 fixed that and the other issues we took up. Still unfixed: “No change suggested” beside an old proof, a tooltip that promises to edit only the selection, proof and controls that read as part of the manuscript, puzzling starter instructions, and overlapping writer flags with silently shortened names; in engineering, tests that don’t independently parse exported Markdown, removed models still offered in long-open tabs, repeated serialization for empty-line drafts, a second download on shared open, two parses per browser-library record, reveal and scroll mixed with Accept, and about 45 removable lines of fallback and encoding code identified in the audit.
+
+The published repository includes the [raw AI sessions](ai-sessions/), unchanged except for masking credentials and private details, with a [generated index](ai-sessions/GUIDE.md) and [checksums](ai-sessions/CHECKSUMS.txt). To skip that folder on a host that supports partial clone, replace `<repository-URL>` and run:
+
+```sh
+git clone --filter=blob:none --sparse "<repository-URL>" chiri
+git -C chiri sparse-checkout set --no-cone '/*' '!/ai-sessions/'
+```
 
 ## Time and history
 
 The first commit (`094d45e`) is from 1 December at 00:14 UTC−5. The OpenRouter adapter and switching test were in git by 08:51 that morning. I continued with polish, multiple documents and co-editing. The work ran past the suggested 4–6 hours; I did not track my own hours.
 
-At `2baad21` on 3 December at 15:53 UTC−5, main had 313 reachable commits. Of the 73 tickets with a Status line, 72 were Done. At that commit, 1,088 unit tests and 403 Chromium tests passed. QA-5 adds two browser tests and closes the last ticket in that count. The main audit’s follow-ups are tracked separately in KANBAN.
+At `bbd099a`, the last product commit, main had 324 reachable commits. Of the 77 tickets with a Status line at that commit, 73 were marked Done and the four landed audit fixes still said To do; this closing pass marks them and QA-6 Done, so all 78 are Done. At that commit 1,105 unit tests and 437 Chromium tests passed. The separate shared-storage suite at `bbd099a` has 45 tests and five opt-in stop-and-start cases.
 
 ## Three risks I’m naming, not fixing
 
-1. **Hardening past the brief.** At `2baad21`, the demo generator had 27 file-touching commits and 245 lines, and the scanner 27 and 303, against 14 and 175 for the OpenRouter adapter.
-2. **The hardest code to review is on the writing path.** Suggestion flow, word-level diffs and the editor’s `connect()` carry risks across typing, focus and save boundaries. At `2baad21`, `editor-surface.tsx` is 797 lines and `connect()` is 378. Browser tests cover behavior, not readability.
-3. **The raw session archive will make a larger clone.** Masking preserves the transcripts for review, but collection and secret checks still need to pass before publication. This snapshot does not contain the archive.
+1. **Hardening past the brief.** At `bbd099a`, the demo generator had 27 file-touching commits and 245 lines, and the scanner 27 and 303, against 14 and 175 for the OpenRouter adapter.
+2. **The hardest code to review is on the writing path.** At `bbd099a`, the 850-line editor surface includes a 409-line `connect()`. Suggestion flow and word-level diffs add two more hard reads: `connectSuggestion()` is 380 lines and `words()` is 72. Browser tests cover behavior, not readability.
+3. **The raw session archive makes a full clone roughly 700 MB to download.** The lead measured the Git-compressed size on 3 December 2026, before the last sessions.
 
 ## What I would do differently with more time
 
-I’d keep the initial build to writing and one OpenRouter edit, then watch a new writer try it without instructions. I’d spend less time growing the demo rules and use saved drafts to judge whether real edits keep the writer’s voice and facts.
-
-For co-editing I’d watch two writers on real devices work through a dropped connection and see whether each can tell what was saved. I’d use what they miss to simplify saving, review and Undo before adding more ways to share.
+I’d start with writing and one OpenRouter edit, then watch a new writer try it without instructions. I’d spend less time on demo rules and use saved drafts to see whether real edits keep the writer’s voice and facts. For co-editing I’d watch two writers on real devices lose a connection, then simplify saving, review and Undo around what they couldn’t tell.

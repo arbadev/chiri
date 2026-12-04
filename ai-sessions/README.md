@@ -26,7 +26,7 @@ On Linux, use `sha256sum -c` in place of `shasum -a 256 -c`. The secret scan's p
 
 ## Project lead: at the end, in this order
 
-After every session has ended, confirm the sources (including new shared-folder sessions) and work from the repository root. **Do not stage raw copies.**
+After every session has ended, confirm the sources (including new shared-folder sessions) and work from the repository root. **Do not stage raw copies.** The collection session is the exception: it is cut where collection starts, so its last commands are not in the archive.
 
 1. **Prepare the private list.** Write the account's email, each connected service's full label as recorded (its bare name can be an ordinary word), and other names that must not be published to `ai-sessions.private`, one per line. List each spelling; matches are case-sensitive. Include names with spaces that a path match might stop before the end of. Do not print the list or paste it into a session. Git ignores it; the scanner rejects it if force-added.
 2. **Collect:** `npm run collect-sessions`. It expands `~` and `*`, checks sizes, copies each file at its original path, checks SHA-256 against the source, writes `CHECKSUMS.txt` and runs the scan. It lists files over 50 MiB and stops if any exceeds GitHub's 100 MiB limit. It never changes sources or overwrites a differing copy. Expected scan hits fail collection after the copies are verified; stop for any other error.

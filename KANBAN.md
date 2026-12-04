@@ -11,7 +11,7 @@ Companion to [SPEC.md](SPEC.md). Cards run in the order below. Cards 3 and 4 wer
 | Submission gate | PRD-2 | — | — | — | QA-3 |
 | 3 Multiple documents — shipped | PRD-3 | DSN-3 | ENG-6a, ENG-6b1, ENG-6c, ENG-7 | — | QA-4 |
 | 4 Real-time co-editing — shipped in both storage modes | PRD-4 | DSN-4, DSN-5 | ENG-8, ENG-9a to ENG-9c, ENG-10 | AI-4 | QA-5 |
-| Main audit follow-ups, 3 December | — | DSN-7 | ENG-12 to ENG-14 | — | — |
+| Main audit follow-ups, 3 December — shipped | — | DSN-7 | ENG-12 to ENG-14 | — | QA-6 |
 
 Each ticket carries its own Status line: To do, In progress, In review or Done.
 
@@ -1020,19 +1020,48 @@ Final verification, run by the project lead:
 
 ### ENG-12 · Check the stored passage before Accept
 
-- Status: To do
+- Status: Done
+- Area: Tech
+- Owns: Accept, suggestion size checks, their regression tests and the corresponding SPEC rules.
+- Definition: prevent an old proposal from overwriting a passage the other writer already saved.
+- Acceptance and outcome: both stores check the latest stored passage and serialized size on every Accept write attempt. A changed passage stays intact with Regenerate available.
+- Landed: `e2d61f2`.
 
 ### ENG-13 · Save after an outage, recover backups and list memory-only notes
 
-- Status: To do
+- Status: Done
+- Area: Tech
+- Owns: save recovery, draft backup notices, the memory-only library, and their tests and docs.
+- Definition: finish a pending save after an outage, return displaced words to their writer, and keep memory-only notes findable.
+- Acceptance and outcome: pending saves finish without another key, notices offer the prior draft, and memory-only notes stay searchable with a warning on exit. A closed tab’s rejected independent copy stays as a backup without a notice.
+- Landed: `59bc03f`.
 
 ### ENG-14 · Preserve the caret and passage, and bound outgoing edits
 
-- Status: To do
+- Status: Done
+- Area: Tech
+- Owns: selection on stored merges, passage mapping, outgoing edits and reconnect presence, and their tests and docs.
+- Definition: keep writing and review in place as stored edits arrive, and avoid an edit queue or stale roster on a slow connection.
+- Acceptance and outcome: stored merges preserve the caret; unique adjacent cuts keep Regenerate. Later edits batch behind one outstanding request, and rejoining clears departed writers.
+- Landed: `2e8a0ff`.
 
 ### DSN-7 · Fix six interface defects found in the audit
 
-- Status: To do
+- Status: Done
+- Area: Design
+- Owns: suggestion controls, invitation and menus, and their behavior checks and docs.
+- Definition: make the caret and revealed change visible, preserve instructions, and make sharing and menu keys reliable.
+- Acceptance and outcome: the caret and revealed change stay visible, no Ask or Refine words are lost, Copy link states the correct scope, and the first arrow works in Model and Theme. Both widths and both storage modes were checked.
+- Landed: `bbd099a`.
+
+### QA-6 · Close out the board and README
+
+- Status: Done
+- Area: QA · Depends on: ENG-12 to ENG-14, DSN-7
+- Owns: this board row and these audit follow-up entries, `README.md`, one sentence in `ai-sessions/README.md`, and corrections to false statements in `SPEC.md`.
+- Definition: make the submission docs describe the last product commit, the deferred audit work and the published archive.
+- Acceptance: record the shipped fixes and count the tests and history at `bbd099a`; check co-editing limits; rehearse cloning without the archive; have a fresh reviewer check five numbers; pass the gate, secret scan and build.
+- Guardrails: docs only, no archive collection or private list; one fresh review, no council.
 
 ---
 
