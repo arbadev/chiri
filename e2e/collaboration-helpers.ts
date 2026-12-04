@@ -24,8 +24,8 @@ export async function ask(page: Page) {
   await expect(editor(page)).toHaveAttribute("data-session-state", "pending");
 }
 
-export async function pair(a: Page, guest: BrowserContext, baseURL: string | undefined, markdown = original) {
-  const id = randomUUID(), url = `${baseURL}/d/${id}`;
+export async function pair(a: Page, guest: BrowserContext, baseURL: string | undefined, markdown = original, id = randomUUID()) {
+  const url = `${baseURL}/d/${id}`;
   await seed(a.context(), id, markdown);
   await a.goto(url); await connected(a); await enter(a);
   const b = await guest.newPage(); await b.goto(url); await connected(b); await expect(editor(b)).toBeFocused();

@@ -80,6 +80,8 @@ export function makeCollaborationRelay() {
         if (existing) existing.lastUsed = ++clock;
         return json(hello(existing));
       }
+      // Next answers HEAD with this handler and never reads or cancels the body, so a HEAD must not join a room.
+      if (request.method === "HEAD") return new Response(null, { headers });
       const room = roomFor(id);
       if (!room || (!room.clients.has(clientId) && room.clients.size >= maxClients)) return busy();
       let cancel: () => void;

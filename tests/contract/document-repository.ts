@@ -128,6 +128,18 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
       }
       expect(await Effect.runPromise(repo.get(document.id))).toEqual(document);
     });
+    // SEC-2: a save that named the largest revision used to leave a document that no later save could follow.
+    test("a save cannot skip a revision: it is refused like a stale one, and the next save still lands", async () => {
+      const repo = make();
+      await Effect.runPromise(repo.create(document));
+      for (const revision of [document.revision + 2, Number.MAX_SAFE_INTEGER]) {
+        const jump = { ...document, revision: Revision.make(revision), markdown: "jumped" };
+        expect((await Effect.runPromise(Effect.flip(repo.save(jump, document.revision))))._tag).toBe("RevisionConflict");
+      }
+      expect(await Effect.runPromise(repo.get(document.id))).toEqual(document);
+      const following = next("the next save");
+      expect(await Effect.runPromise(repo.save(following, document.revision))).toEqual(following);
+    });
     test("get and save of a missing document fail without creating it", async () => {
       const repo = make();
       expect((await Effect.runPromise(Effect.flip(repo.get(document.id))))._tag).toBe("DocumentNotFound");
@@ -184,6 +196,21 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
       const second = next("first", first);
       expect(await Effect.runPromise(repo.saveEntry(second, "DDDD", first.revision))).toEqual(second);
       expect(await Effect.runPromise(repo.getEntry(document.id))).toEqual({ document: second, sync: "DDDD" });
+    });
+    test("a history cannot skip a revision either, before or after the first history", async () => {
+      const repo = make();
+      await Effect.runPromise(repo.create(document));
+      const jumps = async (sync: string) => {
+        for (const revision of [document.revision + 2, Number.MAX_SAFE_INTEGER]) {
+          expect(await failure(repo.saveEntry({ ...document, revision: Revision.make(revision) }, sync, document.revision))).toBe("RevisionConflict");
+        }
+      };
+      await jumps("AAAA");
+      expect(await Effect.runPromise(repo.saveEntry(document, "BBBB", document.revision))).toEqual(document);
+      await jumps("CCCC");
+      expect(await Effect.runPromise(repo.getEntry(document.id))).toEqual({ document, sync: "BBBB" });
+      const following = next("the next save");
+      expect(await Effect.runPromise(repo.saveEntry(following, "DDDD", document.revision))).toEqual(following);
     });
     test("reading or writing the history of a missing document fails without creating it", async () => {
       const repo = make();

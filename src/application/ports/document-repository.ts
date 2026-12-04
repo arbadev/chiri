@@ -20,13 +20,14 @@ export interface DocumentEntry { readonly document: Document; readonly sync: str
 export class DocumentRepository extends Context.Service<DocumentRepository, {
   readonly get: (id: DocumentId) => Effect.Effect<Document, DocumentNotFound | RepositoryError>;
   readonly create: (document: Document) => Effect.Effect<Document, DocumentAlreadyExists | RepositoryError>;
+  // The document names the next revision, expectedRevision + 1; any other is refused as a RevisionConflict.
   // Check under the storage lock (before sending a remote write). Once submitted, return its real acknowledgement.
   readonly save: <E = never>(document: Document, expectedRevision: Revision, beforeWrite?: Effect.Effect<void, E>) =>
     Effect.Effect<Document, RevisionConflict | DocumentNotFound | RepositoryError | E>;
   readonly list: () => Effect.Effect<ReadonlyArray<DocumentSummary>, RepositoryError>;
   // Card 4: the text and its history are read together and written together under save's revision check, so they never drift.
   readonly getEntry: (id: DocumentId) => Effect.Effect<DocumentEntry, DocumentNotFound | RepositoryError>;
-  // The revision advances, or stays only to add a first history to the same text, which keeps its save time.
+  // The revision advances by one, or stays only to add a first history to the same text, which keeps its save time.
   readonly saveEntry: (document: Document, sync: string, expectedRevision: Revision) =>
     Effect.Effect<Document, RevisionConflict | DocumentNotFound | RepositoryError>;
 }>()("chiri/DocumentRepository") {}

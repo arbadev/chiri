@@ -125,6 +125,33 @@ test("capacity refuses a new room when all rooms have clients; an empty disconne
   } finally { relay.stop(); }
 });
 
+// SEC-2: Next answers a HEAD with the GET handler and never reads or cancels the body, so a HEAD must take no place.
+type Relay = ReturnType<typeof makeCollaborationRelay>;
+const head = (relay: Relay, client: number, place = at()) => relay.get(new Request(url(client), { method: "HEAD" }), place);
+async function joins(relay: Relay, place = at()) {
+  const reply = await relay.get(new Request(url(99)), place);
+  expect(reply.status).toBe(200);
+  await reply.body!.cancel();
+}
+
+test("32 HEADs to one document leave its room open to a writer; a HEAD gets the stream's headers and no body", async () => {
+  const relay = makeCollaborationRelay();
+  try {
+    for (let client = 1; client <= 32; client++) await head(relay, client);
+    await joins(relay);
+    const reply = await head(relay, 1);
+    expect([reply.status, reply.headers.get("Content-Type"), reply.body]).toEqual([200, "text/event-stream", null]);
+  } finally { relay.stop(); }
+});
+
+test("128 HEADs across new documents open no room, so a new document still joins", async () => {
+  const relay = makeCollaborationRelay();
+  try {
+    for (let i = 0; i < 128; i++) await head(relay, 1, at(randomUUID()));
+    await joins(relay, at(randomUUID()));
+  } finally { relay.stop(); }
+});
+
 test("only pressure evicts the least recently used disconnected seed; a guest waits and the holder reseeds every token once", async () => {
   const relay = makeCollaborationRelay(), first = at(randomUUID()), second = at(randomUUID()), msg = seed("seed"), browser = new Y.Doc();
   try {

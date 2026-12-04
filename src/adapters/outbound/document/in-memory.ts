@@ -27,7 +27,7 @@ export function makeInMemoryRepository(): typeof DocumentRepository.Service {
       const current = documents.get(document.id);
       if (!current) return yield* Effect.fail(new DocumentNotFound());
       // Text alone never replaces a document that has a history.
-      if (current.document.revision !== expectedRevision || document.revision <= expectedRevision || current.sync !== null) {
+      if (current.document.revision !== expectedRevision || document.revision !== expectedRevision + 1 || current.sync !== null) {
         return yield* Effect.fail(new RevisionConflict());
       }
       documents.set(document.id, { document: { ...document }, savedAt, sync: null });
@@ -37,7 +37,7 @@ export function makeInMemoryRepository(): typeof DocumentRepository.Service {
       const now = yield* Clock.currentTimeMillis, current = documents.get(document.id);
       if (!current) return yield* Effect.fail(new DocumentNotFound());
       const first = document.revision === expectedRevision && current.sync === null && document.markdown === current.document.markdown;
-      if (current.document.revision !== expectedRevision || (document.revision <= expectedRevision && !first)) return yield* Effect.fail(new RevisionConflict());
+      if (current.document.revision !== expectedRevision || (document.revision !== expectedRevision + 1 && !first)) return yield* Effect.fail(new RevisionConflict());
       documents.set(document.id, { document: { ...document }, savedAt: first ? current.savedAt : now, sync });
       return document;
     }),

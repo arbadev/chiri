@@ -25,7 +25,7 @@ Chiri is a Markdown editor that shows an AI co-author’s changes in place befor
 
 ## Trade-offs and what I left out on purpose
 
-I kept the main flow to one proposal in the text: no chat, streaming or word-by-word acceptance. The provider receives the document and is asked to edit a passage. A selection guides the edit; it does not guarantee that nearby words stay unchanged. The demo only knows a few kinds of edits. No accounts, document deletion or history browser.
+I kept the main flow to one proposal in the text: no chat, streaming or word-by-word acceptance. The provider receives the document and is asked to edit a passage. A selection guides the edit; it does not guarantee that nearby words stay unchanged. The demo only knows a few kinds of edits. No accounts, document deletion or history browser. Anyone who can reach the server can use its AI key, and plain `npm run dev` listens on every network interface; the key commands above add `--hostname 127.0.0.1` to keep it local.
 
 The document’s accessible value still contains a suggestion’s reason and control labels, because the review bar is drawn inside the editor; lifting it out is a larger change, not done.
 
@@ -42,7 +42,8 @@ Compose reads `.env.local` if present and publishes only on loopback. Use a trus
 
 ### Co-editing limits
 
-- Shared storage has no accounts. As the invitation says, anyone who can reach the server can open and edit **every** shared document.
+- Shared storage has no accounts. As the invitation says, anyone who can reach the server can open and edit **every** shared document. Each save must name the next revision, so a save can no longer push a document so high that no later save fits. One request can still create a document that high, and New document reuses it if it is blank; only the database can repair a document in that state.
+- Deleted words stay readable on the server until it restarts, even in a document only you have open, to anyone with its address: every open document’s edits pass through the live relay, which keeps them in memory.
 - A hidden or covered window stays in the other writers’ headers while its browser holds at most four Chiri pages. With more, or where the browser has no Web Locks (plain HTTP at a network address), a hidden page leaves until it is shown again, as it also does if its connection drops while hidden. A writer whose network dies without closing the connection stays listed until the server notices, which can take minutes.
 - The supported case is two writers on one app process; deleting a block or changing its kind while someone types in it can lose those words.
 - In browser storage, if a copy left by a closed tab cannot merge, its backup stays in that browser. The app does not show it.

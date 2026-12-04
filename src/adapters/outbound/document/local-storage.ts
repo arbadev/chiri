@@ -208,7 +208,7 @@ const get = (storage: Storage, id: DocumentId) => Effect.gen(function*() {
 
 export const saveRecord = (storage: Storage, document: Document, expectedRevision: Document["revision"]) => Effect.gen(function*() {
   const current = yield* get(storage, document.id);
-  if (current.revision !== expectedRevision || document.revision <= expectedRevision) return yield* Effect.fail(new RevisionConflict());
+  if (current.revision !== expectedRevision || document.revision !== expectedRevision + 1) return yield* Effect.fail(new RevisionConflict());
   return yield* write(storage, document, yield* Clock.currentTimeMillis);
 });
 
@@ -369,7 +369,7 @@ export function makeLocalStorageRepository(storage: Storage, seed?: (text: strin
       const current = yield* get(storage, document.id), key = documentKey(document.id);
       const fields = yield* storageIO(() => JSON.parse(storage.getItem(key)!));
       const first = document.revision === expectedRevision && typeof fields.sync !== "string" && document.markdown === current.markdown;
-      if (current.revision !== expectedRevision || (document.revision <= expectedRevision && !first)) return yield* Effect.fail(new RevisionConflict());
+      if (current.revision !== expectedRevision || (document.revision !== expectedRevision + 1 && !first)) return yield* Effect.fail(new RevisionConflict());
       if (!first) return yield* write(storage, document, yield* Clock.currentTimeMillis, sync);
       yield* storageIO(() => storage.setItem(key, JSON.stringify({ ...fields, sync })));
       return document;

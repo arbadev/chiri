@@ -48,19 +48,19 @@ export function makePostgresRepository(sql: postgres.Sql): typeof DocumentReposi
       yield* settle(yield* query(() => sql<Outcome>`WITH changed AS (
         UPDATE documents SET markdown = ${markdown}, revision = ${revision}, title = ${documentTitle(markdown)},
           opening = ${documentOpening(markdown)}, updated_at = ${now}
-        WHERE id = ${id} AND revision = ${expected} AND revision < ${revision} AND sync IS NULL RETURNING id
+        WHERE id = ${id} AND revision = ${expected} AND revision + 1 = ${revision} AND sync IS NULL RETURNING id
       ) SELECT EXISTS (SELECT FROM changed) AS saved, EXISTS (SELECT FROM documents WHERE id = ${id}) AS present`));
       return document;
     }),
     saveEntry: (document, sync, expected) => Effect.gen(function*() {
       const now = new Date(yield* Clock.currentTimeMillis), { id, markdown, revision } = document;
-      // One guarded statement: a new revision replaces text and history together; the same revision only adds a first
+      // One guarded statement: the next revision replaces text and history together; the same revision only adds a first
       // history to the same text and keeps its save time.
       yield* settle(yield* query(() => sql<Outcome>`WITH changed AS (
         UPDATE documents SET markdown = ${markdown}, revision = ${revision}, sync = ${sync}, title = ${documentTitle(markdown)},
           opening = ${documentOpening(markdown)}, updated_at = CASE WHEN revision < ${revision} THEN ${now} ELSE updated_at END
         WHERE id = ${id} AND revision = ${expected}
-          AND (revision < ${revision} OR (revision = ${revision} AND sync IS NULL AND markdown = ${markdown})) RETURNING id
+          AND (revision + 1 = ${revision} OR (revision = ${revision} AND sync IS NULL AND markdown = ${markdown})) RETURNING id
       ) SELECT EXISTS (SELECT FROM changed) AS saved, EXISTS (SELECT FROM documents WHERE id = ${id}) AS present`));
       return document;
     }),

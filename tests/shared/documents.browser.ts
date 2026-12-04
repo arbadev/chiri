@@ -907,3 +907,25 @@ for (const action of ["type", "Accept"] as const) test(`another document's histo
   expect(kept.map(draft => draft.markdown)).toContain(proposalDocument + extra);
   if (action === "Accept") expect(kept).toContainEqual({ id, markdown: proposalDocument, sync: own });
 });
+
+// SEC-2: one PUT naming the largest revision used to leave a document that no later save could follow.
+test("a save that skips revisions is refused, with or without a history, and the writer's words still save", async ({ page, request }) => {
+  const id = randomUUID(), address = `/api/documents/${id}`, markdown = "# Jump\n\nStart.";
+  const stored = async () => (await request.get(address)).json() as Promise<{ markdown: string; revision: number }>;
+  const jump = async (document: { markdown: string; revision: number }, sync?: string) => (await request.put(address, { data: {
+    document: { id, markdown: document.markdown, revision: Number.MAX_SAFE_INTEGER }, expectedRevision: document.revision, sync,
+  } })).status();
+  expect((await request.post("/api/documents", { data: { id, revision: 0, markdown } })).status()).toBe(201);
+  const refused = [await jump({ markdown, revision: 0 })];
+  await page.goto(`/d/${id}`); await saved(page); await connected(page);
+  await editor(page).locator("p").last().click(); await page.keyboard.insertText(" Typed.");
+  await expect.poll(async () => (await stored()).markdown).toBe("# Jump\n\nStart. Typed.");
+  await saved(page);
+  // The writer's history is on the server now, so the request carries it.
+  const entry = await (await request.get(`${address}?history`)).json() as { markdown: string; revision: number; sync: string };
+  refused.push(await jump(entry, entry.sync));
+  await page.keyboard.insertText(" Again.");
+  await expect.poll(stored).toEqual({ id, markdown: "# Jump\n\nStart. Typed. Again.", revision: entry.revision + 1 });
+  await saved(page);
+  expect(refused).toEqual([409, 409]);
+});
