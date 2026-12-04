@@ -4,6 +4,10 @@ Chiri is a Markdown editor that shows an AI co-author’s changes in place befor
 
 <img src="docs/suggestion.png" width="520" alt="Three edits in the seed-shelf paragraph: clay strikethroughs for deletions, green underlines for insertions, plus the reason and the Accept and Reject buttons.">
 
+## Videos
+
+Two videos explain how the product works: [part 1 of 2](https://www.loom.com/share/4759f57b2f7549d3ac71093b5e7bddf2) and [part 2 of 2](https://www.loom.com/share/41d064064bb24cf3a307c0880bdcd2ea).
+
 ## Run it
 
 1. In a fresh clone with Node.js 24 or later, run `npm ci && cp .env.example .env.local`.
@@ -76,7 +80,7 @@ The editor, storage and model adapters sit outside the document and suggestion r
 
 `npm run eval` uses the fake with no network. The [16 fixtures](docs/eval/demo-k1.json) cover drafting paragraphs, lists and code, and editing, refining and declining to change text; 14 more give each command a case and keep one command in the note's text, unfollowed. The fake answers the 4 that use Improve, Shorten or Formal and names the other 10 for `--live`. `--live --writing` runs a [writing set](tests/fixtures/ai/writing/) of twelve passages a reviewer would try: 174 requests, refinement chains included. The checks test scope, facts and Markdown, that tones read differently, and that no suggestion saves before Accept. They do not measure human preference.
 
-The [model comparison](docs/model-comparison.md) judged ten model configurations blind on 4 December, with costs. It would make GPT Luna at effort `low` the default, beside Claude Haiku 5.5; the app still ships GPT Luna at effort `none`, with the four-model list as the example in `.env.example`, until the owner decides.
+The [model comparison](docs/model-comparison.md) judged ten model configurations blind on 4 December, with costs. It would make GPT Luna at effort `low` the default, beside Claude Haiku 5.5. The app keeps GPT Luna at effort `none`, with the four-model list as its example: the comparison's preference was not applied, because the assessment's key expired before it could be tested again on the final wording.
 
 ### Writing set on GPT Luna — 2026-12-04
 

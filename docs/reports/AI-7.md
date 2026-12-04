@@ -230,6 +230,13 @@ In my reading no existing README sentence contradicts it. Three places might rea
 - **Preview.** Item 5 speaks of rendering "in preview and PDF". The editor has no separate preview; it edits the formatted text in place, and the README does not claim one.
 - **What comes first.** The existing paragraph says how I would run the build again ("I’d start with writing and one OpenRouter edit…"). The owner's closing sentence says which features come first ("I’d ship templates and Markdown export first."). They answer different questions.
 
+## The owner's last README matters
+
+- **Videos.** A short "Videos" section before "Run it" links the owner's two videos as part 1 of 2 and part 2 of 2, at exactly the addresses given. They are links only, not embedded.
+- **`.env.example`.** I compared it with main and with the commit where the OpenRouter model list landed (`8db82bc`), and nothing differs. It keeps `SUGGESTION_PROVIDER=fake`, so a clone with no key starts in demo mode. It also keeps `OPENROUTER_MODEL=openai/gpt-6-luna`, `OPENROUTER_EFFORT=none` and the four-model list as a commented example. That matches the README's run steps, so I left it unchanged.
+- **The comparison line** no longer says "until the owner decides". It says what is true: the app keeps GPT Luna at effort `none`, with the four-model list as its example. The comparison's preference was not applied, because the assessment's key expired before it could be tested again on the final wording.
+- **Not mine.** In the lead's full run, `e2e/documents.spec.ts:124` (the scroll kept when coming back to a document) failed once. It also fails on main under double load, 2 of 160 runs, and this ticket changed no browser test or app code it touches.
+
 ## Process notes
 
 - I ran `docker compose ls` once without `-p`. It printed project names and states only, and touched nothing.
