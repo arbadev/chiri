@@ -230,7 +230,7 @@ test("leaving waits for a save in flight, and asks first when saving has failed;
   await holder.evaluate(id => {
     void navigator.locks.request(`chiri:document:${id}`, () => new Promise<void>(resolve => window.addEventListener("release-lock", () => resolve(), { once: true })));
   }, b);
-  await expect.poll(() => holder.evaluate(async () => (await navigator.locks.query()).held?.length)).toBe(1);
+  await expect.poll(() => holder.evaluate(async () => (await navigator.locks.query()).held?.filter(lock => !lock.name?.startsWith("chiri:stream:")).length)).toBe(1); // Stream locks are the transport's, not a save's.
   await caretAtEnd(words);
   await page.keyboard.type(" Bring envelopes.");
   await expect(page.getByRole("banner").getByText(copy["save.saving"], { exact: true })).toBeVisible();
@@ -301,7 +301,7 @@ test("Back and Forward before a document is left end on the document the locatio
         resolve();
       }, { once: true })));
     }, { id: b, newer });
-    await expect.poll(() => holder.evaluate(async () => (await navigator.locks.query()).held?.length)).toBe(1);
+    await expect.poll(() => holder.evaluate(async () => (await navigator.locks.query()).held?.filter(lock => !lock.name?.startsWith("chiri:stream:")).length)).toBe(1); // Stream locks are the transport's, not a save's.
   };
   const release = () => holder.evaluate(() => window.dispatchEvent(new Event("release-lock")));
 
@@ -394,7 +394,7 @@ test("Forward and the mark also wait for a save in flight before the next docume
     await holder.evaluate(id => {
       void navigator.locks.request(`chiri:document:${id}`, () => new Promise<void>(resolve => window.addEventListener("release-lock", () => resolve(), { once: true })));
     }, b);
-    await expect.poll(() => holder.evaluate(async () => (await navigator.locks.query()).held?.length)).toBe(1);
+    await expect.poll(() => holder.evaluate(async () => (await navigator.locks.query()).held?.filter(lock => !lock.name?.startsWith("chiri:stream:")).length)).toBe(1); // Stream locks are the transport's, not a save's.
   };
   const release = () => holder.evaluate(() => window.dispatchEvent(new Event("release-lock")));
   // The mark: B stays on screen, at its own address, until its save lands; then the root opens C, this browser's last.

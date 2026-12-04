@@ -103,9 +103,9 @@ test("a waiting guest joins from the link; concurrent keys at opposite ends and 
     expect(await Promise.all([text(a), text(b)])).toEqual([final, final]);
     await expect(b.locator(".writer-caret").first()).toHaveAttribute("aria-hidden", "true");
     const labels = await Promise.all([a, b].map(p => p.locator(".writer-caret").first().getAttribute("data-writer")));
-    expect(labels.sort()).toEqual(["Blue", "Green"]);
+    expect(labels.sort()).toEqual(["Guest (1)", "Guest (2)"]); // Neither writer chose a name: guests, numbered.
     await b.keyboard.press("ControlOrMeta+a");
-    expect(await b.evaluate(() => window.getSelection()?.toString())).not.toMatch(/Blue|Green/);
+    expect(await b.evaluate(() => window.getSelection()?.toString())).not.toMatch(/Guest/);
     await b.reload();
     await connected(b);
     expect(await text(b)).toBe(final);
