@@ -346,17 +346,21 @@ for (const width of [1280, 360]) {
       const seen = () => a.evaluate(() => (window as unknown as { seen: string[][] }).seen);
       const shown = () => editorOf(a).locator(".writer-flag").evaluateAll(flags => flags.filter(flag => getComputedStyle(flag).visibility === "visible").map(flag => getComputedStyle(flag, "::after").content));
       const counted = new RegExp(`^"${kept} \\([12]\\) \\+1"$`);
-      // Both select the first letter of the seed paragraph. Each arrives once the other's flag has rested, in either page
-      // order, so the flag that shows is sometimes the arriving writer's own and sometimes the other's, counting the arrival.
-      await seed(editorOf(b)).click({ position: { x: 2, y: 8 } });
-      await b.keyboard.press("Shift+ArrowRight");
+      // Both select the first letter of the seed paragraph. Each in turn comes back to it from the second letter once every
+      // flag has rested. The writer later in page order then finds the other's caret untouched, so the one flag at that
+      // letter shows only if the arrival is handed to the flag that counts it.
+      const letters = async (page: Page, count: number) => {
+        await seed(editorOf(page)).click({ position: { x: 2, y: 8 } });
+        for (let i = 0; i < count; i++) await page.keyboard.press("Shift+ArrowRight");
+      };
+      await letters(b, 1);
+      await letters(c, 2);
       for (const arriving of [c, b]) {
         await expect.poll(shown).toEqual([]);
         const from = (await seen()).length;
-        if (arriving === c) await seed(editorOf(c)).click({ position: { x: 2, y: 8 } });
-        else await b.keyboard.press("Shift+ArrowLeft");
-        await arriving.keyboard.press("Shift+ArrowRight");
+        await arriving.keyboard.press("Shift+ArrowLeft");
         await expect.poll(async () => (await seen()).slice(from).some(now => now.length === 1 && counted.test(now[0]!.split(" ").slice(1).join(" ")))).toBe(true);
+        if (arriving === c) await b.keyboard.press("Shift+ArrowRight"); // B steps to the second letter to come back in its turn.
       }
       // Never two flags showing at one spot.
       for (const now of await seen()) expect(new Set(now.map(entry => entry.split(" ")[0])).size).toBe(now.length);

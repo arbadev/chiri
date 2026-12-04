@@ -9,9 +9,6 @@ import type { Connection } from "./room";
 import { fieldName, fits, roster, spots, type Writer } from "./writers";
 
 type Peer = Writer & { caret: boolean };
-// A caret drawn where an earlier one is shows that one's flag, which counts the rest ("+1").
-const leads = new WeakMap<HTMLElement, HTMLElement>();
-const flagOf = (caret: HTMLElement) => leads.get(caret) ?? caret;
 function fitName(field: HTMLInputElement) {
   const kept = fieldName(field.value), caret = field.selectionEnd;
   if (kept !== field.value) { field.value = kept; field.setSelectionRange(caret, caret); }
@@ -59,9 +56,9 @@ export function usePresence(binding: Binding | null, editor: Editor | null, conn
       const pens = [...dom.querySelectorAll<HTMLElement>(".writer-caret")], at = spots(pens.map(pen => editor.view.posAtDOM(pen, 0)));
       for (const [i, pen] of pens.entries()) {
         const lead = pens[at[i]!]!, more = at.filter(first => first === i).length - 1;
-        if (lead === pen) leads.delete(pen); else leads.set(pen, lead);
         pen.toggleAttribute("data-joins", lead !== pen);
         if (more > 0) pen.firstElementChild?.setAttribute("data-more", String(more)); else pen.firstElementChild?.removeAttribute("data-more");
+        // A caret drawn where an earlier one is shows that one's flag, which counts the rest ("+1"), when it moves or is chosen.
         if (lead !== pen && pen.dataset.active !== undefined) showFlag(lead);
       }
       for (const peer of peers) {
@@ -69,7 +66,7 @@ export function usePresence(binding: Binding | null, editor: Editor | null, conn
         // A stationary keyed widget survives a rename. Change its print, never the editor selection or transaction.
         if (!el || !(flag instanceof HTMLElement)) continue;
         if (el.dataset.writer !== peer.label || el.dataset.tone !== peer.tone) {
-          flag.dataset.writer = el.dataset.writer = peer.label; el.dataset.tone = peer.tone; showFlag(flagOf(el));
+          flag.dataset.writer = el.dataset.writer = peer.label; el.dataset.tone = peer.tone; showFlag(el);
         }
         const width = flag.getBoundingClientRect().width;
         // Keep the flag in inline layout, but give its name no advance in the manuscript.
@@ -151,7 +148,7 @@ export function WritersMenu({ binding, editor, self, peers, invite, shared, canc
     const mark = marks(editor).get(peer.id);
     if (!mark) return;
     slip?.hidePopover();
-    back(true, null); showFlag(flagOf(mark));
+    back(true, null); showFlag(mark);
     // The explicit Go takes precedence over revealing our own insertion point.
     queueMicrotask(() => {
       cancelCaretReveal?.();
