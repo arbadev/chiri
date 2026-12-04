@@ -1,0 +1,376 @@
+KANBAN.md                                    |  4 +-
+ README.md                                    |  2 +-
+ SPEC.md                                      |  4 +-
+ src/adapters/inbound/http/documents.ts       |  4 +-
+ src/adapters/outbound/document/http.ts       |  3 +-
+ src/adapters/outbound/document/postgres.ts   |  1 +
+ src/application/ports/document-repository.ts |  5 +-
+ tests/adapters/http/documents.test.ts        | 13 ++++-
+ tests/contract/document-repository.ts        | 77 ++++++++++++++++++----------
+ tests/postgres/documents.integration.ts      |  3 +-
+ tests/shared/documents.browser.ts            | 15 ++++++
+ 11 files changed, 95 insertions(+), 36 deletions(-)
+
+Changes:
+
+KANBAN.md
+@@ -1097,9 +1097,9 @@ Final verification, run by the project lead:
+ 
+ - Status: Done
+ - Area: Tech
+-- Owns: the relay's answer to HEAD (`src/adapters/inbound/http/collaboration.ts`), the response headers in `next.config.ts`, the revision rule in every document store (`postgres.ts`, `in-memory.ts`, `local-storage.ts`) and in the port's comments, their tests (the relay's unit tests, the shared repository contract, `tests/security-headers.test.ts`, `e2e/security.spec.ts` with an optional document id for `pair()` in `e2e/collaboration-helpers.ts`, and one shared-storage case), SPEC §§4.4, 4.6, 8 and 9, and three README sentences.
++- Owns: the relay's answer to HEAD (`src/adapters/inbound/http/collaboration.ts`), the response headers in `next.config.ts`, the revision rule in every document store (`postgres.ts`, `in-memory.ts`, `local-storage.ts`) and in the port's comments, the create rule at `POST /api/documents` (`src/adapters/inbound/http/documents.ts`), in PostgreSQL and in the browser's HTTP client (`http.ts`), their tests (the relay's unit tests, the shared repository contract, `tests/security-headers.test.ts`, `e2e/security.spec.ts` with an optional document id for `pair()` in `e2e/collaboration-helpers.ts`, and one shared-storage case), SPEC §§4.4, 4.6, 8 and 9, and three README sentences.
+ - Definition: the check before the repository is made public (SEC-1, at `8b9cd08`) reproduced three weaknesses, each a few lines to fix, and two limits the README did not state. The owner answered “yes both of those recomendations can be addressed”.
+-- Acceptance and outcome: a HEAD to the collaboration route, which Next answers with the GET handler and whose body it never reads or cancels, gets the stream's headers and joins no room. After 32 HEADs to one document a writer still joins and co-edits; after HEADs to 128 other documents a new document still joins. The other GET routes only read, so a HEAD there leaves nothing behind. Every page, asset, event stream and API response carries `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, and none says `X-Powered-By`. A save that names any revision but the next is refused as a `RevisionConflict` by PostgreSQL, the in-memory store and browser storage alike, so no save can move a shared document to a revision the next save cannot follow; every caller that saves already named the next revision. The README now says that deleted words stay readable on the server until it restarts, even in a document one writer has open; that anyone who can reach the server can use its AI key while plain `npm run dev` listens on every interface; and that a document whose revision no save can follow needs the database. Each reproduction is a test that fails on main. Not in this ticket: a Host check, a content security policy, rate or spend limits, trimming the relay's merged history, and creating a document at such a revision, which one request can still do (New document then reuses it if it is blank). That last one needs `POST /api/documents` to take only revision 0, but the shared contract creates its document at revision 3.
++- Acceptance and outcome: a HEAD to the collaboration route, which Next answers with the GET handler and whose body it never reads or cancels, gets the stream's headers and joins no room. After 32 HEADs to one document a writer still joins and co-edits; after HEADs to 128 other documents a new document still joins. The other GET routes only read, so a HEAD there leaves nothing behind. Every page, asset, event stream and API response carries `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, and none says `X-Powered-By`. A save that names any revision but the next is refused as a `RevisionConflict` by PostgreSQL, the in-memory store and browser storage alike, so no save can move a shared document to a revision the next save cannot follow; every caller that saves already named the next revision. By the lead's decision on the create rule, `POST /api/documents` and PostgreSQL create a document only at revision 0 and refuse any other as a `RevisionConflict` (409), so one crafted create can no longer leave a blank document that New document reuses and no save can follow. A browser's own stores still take a document at its own revision, as the page's memory fallback copies one it already holds; the shared contract creates its documents at 0 and saves them up. The README now says that deleted words stay readable on the server until it restarts, even in a document one writer has open; that anyone who can reach the server can use its AI key while plain `npm run dev` listens on every interface; and that a document an earlier version left at a revision no save can follow needs the database. Each reproduction is a test that fails on main. Not in this ticket: a Host check, a content security policy, rate or spend limits, and trimming the relay's merged history.
+ - Guardrails: nothing a writer can do changes; one fresh review, no council.
+ - Landed: the commit that carries this entry.
+ 
+  +2 -2
+
+README.md
+@@ -42,7 +42,7 @@ Compose reads `.env.local` if present and publishes only on loopback. Use a trus
+ 
+ ### Co-editing limits
+ 
+-- Shared storage has no accounts. As the invitation says, anyone who can reach the server can open and edit **every** shared document. Each save must name the next revision, so a save can no longer push a document so high that no later save fits. One request can still create a document that high, and New document reuses it if it is blank; only the database can repair a document in that state.
++- Shared storage has no accounts. As the invitation says, anyone who can reach the server can open and edit **every** shared document. A new document must start at revision 0 and each save must name the next one, so no request can push a document so high that no later save fits; a document an earlier version let that happen to can only be repaired in the database.
+ - Deleted words stay readable on the server until it restarts, even in a document only you have open, to anyone with its address: every open document’s edits pass through the live relay, which keeps them in memory.
+ - A hidden or covered window stays in the other writers’ headers while its browser holds at most four Chiri pages. With more, or where the browser has no Web Locks (plain HTTP at a network address), a hidden page leaves until it is shown again, as it also does if its connection drops while hidden. A writer whose network dies without closing the connection stays listed until the server notices, which can take minutes.
+ - The supported case is two writers on one app process; deleting a block or changing its kind while someone types in it can lose those words.
+  +1 -1
+
+SPEC.md
+@@ -505,7 +505,7 @@ interface DocumentSummary { id: DocumentId; title: string | null; opening: strin
+ interface CollaborationTransport { /* connect(documentId, clientId): send updates and presence; receive events */ }
+ ```
+ 
+-Ports are Effect services (`Context.Service`) provided by `Layer`s. `save` takes the expected revision from day one, so storage with real concurrency keeps the same contract. The saved document names the next revision, `expectedRevision + 1`. Every store refuses any other as a `RevisionConflict`, as it refuses a stale save, so no save can move a document to a revision the next save cannot follow (SEC-2). `create` still stores the revision it is given, so one request can still make a document, a blank one New document would reuse included, that no save can follow; closing that is a follow-up.
++Ports are Effect services (`Context.Service`) provided by `Layer`s. `save` takes the expected revision from day one, so storage with real concurrency keeps the same contract. The saved document names the next revision, `expectedRevision + 1`. Every store refuses any other as a `RevisionConflict`, as it refuses a stale save, so no save can move a document to a revision the next save cannot follow (SEC-2). A store other browsers write to (PostgreSQL, behind `POST /api/documents`) creates a document only at revision 0 and refuses any other as a `RevisionConflict`, while a browser's own stores take a document at its own revision, since only that browser writes them, as when a page copies a document it already holds into memory (§8).
+ 
+ Card 4 (ENG-10) added `getEntry` and `saveEntry` so shared storage keeps a document's co-editing history beside its text. The history is opaque text (base64 of the editor's sync bytes), never a field of `Document`, and every adapter only stores it. The two are read together and written together under `save`'s revision check: a write advances the revision by one, except the first history added to a document that has none, which must leave its text, revision and save time unchanged. PostgreSQL and the in-memory store refuse a text-only `save` over a document that has a history. Browser storage implements the pair over its own record; its editor must use its history store, not a plain save, to preserve the history (§9).
+ 
+@@ -552,7 +552,7 @@ The HTTP reader stops at 4 MiB of UTF-8 JSON, including streamed bodies. All POS
+ 
+ Limits, enforced when decoding: `markdown` up to 100,000 characters; the target inside the document and up to 20,000 characters (normally non-empty; `emptyLine: true` covers exactly a blank block at paragraph boundaries, either zero UTF-16 units or a whole `&nbsp;` storage marker, without a focus); optional `focus` 1 to 20,000 UTF-16 units (plain text, not Markdown offsets); `instruction` 1 to 500 characters; `history` up to 5 turns. These constants live in one shared module.
+ 
+-The handlers use Web `Request` and `Response`; the Next.js route files only re-export them. With shared storage, `GET /api/documents` lists summaries, `POST` creates from a document (201), `GET /api/documents/<uuid>` reads (with `?history`, the document and its `sync` history, or `null` for none), and `PUT` there saves `{ document, expectedRevision }`, or with `sync` the document and its history together; the address and body id must match, and the document names the next revision (§4.4), or the same one only to add a first history. Successful writes return the document. A history is base64 of at most 2 MiB, the size of a relay room, so a save with the longest Markdown still fits the body limit. Bodies must be JSON, at most 4 MiB; Markdown is limited to 100,000 UTF-16 units of PostgreSQL text (valid Unicode, no NUL). Responses are not cached. Errors contain only `{ error: { _tag } }`, not SQL, credentials or the document.
++The handlers use Web `Request` and `Response`; the Next.js route files only re-export them. With shared storage, `GET /api/documents` lists summaries, `POST` creates from a document at revision 0 (201; any other revision is a 409 `RevisionConflict`), `GET /api/documents/<uuid>` reads (with `?history`, the document and its `sync` history, or `null` for none), and `PUT` there saves `{ document, expectedRevision }`, or with `sync` the document and its history together; the address and body id must match, and the document names the next revision (§4.4), or the same one only to add a first history. Successful writes return the document. A history is base64 of at most 2 MiB, the size of a relay room, so a save with the longest Markdown still fits the body limit. Bodies must be JSON, at most 4 MiB; Markdown is limited to 100,000 UTF-16 units of PostgreSQL text (valid Unicode, no NUL). Responses are not cached. Errors contain only `{ error: { _tag } }`, not SQL, credentials or the document.
+ 
+ Every page, asset and API response carries `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, and none says `X-Powered-By` (`next.config.ts`, SEC-2). There is no content security policy: the inline theme script and Next's own inline scripts would need hashes or nonces.
+ 
+  +2 -2
+
+src/adapters/inbound/http/documents.ts
+@@ -1,6 +1,6 @@
+ import { Effect, Schema } from "effect";
+ import { DocumentRepository } from "../../../application/ports/document-repository";
+-import { InvalidRequest, RepositoryError } from "../../../domain/errors";
++import { InvalidRequest, RepositoryError, RevisionConflict } from "../../../domain/errors";
+ import { DocumentId } from "../../../domain/model";
+ import { readBody } from "./body";
+ import { documentStatus, SaveDocument, StoredDocument } from "./document-contract";
+@@ -34,6 +34,8 @@ export function makeDocumentHandlers(source: Effect.Effect<typeof DocumentReposi
+     })),
+     create: (request: Request) => respond(request, Effect.gen(function*() {
+       const document = yield* Schema.decodeUnknownEffect(StoredDocument)(yield* body(request)).pipe(Effect.mapError(invalid));
++      // Every new document starts at revision 0, so no request can create one that no save can follow.
++      if (document.revision !== 0) return yield* Effect.fail(new RevisionConflict());
+       return yield* (yield* DocumentRepository).create(document);
+     }), 201),
+     save: (request: Request, address: Address) => respond(request, Effect.gen(function*() {
+  +3 -1
+
+src/adapters/outbound/document/http.ts
+@@ -31,7 +31,8 @@ export function makeHttpRepository(send: typeof fetch = (...args) => fetch(...ar
+       Effect.flatMap(json => Schema.decodeUnknownEffect(Summaries)(json).pipe(Effect.mapError(unavailable))),
+     ),
+     get: id => request(address(id), "GET", undefined, missing).pipe(Effect.flatMap(documentAt(id))),
+-    create: document => request("/api/documents", "POST", document, tag => tag === "DocumentAlreadyExists" ? new DocumentAlreadyExists() : unavailable())
++    create: document => request("/api/documents", "POST", document, tag => tag === "DocumentAlreadyExists" ? new DocumentAlreadyExists()
++      : tag === "RevisionConflict" ? new RevisionConflict() : unavailable())
+       .pipe(Effect.flatMap(documentAt(document.id))),
+     save: (document, expectedRevision, beforeWrite = Effect.void) => Effect.andThen(beforeWrite,
+       request(address(document.id), "PUT", { document, expectedRevision }, conflict).pipe(Effect.flatMap(documentAt(document.id)))),
+  +2 -1
+
+src/adapters/outbound/document/postgres.ts
+@@ -34,6 +34,7 @@ export function makePostgresRepository(sql: postgres.Sql): typeof DocumentReposi
+     }),
+     create: document => Effect.gen(function*() {
+       const now = new Date(yield* Clock.currentTimeMillis), { id, markdown, revision } = document;
++      if (revision !== 0) return yield* Effect.fail(new RevisionConflict());
+       const rows = yield* query(() => sql`INSERT INTO documents (id, markdown, revision, title, opening, created_at, updated_at)
+         VALUES (${id}, ${markdown}, ${revision}, ${documentTitle(markdown)}, ${documentOpening(markdown)}, ${now}, ${now})
+         ON CONFLICT (id) DO NOTHING RETURNING id`);
+  +1 -0
+
+src/application/ports/document-repository.ts
+@@ -19,7 +19,10 @@ export interface DocumentEntry { readonly document: Document; readonly sync: str
+ 
+ export class DocumentRepository extends Context.Service<DocumentRepository, {
+   readonly get: (id: DocumentId) => Effect.Effect<Document, DocumentNotFound | RepositoryError>;
+-  readonly create: (document: Document) => Effect.Effect<Document, DocumentAlreadyExists | RepositoryError>;
++  // A store other browsers write to (PostgreSQL, behind POST /api/documents) takes a new document only at revision 0,
++  // refusing any other as a RevisionConflict; a browser's own stores take any revision, since only that browser writes
++  // them, as when a page copies a document it already holds into memory.
++  readonly create: (document: Document) => Effect.Effect<Document, DocumentAlreadyExists | RevisionConflict | RepositoryError>;
+   // The document names the next revision, expectedRevision + 1; any other is refused as a RevisionConflict.
+   // Check under the storage lock (before sending a remote write). Once submitted, return its real acknowledgement.
+   readonly save: <E = never>(document: Document, expectedRevision: Revision, beforeWrite?: Effect.Effect<void, E>) =>
+  +4 -1
+
+tests/adapters/http/documents.test.ts
+@@ -4,7 +4,7 @@ import { makeDocumentHandlers } from "../../../src/adapters/inbound/http/documen
+ import { makeHttpRepository } from "../../../src/adapters/outbound/document/http";
+ import { makeInMemoryRepository } from "../../../src/adapters/outbound/document/in-memory";
+ import { MAX_MARKDOWN_LENGTH } from "../../../src/domain/limits";
+-import { documentRepositoryContract, sharedHistoryContract } from "../../contract/document-repository";
++import { documentRepositoryContract, sharedCreateContract, sharedHistoryContract } from "../../contract/document-repository";
+ import { document, otherId } from "../../fixtures/eng-2";
+ 
+ const address = (documentId: string) => ({ params: Promise.resolve({ documentId }) });
+@@ -31,8 +31,19 @@ documentRepositoryContract("HTTP to document handlers", clock => server(clock).c
+   return [client(), client()];
+ });
+ sharedHistoryContract("HTTP to document handlers", () => server().client());
++sharedCreateContract("HTTP to document handlers", () => server().client());
+ 
+ describe("document routes", () => {
++  // SEC-2: one crafted create could leave a document, a blank one New document reuses included, that no save can follow.
++  test("POST creates only at revision 0: any other is a 409 RevisionConflict that stores nothing", async () => {
++    const { handlers, store } = server();
++    for (const revision of [1, Number.MAX_SAFE_INTEGER]) {
++      const refused = await handlers.create(post(JSON.stringify({ ...document, markdown: "", revision })));
++      expect([refused.status, await refused.json()]).toEqual([409, { error: { _tag: "RevisionConflict" } }]);
++    }
++    expect(await Effect.runPromise(store.list())).toEqual([]);
++    expect((await handlers.create(post(JSON.stringify({ ...document, revision: 0 })))).status).toBe(201);
++  });
+   test.each([
+     ["bad id", { ...document, id: "not-an-id" }], ["negative revision", { ...document, revision: -1 }],
+     ["oversized markdown", { ...document, markdown: "x".repeat(MAX_MARKDOWN_LENGTH + 1) }],
+  +12 -1
+
+tests/contract/document-repository.ts
+@@ -2,12 +2,22 @@ import { Clock, Effect, Result } from "effect";
+ import { TestClock } from "effect/testing";
+ import { describe, expect, test } from "vitest";
+ import type { DocumentRepository } from "../../src/application/ports/document-repository";
+-import { DocumentId, Revision } from "../../src/domain/model";
++import { type Document, DocumentId, Revision } from "../../src/domain/model";
+ import { documentOpening } from "../../src/domain/title";
+ import { document, otherId } from "../fixtures/eng-2";
+ 
+ type Repository = typeof DocumentRepository.Service;
+ 
++// A store other browsers write to creates a document only at revision 0, so a document at a later revision is
++// created at 0 and saved up to it, as writers' saves bring a document there.
++function seed(repo: Repository, doc: Document) {
++  return Effect.gen(function*() {
++    let stored = yield* repo.create({ ...doc, revision: Revision.make(0) });
++    while (stored.revision < doc.revision) stored = yield* repo.save({ ...doc, revision: Revision.make(stored.revision + 1) }, stored.revision);
++    return stored;
++  });
++}
++
+ // `openTwoTabs` opens two tabs on one new store; a store no other tab can reach hands out the same repository twice.
+ export function documentRepositoryContract(name: string, make: (clock?: Clock.Clock) => Repository, openTwoTabs = (clock?: Clock.Clock): readonly [Repository, Repository] => {
+   const repo = make(clock);
+@@ -26,7 +36,7 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
+     test("a document lists with its id, the title from its opening heading and when it was saved", () => timed(Effect.gen(function*() {
+       const repo = make(yield* Clock.Clock);
+       yield* TestClock.adjust("1 second");
+-      yield* repo.create(document);
++      yield* seed(repo, document);
+       expect(yield* repo.list()).toEqual([{ id: document.id, title: "📝 Notes", opening: "Deadlines are very important.", savedAt: 1000 }]);
+     })));
+ 
+@@ -34,7 +44,7 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
+       const repo = make(yield* Clock.Clock);
+       for (const each of [document, { ...document, id: otherId }, third]) {
+         yield* TestClock.adjust("1 second");
+-        yield* repo.create(each);
++        yield* seed(repo, each);
+       }
+       expect((yield* repo.list()).map(({ id, savedAt }) => [id, savedAt])).toEqual([[third.id, 3000], [otherId, 2000], [document.id, 1000]]);
+       yield* TestClock.adjust("1 second");
+@@ -47,7 +57,7 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
+       const repo = make(yield* Clock.Clock);
+       const renamed = next("# Field notes\n\nDeadlines are very important.");
+       const untitled = next("Deadlines first.\n\n# A later heading", renamed);
+-      yield* repo.create(document);
++      yield* seed(repo, document);
+       yield* repo.save(renamed, document.revision);
+       expect((yield* repo.list()).map(({ title, opening }) => [title, opening])).toEqual([["Field notes", "Deadlines are very important."]]);
+       yield* repo.save(untitled, renamed.revision);
+@@ -58,8 +68,8 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
+       const repo = make(yield* Clock.Clock);
+       const long = { ...third, markdown: `# Long\n\n${"Seed swap notes ".repeat(40)}` };
+       const empty = { ...document, id: otherId, markdown: "" };
+-      yield* repo.create(long);
+-      yield* repo.create(empty);
++      yield* seed(repo, long);
++      yield* seed(repo, empty);
+       const listed = new Map((yield* repo.list()).map(summary => [summary.id, summary]));
+       expect(listed.get(empty.id)).toMatchObject({ title: null, opening: "" });
+       expect(listed.get(long.id)?.title).toBe("Long");
+@@ -71,10 +81,10 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
+     test("a document created or saved in another tab appears in this tab's next list", () => timed(Effect.gen(function*() {
+       const [here, there] = openTwoTabs(yield* Clock.Clock);
+       yield* TestClock.adjust("1 second");
+-      yield* here.create(third);
++      yield* seed(here, third);
+       expect(yield* here.list()).toEqual([{ id: third.id, title: null, opening: "Notes without a heading.", savedAt: 1000 }]);
+       yield* TestClock.adjust("1 second");
+-      yield* there.create(document);
++      yield* seed(there, document);
+       expect(yield* here.list()).toEqual([
+         { id: document.id, title: "📝 Notes", opening: "Deadlines are very important.", savedAt: 2000 },
+         { id: third.id, title: null, opening: "Notes without a heading.", savedAt: 1000 },
+@@ -86,18 +96,19 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
+-      const other = { ...document, id: otherId };
+-      const updated = { ...document, markdown: "revised", revision: Revision.make(document.revision + 1) };
+-      expect(await Effect.runPromise(repo.create(document))).toEqual(document);
++      // Every store takes a new document at revision 0.
++      const created = { ...document, revision: Revision.make(0) }, other = { ...created, id: otherId };
++      const updated = { ...created, markdown: "revised", revision: Revision.make(created.revision + 1) };
++      expect(await Effect.runPromise(repo.create(created))).toEqual(created);
+       await Effect.runPromise(repo.create(other));
+-      expect(await Effect.runPromise(repo.get(document.id))).toEqual(document);
+-      expect(await Effect.runPromise(repo.save(updated, document.revision))).toEqual(updated);
++      expect(await Effect.runPromise(repo.get(document.id))).toEqual(created);
++      expect(await Effect.runPromise(repo.save(updated, created.revision))).toEqual(updated);
+       expect(await Effect.runPromise(repo.get(document.id))).toEqual(updated);
+       expect(await Effect.runPromise(repo.get(other.id))).toEqual(other);
+     });
+     test("a cancelled write changes neither the document nor its save time", () => timed(Effect.gen(function*() {
+       const repo = make(yield* Clock.Clock);
+-      yield* repo.create(document);
++      yield* seed(repo, document);
+       const listed = yield* repo.list();
+       yield* TestClock.adjust("1 second");
+       expect(yield* Effect.flip(repo.save(next("cancelled"), document.revision, Effect.fail("cancelled")))).toBe("cancelled");
+@@ -107,21 +118,21 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
+-      await Effect.runPromise(repo.create(document));
++      await Effect.runPromise(seed(repo, document));
+       await Effect.runPromise(repo.save(winner, document.revision));
+       expect((await Effect.runPromise(Effect.flip(repo.save({ ...winner, markdown: "late" }, document.revision))))._tag).toBe("RevisionConflict");
+       expect(await Effect.runPromise(repo.get(document.id))).toEqual(winner);
+     });
+     test("when two writers save against one revision, exactly one wins", async () => {
+       const [a, b] = openTwoTabs();
+-      await Effect.runPromise(a.create(document));
++      await Effect.runPromise(seed(a, document));
+       const results = await Promise.all([a, b].map((r, i) => Effect.runPromise(Effect.result(r.save(next(`writer ${i}`), document.revision)))));
+       expect(results.filter(Result.isFailure).map(r => r.failure._tag)).toEqual(["RevisionConflict"]);
+       expect(results.filter(Result.isSuccess).map(r => r.success)).toEqual([await Effect.runPromise(b.get(document.id))]);
+     });
+     test("a save cannot reuse or roll back a revision", async () => {
+       const repo = make();
+-      await Effect.runPromise(repo.create(document));
++      await Effect.runPromise(seed(repo, document));
+       for (const revision of [document.revision, Revision.make(document.revision - 1)]) {
+         const next = { ...document, revision, markdown: "unversioned change" };
+         expect((await Effect.runPromise(Effect.flip(repo.save(next, document.revision))))._tag).toBe("RevisionConflict");
+@@ -131,7 +142,7 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
+-      await Effect.runPromise(repo.create(document));
++      await Effect.runPromise(seed(repo, document));
+       for (const revision of [document.revision + 2, Number.MAX_SAFE_INTEGER]) {
+         const jump = { ...document, revision: Revision.make(revision), markdown: "jumped" };
+         expect((await Effect.runPromise(Effect.flip(repo.save(jump, document.revision))))._tag).toBe("RevisionConflict");
+@@ -148,8 +159,8 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
+-      await Effect.runPromise(repo.create(document));
+-      expect((await Effect.runPromise(Effect.flip(repo.create({ ...document, markdown: "collision" }))))._tag).toBe("DocumentAlreadyExists");
++      await Effect.runPromise(seed(repo, document));
++      expect((await Effect.runPromise(Effect.flip(repo.create({ ...document, revision: Revision.make(0), markdown: "collision" }))))._tag).toBe("DocumentAlreadyExists");
+       expect(await Effect.runPromise(repo.get(document.id))).toEqual(document);
+     });
+ 
+@@ -157,7 +168,7 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
+-      await Effect.runPromise(repo.create(document));
++      await Effect.runPromise(seed(repo, document));
+       expect(await Effect.runPromise(repo.getEntry(document.id))).toEqual({ document, sync: null });
+       const edited = next("with a history");
+       expect(await Effect.runPromise(repo.saveEntry(edited, "AAAA", document.revision))).toEqual(edited);
+@@ -167,7 +178,7 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
+-      yield* repo.create(document);
++      yield* seed(repo, document);
+       yield* TestClock.adjust("1 second");
+       expect(yield* Effect.flip(repo.saveEntry({ ...document, markdown: "other text" }, "AAAA", document.revision))).toMatchObject({ _tag: "RevisionConflict" });
+       expect(yield* repo.saveEntry(document, "AAAA", document.revision)).toEqual(document);
+@@ -177,7 +188,7 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
+-      await Effect.runPromise(a.create(document));
++      await Effect.runPromise(seed(a, document));
+       const results = await Promise.all([a, b].map((r, i) => Effect.runPromise(Effect.result(r.saveEntry(document, `AAA${i}`, document.revision)))));
+       expect(results.filter(Result.isFailure).map(r => r.failure._tag)).toEqual(["RevisionConflict"]);
+       const kept = results.findIndex(Result.isSuccess);
+@@ -185,7 +196,7 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
+-      await Effect.runPromise(repo.create(document));
++      await Effect.runPromise(seed(repo, document));
+       const first = next("first");
+       await Effect.runPromise(repo.saveEntry(first, "AAAA", document.revision));
+       expect(await failure(repo.saveEntry(next("late"), "BBBB", document.revision))).toBe("RevisionConflict");
+@@ -199,7 +210,7 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
+-      await Effect.runPromise(repo.create(document));
++      await Effect.runPromise(seed(repo, document));
+       const jumps = async (sync: string) => {
+         for (const revision of [document.revision + 2, Number.MAX_SAFE_INTEGER]) {
+           expect(await failure(repo.saveEntry({ ...document, revision: Revision.make(revision) }, sync, document.revision))).toBe("RevisionConflict");
+@@ -226,10 +237,24 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
+-    await Effect.runPromise(repo.create(document));
++    await Effect.runPromise(seed(repo, document));
+     await Effect.runPromise(repo.saveEntry(edited, "AAAA", document.revision));
+     const plain = { ...edited, markdown: "text only", revision: Revision.make(edited.revision + 1) };
+     expect((await Effect.runPromise(Effect.flip(repo.save(plain, edited.revision))))._tag).toBe("RevisionConflict");
+     expect(await Effect.runPromise(repo.getEntry(document.id))).toEqual({ document: edited, sync: "AAAA" });
+   });
+ }
++
++// SEC-2: stores other browsers write to take a new document only at revision 0. A browser's own stores take any
++// revision, since only that browser writes them, as when a page copies a document it already holds into memory.
++export function sharedCreateContract(name: string, make: () => Repository) {
++  test(`${name}: a new document starts at revision 0; any other is refused like a stale save, and nothing is stored`, async () => {
++    const repo = make();
++    for (const created of [{ ...document, revision: Revision.make(1) }, { ...document, markdown: "", revision: Revision.make(Number.MAX_SAFE_INTEGER) }]) {
++      expect((await Effect.runPromise(Effect.flip(repo.create(created))))._tag).toBe("RevisionConflict");
++    }
++    expect(await Effect.runPromise(repo.list())).toEqual([]);
++    const created = { ...document, revision: Revision.make(0) };
++    expect(await Effect.runPromise(repo.create(created))).toEqual(created);
++  });
++}
+  +51 -26
+
+tests/postgres/documents.integration.ts
+@@ -2,7 +2,7 @@ import { Effect } from "effect";
+-import { documentRepositoryContract, sharedHistoryContract } from "../contract/document-repository";
++import { documentRepositoryContract, sharedCreateContract, sharedHistoryContract } from "../contract/document-repository";
+ import { document } from "../fixtures/eng-2";
+ 
+ let sql: postgres.Sql;
+@@ -21,6 +21,7 @@ afterEach(async () => { await sql?.end({ timeout: 1 }); });
++sharedCreateContract("PostgreSQL", open);
+ 
+ test("a table from before co-editing gains the history column on start and keeps every row", async () => {
+   // A table of the shape ENG-7 created, in this connection's own temporary schema.
+  +2 -1
+
+tests/shared/documents.browser.ts
+@@ -929,3 +929,18 @@ test("a save that skips revisions is refused, with or without a history, and the
++
++// SEC-2: one crafted create used to leave a blank document that no save could follow, and New document reused it.
++test("a document created at a later revision is refused, so New document still opens one that saves", async ({ page, request }) => {
++  const crafted = randomUUID(), missing = `/d/${randomUUID()}`, words = "Words after the crafted create.";
++  const refused = (await request.post("/api/documents", { data: { id: crafted, revision: Number.MAX_SAFE_INTEGER, markdown: "" } })).status();
++  await page.goto(missing);
++  await page.getByRole("button", { name: copy["documents.new"], exact: true }).click();
++  await expect.poll(() => new URL(page.url()).pathname).not.toBe(missing);
++  await saved(page);
++  const id = new URL(page.url()).pathname.slice("/d/".length);
++  await page.keyboard.insertText(words);
++  await expect.poll(async () => (await (await request.get(`/api/documents/${id}`)).json()).markdown).toContain(words);
++  await saved(page);
++  expect([refused, id === crafted]).toEqual([409, false]);
++});
+  +15 -0

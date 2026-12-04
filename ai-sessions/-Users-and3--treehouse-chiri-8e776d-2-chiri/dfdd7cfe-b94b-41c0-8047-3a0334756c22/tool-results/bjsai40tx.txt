@@ -1,0 +1,442 @@
+  1 │ import type { Editor, EditorEvents } from "@tiptap/react";
+  2 │ import { BubbleMenu } from "@tiptap/react/menus";
+  3 │ import { type FormEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+  4 │ import { createPortal } from "react-dom";
+  5 │ import type { SuggestionRequestError } from "../../../../domain/errors";
+  6 │ import { MAX_INSTRUCTION_LENGTH } from "../../../../domain/limits";
+  7 │ import type { Suggestion } from "../../../../domain/model";
+  8 │ import type { Session } from "../../../../domain/session";
+  9 │ import { copy } from "../copy";
+ 10 │ import { commandKey, plainKey } from "../keys";
+ 11 │ import { suggestionModelName } from "./client";
+ 12 │ import { selectionTarget, type SuggestionFlow } from "./flow";
+ 13 │ import styles from "./suggestion.module.css";
+ 14 │ 
+ 15 │ const messages = {
+ 16 │   NoChangeSuggested: copy.noChange, GeneratorRefused: copy["error.refused"], GeneratorUnavailable: copy["error.unavailable"],
+ 17 │   GeneratorRateLimited: copy["error.rateLimited"], GeneratorMisconfigured: copy["error.misconfigured"],
+ 18 │   InvalidGeneratorOutput: copy["error.invalidOutput"], InvalidRequest: copy["error.invalidRequest"],
+ 19 │ } satisfies Record<SuggestionRequestError["_tag"], string>;
+ 20 │ 
+ 21 │ // While saving is blocked the bar's first stop is the line that says why: typed there, nothing closes or lands in the text.
+ 22 │ const focusBar = (flow: SuggestionFlow, selector: string, options?: FocusOptions) =>
+ 23 │   (flow.bar.querySelector<HTMLElement>('[data-testid="save-blocked"]') ?? flow.bar.querySelector<HTMLElement>(selector))?.focus(options);
+ 24 │ const regenerate = '[data-testid="regenerate"]:not(:disabled), input[aria-invalid="true"]';
+ 25 │ const resumeBar = (flow: SuggestionFlow, tag: Session["_tag"]) =>
+ 26 │   focusBar(flow, tag === "stale" ? ".action-bar" : "input", { focusVisible: true });
+ 27 │ 
+ 28 │ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
+ 29 │   const tag = flow.current()._tag, mod = commandKey(event);
+ 30 │   if (mod && event.key.toLowerCase() === "k") {
+ 31 │     if (!event.repeat) {
+ 32 │       if (tag === "idle") flow.ask();
+ 33 │       // Out of date, Regenerate comes first; it asks with the words in the field too.
+ 34 │       else if (!(tag === "stale" && document.activeElement === flow.bar.querySelector("input")))
+ 35 │         focusBar(flow, tag === "stale" ? regenerate : "input, button:not(:disabled)");
+ 36 │     }
+ 37 │   }
+ 38 │   // While a bar is open Ctrl/⌘ Enter is Accept or nothing, never Tiptap's line break over the selection.
+ 39 │   else if (mod && event.key === "Enter" && tag !== "idle") { if (tag === "pending" && !event.repeat) flow.accept(); }
+ 40 │   else if (plainKey(event) && event.key === "Escape" && tag !== "idle") { if (!event.repeat) flow.close(); }
+ 41 │   else if (event.key === "Tab" && !event.altKey && !event.ctrlKey && !event.metaKey && tag !== "idle" && event.target instanceof HTMLElement) {
+ 42 │     const fromBar = flow.bar.contains(event.target), show = flow.bar.querySelector<HTMLButtonElement>("[data-floating-show]");
+ 43 │     if (!event.shiftKey && !fromBar && event.target.closest("[contenteditable=true]")) {
+ 44 │       if (show) show.focus({ preventScroll: true });
+ 45 │       else focusBar(flow, tag === "stale" ? regenerate : tag === "pending" || tag === "prompting" ? "input" : "button:not(:disabled)");
+ 46 │     } else if (!event.shiftKey && tag === "stale" && event.target.matches(".action-bar")) focusBar(flow, regenerate);
+ 47 │     else if (event.shiftKey && tag === "stale" && event.target.matches('[data-testid="regenerate"]')) focusBar(flow, "input");
+ 48 │     else if (event.shiftKey && fromBar && (event.target.tabIndex === -1 || event.target === show ||
+ 49 │         event.target === flow.bar.querySelector("input:not(:disabled), button:not(:disabled)"))) flow.focusText();
+ 50 │     else return;
+ 51 │   } else return;
+ 52 │   event.preventDefault();
+ 53 │   event.stopPropagation();
+ 54 │ }
+ 55 │ 
+ 56 │ const askMenu = "selection-ask", emptyLineDwell = 180;
+ 57 │ const askTitle = (description: string) => `${description} (${copy["key.ask"]})`;
+ 58 │ const emptyLine = ({ selection: { empty, $from } }: Editor["state"]) =>
+ 59 │   empty && $from.depth === 1 && $from.parent.type.name === "paragraph" && !$from.parent.content.size;
+ 60 │ const sameSpot = (before: Editor["state"] | null, after: Editor["state"]) =>
+ 61 │   !!before && before.doc === after.doc && before.selection.eq(after.selection);
+ 62 │ 
+ 63 │ function showAsk(editor: Editor) {
+ 64 │   editor.commands.setMeta(askMenu, "show");
+ 65 │   editor.commands.setMeta(askMenu, "updatePosition");
+ 66 │ }
+ 67 │ 
+ 68 │ // Use the paper's right margin when it fits; only a blank paragraph has room inside the writing column.
+ 69 │ function askAnchor(editor: Editor, button: HTMLButtonElement) {
+ 70 │   const { view } = editor, { from, to, empty } = view.state.selection, gap = 8;
+ 71 │   button.classList.toggle("primary", !empty);
+ 72 │   button.title = askTitle(copy[empty ? "ask.idea" : "ask.open.tooltip"]);
+ 73 │   const first = view.coordsAtPos(from), last = empty ? first : view.coordsAtPos(to, -1), text = view.dom.getBoundingClientRect();
+ 74 │   const page = document.documentElement.clientWidth, sheet = view.dom.closest("main")?.getBoundingClientRect() ?? text;
+ 75 │   const masthead = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0, top = masthead + gap;
+ 76 │   const room = Math.min(sheet.right, page) - text.right - 2 * gap;
+ 77 │   const hint = button.querySelector("kbd")!;
+ 78 │   hint.hidden = false;
+ 79 │   let width = button.getBoundingClientRect().width;
+ 80 │   // Prefer a label on paper to a label and hint over the writing.
+ 81 │   if (width > room && hint.offsetWidth) {
+ 82 │     hint.hidden = true;
+ 83 │     const compact = button.getBoundingClientRect().width;
+ 84 │     if (compact <= room) width = compact;
+ 85 │     else hint.hidden = false;
+ 86 │   }
+ 87 │   const height = button.offsetHeight;
+ 88 │   let x = text.right + gap, y, hidden = false;
+ 89 │   if (width <= room) {
+ 90 │     y = (first.top + first.bottom - height) / 2;
+ 91 │     if (last.bottom > masthead && first.top < innerHeight) y = Math.max(top, Math.min(y, innerHeight - height - gap));
+ 92 │   } else if (emptyLine(view.state)) {
+ 93 │     const blank = view.nodeDOM(from - 1) as HTMLElement, line = blank.getBoundingClientRect();
+ 94 │     x = Math.min(text.right, sheet.right, page) - width - gap;
+ 95 │     const above = first.top - gap - height, below = first.bottom + gap;
+ 96 │     const level = (line.top + line.bottom - height) / 2;
+ 97 │     const firstFree = Math.max(top, (blank.previousElementSibling?.getBoundingClientRect().bottom ?? -Infinity) + gap);
+ 98 │     const lastFree = Math.min(innerHeight, blank.nextElementSibling?.getBoundingClientRect().top ?? Infinity) - height - gap;
+ 99 │     // Keep the ring clear too. A block fills the measure even if its words leave room for the button.
+100 │     const clear = (at: number, next: "previousElementSibling" | "nextElementSibling", padding = gap) => {
+101 │       const range = document.createRange(), side = Math.max(0, padding);
+102 │       for (let block = blank[next]; block; block = block[next]) {
+103 │         const box = block.getBoundingClientRect();
+104 │         if (next === "previousElementSibling" ? box.bottom <= at - padding : box.top >= at + height + padding) break;
+105 │         range.selectNodeContents(block);
+106 │         if (Array.from(range.getClientRects()).some(rect => rect.left < x + width + side && rect.right > x - side &&
+107 │           rect.top < at + height + padding && rect.bottom > at - padding)) return false;
+108 │       }
+109 │       return true;
+110 │     };
+111 │     const ringRoom = 6, edge = Math.max(masthead + ringRoom, Math.min(level, innerHeight - height - ringRoom));
+112 │     const fits = (at: number, padding = gap) => at >= masthead + padding && at + height + padding <= innerHeight;
+113 │     if (first.bottom <= masthead || first.top >= innerHeight) { y = level; hidden = true; }
+114 │     else if (fits(above) && clear(above, "previousElementSibling")) y = above;
+115 │     else if (firstFree <= lastFree) y = Math.max(firstFree, Math.min(level, lastFree));
+116 │     else if (fits(below) && clear(below, "nextElementSibling")) y = below;
+117 │     // At the window edge borrow two pixels of line leading while leaving room for the ring.
+118 │     else if (fits(edge, ringRoom) && clear(edge, "previousElementSibling", -2) && clear(edge, "nextElementSibling", -2)) y = edge;
+119 │     else { y = level; hidden = true; }
+120 │     if (hidden && document.activeElement === button) view.focus();
+121 │   } else {
+122 │     const above = first.top - gap - height, below = last.bottom + gap;
+123 │     x = Math.max(gap, Math.min(first.left, page - button.offsetWidth - gap));
+124 │     y = above >= top ? above : below + height <= innerHeight ? below : top;
+125 │   }
+126 │   button.style.visibility = hidden ? "hidden" : "";
+127 │   return { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) };
+128 │ }
+129 │ 
+130 │ // The first changed line is readable: below the masthead and above the bar. A changed block counts by its first line of text.
+131 │ function changeInView(bar: HTMLElement) {
+132 │   const change = bar.closest(".ProseMirror")?.querySelector("del, ins"), text = change && document.createTreeWalker(change, NodeFilter.SHOW_TEXT).nextNode();
+133 │   const range = document.createRange();
+134 │   if (text) range.selectNodeContents(text);
+135 │   const line = (text ? range : change)?.getClientRects()[0], controls = bar.querySelector(".action-bar");
+136 │   if (!line || !controls) return false;
+137 │   const top = Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
+138 │   return line.top >= top && line.bottom <= Math.min(innerHeight, controls.getBoundingClientRect().top);
+139 │ }
+140 │ 
+141 │ type ShowRequest = { suggestion: Suggestion; deadline: number };
+142 │ 
+143 │ export function SuggestionControls({ editor, flow, session, blocked, saving }: { editor: Editor; flow: SuggestionFlow; session: Session; blocked: boolean; saving: boolean }) {
+144 │   const { _tag: tag } = session;
+145 │   const idle = tag === "idle", prompting = tag === "prompting";
+146 │   const suggestion = "suggestion" in session ? session.suggestion : null;
+147 │   const menu = useRef<HTMLDivElement>(null), lastSeen = useRef<Suggestion | null>(null);
+148 │   const scrolling = useRef(false), pendingShow = useRef<ShowRequest | null>(null);
+149 │   useEffect(() => {
+150 │     // shortcut: Safari <26.2, Firefox <109 and Chromium <114 reveal immediately; wheel motion can pass the revealed line there.
+151 │     if (!("onscrollend" in document)) return;
+152 │     const moving = () => { scrolling.current = true; };
+153 │     const stopped = () => { scrolling.current = false; };
+154 │     document.addEventListener("scroll", moving, { passive: true });
+155 │     document.addEventListener("scrollend", stopped);
+156 │     return () => {
+157 │       document.removeEventListener("scroll", moving);
+158 │       document.removeEventListener("scrollend", stopped);
+159 │     };
+160 │   }, []);
+161 │   const rested = useRef<Editor["state"] | null>(null);
+162 │   useLayoutEffect(() => {
+163 │     // Keep one plugin: a remount's delayed Strict Mode cleanup can remove the new menu.
+164 │     if (!idle || blocked) { editor.commands.setMeta(askMenu, "hide"); return; }
+165 │     const { view } = editor, wrapper = menu.current!;
+166 │     let candidate: Editor["state"] | null = null, timer: number | undefined;
+167 │     const clear = () => { window.clearTimeout(timer); candidate = rested.current = null; };
+168 │     const hide = () => {
+169 │       const wasResting = rested.current;
+170 │       clear();
+171 │       if (wasResting && !editor.isDestroyed) editor.commands.setMeta(askMenu, "hide");
+172 │     };
+173 │     const canRest = () => view.hasFocus() && !view.composing && flow.current()._tag === "idle";
+174 │     const consider = () => {
+175 │       const state = view.state;
+176 │       if (sameSpot(candidate, state)) return;
+177 │       clear();
+178 │       if (!canRest() || !emptyLine(state)) return;
+179 │       candidate = state;
+180 │       // Tiptap only delays ranges, not carets, and a timer alone does not update the plugin view.
+181 │       timer = window.setTimeout(() => {
+182 │         if (editor.isDestroyed || !canRest() || !sameSpot(state, view.state)) return;
+183 │         rested.current = state;
+184 │         showAsk(editor);
+185 │       }, emptyLineDwell);
+186 │     };
+187 │     const blur = ({ event }: EditorEvents["blur"]) => { if (!wrapper.contains(event.relatedTarget as Node | null)) hide(); };
+188 │     const leaveAsk = (event: FocusEvent) => { if (event.relatedTarget !== view.dom) hide(); };
+189 │     const tabToAsk = (event: KeyboardEvent) => {
+190 │       if (event.key !== "Tab" || !plainKey(event) || event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
+191 │           !canRest() || !sameSpot(rested.current, view.state) || !wrapper.isConnected) return;
+192 │       const button = wrapper.querySelector("button");
+193 │       if (!button) return;
+194 │       // Even when there isn't room for Ask, don't let Tab move a blank paragraph into the list before it.
+195 │       event.stopPropagation();
+196 │       if (button.style.visibility === "hidden") return;
+197 │       event.preventDefault();
+198 │       button.focus({ preventScroll: true });
+199 │     };
+200 │     editor.on("transaction", consider).on("blur", blur);
+201 │     view.dom.addEventListener("keydown", tabToAsk, true);
+202 │     view.dom.addEventListener("compositionstart", hide);
+203 │     view.dom.addEventListener("compositionend", consider);
+204 │     wrapper.addEventListener("focusout", leaveAsk);
+205 │     if (view.hasFocus() && !view.state.selection.empty && selectionTarget(editor)) showAsk(editor);
+206 │     consider();
+207 │     return () => {
+208 │       editor.off("transaction", consider).off("blur", blur);
+209 │       view.dom.removeEventListener("keydown", tabToAsk, true);
+210 │       view.dom.removeEventListener("compositionstart", hide);
+211 │       view.dom.removeEventListener("compositionend", consider);
+212 │       wrapper.removeEventListener("focusout", leaveAsk);
+213 │       clear();
+214 │     };
+215 │   }, [editor, flow, idle, blocked]);
+216 │   useLayoutEffect(() => {
+217 │     if (pendingShow.current?.suggestion !== suggestion) pendingShow.current = null;
+218 │     if (prompting || suggestion) flow.reveal(prompting);
+219 │   }, [flow, prompting, suggestion]);
+220 │   useLayoutEffect(() => { if (tag === "stale") flow.revealEditedCaret(); }, [flow, tag]);
+221 │   return <>
+222 │     {/* Each plugin view makes its wrapper a tab stop; Tab should go straight to the Ask AI button. */}
+223 │     <BubbleMenu ref={menu} pluginKey={askMenu} editor={editor} updateDelay={0}
+224 │       getReferencedVirtualElement={() => askAnchor(editor, menu.current!.querySelector("button")!)}
+225 │       options={{ placement: "bottom-start", offset: false, flip: false, shift: false, onShow: () => { menu.current!.tabIndex = -1; } }}
+226 │       // Focus on Ask AI itself also counts: a late update must not hide the button under the writer's Tab.
+227 │       shouldShow={({ view, state, element }) => !blocked && flow.current()._tag === "idle" &&
+228 │         (view.hasFocus() || element.contains(document.activeElement)) &&
+229 │         (state.selection.empty ? sameSpot(rested.current, state) : !!selectionTarget(editor))}>
+230 │       <button type="button" data-testid="ask" className={`primary ${styles.ask}`}
+231 │         title={askTitle(copy["ask.open.tooltip"])} aria-keyshortcuts="Control+K Meta+K"
+232 │         onMouseDown={e => e.preventDefault()} onClick={flow.ask}>{copy["ask.open"]}<kbd aria-hidden="true">{copy["key.ask"]}</kbd></button>
+233 │     </BubbleMenu>
+234 │     {/* The visible Working group's focus target survives a reply, even when a menu needs to return to it later. */}
+235 │     {!idle && createPortal(<div role="group" aria-label={copy.wordmark} tabIndex={-1} className={tag === "generating" ? "action-bar" : undefined}
+236 │       onFocus={e => {
+237 │         if (tag !== "generating" && e.target === e.currentTarget && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) resumeBar(flow, tag);
+238 │       }}
+239 │       onKeyDown={e => { if (e.key === " " && e.target instanceof HTMLElement && e.target.tabIndex === -1) e.preventDefault(); }}>
+240 │       {/* Going out of date keeps the same controls, so the Refine field keeps its words, caret and focus. */}
+241 │       <Actions key={tag === "stale" ? "pending" : tag} session={session} flow={flow} blocked={blocked} saving={saving} lastSeen={lastSeen}
+242 │         scrolling={scrolling} pendingShow={pendingShow} />
+243 │     </div>, flow.bar)}
+244 │   </>;
+245 │ }
+246 │ 
+247 │ function Actions({ session, flow, blocked, saving, lastSeen, scrolling, pendingShow }: {
+248 │   session: Exclude<Session, { _tag: "idle" }>; flow: SuggestionFlow; blocked: boolean; saving: boolean;
+249 │   lastSeen: RefObject<Suggestion | null>; scrolling: RefObject<boolean>; pendingShow: RefObject<ShowRequest | null>;
+250 │ }) {
+251 │   const { _tag: tag } = session;
+252 │   const [value, setValue] = useState(tag === "failed" ? session.attempt.instruction : "");
+253 │   // What saves or sends would fail while saving is blocked: it waits here. A prompt keeps closing as before.
+254 │   const waits = saving || (blocked && tag !== "prompting");
+255 │   const line = useRef<HTMLParagraphElement>(null);
+256 │   // Chrome leaves focus on a control that becomes disabled: hand it to the line that says why.
+257 │   useLayoutEffect(() => {
+258 │     const active = document.activeElement;
+259 │     if (waits && active?.matches(":disabled") && flow.bar.contains(active)) line.current?.focus();
+260 │     if (tag !== "generating" && active === flow.bar.firstElementChild) resumeBar(flow, tag);
+261 │   }, [waits, flow, session, tag]);
+262 │   // Check once the bar takes its shape and again after edits, scrolling, or Show itself. A change the writer has seen
+263 │   // does not need another trip. If Show held focus, return it to the first bar stop by keyboard or to the bar by pointer.
+264 │   const quiet = "suggestion" in session && flow.arrivedQuietly(session.suggestion) ? session.suggestion : null;
+265 │   const [away, setAway] = useState(false);
+266 │   const requestShow = useRef(() => {});
+267 │   useEffect(() => {
+268 │     if (!quiet || quiet === lastSeen.current) return;
+269 │     const editor = flow.bar.closest(".ProseMirror");
+270 │     let seen = false, timer: number | undefined, frame: number | undefined;
+271 │     const queued = () => pendingShow.current?.suggestion === quiet ? pendingShow.current : null;
+272 │     const check = () => {
+273 │       if (seen || queued()) return;
+274 │       seen = changeInView(flow.bar);
+275 │       if (seen) {
+276 │         lastSeen.current = quiet; // A different bar for this suggestion (e.g. stale) must not offer it again.
+277 │         shaped.disconnect();
+278 │       }
+279 │       const held = document.activeElement;
+280 │       if (seen && held instanceof HTMLElement && held.matches('[data-testid="show"]')) {
+281 │         if (held.matches(":focus-visible")) focusBar(flow, tag === "stale" ? regenerate : 'input, button:not(:disabled):not([data-testid="show"])', { preventScroll: true });
+282 │         else flow.bar.querySelector<HTMLElement>('[role="group"]')?.focus({ preventScroll: true });
+283 │       }
+284 │       setAway(!seen);
+285 │     };
+286 │     const stopped = () => {
+287 │       const requested = queued();
+288 │       if (!requested) return check();
+289 │       const current = () => {
+290 │         const state = flow.current();
+291 │         return state._tag === tag && "suggestion" in state && state.suggestion === quiet;
+292 │       };
+293 │       if (frame !== undefined || !current()) return;
+294 │       window.clearTimeout(timer);
+295 │       if (!changeInView(flow.bar)) flow.show();
+296 │       let corrected = false, lastMove = performance.now();
+297 │       const settle = () => {
+298 │         const y = scrollY, focus = document.activeElement;
+299 │         frame = requestAnimationFrame(now => {
+300 │           if (!current()) return;
+301 │           if (y !== scrollY || focus !== document.activeElement) lastMove = now;
+302 │           // Native Tab can shift the page after the reveal's own scrollend.
+303 │           if (now < requested.deadline && (scrolling.current || now - lastMove < 80)) return settle();
+304 │           if (!corrected && !changeInView(flow.bar)) { corrected = true; lastMove = now; flow.show(); return settle(); }
+305 │           frame = undefined;
+306 │           pendingShow.current = null;
+307 │           check();
+308 │         });
+309 │       };
+310 │       settle();
+311 │     };
+312 │     const wait = (deadline: number) => { timer = window.setTimeout(stopped, Math.max(0, deadline - performance.now())); };
+313 │     requestShow.current = () => {
+314 │       if (seen || queued()) return;
+315 │       // A scroll need not send scrollend. Keep this click's deadline even if the bar goes out of date.
+316 │       const deadline = performance.now() + 900;
+317 │       pendingShow.current = { suggestion: quiet, deadline };
+318 │       if (scrolling.current) wait(deadline);
+319 │       else stopped();
+320 │     };
+321 │     const shaped = new MutationObserver(() => { if (editor?.getAttribute("data-session-state") === tag) check(); });
+322 │     if (editor) shaped.observe(editor, { attributeFilter: ["data-session-state"], childList: true, characterData: true, subtree: true });
+323 │     if (editor?.getAttribute("data-session-state") === tag) check();
+324 │     const pending = queued();
+325 │     if (pending) {
+326 │       if (scrolling.current) wait(pending.deadline);
+327 │       else stopped();
+328 │     }
+329 │     document.addEventListener("scroll", check, { passive: true });
+330 │     document.addEventListener("scrollend", stopped);
+331 │     window.addEventListener("resize", check);
+332 │     return () => {
+333 │       seen = true; shaped.disconnect();
+334 │       window.clearTimeout(timer);
+335 │       if (frame !== undefined) cancelAnimationFrame(frame);
+336 │       document.removeEventListener("scroll", check);
+337 │       document.removeEventListener("scrollend", stopped);
+338 │       window.removeEventListener("resize", check);
+339 │     };
+340 │   }, [quiet, flow, tag, lastSeen, scrolling, pendingShow]);
+341 │   const showButton = useRef<HTMLButtonElement>(null);
+342 │   useLayoutEffect(() => {
+343 │     const button = showButton.current, header = document.querySelector("header");
+344 │     if (!button || !header) return;
+345 │     // Watch the decisions' place in the bar, not the Show button that may leave that place.
+346 │     const row = button.parentElement!;
+347 │     let visibility: IntersectionObserver | undefined;
+348 │     const masthead = new ResizeObserver(() => {
+349 │       visibility?.disconnect();
+350 │       visibility = new IntersectionObserver(([entry]) => {
+351 │         if (entry) button.toggleAttribute("data-floating-show", entry.intersectionRatio < 1);
+352 │       }, { rootMargin: `-${header.offsetHeight}px 0px 0px`, threshold: 1 });
+353 │       visibility.observe(row);
+354 │     });
+355 │     masthead.observe(header);
+356 │     return () => { masthead.disconnect(); visibility?.disconnect(); };
+357 │   }, [away]);
+358 │   const retryable = tag !== "failed" || (session.error._tag !== "GeneratorMisconfigured" && session.error._tag !== "InvalidRequest");
+359 │   const instruction = value.trim(), excess = value.length - MAX_INSTRUCTION_LENGTH, tooLong = excess > 0;
+360 │   const canSubmit = !waits && !tooLong && !!instruction && (retryable || (tag === "failed" && instruction !== session.attempt.instruction));
+361 │   const ask = () => { if (!tooLong) void flow.request(tag === "failed" ? "retry" : tag === "prompting" ? "submit" : tag === "stale" ? "regenerate" : "refine", instruction); };
+362 │   const submit = (e: FormEvent<HTMLFormElement>) => {
+363 │     e.preventDefault();
+364 │     if (canSubmit) ask();
+365 │   };
+366 │   // A control that waits says why, also to a screen reader that comes across it disabled.
+367 │   const described = (...ids: (string | false)[]) => ids.filter(Boolean).join(" ") || undefined;
+368 │   const button = (id: string, text: string, action: () => void, primary = false, disabled = false) => {
+369 │     const accept = id === "accept", escape = id === "cancel" || id === "reject" || id === "dismiss";
+370 │     return <button key={id} type="button" data-testid={id} className={primary ? "primary" : undefined} onClick={action} disabled={disabled}
+371 │       aria-keyshortcuts={accept ? "Control+Enter Meta+Enter" : escape ? "Escape" : undefined}
+372 │       aria-describedby={described(accept && "suggestion-reason", disabled && waits && "suggestion-blocked",
+373 │         disabled && tooLong && (id === "regenerate" || id.startsWith("quick-")) && "suggestion-limit")}>
+374 │       {text}{(accept || escape) && <kbd aria-hidden="true">{copy[accept ? "key.accept" : "key.escape"]}</kbd>}
+375 │     </button>;
+376 │   };
+377 │   const field = (id: string, label: string) => <input name="instruction" enterKeyHint="send" data-testid={id} aria-label={label} aria-invalid={tooLong || undefined}
+378 │     aria-describedby={described(tooLong && "suggestion-limit", tag === "pending" && "suggestion-reason", tag === "stale" && "suggestion-stale",
+379 │       tag === "failed" && "suggestion-message", waits && "suggestion-blocked")}
+380 │     placeholder={label} value={value} onChange={e => setValue(e.target.value)} autoFocus={tag === "prompting"} disabled={waits} />;
+381 │   const lengthWarning = tooLong && <p role="alert" id="suggestion-limit" className={styles.rationale}>
+382 │     {copy["ask.tooLong"].replace("{excess}", `${excess} ${excess === 1 ? "character" : "characters"}`)}
+383 │   </p>;
+384 │   const why = waits && <p ref={line} id="suggestion-blocked" className={styles.rationale} data-testid="save-blocked" tabIndex={-1} role={saving ? "status" : undefined}>{copy[saving ? "save.accepting" : "save.blocked"]}</p>;
+385 │   // A change that came into view without a scroll is not scrolled to either: judge again once Show change has done its work.
+386 │   const show = away && <button ref={showButton} type="button" data-testid="show"
+387 │     onClick={() => requestShow.current()}>{copy["pending.show"]}</button>;
+388 │   const model = "suggestion" in session && suggestionModelName(session.suggestion);
+389 │   let controls;
+390 │   switch (tag) {
+391 │     case "prompting": controls = <form className="action-bar" onSubmit={submit}>
+392 │       <div className={styles.promptLine}>
+393 │         {field("prompt", copy[session.target.emptyLine ? "ask.idea" : "ask.placeholder"])}
+394 │         <button type="submit" className="primary" disabled={!canSubmit} aria-describedby={tooLong ? "suggestion-limit" : undefined}>{copy["ask.button"]}</button>
+395 │       </div>
+396 │       {lengthWarning}
+397 │       {!session.target.emptyLine && ([['improve', copy['ask.improve']], ['shorten', copy['ask.shorten']], ['tone', copy['ask.tone']]] as const).map(([id, label]) =>
+398 │         button(`quick-${id}`, label, () => void flow.request("submit", label), false, tooLong))}
+399 │       {button("cancel", copy["generating.cancel"], flow.close)}
+400 │     </form>; break;
+401 │     case "generating": controls = <>
+402 │       <span role="status" aria-label={copy.generating}>{copy.generating}</span>{button("cancel", copy["generating.cancel"], flow.close)}
+403 │     </>; break;
+404 │     // One form for both, so that going out of date leaves the Refine field, its words and its caret in place.
+405 │     case "pending": case "stale": controls = <form className="action-bar" data-quiet={quiet ? "" : undefined}
+406 │       tabIndex={tag === "stale" ? -1 : undefined} onSubmit={submit}>
+407 │       {tag === "pending" ? <span id="suggestion-reason" className={styles.rationale}>
+408 │         {model && <span className={styles.byline}>{model} · </span>}{session.suggestion.rationale}
+409 │       </span> : <p id="suggestion-stale" data-testid="stale-notice" className={styles.rationale}>
+410 │         {copy["stale.notice"]}{model && <span className={styles.byline}> · {model}</span>}
+411 │       </p>}
+412 │       {why}
+413 │       {field("refine", copy["pending.refine.placeholder"])}
+414 │       {lengthWarning}
+415 │       <div className={styles.decisions}>
+416 │         {show}{tag === "pending" ? <>{button("accept", copy["pending.accept"], flow.accept, true, waits)}{button("reject", copy["pending.reject"], flow.close, false, saving)}</> : <>
+417 │           <button data-testid="accept" type="button" disabled>{copy["pending.accept"]}<kbd aria-hidden="true">{copy["key.accept"]}</kbd></button>
+418 │           {button("regenerate", copy["stale.regenerate"], ask, true, waits || tooLong)}
+419 │           {button("dismiss", copy["stale.dismiss"], flow.close, false, saving)}
+420 │         </>}
+421 │       </div>
+422 │     </form>; break;
+423 │     case "failed": controls = <form className="action-bar" onSubmit={submit}>
+424 │       <div role={session.error._tag === "NoChangeSuggested" ? "status" : "alert"}
+425 │         aria-labelledby="suggestion-message"
+426 │         aria-describedby={session.error._tag === "NoChangeSuggested" && session.error.rationale ? "suggestion-reason" : undefined}
+427 │         className={styles.rationale}>
+428 │         <p id="suggestion-message" data-testid="failure-message">
+429 │           {session.error._tag === "InvalidRequest" && session.error.field === "markdown" ? copy["error.documentTooLong"] : messages[session.error._tag]}
+430 │         </p>
+431 │         {session.error._tag === "NoChangeSuggested" && session.error.rationale && <p id="suggestion-reason" className="caption">{session.error.rationale}</p>}
+432 │       </div>
+433 │       {why}
+434 │       {field("refine", copy[session.attempt.target.emptyLine ? "ask.rephrase" : "ask.placeholder"])}
+435 │       {lengthWarning}
+436 │       <button type="submit" data-testid={retryable ? "retry" : undefined} disabled={!canSubmit}
+437 │         aria-describedby={described(waits && "suggestion-blocked", tooLong && "suggestion-limit")}>{retryable ? copy.retry : copy["ask.button"]}</button>
+438 │       {button("dismiss", copy["stale.dismiss"], flow.close)}
+439 │     </form>; break;
+440 │   }
+441 │   return controls;
+442 │ }

@@ -29,7 +29,7 @@
         "baseUrl": "https://chatgpt.com/backend-api",
         "reasoning": true,
         "input": [
-[MASKED-PRIVATE]
+{"type":"session","version":3,"id":"01a20fdb-f1b4-736b-86f1-d802f63ec7f9","timestamp":"2026-11-24T23:20:02.229Z","cwd":"[MASKED-PATH]"}
 [MASKED-PRIVATE]
 [MASKED-PRIVATE]
 [MASKED-PRIVATE]

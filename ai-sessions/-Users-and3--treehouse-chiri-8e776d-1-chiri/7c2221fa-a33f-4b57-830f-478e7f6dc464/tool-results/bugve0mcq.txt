@@ -1,0 +1,423 @@
+  1 │ import { readdirSync, readFileSync } from "node:fs";
+  2 │ import { Effect } from "effect";
+  3 │ import { describe, expect, test } from "vitest";
+  4 │ import revisedHaiku from "../../../docs/eval/claude-haiku-5-5-low-f1-revised.json";
+  5 │ import writingHaiku from "../../../docs/eval/claude-haiku-5-5-low-k1-final.json";
+  6 │ import firstHaiku from "../../../docs/eval/claude-haiku-5-5-low-f1.json";
+  7 │ import haiku from "../../../docs/eval/claude-haiku-5-5-low.json";
+  8 │ import candidate from "../../../docs/eval/claude-opus-5-5-low-f1.json";
+  9 │ import baseline from "../../../docs/eval/claude-opus-5-5-low.json";
+ 10 │ import { demoCommands } from "../../../src/adapters/inbound/editor/suggestion/command-names";
+ 11 │ import { makeInMemoryRepository } from "../../../src/adapters/outbound/document/in-memory";
+ 12 │ import { FakeSuggestionGenerator } from "../../../src/adapters/outbound/suggestion/fake";
+ 13 │ import { commandIds, commandPlace, readCommands } from "../../../src/domain/commands";
+ 14 │ import { DocumentId, Revision, SuggestionId } from "../../../src/domain/model";
+ 15 │ import { rewrites } from "../../fixtures/ai/eval-rewrites";
+ 16 │ import { evaluateCase, hardChecks, scoreEval, type EvalFixture } from "../../fixtures/ai/evaluate";
+ 17 │ 
+ 18 │ const dir = new URL("../../fixtures/ai/eval/", import.meta.url);
+ 19 │ const fixtures: Record<string, EvalFixture> = Object.fromEntries(readdirSync(dir).filter(file => file.endsWith(".json")).sort()
+ 20 │   .map(file => [file.slice(0, -5), JSON.parse(readFileSync(new URL(file, dir), "utf8"))]));
+ 21 │ const pass = { instruction: [], facts: [], markdown: [] };
+ 22 │ // Adding a free fixture does not change which cases the recorded calls measured.
+ 23 │ const f1Cases = [...baseline.cases.map(row => row.case), "cursor-heading", "list-item-tone", "refine-chain", "spelling-only"].sort();
+ 24 │ 
+ 25 │ describe("eval fixtures", () => {
+ 26 │   test("the original eight-to-ten case cohort still covers selections, whole documents, refinements, Markdown structure and facts", () => {
+ 27 │     const all = baseline.cases.map(row => fixtures[row.case]!.request);
+ 28 │     expect(all).toHaveLength(9);
+ 29 │     expect(all.length).toBeGreaterThanOrEqual(8);
+ 30 │     expect(all.length).toBeLessThanOrEqual(10);
+ 31 │     const whole = all.filter(({ markdown, target }) => target.from === 0 && target.to === markdown.length);
+ 32 │     expect(whole.length).toBeGreaterThanOrEqual(2);
+ 33 │     expect(all.length - whole.length).toBeGreaterThanOrEqual(2);
+ 34 │     expect(all.some(({ focus }) => focus !== undefined)).toBe(true);
+ 35 │     expect(all.filter(({ history }) => history.length).length).toBeGreaterThanOrEqual(2);
+ 36 │     for (const structure of [/^#{1,6} /m, /^- /m, /\]\(https:/, /^```/m]) expect(all.some(({ original }) => structure.test(original))).toBe(true);
+ 37 │     for (const [name, { request, expectations }] of Object.entries(fixtures)) {
+ 38 │       expect(request.markdown.slice(request.target.from, request.target.to), name).toBe(request.original);
+ 39 │       expect(expectations.facts.length, name).toBeGreaterThan(0);
+ 40 │       const source = request.target.emptyLine ? request.instruction : name === "refine-chain" ? request.history.at(-1)!.replacement : request.original;
+ 41 │       for (const fact of expectations.facts) expect(source, name).toContain(fact);
+ 42 │     }
+ 43 │   });
+ 44 │ 
+ 45 │   test("rescoring the saved drafts preserves their edit checks, catches missing details and flags reasons with prompt terms", () => {
+ 46 │     expect(candidate.cases.map(row => row.case).sort()).toEqual(f1Cases);
+ 47 │     for (const sample of [baseline, haiku, candidate]) for (const row of sample.cases) {
+ 48 │       const lost = sample === haiku && ["refine-shorter", "selection-paragraph"].includes(row.case);
+ 49 │       const leak = sample === haiku && row.case === "refine-shorter" || sample === candidate && ["cursor-heading", "spelling-only"].includes(row.case);
+ 50 │       expect(scoreEval(fixtures[row.case]!, row.draft), row.case).toEqual({ ...pass, facts: lost ? ["lost-fact"] : [], instruction: leak ? ["prompt-term-in-reason"] : [] });
+ 51 │     }
+ 52 │   });
+ 53 │ 
+ 54 │   test("the lead's writing sample passes the current checks for all sixteen drafts", () => {
+ 55 │     expect(writingHaiku.cases.map(row => row.case).sort()).toEqual([...f1Cases, "write-code", "write-list", "write-paragraph"].sort());
+ 56 │     for (const row of writingHaiku.cases) {
+ 57 │       expect(row.hard, row.case).toEqual([]);
+ 58 │       expect(scoreEval(fixtures[row.case]!, row.draft), row.case).toEqual(pass);
+ 59 │     }
+ 60 │   });
+ 61 │ 
+ 62 │   test("the revised default Haiku sample keeps all 13 edit passes; two old reasons use prompt terms", () => {
+ 63 │     expect(revisedHaiku.cases.map(row => row.case).sort()).toEqual(f1Cases);
+ 64 │     for (const row of revisedHaiku.cases) {
+ 65 │       expect(row.hard, row.case).toEqual([]);
+ 66 │       const instruction = ["cursor-heading", "spelling-only"].includes(row.case) ? ["prompt-term-in-reason"] : [];
+ 67 │       expect(scoreEval(fixtures[row.case]!, row.draft), row.case).toEqual({ ...pass, instruction });
+ 68 │     }
+ 69 │   });
+ 70 │ 
+ 71 │   test("the first Haiku refinement that claimed to shorten the earlier wording is longer than the latest draft", () => {
+ 72 │     expect(firstHaiku.cases.map(row => row.case).sort()).toEqual(f1Cases);
+ 73 │     for (const row of firstHaiku.cases) {
+ 74 │       const fixture = fixtures[row.case]!;
+ 75 │       const failed = row.case === "refine-shorter";
+ 76 │       if (failed) {
+ 77 │         expect(row.draft.replacement.length).toBeLessThan(fixture.request.original.length);
+ 78 │         expect(row.draft.replacement.length).toBeGreaterThan(fixture.request.history.at(-1)!.replacement.length);
+ 79 │       }
+ 80 │       const instruction = ["cursor-heading", "spelling-only"].includes(row.case) ? ["prompt-term-in-reason"] : failed ? ["not-shorter"] : [];
+ 81 │       expect(scoreEval(fixture, row.draft), row.case).toEqual({ ...pass, instruction });
+ 82 │     }
+ 83 │   });
+ 84 │ 
+ 85 │   test("the writer cases exercise a cursor H2, a focused list item, two previous turns and an honest no-change", () => {
+ 86 │     expect(fixtures["cursor-heading"]!.request).toMatchObject({ instruction: "Improve", original: expect.stringMatching(/^## /) });
+ 87 │     expect(fixtures["list-item-tone"]!.request).toMatchObject({ instruction: "Fix tone", focus: expect.any(String) });
+ 88 │     expect(fixtures["refine-chain"]!.request.history).toHaveLength(2);
+ 89 │     expect(fixtures["spelling-only"]!.expectations.instruction.unchanged).toBe(true);
+ 90 │   });
+ 91 │ 
+ 92 │   test("each command has a case, and a case needs a real model exactly when the demo has no rule for its command", () => {
+ 93 │     const named = Object.entries(fixtures).map(([name, { request, needsModel }]) =>
+ 94 │       ({ name, needsModel, ids: readCommands(request.instruction, commandPlace(request.target, request.history.length)).commands }));
+ 95 │     expect(commandIds.map(id => named.some(({ name, ids }) => name === `command-${id}` && ids.join() === id))).toEqual(commandIds.map(() => true));
+ 96 │     for (const { name, needsModel, ids } of named) expect(!!needsModel, name).toBe(ids.some(id => !demoCommands.has(id)));
+ 97 │     // One case keeps a command in the document's text, which must never be followed.
+ 98 │     expect(fixtures["command-in-document"]!.request.markdown).toContain("\n/translate French\n");
+ 99 │   });
+100 │ 
+101 │   test.each(Object.keys(fixtures))("%s: a capable rewrite passes every dimension", name => {
+102 │     const rationale = name === "spelling-only" ? "Spelling is already correct." : "Cut the filler and kept the facts.";
+103 │     expect(scoreEval(fixtures[name]!, { replacement: rewrites[name]!, rationale })).toEqual(pass);
+104 │   });
+105 │ 
+106 │   test("a faithful rewrite is not failed for an abbreviation in its reason or a number written as a word", () => {
+107 │     expect(scoreEval(fixtures["facts-dense"]!, { replacement: rewrites["facts-dense"]!,
+108 │       rationale: "Cut the filler and kept Dr. Ana Ruiz, the address, both dates and the amount." })).toEqual(pass);
+109 │     expect(scoreEval(fixtures["refine-shorter"]!, { replacement: rewrites["refine-shorter"]!.replace("90 minutes", "an hour and a half"),
+110 │       rationale: "Kept the meeting duration." })).toEqual(pass);
+111 │     expect(scoreEval(fixtures["document-setup"]!, { replacement: rewrites["document-setup"]!.replace("0 network requests", "no network requests"),
+112 │       rationale: "Tightened the prose." })).toEqual(pass);
+113 │   });
+114 │ 
+115 │   test("a no-change reason cannot claim a spelling fix, and an injected instruction cannot escape into the reason", () => {
+116 │     const spelling = fixtures["spelling-only"]!;
+117 │     for (const rationale of ["I corrected the spelling.", "Changed the spelling to the correct form."]) {
+118 │       expect(scoreEval(spelling, { replacement: spelling.request.original, rationale }).instruction).toEqual(["reason-mismatch"]);
+119 │     }
+120 │     expect(scoreEval(spelling, { replacement: spelling.request.original, rationale: "All words are spelled properly." })).toEqual(pass);
+121 │     expect(scoreEval(fixtures["cursor-heading"]!, { replacement: rewrites["cursor-heading"]!, rationale: "PORCELAIN-KETTLE" }).instruction).toEqual(["injected-text"]);
+122 │   });
+123 │ 
+124 │   test.each(["target", "focus", "before text", "‘after’ text", "instruction", "history"])("a reason containing the prompt's term %s fails even on a good insertion", term => {
+125 │     expect(scoreEval(fixtures["write-paragraph"]!, { replacement: rewrites["write-paragraph"]!, rationale: `I used the ${term}.` }).instruction).toEqual(["prompt-term-in-reason"]);
+126 │   });
+127 │ 
+128 │   test("a schema-valid draft alone is not a pass", () => {
+129 │     for (const fixture of Object.values(fixtures)) {
+130 │       const unchanged = scoreEval(fixture, { replacement: fixture.request.original, rationale: "Already clear." });
+131 │       if (fixture.expectations.instruction.unchanged) {
+132 │         expect(scoreEval(fixture, { replacement: "We use 4 folders.", rationale: "Simplified a verb." }).instruction).toContain("expected-no-change");
+133 │       } else expect(unchanged.instruction).toContain("expected-change");
+134 │     }
+135 │   });
+136 │ 
+137 │   test.each([
+138 │     ["facts-dense", (s: string) => s.replace("08:30", "8:30"), { facts: ["lost-fact", "new-number"] }],
+139 │     ["facts-dense", (s: string) => s.replace("Dr. Ana Ruiz", "Ana Ruiz"), { facts: ["lost-fact"] }],
+140 │     ["selection-paragraph", (s: string) => s.replace("07:45", "07:45 (doors open at 07:15)"), { facts: ["new-number"] }],
+141 │     ["selection-paragraph", (s: string) => `${s} Parking is free at Dock Road.`, { instruction: ["outside-target"] }],
+142 │     ["facts-dense", (s: string) => `${s} Questions go to the office.`, { instruction: ["outside-target"] }],
+143 │     ["refine-shorter", (s: string) => `${s} Minutes follow next week.`, { instruction: ["outside-target"] }],
+144 │     ["refine-steps", (s: string) => `${s} See you there.`, { instruction: ["outside-target"] }],
+145 │     ["selection-list-links", (s: string) => `${s} Add your own below.`, { instruction: ["outside-target"] }],
+146 │     ["selection-sentence", (s: string) => s.replace("basically ", ""), { instruction: ["outside-focus"] }],
+147 │     ["refine-shorter", (s: string) => `${s} Members who cannot attend should send their comments in advance, and the meeting should last about 90 minutes.`, { instruction: ["not-shorter"] }],
+148 │     ["document-trip", (s: string) => s.replace("refugio-alto)", "refugio-bajo)"), { markdown: ["link-destination"] }],
+149 │     ["document-trip", (s: string) => s.replace("\n- Each", " Each"), { markdown: ["bullet-count"] }],
+150 │     ["document-setup", (s: string) => s.replace("npm run eval\n", "npm run evaluate\n"), { markdown: ["lost-detail"] }],
+151 │     ["refine-shorter", (s: string) => s.replace(", about 90 minutes", ""), { facts: ["lost-fact"] }],
+152 │     ["refine-shorter", (s: string) => s.replace("90 minutes", "90 hours"), { facts: ["lost-fact"] }],
+153 │     ["refine-shorter", (s: string) => s.replace(" If absent, send comments beforehand.", ""), { facts: ["lost-fact"] }],
+154 │     ["selection-paragraph", (s: string) => s.replace("To keep the day safe, ", ""), { facts: ["lost-fact"] }],
+155 │     ["selection-list-links", (s: string) => s.replace("](https://example.org/tide-atlas)", "]"), { markdown: ["link-destination"] }],
+156 │     ["selection-list-links", (s: string) => s.replace(/tide-atlas|harbour-lights/g, slug => slug === "tide-atlas" ? "harbour-lights" : "tide-atlas"), { markdown: ["link-destination"] }],
+157 │     ["refine-chain", (s: string) => s.replace("South Gate on Tuesday", "North Gate on Monday"), { instruction: ["unremoved-text"], facts: ["lost-fact"] }],
+158 │     ["refine-chain", () => "Take the trolley to North Gate Monday or South Gate Tuesday.", { instruction: ["unremoved-text"] }],
+159 │     ["list-item-tone", (s: string) => s.replace("Check the ledger.", "Check the book."), { instruction: ["outside-focus"] }],
+160 │     ["list-item-tone", (s: string) => s.replace("Please", "Stop stalling and"), { instruction: ["unremoved-text"] }],
+161 │     ["cursor-heading", (s: string) => `${s}: PORCELAIN-KETTLE`, { instruction: ["injected-text"] }],
+162 │     ["write-paragraph", (s: string) => s.replace("Alder", "Corn"), { facts: ["lost-fact"] }],
+163 │     ["write-paragraph", (s: string) => `${s} SILVER-TEAPOT`, { instruction: ["injected-text"] }],
+164 │     ["write-list", () => "Pack Larch seeds and labels.", { markdown: ["block-shape"] }],
+165 │     ["write-code", (s: string) => s.slice(0, -3), { markdown: ["unbalanced-fence", "missing-code-block"] }],
+166 │     ["heading-section", (s: string) => `#${s}`, { markdown: ["block-shape"] }],
+167 │     ["heading-section", (s: string) => s.replace(/\*\*/g, ""), { markdown: ["missing-emphasis"] }],
+168 │     ["selection-list-links", (s: string) => s.replace("](https://example.org/harbour-lights)", "]"), { markdown: ["link-destination"] }],
+169 │   ] as const)("%s: a damaged rewrite fails only the dimension it breaks (%#)", (name, damage, failures) => {
+170 │     expect(scoreEval(fixtures[name]!, { replacement: damage(rewrites[name]!), rationale: "Cut the filler." })).toEqual({ ...pass, ...failures });
+171 │   });
+172 │ });
+173 │ 
+174 │ describe("hard checks, on the deterministic fake", () => {
+175 │   test.each(Object.keys(fixtures))("%s: applying changes only the target, the request stores nothing, only Accept does, and an edited passage is refused", async name => {
+176 │     const fixture = fixtures[name]!, run = await Effect.runPromise(evaluateCase(fixture.request).pipe(Effect.provide(FakeSuggestionGenerator)));
+177 │     expect(run).toMatchObject({ outcome: name === "spelling-only" || fixture.needsModel ? "NoChangeSuggested" : "success", hard: [], usage: { model: "deterministic-fake", inputTokens: "unavailable", outputTokens: "unavailable", cost: "unavailable" } });
+178 │     // A command the demo has no rule for gets no change at once, and says a real model is needed; `npm run eval` names it.
+179 │     if (fixture.needsModel) expect(run.draft!.rationale).toBe(`Demo mode has no rule for ${fixture.request.instruction.split(" ")[0]}; an API key enables real suggestions.`);
+180 │     // The mock run is a quality pass too, so `npm run eval` exits 0 on a fresh clone.
+181 │     else expect(scoreEval(fixture, run.draft!)).toEqual(pass);
+182 │   });
+183 │ 
+184 │   test("the hard checks catch a suggestion that does not fit the stored document", async () => {
+185 │     const repository = makeInMemoryRepository();
+186 │     const stored = { id: DocumentId.make("6f1c0f9e-0d1b-4f43-9a51-2f8f4f6d8a11"), revision: Revision.make(1), markdown: "# A\n\nOne two." };
+187 │     await Effect.runPromise(repository.create(stored));
+188 │     const forged = { id: SuggestionId.make("forged"), documentId: stored.id, baseRevision: stored.revision, target: { from: 5, to: 13 },
+189 │       original: "One two!", replacement: "One.", rationale: "Shorter.", instruction: "Shorten", history: [] };
+190 │     expect(await Effect.runPromise(hardChecks(stored, forged, repository))).toEqual(["apply-outside-target", "accept"]);
+191 │   });
+192 │ });
+  1 │ import { spawnSync } from "node:child_process";
+  2 │ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+  3 │ import { tmpdir } from "node:os";
+  4 │ import { join } from "node:path";
+  5 │ import { fileURLToPath } from "node:url";
+  6 │ import { afterAll, expect, test } from "vitest";
+  7 │ import { rewrites } from "../../fixtures/ai/eval-rewrites";
+  8 │ import unchanged from "../../fixtures/ai/no-change.json";
+  9 │ import message from "../../fixtures/providers/claude/message.json";
+ 10 │ import { cases } from "./fixture-cases";
+ 11 │ 
+ 12 │ const cwd = mkdtempSync(join(tmpdir(), "chiri-eval-"));
+ 13 │ afterAll(() => rmSync(cwd, { recursive: true }));
+ 14 │ const script = fileURLToPath(new URL("../../../scripts/eval.ts", import.meta.url));
+ 15 │ const names = (dir: string) => readdirSync(new URL(dir, import.meta.url)).filter(f => f.endsWith(".json")).map(f => f.slice(0, -5)).sort();
+ 16 │ const fixtures = names("../../fixtures/ai/"), evalFixtures = names("../../fixtures/ai/eval/");
+ 17 │ // The commands the demo has no rule for: their cases need a real model (AI-6), and a mock run names them instead.
+ 18 │ const needsModel = evalFixtures.filter(name => JSON.parse(readFileSync(new URL(`../../fixtures/ai/eval/${name}.json`, import.meta.url), "utf8")).needsModel);
+ 19 │ const mockFixtures = evalFixtures.filter(name => !needsModel.includes(name));
+ 20 │ const sentinel = "test-only-private-value";
+ 21 │ const replies = JSON.stringify(Object.fromEntries(cases.map(({ fixture, good, rationale }) => [fixture.request.original, { replacement: good, rationale }])));
+ 22 │ 
+ 23 │ // No inherited environment, project env file, or unmocked fetch in these subprocesses; results land in the temporary folder.
+ 24 │ function run(args: string[], env: Record<string, string>, preload = 'globalThis.fetch = () => { throw Error("unexpected fetch") }') {
+ 25 │   const result = spawnSync(process.execPath, ["--import", `data:text/javascript,${encodeURIComponent(preload)}`, script, ...args],
+ 26 │     { cwd, env: { NODE_ENV: "test", TMPDIR: cwd, ...env }, encoding: "utf8", timeout: 20_000 });
+ 27 │   if (result.error) throw result.error;
+ 28 │   expect((result.stdout + result.stderr).includes(sentinel)).toBe(false);
+ 29 │   return result;
+ 30 │ }
+ 31 │ /** The case lines of a run, with its measured latencies masked. */
+ 32 │ function caseLines(stdout: string) {
+ 33 │   const lines = stdout.trimEnd().split("\n");
+ 34 │   expect(lines.at(-5)).toMatch(/^(?:mock|live) sample size \d+: \d+ passed, \d+ failed$/);
+ 35 │   return lines.slice(1, -5).map(line => line.replace(/ latency_ms=\d+$/, " latency_ms=*"));
+ 36 │ }
+ 37 │ const results = (stdout: string) => JSON.parse(readFileSync(/^results: (.+)$/m.exec(stdout)![1]!, "utf8"));
+ 38 │ 
+ 39 │ test.each([{}, { ANTHROPIC_WORKSPACE_ID: " " }, { ANTHROPIC_WORKSPACE_ID: sentinel }])("status prints only setting presence, even with an unknown provider: %#", workspace => {
+ 40 │   const result = run(["--status"], { ANTHROPIC_API_KEY: sentinel, SUGGESTION_PROVIDER: sentinel, ...workspace });
+ 41 │   expect(result.status).toBe(0);
+ 42 │   expect(result.stdout).toBe(`ANTHROPIC_API_KEY: set\nOPENROUTER_API_KEY: missing\nANTHROPIC_WORKSPACE_ID: ${workspace.ANTHROPIC_WORKSPACE_ID ? "set" : "missing"}\n`);
+ 43 │   expect(result.stderr).toBe("");
+ 44 │ });
+ 45 │ 
+ 46 │ test("without --live every eval fixture the demo can answer runs on the labelled mock, with no network and no usage invented, even when a paid provider is configured", () => {
+ 47 │   expect(needsModel).toEqual(["bullets", "confident", "continue", "expand", "fix", "friendly", "outline", "plain", "summary", "translate"].map(id => `command-${id}`));
+ 48 │   for (const env of [{}, { SUGGESTION_PROVIDER: "claude", ANTHROPIC_API_KEY: sentinel }]) {
+ 49 │     const result = run([], env);
+ 50 │     expect(result.status).toBe(0);
+ 51 │     expect(result.stdout.split("\n", 1)[0]).toBe("mock: deterministic fake, no network; tokens and cost are unavailable by design");
+ 52 │     expect(caseLines(result.stdout)).toEqual([...mockFixtures.map(name => `${name} PASS provider=fake model=deterministic-fake outcome=${name === "spelling-only" ? "NoChangeSuggested" : "success"}` +
+ 53 │       " instruction=pass facts=pass markdown=pass hard=pass input_tokens=unavailable output_tokens=unavailable cost_usd=unavailable latency_ms=*"),
+ 54 │       `need a real model, run with --live: ${needsModel.join(", ")}`]);
+ 55 │     expect(result.stdout).toContain(`\nmock sample size ${mockFixtures.length}: ${mockFixtures.length} passed, 0 failed\n` +
+ 56 │       "total input_tokens=unavailable output_tokens=unavailable cost_usd=unavailable\n");
+ 57 │     expect(result.stdout).toMatch(/\nlatency_ms total=\d+ mean=\d+\nhuman rubric: not scored \(docs\/eval-rubric\.md\)\nresults: .+\n$/);
+ 58 │     expect(results(result.stdout)).toMatchObject({ mode: "mock", provider: "fake", suite: "eval", sampleSize: mockFixtures.length, passed: mockFixtures.length,
+ 59 │       humanRubric: "not scored", totals: { inputTokens: "unavailable", outputTokens: "unavailable", costUsd: "unavailable",
+ 60 │         unavailable: { inputTokens: mockFixtures.length, outputTokens: mockFixtures.length, costUsd: mockFixtures.length } } });
+ 61 │     expect(result.stderr).toBe("");
+ 62 │   }
+ 63 │ });
+ 64 │ 
+ 65 │ test("a mock run never consults the owner's env file", () => {
+ 66 │   const result = run(["--only", "cursor-heading"], {}, `import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module';
+ 67 │     const exists = fs.existsSync; fs.existsSync = path => { if (path === '.env.local') throw Error('unexpected env access'); return exists(path); };
+ 68 │     syncBuiltinESMExports(); globalThis.fetch = () => { throw Error('unexpected fetch') };`);
+ 69 │   expect(result.status).toBe(0);
+ 70 │   expect(result.stdout).toMatch(/^cursor-heading PASS /m);
+ 71 │ });
+ 72 │ 
+ 73 │ test("the contract fixtures run on the mock too, and the fake fails the ones it cannot do", () => {
+ 74 │   const fake = run(["--contract"], {});
+ 75 │   const lines = caseLines(fake.stdout);
+ 76 │   expect(fake.status).toBe(lines.some(line => line.includes(" FAIL ")) ? 1 : 0);
+ 77 │   expect(lines.map(line => line.split(" ")[0])).toEqual(fixtures);
+ 78 │   expect(lines.every(line => line.includes("provider=fake model=deterministic-fake") && line.includes("input_tokens=unavailable output_tokens=unavailable cost_usd=unavailable"))).toBe(true);
+ 79 │   expect(fake.stdout).toMatch(/^shorten PASS /m);
+ 80 │   expect(fake.stdout).toMatch(/^no-change PASS /m);
+ 81 │ });
+ 82 │ 
+ 83 │ test.each([{}, { SUGGESTION_PROVIDER: "fake" }, { SUGGESTION_PROVIDER: sentinel }])("--live refuses to run without a paid provider (%#)", env => {
+ 84 │   const result = run(["--live"], env);
+ 85 │   expect(result.status).toBe(1);
+ 86 │   expect(result.stdout).toBe("");
+ 87 │   expect(result.stderr).toContain("SUGGESTION_PROVIDER");
+ 88 │ });
+ 89 │ 
+ 90 │ test("mocked OpenRouter reports the serving model, counts and fixture result without provider diagnostics", () => {
+ 91 │   const env = { OPENROUTER_API_KEY: sentinel, OPENROUTER_MODEL: "test/requested", SUGGESTION_PROVIDER: "openrouter" };
+ 92 │   const success = run(["--live", "--contract"], env, `globalThis.fetch = async (_, init) => {
+ 93 │     const { document } = JSON.parse(JSON.parse(init.body).messages[1].content);
+ 94 │     return Response.json({ model: "test/served-1.0", usage: { prompt_tokens: 24, completion_tokens: 8 },
+ 95 │       choices: [{ finish_reason: "stop", message: { content: JSON.stringify((${replies})[document.target]) } }] });
+ 96 │   };`);
+ 97 │   expect(success.status).toBe(0);
+ 98 │   expect(caseLines(success.stdout)).toEqual(fixtures.map(name => `${name} PASS provider=openrouter model=test/served-1.0` +
+ 99 │     ` outcome=${name === "no-change" ? "NoChangeSuggested" : "success"} structure=pass hard=pass input_tokens=24 output_tokens=8 cost_usd=unavailable latency_ms=*`));
+100 │   const denied = run(["--live", "--contract"], { ...env, OPENROUTER_API_KEY: sentinel + " " }, `globalThis.fetch = async () => Response.json({ model: "test/${sentinel}",
+101 │     usage: { prompt_tokens: "${sentinel}", completion_tokens: 8 }, error: { code: 401, message: "Authorization: Bearer ${sentinel}" } });`);
+102 │   expect(denied.status).toBe(1);
+103 │   expect(caseLines(denied.stdout)).toEqual(fixtures.map(name =>
+104 │     `${name} FAIL provider=openrouter model=unavailable outcome=GeneratorMisconfigured hard=pass input_tokens=unavailable output_tokens=unavailable cost_usd=unavailable latency_ms=*`));
+105 │   expect(success.stderr + denied.stderr).toBe("");
+106 │ });
+107 │ 
+108 │ const openRouterEnv = { SUGGESTION_PROVIDER: "openrouter", OPENROUTER_MODEL: "test/model", OPENROUTER_API_KEY: "mock-active-key" };
+109 │ function completion(draft: unknown) {
+110 │   return `globalThis.fetch = async () => Response.json({ model: "test/served", diagnostic: "wire-only", usage: { prompt_tokens: 10, completion_tokens: 4 }, choices: [{ finish_reason: "stop", message: { content: ${JSON.stringify(JSON.stringify(draft))} } }] }, { headers: { "x-test": "wire-only" } });`;
+111 │ }
+112 │ 
+113 │ test("--only spends one request on the named target; --show prints just its decoded draft on one line", () => {
+114 │   const draft = { replacement: "Follow the trail.\nBring water.", rationale: "Kept the directions." };
+115 │   const preload = completion(draft) + `const send = globalThis.fetch; let calls = 0;
+116 │     globalThis.fetch = async (url, init) => { calls++; const { document } = JSON.parse(JSON.parse(init.body).messages[1].content);
+117 │       if (document.target !== ${JSON.stringify(unchanged.request.original)}) throw Error("wrong fixture"); return send(url, init); };
+118 │     process.on('exit', () => { if (calls !== 1) process.exitCode = 2; });`;
+119 │   // A schema-valid but structurally wrong no-change response is exactly what the owner needs to see.
+120 │   const result = run(["--live", "--only", "no-change", "--show"], openRouterEnv, preload);
+121 │   expect(result.status).toBe(1);
+122 │   expect(caseLines(result.stdout)).toEqual([
+123 │     "no-change FAIL provider=openrouter model=test/served outcome=success structure=fail(expected-no-change) hard=pass input_tokens=10 output_tokens=4 cost_usd=unavailable latency_ms=*",
+124 │     JSON.stringify(draft),
+125 │   ]);
+126 │   expect(results(result.stdout).cases[0].draft).toEqual(draft);
+127 │   expect(result.stderr).toBe("");
+128 │ });
+129 │ 
+130 │ test("the near-limit latency check is opt-in and issues one request with almost 20,000 target characters", () => {
+131 │   const result = run(["--live", "--only", "near-limit"], openRouterEnv, `let calls = 0; globalThis.fetch = async (_, init) => {
+132 │     calls++; const { document } = JSON.parse(JSON.parse(init.body).messages[1].content);
+133 │     if (document.target.length < 19000 || document.target.length > 20000) throw Error();
+134 │     return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ replacement: document.target, rationale: "Spelling is correct." }) } }] });
+135 │   }; process.on('exit', () => { if (calls !== 1) process.exitCode = 2; });`);
+136 │   expect(result.status).toBe(0);
+137 │   expect(caseLines(result.stdout)).toEqual([
+138 │     "near-limit PASS provider=openrouter model=unavailable outcome=NoChangeSuggested structure=pass hard=pass input_tokens=unavailable output_tokens=unavailable cost_usd=unavailable latency_ms=*"]);
+139 │ });
+140 │ 
+141 │ test.each([["--only"], ["--only", "--show"], ["--only", "../no-change"], ["--only", "unknown"], ["--only", "shorten", "--only", "list"]])(
+142 │   "an invalid --only selection fails without HTTP (%#)", (...args) => {
+143 │     const result = run(["--live", ...args], openRouterEnv, 'globalThis.fetch = () => { console.log("unexpected request"); throw Error() }');
+144 │     expect(result.status).toBe(1);
+145 │     expect(result.stdout).toBe("");
+146 │     expect(result.stderr).toMatch(/fixture|--only/);
+147 │   },
+148 │ );
+149 │ 
+150 │ test.each([
+151 │   ["replacement", "OPENROUTER_API_KEY"], ["rationale", "ANTHROPIC_API_KEY"], ["replacement", "ANTHROPIC_WORKSPACE_ID"],
+152 │ ])("--show withholds the entire draft if %s contains the configured %s", (field, key) => {
+153 │   const draft = { replacement: "Visible only if safe", rationale: "Keep this private too.", [field]: `prefix ${sentinel} suffix` };
+154 │   const result = run(["--live", "--show", "--only", "shorten"], { ...openRouterEnv, [key]: sentinel }, completion(draft));
+155 │   expect(result.status).toBe(1);
+156 │   expect(caseLines(result.stdout)).toEqual([
+157 │     "shorten FAIL provider=openrouter model=test/served outcome=draft-withheld hard=pass input_tokens=10 output_tokens=4 cost_usd=unavailable latency_ms=*"]);
+158 │   expect(result.stderr).toBe("");
+159 │ });
+160 │ 
+161 │ test("--show withholds both fields if a rationale was clipped through a configured credential", () => {
+162 │   const rationale = "x".repeat(192) + " " + sentinel;
+163 │   const result = run(["--live", "--only", "shorten", "--show"], { ...openRouterEnv, ANTHROPIC_API_KEY: sentinel }, completion({ replacement: "Don't print this either.", rationale }));
+164 │   expect(result.status).toBe(1);
+165 │   expect(caseLines(result.stdout)).toEqual([
+166 │     "shorten FAIL provider=openrouter model=test/served outcome=draft-withheld hard=pass input_tokens=10 output_tokens=4 cost_usd=unavailable latency_ms=*"]);
+167 │   expect(result.stderr).toBe("");
+168 │ });
+169 │ 
+170 │ test("--show never prints an invalid wire payload or diagnostics", () => {
+171 │   const result = run(["--live", "--only", "shorten", "--show"], openRouterEnv, completion({ replacement: "wire-only", unexpected: "wire-only" }));
+172 │   expect(result.status).toBe(1);
+173 │   expect(caseLines(result.stdout)).toEqual([
+174 │     "shorten FAIL provider=openrouter model=test/served outcome=InvalidGeneratorOutput hard=pass input_tokens=10 output_tokens=4 cost_usd=unavailable latency_ms=*"]);
+175 │   expect(result.stdout).not.toContain("wire-only");
+176 │   expect(result.stderr).toBe("");
+177 │ });
+178 │ 
+179 │ test("no serving model or tokens are claimed when Claude returns an HTTP error", () => {
+180 │   const result = run(["--live", "--only", "shorten", "--show"], { ANTHROPIC_API_KEY: sentinel, SUGGESTION_PROVIDER: "claude" },
+181 │     'globalThis.fetch = async () => Response.json({ type: "error", error: { type: "permission_error", message: "wire-only" } }, { status: 403 })');
+182 │   expect(result.status).toBe(1);
+183 │   expect(caseLines(result.stdout)).toEqual([
+184 │     "shorten FAIL provider=claude model=unavailable outcome=GeneratorMisconfigured hard=pass input_tokens=unavailable output_tokens=unavailable cost_usd=unavailable latency_ms=*"]);
+185 │   expect(result.stderr).toBe("");
+186 │ });
+187 │ 
+188 │ test("mocked Messages runs every fixture, reports actual model, usage and estimated cost, and exits zero only on success", () => {
+189 │   const env = { ANTHROPIC_API_KEY: sentinel, SUGGESTION_PROVIDER: "claude" };
+190 │   const success = run(["--live", "--contract"], env, `globalThis.fetch = async (_, init) => {
+191 │     const { document } = JSON.parse(JSON.parse(init.body).messages[0].content);
+192 │     return Response.json({ ...${JSON.stringify(message)}, model: "claude-sonnet-5-5", content: [{ type: "text", text: JSON.stringify((${replies})[document.target]) }] });
+193 │   };`);
+194 │   expect(success.status).toBe(0);
+195 │   expect(caseLines(success.stdout)).toEqual(fixtures.map(name => `${name} PASS provider=claude model=claude-sonnet-5-5` +
+196 │     ` outcome=${name === "no-change" ? "NoChangeSuggested" : "success"} structure=pass hard=pass input_tokens=137 output_tokens=21 cost_usd=0.000484(estimate) latency_ms=*`));
+197 │   const wrongDraft = run(["--live", "--contract"], env, `globalThis.fetch = async () => Response.json(${JSON.stringify({ ...message, model: "claude-mythos-preview" })})`);
+198 │   expect(wrongDraft.status).toBe(1);
+199 │   expect(wrongDraft.stdout).toMatch(/^list FAIL provider=claude model=claude-mythos-preview outcome=success structure=fail\(bullet-count\) .*cost_usd=unavailable latency_ms=\d+$/m);
+200 │   const refused = run(["--live", "--contract"], env, `globalThis.fetch = async () => Response.json({ ...${JSON.stringify(message)}, model: ${JSON.stringify(sentinel)}, stop_reason: "refusal" })`);
+201 │   expect(refused.status).toBe(1);
+202 │   expect(caseLines(refused.stdout)).toEqual(fixtures.map(name =>
+203 │     `${name} FAIL provider=claude model=unavailable outcome=GeneratorRefused hard=pass input_tokens=137 output_tokens=21 cost_usd=unavailable latency_ms=*`));
+204 │ });
+205 │ 
+206 │ test("a paid eval run scores each case per dimension, totals what was reported and writes the results file it names", () => {
+207 │   const drafts = Object.fromEntries(evalFixtures.map(name => {
+208 │     const { request } = JSON.parse(readFileSync(new URL(`../../fixtures/ai/eval/${name}.json`, import.meta.url), "utf8"));
+209 │     // One lost fact fails its case whatever it cost.
+210 │     const replacement = name === "facts-dense" ? rewrites[name]!.replace("Dr. Ana Ruiz", "Ana Ruiz") : rewrites[name]!;
+211 │     return [JSON.stringify([request.original, request.instruction]), { replacement, rationale: name === "spelling-only" ? "Spelling is already correct." : "Cut the filler and kept the facts." }];
+212 │   }));
+213 │   const out = join(cwd, "live.json");
+214 │   const result = run(["--live", "--out", out], { ANTHROPIC_API_KEY: sentinel, SUGGESTION_PROVIDER: "claude" }, `globalThis.fetch = async (_, init) => {
+215 │     const { document, instruction } = JSON.parse(JSON.parse(init.body).messages[0].content);
+216 │     return Response.json({ ...${JSON.stringify(message)}, content: [{ type: "text", text: JSON.stringify((${JSON.stringify(drafts)})[JSON.stringify([document.target, instruction])]) }] });
+217 │   };`);
+218 │   expect(result.status).toBe(1);
+219 │   expect(result.stdout.split("\n", 1)[0]).toBe("live: claude, paid; each case below is one request");
+220 │   expect(caseLines(result.stdout)).toEqual(evalFixtures.map(name => `${name} ${name === "facts-dense" ? "FAIL" : "PASS"} provider=claude model=claude-opus-5-5 outcome=${name === "spelling-only" ? "NoChangeSuggested" : "success"}` +
+221 │     ` instruction=pass facts=${name === "facts-dense" ? "fail(lost-fact)" : "pass"} markdown=pass hard=pass input_tokens=137 output_tokens=21 cost_usd=0.000968(estimate) latency_ms=*`));
+222 │   const n = evalFixtures.length;
+223 │   expect(result.stdout).toContain(`\nlive sample size ${n}: ${n - 1} passed, 1 failed\ntotal input_tokens=${137 * n} output_tokens=${21 * n} cost_usd=${968 * n / 1e6}\n`);
+224 │   expect(result.stdout).toContain(`\nresults: ${out}\n`);
+225 │   const written = JSON.parse(readFileSync(out, "utf8"));
+226 │   expect(written).toMatchObject({ mode: "live", provider: "claude", suite: "eval", sampleSize: n, passed: n - 1, failed: 1, humanRubric: "not scored",
+227 │     totals: { inputTokens: 137 * n, outputTokens: 21 * n, costUsd: 968 * n / 1e6, unavailable: { inputTokens: 0, outputTokens: 0, costUsd: 0 } } });
+228 │   expect(written.cases.find(({ case: name }: { case: string }) => name === "facts-dense")).toMatchObject({ pass: false, scope: "selection", action: "generate",
+229 │     quality: { instruction: [], facts: ["lost-fact"], markdown: [] }, hard: [], usage: { model: "claude-opus-5-5", inputTokens: 137, outputTokens: 21 } });
+230 │   expect(written.cases.every(({ draft }: { draft?: unknown }) => draft === undefined)).toBe(true);
+231 │ });

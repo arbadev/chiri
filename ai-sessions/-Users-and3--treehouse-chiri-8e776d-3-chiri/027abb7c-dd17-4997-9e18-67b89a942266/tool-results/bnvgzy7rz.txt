@@ -1,0 +1,411 @@
+KANBAN.md                                       | 12 +++++-
+ README.md                                       |  5 ++-
+ SPEC.md                                         | 14 ++++---
+ e2e/security.spec.ts                            | 54 +++++++++++++++++++++++++
+ next.config.ts                                  |  7 ++++
+ src/adapters/inbound/http/collaboration.ts      |  2 +
+ src/adapters/outbound/document/in-memory.ts     |  4 +-
+ src/adapters/outbound/document/local-storage.ts |  4 +-
+ src/adapters/outbound/document/postgres.ts      |  6 +--
+ src/application/ports/document-repository.ts    |  3 +-
+ tests/adapters/http/collaboration.test.ts       | 27 +++++++++++++
+ tests/contract/document-repository.ts           | 27 +++++++++++++
+ tests/security-headers.test.ts                  | 12 ++++++
+ tests/shared/documents.browser.ts               | 22 ++++++++++
+ 14 files changed, 182 insertions(+), 17 deletions(-)
+
+Changes:
+
+KANBAN.md
+@@ -12,7 +12,7 @@ Companion to [SPEC.md](SPEC.md). Cards run in the order below. Cards 3 and 4 wer
+ | 3 Multiple documents — shipped | PRD-3 | DSN-3 | ENG-6a, ENG-6b1, ENG-6c, ENG-7 | — | QA-4 |
+ | 4 Real-time co-editing — shipped in both storage modes | PRD-4 | DSN-4, DSN-5 | ENG-8, ENG-9a to ENG-9c, ENG-10 | AI-4 | QA-5 |
+ | Main audit follow-ups, 3 December — shipped | — | DSN-7 | ENG-12 to ENG-14 | — | QA-6 |
+-| Owner follow-ups after the audit, 4 December | — | DSN-8 | — | AI-6 | — |
++| Owner follow-ups after the audit, 4 December | — | DSN-8 | SEC-2 | AI-6 | — |
+ 
+ Each ticket carries its own Status line: To do, In progress, In review or Done.
+ 
+@@ -1084,6 +1084,16 @@ Final verification, run by the project lead:
+ - Acceptance and outcome: thirteen commands (Improve, Shorten, Proofread, Expand; Formal, Friendly, Confident, Plain; Bullets, Translate; Continue, Summary and Outline on an empty line) are a closed vocabulary in the domain. The instruction stays what the writer typed, so retry, regenerate, refinement and the history carry it unchanged and the request contract is untouched; the prompt adds each named command's directive once, from the current instruction or an earlier turn, and never reads the document for commands. The slash is caught as typed text, never inserted: a second “/” types one slash where it was asked, Esc gives the next key back to the text, and a slash in prose, in code or over code is a slash as before. The list is a combobox in a menu's material that flips above a phone's dock. The six choices and Cancel do not fit one row at 1280 px, so the tones sit behind one Tone key. Demo mode runs Improve, Shorten and Formal and marks the other ten “Needs an API key” in the list and the Tone menu; a mock `npm run eval` names their ten cases instead of failing them. Checked at 1280 and 360 px in Paper and Slate, with two writers and in shared storage.
+ - Landed: the commit that carries this entry.
+ 
++### SEC-2 · Three fixes from the security check, and two limits stated
++
++- Status: Done
++- Area: Tech
++- Owns: the relay's answer to HEAD (`src/adapters/inbound/http/collaboration.ts`), the response headers in `next.config.ts`, the revision rule in every document store (`postgres.ts`, `in-memory.ts`, `local-storage.ts`) and in the port's comments, their tests (the relay's unit tests, the shared repository contract, `tests/security-headers.test.ts`, `e2e/security.spec.ts` and one shared-storage case), SPEC §§4.4, 4.6, 8 and 9, and three README sentences.
++- Definition: the check before the repository is made public (SEC-1, at `8b9cd08`) reproduced three weaknesses, each a few lines to fix, and two limits the README did not state. The owner answered “yes both of those recomendations can be addressed”.
++- Acceptance and outcome: a HEAD to the collaboration route, which Next answers with the GET handler and whose body it never reads or cancels, gets the stream's headers and joins no room. After 32 HEADs to one document a writer still joins and co-edits; after HEADs to 128 other documents a new document still joins. The other GET routes only read, so a HEAD there leaves nothing behind. Every page, asset, event stream and API response carries `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, and none says `X-Powered-By`. A save that names any revision but the next is refused as a `RevisionConflict` by PostgreSQL, the in-memory store and browser storage alike, so one request can no longer leave a shared document that no later save can follow; every caller that saves already named the next revision. The README now says that words deleted while co-editing stay readable on the server until it restarts, that anyone who can reach the server can use its AI key while plain `npm run dev` listens on every interface, and that a document stopped by the old rule needs the database. Each reproduction is a test that fails on main. Not in this ticket: a Host check, a content security policy, rate or spend limits, and trimming the relay's merged history.
++- Guardrails: nothing a writer can do changes; one fresh review, no council.
++- Landed: the commit that carries this entry.
++
+ ---
+ 
+ ENG-H2b terminology note: “Apply” in ENG-5 and QA-1 refers to the **Accept** button; “Apply is disabled” means **Accept** is disabled.
+  +11 -1
+
+README.md
+@@ -25,7 +25,7 @@ Chiri is a Markdown editor that shows an AI co-author’s changes in place befor
+ 
+ ## Trade-offs and what I left out on purpose
+ 
+-I kept the main flow to one proposal in the text: no chat, streaming or word-by-word acceptance. The provider receives the document and is asked to edit a passage. A selection guides the edit; it does not guarantee that nearby words stay unchanged. The demo only knows a few kinds of edits. No accounts, document deletion or history browser.
++I kept the main flow to one proposal in the text: no chat, streaming or word-by-word acceptance. The provider receives the document and is asked to edit a passage. A selection guides the edit; it does not guarantee that nearby words stay unchanged. The demo only knows a few kinds of edits. No accounts, document deletion or history browser. Anyone who can reach the server can use its AI key, and plain `npm run dev` listens on every network interface; the key commands above add `--hostname 127.0.0.1` to keep it local.
+ 
+ Markdown is not a byte-for-byte round trip: for example, soft line breaks become spaces, reference links become inline links and table, image and task-list syntax stays plain text. Paste Markdown source, not a rendered page. See [the writing and Markdown walk](docs/user-journey.md) for details.
+ 
+@@ -40,7 +40,8 @@ Compose reads `.env.local` if present and publishes only on loopback. Use a trus
+ 
+ ### Co-editing limits
+ 
+-- Shared storage has no accounts. As the invitation says, anyone who can reach the server can open and edit **every** shared document.
++- Shared storage has no accounts. As the invitation says, anyone who can reach the server can open and edit **every** shared document. A save must name the next revision; before that rule, one request could set a document’s revision so high that no later save fit, and such a document can only be repaired in the database.
++- Words deleted while co-editing stay readable on the server until it restarts, to anyone with the document’s address: the live relay keeps every edit in memory.
+ - A hidden or covered window stays in the other writers’ headers while its browser holds at most four Chiri pages. With more, or where the browser has no Web Locks (plain HTTP at a network address), a hidden page leaves until it is shown again, as it also does if its connection drops while hidden. A writer whose network dies without closing the connection stays listed until the server notices, which can take minutes.
+ - The supported case is two writers on one app process; deleting a block or changing its kind while someone types in it can lose those words.
+ - In browser storage, if a copy left by a closed tab cannot merge, its backup stays in that browser. The app does not show it.
+  +3 -2
+
+SPEC.md
+@@ -500,9 +500,9 @@ interface DocumentSummary { id: DocumentId; title: string | null; opening: strin
+ interface CollaborationTransport { /* connect(documentId, clientId): send updates and presence; receive events */ }
+ ```
+ 
+-Ports are Effect services (`Context.Service`) provided by `Layer`s. `save` takes the expected revision from day one, so storage with real concurrency keeps the same contract.
++Ports are Effect services (`Context.Service`) provided by `Layer`s. `save` takes the expected revision from day one, so storage with real concurrency keeps the same contract. The saved document names the next revision, `expectedRevision + 1`. Every store refuses any other as a `RevisionConflict`, as it refuses a stale save, so no request can leave a document at a revision no later save can follow (SEC-2).
+ 
+-Card 4 (ENG-10) added `getEntry` and `saveEntry` so shared storage keeps a document's co-editing history beside its text. The history is opaque text (base64 of the editor's sync bytes), never a field of `Document`, and every adapter only stores it. The two are read together and written together under `save`'s revision check: a write advances the revision, except the first history added to a document that has none, which must leave its text, revision and save time unchanged. PostgreSQL and the in-memory store refuse a text-only `save` over a document that has a history. Browser storage implements the pair over its own record; its editor must use its history store, not a plain save, to preserve the history (§9).
++Card 4 (ENG-10) added `getEntry` and `saveEntry` so shared storage keeps a document's co-editing history beside its text. The history is opaque text (base64 of the editor's sync bytes), never a field of `Document`, and every adapter only stores it. The two are read together and written together under `save`'s revision check: a write advances the revision by one, except the first history added to a document that has none, which must leave its text, revision and save time unchanged. PostgreSQL and the in-memory store refuse a text-only `save` over a document that has a history. Browser storage implements the pair over its own record; its editor must use its history store, not a plain save, to preserve the history (§9).
+ 
+ ### 4.5 Adapters: what ships now and what is planned
+ 
+@@ -547,7 +547,9 @@ The HTTP reader stops at 4 MiB of UTF-8 JSON, including streamed bodies. All POS
+ 
+ Limits, enforced when decoding: `markdown` up to 100,000 characters; the target inside the document and up to 20,000 characters (normally non-empty; `emptyLine: true` covers exactly a blank block at paragraph boundaries, either zero UTF-16 units or a whole `&nbsp;` storage marker, without a focus); optional `focus` 1 to 20,000 UTF-16 units (plain text, not Markdown offsets); `instruction` 1 to 500 characters; `history` up to 5 turns. These constants live in one shared module.
+ 
+-The handlers use Web `Request` and `Response`; the Next.js route files only re-export them. With shared storage, `GET /api/documents` lists summaries, `POST` creates from a document (201), `GET /api/documents/<uuid>` reads (with `?history`, the document and its `sync` history, or `null` for none), and `PUT` there saves `{ document, expectedRevision }`, or with `sync` the document and its history together; the address and body id must match. Successful writes return the document. A history is base64 of at most 2 MiB, the size of a relay room, so a save with the longest Markdown still fits the body limit. Bodies must be JSON, at most 4 MiB; Markdown is limited to 100,000 UTF-16 units of PostgreSQL text (valid Unicode, no NUL). Responses are not cached. Errors contain only `{ error: { _tag } }`, not SQL, credentials or the document.
++The handlers use Web `Request` and `Response`; the Next.js route files only re-export them. With shared storage, `GET /api/documents` lists summaries, `POST` creates from a document (201), `GET /api/documents/<uuid>` reads (with `?history`, the document and its `sync` history, or `null` for none), and `PUT` there saves `{ document, expectedRevision }`, or with `sync` the document and its history together; the address and body id must match, and the document names the next revision (§4.4), or the same one only to add a first history. Successful writes return the document. A history is base64 of at most 2 MiB, the size of a relay room, so a save with the longest Markdown still fits the body limit. Bodies must be JSON, at most 4 MiB; Markdown is limited to 100,000 UTF-16 units of PostgreSQL text (valid Unicode, no NUL). Responses are not cached. Errors contain only `{ error: { _tag } }`, not SQL, credentials or the document.
++
++Every page, asset and API response carries `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, and none says `X-Powered-By` (`next.config.ts`, SEC-2). There is no content security policy: the inline theme script and Next's own inline scripts would need hashes or nonces.
+ 
+ ### 4.7 Typed failures
+ 
+@@ -763,7 +765,7 @@ Regression rule: no test is removed, skipped or loosened, the gate's configurati
+ - **Title:** the text of the heading that opens the document, the rule the editor's header uses, so the list and the header agree; a document that opens with anything else is untitled.
+ - **Opening:** the first words after the title, read as the title is (`documentOpening` beside `documentTitle`): the words of the first block that has any, its lines and list items kept apart, cut at a word near 120 characters, and "" when nothing follows the title. Local adapters derive it when listing. PostgreSQL derives and stores it beside the title on create/save so listing need not fetch full manuscripts.
+ - **Shared storage:** Compose runs PostgreSQL 18.6 on a private network and keeps its named volume across `down` (not `down -v`). The only connection setting is server `DATABASE_URL` (PostgreSQL protocol, independent of hosting). An app with no `DATABASE_URL` uses browser storage as before; documents are not migrated between the two.
+-- **Table:** the server creates `documents` on startup if missing: UUID key, Markdown, integer revision (`bigint`), title, opening, creation/update timestamps and the co-editing history (`sync`, nullable text, card 4). On every start it also runs `ALTER TABLE documents ADD COLUMN IF NOT EXISTS sync text`: a database from before co-editing gains the column without losing or rewriting a row, since a nullable column with no default changes only the table's metadata. One parameterized statement checks the expected revision and that the new revision advances (or, for a document's first history, that its text and revision stay and it has none), updates the row and distinguishes a missing id from a lost race.
++- **Table:** the server creates `documents` on startup if missing: UUID key, Markdown, integer revision (`bigint`), title, opening, creation/update timestamps and the co-editing history (`sync`, nullable text, card 4). On every start it also runs `ALTER TABLE documents ADD COLUMN IF NOT EXISTS sync text`: a database from before co-editing gains the column without losing or rewriting a row, since a nullable column with no default changes only the table's metadata. One parameterized statement checks the expected revision and that the new revision is the next one (or, for a document's first history, that its text and revision stay and it has none), updates the row and distinguishes a missing id from a lost race.
+ - **Sharing:** browsers on the same server use the same document use cases through an HTTP `DocumentRepository`. The last-opened pointer and each tab's unsaved checkpoint remain in that browser under separate shared-mode keys. Writers of one document edit it together (§9.1); a save that finds a newer revision merges the stored history and tries again, and a stale text-only save still cannot overwrite a newer one. If reopening fails, any pending tab draft is shown read-only to copy, never claimed saved. Only a still-current open updates the last-opened pointer. If creating fails, the sheet stays put and explains why. There are no accounts or access controls; anyone with access to the server has access to the whole library.
+ - **Supabase:** a separate Supabase adapter is added only if Supabase's API or Realtime is actually used.
+ - `postgres` 3.4.8 (Postgres.js) supplies bound parameters, pooling and TypeScript declarations in one dependency. `npm run test:postgres` runs the repository contract in a temporary database schema; `npm run e2e:shared` runs against a supplied Compose URL. Neither is part of the database-free gate. On a disposable, running stack, `SHARED_RESTART_PROJECT=chiri-restart SHARED_BASE_URL=http://127.0.0.1:3520 npm run e2e:shared` runs the restart proof instead; supply the Compose project and its published non-default port.
+@@ -791,7 +793,7 @@ Decided (ENG-8): Yjs through Tiptap's Collaboration extension. Updates carry nam
+ - **Opening a saved copy:** read the history, never replay Markdown over it. A legacy entry gains sync metadata without changing its Markdown bytes, revision or save time; reopening writes nothing unless an exit checkpoint needs folding. Before seeding legacy text or replacing a malformed envelope, look for an intact tab or exit history. Back up the old entry and restore that history at the same address. If only a malformed tab checkpoint exists, keep it and its backup and show the unreadable notice; recovery failure does not make a guest. Seed Markdown once under the save lock only if no history exists. Merge tab checkpoints as sync data. Back up unreadable primary history; restore it from an intact exit checkpoint, otherwise open read-only. Ask the relay for history and merge any same-lineage tab checkpoint. With no relay copy, prefer the checkpoint; seed saved text only after a successful backup if no history is readable. Report recovery. Never merge unrelated histories or replace the only local copy: adopt the relay's only after backing up. Beside the notice, **Copy my previous draft** retrieves the displaced words (raw text if no Markdown is readable) without changing the open draft (§3.9).
+ - **If a lock or recovery write is refused:** read the primary, tab and exit records without changing them. An intact history can open in memory and reach another writer with its original character identities. Never start a replacement room from legacy Markdown. If the records cannot be reconciled and backed up, leave the writer's text available to copy instead; a failed read is not proof this browser is a guest.
+ - **Two tabs:** two tabs of one browser on the same document are two writers. A save that finds a newer revision merges the stored sync record and tries again, with a limit on retries. Closing cannot wait for that lock: synchronously merge the primary into the writer's copy, then put Markdown and sync together in a uniquely keyed, durable exit checkpoint, never over another writer's entry. The next open or normal save folds outstanding checkpoints under the lock and removes the covered ones only after the primary is confirmed. A rejected exit's words and history stay backed up in this browser; that fold shows no notice. This defers the last write rather than risking a lost update from simultaneous closes. Checkpoints aren't a permanent log: new exits refuse rather than evict if 32 are already pending for this document; simultaneous closes remain subject to the browser quota. When storage is full or refuses a checkpoint, keep the tab draft where possible, warn and leave the words available to copy. Do not claim the exit was saved.
+-- **Shared-storage mode (§8):** co-editing works as in browser mode, through the same relay, with the same presence and `data-collab` connection states. The server keeps each document's history beside its Markdown, and the editors' saves write both in one guarded statement, so restarting the app or its database loses no saved history. A browser opens a document from the server's history, merging its own tab checkpoint, and never replays the Markdown over it. A document stored before co-editing gets its history the first time a browser opens it, exactly once, without changing its Markdown, revision or save time. A save that finds a newer revision merges the stored history and tries again, as two tabs do in browser mode. Past the first history every write advances the server's revision, even one that changes only the history, because that revision check is the only guard between browsers; it is separate from a browser's suggestion revision. While the app or its database is unreachable, writers keep typing in their open editors and each tab keeps its words in its checkpoint; the relay still passes them between writers while the app runs. When service returns, the pending save finishes without another key, alone or with a peer (§3.9). A closing tab cannot wait for the server: if its last words are unsaved, the page asks before leaving and a reload of that tab merges them. A history that cannot be read or merged is kept as a backup in that browser (`chiri:shared-backup:`) and is never merged, and a text-only save never replaces a stored history. If a readable history disagrees with the saved words, the browser backs up both, leaves the server row alone and offers the words read-only to copy. A tab checkpoint whose readable history disagrees with its own words is backed up the same way: that tab offers its words to copy, and its next open uses the server copy. If the backup fails, the checkpoint stays. Even if its history field is malformed, that tab offers the checkpoint’s readable words to copy only when its document ID matches the address. A different spelling of the same Markdown is not a disagreement. When joining the relay requires adopting a different history, the adopting browser backs up the displaced history locally before replacing it on the server; this is not a server-side backup. There is no automatic move between browser and shared storage, and anyone who can reach the shared server can still list its library.
++- **Shared-storage mode (§8):** co-editing works as in browser mode, through the same relay, with the same presence and `data-collab` connection states. The server keeps each document's history beside its Markdown, and the editors' saves write both in one guarded statement, so restarting the app or its database loses no saved history. A browser opens a document from the server's history, merging its own tab checkpoint, and never replays the Markdown over it. A document stored before co-editing gets its history the first time a browser opens it, exactly once, without changing its Markdown, revision or save time. A save that finds a newer revision merges the stored history and tries again, as two tabs do in browser mode. Past the first history every write advances the server's revision by one, even one that changes only the history, because that revision check is the only guard between browsers; it is separate from a browser's suggestion revision. While the app or its database is unreachable, writers keep typing in their open editors and each tab keeps its words in its checkpoint; the relay still passes them between writers while the app runs. When service returns, the pending save finishes without another key, alone or with a peer (§3.9). A closing tab cannot wait for the server: if its last words are unsaved, the page asks before leaving and a reload of that tab merges them. A history that cannot be read or merged is kept as a backup in that browser (`chiri:shared-backup:`) and is never merged, and a text-only save never replaces a stored history. If a readable history disagrees with the saved words, the browser backs up both, leaves the server row alone and offers the words read-only to copy. A tab checkpoint whose readable history disagrees with its own words is backed up the same way: that tab offers its words to copy, and its next open uses the server copy. If the backup fails, the checkpoint stays. Even if its history field is malformed, that tab offers the checkpoint’s readable words to copy only when its document ID matches the address. A different spelling of the same Markdown is not a disagreement. When joining the relay requires adopting a different history, the adopting browser backs up the displaced history locally before replacing it on the server; this is not a server-side backup. There is no automatic move between browser and shared storage, and anyone who can reach the shared server can still list its library.
+ - **Caret:** peer edits, presence and unseen stored edits preserve the native caret, shifting it only for earlier text changes. A pure save acknowledgement leaves it alone.
+ - **Limits:** within 200 ms of gaining focus, the editor library can ignore a jump to the very start of the document because it takes it for the browser's focus reset. Two writers, not a guarantee for more. Concurrent typing in the same paragraph converges, but deleting that block or changing it to a heading, list or quote while the other writer types in it can lose those words. QA-5 records that limit when the feature ships.
+ - **Presence:** the relay says who is connected, and nothing else removes a writer: `left` when their stream closes, the snapshot on rejoin, and a writer who rejoins renews their presence so the others show them before they next move. A peer that renews nothing is never dropped for it (y-protocols' 30 s timeout is held off), because a hidden window runs its timers about once a minute. Limits: a writer whose network dies without closing the connection stays listed until the relay notices the dead stream, which is when the connection gives up and can take minutes; and a stream that dies without a sign while its page is hidden is noticed only when the browser notices, since showing the page no longer reopens it.
+@@ -800,7 +802,7 @@ Decided (ENG-8): Yjs through Tiptap's Collaboration extension. Updates carry nam
+ 
+ `connect(documentId, clientId)` (§4.4) exposes `events` (`joined`, `update`, `presence`, `left`, `reconnecting`) and `send` (`start`, `update`, `presence`). Both transports carry opaque updates and refuse foreign lineages. `/api/collaboration/[documentId]` streams the held state, edits and presence. The browser batches edits for 30 ms; while one POST awaits acknowledgement, later edits merge into one batch per history to send when it settles. Nothing typed is dropped. Only one caret POST runs at a time; only the latest position follows. Hiding flushes edits within Fetch’s 64 KiB keepalive budget; DSN-8 narrowed what it does to the stream (ENG-9b's rule was that hiding closed it). A hidden page keeps its stream while the browser holds at most four collaboration streams for the origin, visible pages' included, so two of the six HTTP/1.1 connections stay free for requests and page loads; every open stream holds a Web Lock, which is how pages count each other. A page that opens a stream past four sends a BroadcastChannel message and the hidden pages give theirs up at once; no timer is involved. Leaving the page, navigating and closing always close the stream; a page shown again that kept its stream neither reconnects nor announces itself. Limits: more than four Chiri pages in one browser, where a hidden page closes its stream and leaves the others' headers until it is shown; and a browser with no Web Locks or BroadcastChannel (plain HTTP at a network address, an old browser), where hiding always closes it, as before; a hidden page whose stream drops (a relay restart, a network flap) retries only once it is shown, so it leaves the others' headers until then; and a writer whose network dies without closing the connection stays listed until the relay notices the dead stream, which can take minutes. Disconnect cancels ordinary requests so an old ACK cannot block rejoin. The fresh snapshot removes absent writers.
+ 
+-One Next.js process holds up to 128 rooms across dev reloads, with at most 32 connected writers and 2 MiB of history per room. Only under pressure does it forget the least recently used room with no connected clients. If every room has a client, it refuses the new room; it never evicts a connected writer. After an eviction or process restart a guest in browser-storage mode may have to wait for a writer with a browser copy to return; with shared storage the server's copy opens at once. A second start of the same history merges. Both storage modes select the transport; a writer's durable history, in its browser or on the server, can reseed an empty relay.
++One Next.js process holds up to 128 rooms across dev reloads, with at most 32 connected writers and 2 MiB of history per room. Only under pressure does it forget the least recently used room with no connected clients. If every room has a client, it refuses the new room; it never evicts a connected writer. Only an event stream takes a place: Next answers a HEAD with the GET handler and never reads or cancels its body, so a HEAD gets the stream's headers and joins no room (SEC-2). After an eviction or process restart a guest in browser-storage mode may have to wait for a writer with a browser copy to return; with shared storage the server's copy opens at once. A second start of the same history merges. Both storage modes select the transport; a writer's durable history, in its browser or on the server, can reseed an empty relay.
+ 
+ ### 9.3 An incoming edit and a pending suggestion
+ 
+  +8 -6
+
+e2e/security.spec.ts
+@@ -0,0 +1,54 @@
++import { randomUUID } from "node:crypto";
++import { expect, test, type APIRequestContext, type Response } from "@playwright/test";
++import { connected, editor, enter, pair, seed } from "./collaboration-helpers";
++
++// SEC-2: the fixes a writer or a browser would notice. The rules themselves are unit and contract tests.
++const protections = { "x-frame-options": "DENY", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" };
++const unprotected = (seen: [string, Record<string, string>][]) => seen.flatMap(([url, headers]) =>
++  Object.entries(protections).some(([key, value]) => headers[key] !== value) || "x-powered-by" in headers ? [url] : []);
++const head = (request: APIRequestContext, id: string, client = 1) => request.head(`/api/collaboration/${id}?client=${client}`);
++
++test("every page, asset, event stream and API response carries the browser protections and does not announce Next.js", async ({ page, request, baseURL }) => {
++  const responses: Response[] = [];
++  page.on("response", response => { if (response.url().startsWith(baseURL!)) responses.push(response); });
++  await page.goto("/");
++  await connected(page);
++  const types = responses.map(response => response.request().resourceType());
++  expect(types).toEqual(expect.arrayContaining(["document", "script", "eventsource", "fetch"]));
++  const id = randomUUID(), room = `/api/collaboration/${id}?client=1`;
++  const api = [
++    await request.get(`/d/${id}`), await request.get("/no-such-page"), await request.get("/api/models"),
++    await request.get("/api/documents"), await request.get(`/api/documents/${id}`), await request.put(`/api/documents/${id}`, { data: {} }),
++    await request.post("/api/suggestions", { data: {} }), await request.get(room, { headers: { Accept: "application/json" } }),
++    await head(request, id), await request.post(room, { data: {} }), await request.fetch(room, { method: "OPTIONS" }),
++  ];
++  expect(unprotected([
++    ...await Promise.all(responses.map(async response => [response.url(), await response.allHeaders()] as [string, Record<string, string>])),
++    ...api.map(response => [response.url(), response.headers()] as [string, Record<string, string>]),
++  ])).toEqual([]);
++});
++
++test("a writer still joins and co-edits a document after 32 HEAD requests to its room", async ({ page: a, browser, request, baseURL }) => {
++  const id = randomUUID(), url = `${baseURL}/d/${id}`;
++  for (let client = 1; client <= 32; client++) expect((await head(request, id, client)).status()).toBe(200);
++  await seed(a.context(), id);
++  await a.goto(url); await connected(a); await enter(a);
++  const guest = await browser.newContext();
++  try {
++    const b = await guest.newPage(); await b.goto(url); await connected(b); await expect(editor(b)).toBeFocused();
++    await a.keyboard.type("A is here. ");
++    await expect(editor(b)).toContainText("A is here.");
++    await b.keyboard.type("B too. ");
++    await expect(editor(a)).toContainText("B too.");
++  } finally { await guest.close(); }
++});
++
++test("a new document still joins after HEAD requests to 128 other documents' rooms", async ({ page: a, browser, request, baseURL }) => {
++  for (let i = 0; i < 128; i++) expect((await head(request, randomUUID())).status()).toBe(200);
++  const guest = await browser.newContext();
++  try {
++    const { b } = await pair(a, guest, baseURL);
++    await b.keyboard.type("Joined. ");
++    await expect(editor(a)).toContainText("Joined.");
++  } finally { await guest.close(); }
++});
+  +54 -0
+
+next.config.ts
+@@ -3,9 +3,16 @@ import type { NextConfig } from "next";
+ export default {
+   agentRules: false,
+   devIndicators: false,
++  poweredByHeader: false,
+   serverExternalPackages: ["yjs"],
+   allowedDevOrigins: ["127.0.0.1"],
+   outputFileTracingExcludes: { "/**": ["./ai-sessions/**"] },
++  // No site may frame the editor, no response is type-sniffed, and no request names the page it came from.
++  headers: () => [{ source: "/:path*", headers: [
++    { key: "X-Frame-Options", value: "DENY" },
++    { key: "X-Content-Type-Options", value: "nosniff" },
++    { key: "Referrer-Policy", value: "no-referrer" },
++  ] }],
+   // Keep the ordinary build compatible with `npm start`.
+   ...(process.env.CHIRI_DOCKER_BUILD === "1" && { output: "standalone" as const }),
+ } satisfies NextConfig;
+  +7 -0
+
+src/adapters/inbound/http/collaboration.ts
+@@ -80,6 +80,8 @@ export function makeCollaborationRelay() {
+         if (existing) existing.lastUsed = ++clock;
+         return json(hello(existing));
+       }
++      // Next answers HEAD with this handler and never reads or cancels the body, so a HEAD must not join a room.
++      if (request.method === "HEAD") return new Response(null, { headers });
+       const room = roomFor(id);
+       if (!room || (!room.clients.has(clientId) && room.clients.size >= maxClients)) return busy();
+       let cancel: () => void;
+  +2 -0
+
+src/adapters/outbound/document/in-memory.ts
+@@ -27,7 +27,7 @@ export function makeInMemoryRepository(): typeof DocumentRepository.Service {
+       const current = documents.get(document.id);
+       if (!current) return yield* Effect.fail(new DocumentNotFound());
+       // Text alone never replaces a document that has a history.
+-      if (current.document.revision !== expectedRevision || document.revision <= expectedRevision || current.sync !== null) {
++      if (current.document.revision !== expectedRevision || document.revision !== expectedRevision + 1 || current.sync !== null) {
+         return yield* Effect.fail(new RevisionConflict());
+       }
+       documents.set(document.id, { document: { ...document }, savedAt, sync: null });
+@@ -37,7 +37,7 @@ export function makeInMemoryRepository(): typeof DocumentRepository.Service {
+       const now = yield* Clock.currentTimeMillis, current = documents.get(document.id);
+       if (!current) return yield* Effect.fail(new DocumentNotFound());
+       const first = document.revision === expectedRevision && current.sync === null && document.markdown === current.document.markdown;
+-      if (current.document.revision !== expectedRevision || (document.revision <= expectedRevision && !first)) return yield* Effect.fail(new RevisionConflict());
++      if (current.document.revision !== expectedRevision || (document.revision !== expectedRevision + 1 && !first)) return yield* Effect.fail(new RevisionConflict());
+       documents.set(document.id, { document: { ...document }, savedAt: first ? current.savedAt : now, sync });
+       return document;
+     }),
+  +2 -2
+
+src/adapters/outbound/document/local-storage.ts
+@@ -208,7 +208,7 @@ const get = (storage: Storage, id: DocumentId) => Effect.gen(function*() {
+ 
+ export const saveRecord = (storage: Storage, document: Document, expectedRevision: Document["revision"]) => Effect.gen(function*() {
+   const current = yield* get(storage, document.id);
+-  if (current.revision !== expectedRevision || document.revision <= expectedRevision) return yield* Effect.fail(new RevisionConflict());
++  if (current.revision !== expectedRevision || document.revision !== expectedRevision + 1) return yield* Effect.fail(new RevisionConflict());
+   return yield* write(storage, document, yield* Clock.currentTimeMillis);
+ });
+ 
+@@ -369,7 +369,7 @@ export function makeLocalStorageRepository(storage: Storage, seed?: (text: strin
+       const current = yield* get(storage, document.id), key = documentKey(document.id);
+       const fields = yield* storageIO(() => JSON.parse(storage.getItem(key)!));
+       const first = document.revision === expectedRevision && typeof fields.sync !== "string" && document.markdown === current.markdown;
+-      if (current.revision !== expectedRevision || (document.revision <= expectedRevision && !first)) return yield* Effect.fail(new RevisionConflict());
++      if (current.revision !== expectedRevision || (document.revision !== expectedRevision + 1 && !first)) return yield* Effect.fail(new RevisionConflict());
+       if (!first) return yield* write(storage, document, yield* Clock.currentTimeMillis, sync);
+       yield* storageIO(() => storage.setItem(key, JSON.stringify({ ...fields, sync })));
+       return document;
+  +2 -2
+
+src/adapters/outbound/document/postgres.ts
+@@ -48,19 +48,19 @@ export function makePostgresRepository(sql: postgres.Sql): typeof DocumentReposi
+       yield* settle(yield* query(() => sql<Outcome>`WITH changed AS (
+         UPDATE documents SET markdown = ${markdown}, revision = ${revision}, title = ${documentTitle(markdown)},
+           opening = ${documentOpening(markdown)}, updated_at = ${now}
+-        WHERE id = ${id} AND revision = ${expected} AND revision < ${revision} AND sync IS NULL RETURNING id
++        WHERE id = ${id} AND revision = ${expected} AND revision + 1 = ${revision} AND sync IS NULL RETURNING id
+       ) SELECT EXISTS (SELECT FROM changed) AS saved, EXISTS (SELECT FROM documents WHERE id = ${id}) AS present`));
+       return document;
+     }),
+     saveEntry: (document, sync, expected) => Effect.gen(function*() {
+       const now = new Date(yield* Clock.currentTimeMillis), { id, markdown, revision } = document;
+-      // One guarded statement: a new revision replaces text and history together; the same revision only adds a first
++      // One guarded statement: the next revision replaces text and history together; the same revision only adds a first
+       // history to the same text and keeps its save time.
+       yield* settle(yield* query(() => sql<Outcome>`WITH changed AS (
+         UPDATE documents SET markdown = ${markdown}, revision = ${revision}, sync = ${sync}, title = ${documentTitle(markdown)},
+           opening = ${documentOpening(markdown)}, updated_at = CASE WHEN revision < ${revision} THEN ${now} ELSE updated_at END
+         WHERE id = ${id} AND revision = ${expected}
+-          AND (revision < ${revision} OR (revision = ${revision} AND sync IS NULL AND markdown = ${markdown})) RETURNING id
++          AND (revision + 1 = ${revision} OR (revision = ${revision} AND sync IS NULL AND markdown = ${markdown})) RETURNING id
+       ) SELECT EXISTS (SELECT FROM changed) AS saved, EXISTS (SELECT FROM documents WHERE id = ${id}) AS present`));
+       return document;
+     }),
+  +3 -3
+
+src/application/ports/document-repository.ts
+@@ -20,13 +20,14 @@ export interface DocumentEntry { readonly document: Document; readonly sync: str
+   readonly get: (id: DocumentId) => Effect.Effect<Document, DocumentNotFound | RepositoryError>;
+   readonly create: (document: Document) => Effect.Effect<Document, DocumentAlreadyExists | RepositoryError>;
++  // The document names the next revision, expectedRevision + 1; any other is refused as a RevisionConflict.
+   // Check under the storage lock (before sending a remote write). Once submitted, return its real acknowledgement.
+   readonly save: <E = never>(document: Document, expectedRevision: Revision, beforeWrite?: Effect.Effect<void, E>) =>
+     Effect.Effect<Document, RevisionConflict | DocumentNotFound | RepositoryError | E>;
+   readonly list: () => Effect.Effect<ReadonlyArray<DocumentSummary>, RepositoryError>;
+   // Card 4: the text and its history are read together and written together under save's revision check, so they never drift.
+   readonly getEntry: (id: DocumentId) => Effect.Effect<DocumentEntry, DocumentNotFound | RepositoryError>;
+-  // The revision advances, or stays only to add a first history to the same text, which keeps its save time.
++  // The revision advances by one, or stays only to add a first history to the same text, which keeps its save time.
+   readonly saveEntry: (document: Document, sync: string, expectedRevision: Revision) =>
+     Effect.Effect<Document, RevisionConflict | DocumentNotFound | RepositoryError>;
+ }>()("chiri/DocumentRepository") {}
+  +2 -1
+
+tests/adapters/http/collaboration.test.ts
+@@ -125,6 +125,33 @@ test("capacity refuses a new room when all rooms have clients; an empty disconne
++// SEC-2: Next answers a HEAD with the GET handler and never reads or cancels the body, so a HEAD must take no place.
++type Relay = ReturnType<typeof makeCollaborationRelay>;
++const head = (relay: Relay, client: number, place = at()) => relay.get(new Request(url(client), { method: "HEAD" }), place);
++async function joins(relay: Relay, place = at()) {
++  const reply = await relay.get(new Request(url(99)), place);
++  expect(reply.status).toBe(200);
++  await reply.body!.cancel();
++}
++
++test("32 HEADs to one document leave its room open to a writer; a HEAD gets the stream's headers and no body", async () => {
++  const relay = makeCollaborationRelay();
++  try {
++    for (let client = 1; client <= 32; client++) await head(relay, client);
++    await joins(relay);
++    const reply = await head(relay, 1);
++    expect([reply.status, reply.headers.get("Content-Type"), reply.body]).toEqual([200, "text/event-stream", null]);
++  } finally { relay.stop(); }
++});
++
++test("128 HEADs across new documents open no room, so a new document still joins", async () => {
++  const relay = makeCollaborationRelay();
++  try {
++    for (let i = 0; i < 128; i++) await head(relay, 1, at(randomUUID()));
++    await joins(relay, at(randomUUID()));
++  } finally { relay.stop(); }
++});
++
+ test("only pressure evicts the least recently used disconnected seed; a guest waits and the holder reseeds every token once", async () => {
+   const relay = makeCollaborationRelay(), first = at(randomUUID()), second = at(randomUUID()), msg = seed("seed"), browser = new Y.Doc();
+   try {
+  +27 -0
+
+tests/contract/document-repository.ts
+@@ -128,6 +128,18 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
++    // SEC-2: a save that named the largest revision used to leave a document that no later save could follow.
++    test("a save cannot skip a revision: it is refused like a stale one, and the next save still lands", async () => {
++      const repo = make();
++      await Effect.runPromise(repo.create(document));
++      for (const revision of [document.revision + 2, Number.MAX_SAFE_INTEGER]) {
++        const jump = { ...document, revision: Revision.make(revision), markdown: "jumped" };
++        expect((await Effect.runPromise(Effect.flip(repo.save(jump, document.revision))))._tag).toBe("RevisionConflict");
++      }
++      expect(await Effect.runPromise(repo.get(document.id))).toEqual(document);
++      const following = next("the next save");
++      expect(await Effect.runPromise(repo.save(following, document.revision))).toEqual(following);
++    });
+     test("get and save of a missing document fail without creating it", async () => {
+       const repo = make();
+       expect((await Effect.runPromise(Effect.flip(repo.get(document.id))))._tag).toBe("DocumentNotFound");
+@@ -185,6 +197,21 @@ export function documentRepositoryContract(name: string, make: (clock?: Clock.Cl
++    test("a history cannot skip a revision either, before or after the first history", async () => {
++      const repo = make();
++      await Effect.runPromise(repo.create(document));
++      const jumps = async (sync: string) => {
++        for (const revision of [document.revision + 2, Number.MAX_SAFE_INTEGER]) {
++          expect(await failure(repo.saveEntry({ ...document, revision: Revision.make(revision) }, sync, document.revision))).toBe("RevisionConflict");
++        }
++      };
++      await jumps("AAAA");
++      expect(await Effect.runPromise(repo.saveEntry(document, "BBBB", document.revision))).toEqual(document);
++      await jumps("CCCC");
++      expect(await Effect.runPromise(repo.getEntry(document.id))).toEqual({ document, sync: "BBBB" });
++      const following = next("the next save");
++      expect(await Effect.runPromise(repo.saveEntry(following, "DDDD", document.revision))).toEqual(following);
++    });
+     test("reading or writing the history of a missing document fails without creating it", async () => {
+       const repo = make();
+       expect(await failure(repo.getEntry(document.id))).toBe("DocumentNotFound");
+  +27 -0
+
+tests/security-headers.test.ts
+@@ -0,0 +1,12 @@
++import { expect, test } from "vitest";
++import config from "../next.config";
++
++// SEC-2. e2e/security.spec.ts checks that real page and API responses carry them.
++test("every path gets three browser protections, and the app does not announce Next.js", async () => {
++  expect(config.poweredByHeader).toBe(false);
++  expect(await config.headers()).toEqual([{ source: "/:path*", headers: [
++    { key: "X-Frame-Options", value: "DENY" },
++    { key: "X-Content-Type-Options", value: "nosniff" },
++    { key: "Referrer-Policy", value: "no-referrer" },
++  ] }]);
++});
+  +12 -0
+
+tests/shared/documents.browser.ts
+@@ -907,3 +907,25 @@ for (const action of ["type", "Accept"] as const) test(`another document's histo
++
++// SEC-2: one PUT naming the largest revision used to leave a document that no later save could follow.
++test("a save that skips revisions is refused, with or without a history, and the writer's words still save", async ({ page, request }) => {
++  const id = randomUUID(), address = `/api/documents/${id}`, markdown = "# Jump\n\nStart.";
++  const stored = async () => (await request.get(address)).json() as Promise<{ markdown: string; revision: number }>;
++  const jump = async (document: { markdown: string; revision: number }, sync?: string) => (await request.put(address, { data: {
++    document: { id, markdown: document.markdown, revision: Number.MAX_SAFE_INTEGER }, expectedRevision: document.revision, sync,
++  } })).status();
++  expect((await request.post("/api/documents", { data: { id, revision: 0, markdown } })).status()).toBe(201);
++  const refused = [await jump({ markdown, revision: 0 })];
++  await page.goto(`/d/${id}`); await saved(page); await connected(page);
++  await editor(page).locator("p").last().click(); await page.keyboard.insertText(" Typed.");
++  await expect.poll(async () => (await stored()).markdown).toBe("# Jump\n\nStart. Typed.");
++  await saved(page);
++  // The writer's history is on the server now, so the request carries it.
++  const entry = await (await request.get(`${address}?history`)).json() as { markdown: string; revision: number; sync: string };
++  refused.push(await jump(entry, entry.sync));
++  await page.keyboard.insertText(" Again.");
++  await expect.poll(stored).toEqual({ id, markdown: "# Jump\n\nStart. Typed. Again.", revision: entry.revision + 1 });
++  await saved(page);
++  expect(refused).toEqual([409, 409]);
++});
+  +22 -0

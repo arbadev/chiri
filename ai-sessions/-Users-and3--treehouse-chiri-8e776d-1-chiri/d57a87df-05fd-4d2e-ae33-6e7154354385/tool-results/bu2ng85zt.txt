@@ -1,0 +1,210 @@
+=== chiri-worker-landing-flow
+---
+name: chiri-worker-landing-flow
+description: "How a Chiri ticket under Firstmate reaches landing: main keeps moving, council subagents read the live worktree, baselines must be re-measured per main"
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: 890d3440-35e7-42a3-a78b-06a4fe939f4e
+  modified: 2026-12-02T08:37:52.680Z
+---
+
+On a Chiri ticket worked under Firstmate (ENG-S1, 2026-12-01/02), main moved three times while the ticket was in review (DSN-P3, ENG-6a, ENG-H6), each announced as a steering-inbox message.
+
+**Why:** several tickets land in parallel on the same local main, and the landing check requires the branch to sit on current main with the gate, five browser runs and the secret scan re-run on the final commit.
+
+**How to apply:**
+- Council and reviewer subagents read files straight from the worktree; do not rebase while they run (wait for their notifications, then rebase and give pass 2 the new head).
+- Expect text conflicts mostly in KANBAN.md (every ticket appends its entry at the end of "Quality round") and README limit lines; keep both sides.
+- Re-measure "before" test counts on each new main (detached checkout of main, `npx vitest run` and the browser suite, then check the branch out again); the counts move with every landed ticket.
+- While subagents read the worktree, prepare follow-up changes in a scratch copy instead. Use `git -C <worktree> archive main | tar -x -C <copy>` with `cp -Rc` of node_modules (about 4 s); its own Playwright port lets the walk run there. The same copy, without the ticket's files, gives the main-only baseline. Its first run flaked once under machine load (PRD-J1, 2026-12-02), so rerun before trusting a single failure.
+- The landing check answers open decisions in the inbox and Firstmate writes the `resolved [key=landing]` line itself; then append the `done` line naming the exact head.
+- Council pass 2 on Claude: resume the same three advisor subagents with SendMessage and one shared brief file listing every pass-1 finding with its disposition; they keep their reading, so pass 2 took about 3 minutes against about 14 for pass 1 (ENG-6b1).
+- While subagents read the worktree, preview a rebase with `git merge-tree --write-tree --name-only <main> <head>`, then `git archive <tree-id>` into a scratch copy, resolve the markers there and run the suites, so the real rebase afterwards is mechanical.
+
+Related: [[chiri-effect-gotchas]] (Context7 quota fallback), [[chiri-markdown-probing]].
+
+DSN-P4 (2026-12-02):
+- Main moved three times in one ticket (ENG-R1, PRD-R1, ENG-6b1).
+- A "main moved" steering message that waits for a running subagent before you rebase still needs moving to `handled/` right away. Firstmate re-rings an unmoved message, so acknowledge on reading and rebase once the subagent returns.
+- A `needs-decision [key=landing]` line, sent after both council passes say land, is the right place to offer a small post-council fix for the lead to authorise. That keeps the reviewed commit the one under the landing check.
+- Name the commit inside every evidence log, the secret-scan log included (`npm run secret-scan` prints none). The skeptic flags a log whose commit rests only on its file name.
+
+ENG-H10 (2026-12-02): the skeptic counts any claim backed only by prose as unproven. Save every probe as a raw log with its command (reload probes, flake repeats, A/B runs), not only a summary line. A long `node -e` with quotes and `${}` made the Bash safety check refuse the call ("could not be checked for dangerous rm"); make such edits with the Edit tool instead.
+
+ENG-H8 (2026-12-02): main moved three times (PRD-J1, SUB-1, AI-E1); every ticket that lands appends its KANBAN entry right after the last Quality-round entry, so expect that conflict on each rebase and keep both, earlier lander first. Evidence the council accepts without a "weak spot" note: for each mutation or oracle run, record the exact command and the `git diff -U0` of the mutation, not only the output. Pass 2 can resume the same advisor subagents with SendMessage, giving each the other's pass-1 findings.
+
+ENG-H9 (2026-12-02):
+- Firstmate sets `core.hooksPath` to the task's own hooks folder (its commit-msg hook strips AI trailers and chains to the repository's hooks). Never commit with `-c core.hooksPath=/dev/null`; if it happened, `git commit --amend --no-edit` reruns the hooks.
+- While advisors read the worktree, prepare their fixes in a `git archive` scratch copy (with `cp -Rc node_modules`), run the probes and the browser spec there, then copy the files over once they return.
+- A pass-2 brief that says "the report now says X" must be true before the advisors read it; the skeptic checks each such claim. A "red run" redone after any edit to the spec should name the spec's hash.
+- A security fix in a scanner deserves its own review round: each round here found a narrower leak in the previous fix (quadratic hang, cut-record body, glued-base64 body). See [[chiri-secret-scan-regex-traps]].
+
+ENG-H11 (2026-12-02):
+- Main moved twice in one ticket (ENG-H9, then ENG-H10), and the second move came after both council passes. The landed head must be gated on current main, so stop the moot chain (`TaskStop`), rebase, re-measure the baseline on the new main and redo gate, scan and three runs. Commit names change at each rebase: keep a then/now table in the report.
+- A `core-flow` setup flake (the editor not mounted 5s after `goto`) hit a three-run streak while three review subagents were reading. Run the streak with no subagents running.
+- The Bash safety check refuses `rm -rf $S/$d` (a variable could expand to `/`). Create fresh scratch folder names instead, or write `"${S:?}"/"${d:?}"`.
+- A guard condition needs its own test. The reviewer flagged that `first < innerHeight` could be dropped without any test failing. A mutation run (drop the guard, the new test goes red) with its exact `diff -U0` in the evidence settles it.
+=== chiri-e2e-walk-quirks
+---
+name: chiri-e2e-walk-quirks
+description: "Traps when driving Chiri's Tiptap editor with real Playwright input (macOS End/Home/Control+K map, double-click window, text drag, held requests, leave-page prompt, zsh modifiers)"
+metadata:
+  node_type: memory
+  type: reference
+  originSessionId: 9c699c47-bfb8-41f1-90fe-b28958b828a0
+  modified: 2026-12-02T08:37:45.625Z
+---
+
+Found while writing `e2e/user-journey.spec.ts` (PRD-J1, 2026-12-01/02, Playwright 1.65.1 on macOS). Check that each still holds before relying on it.
+
+- On macOS, Playwright 1.65.1 sends native edit commands (`node_modules/playwright-core/lib/coreBundle.js`): End and Home are `scrollToEndOfDocument:` / `scrollToBeginningOfDocument:` (they scroll, the caret never moves), Shift+End selects to the document's end, Control+K deletes to the paragraph's end. ENG-H7 found an End press that scrolled the page and faked a red run. Select with Ctrl/⌘ A or Shift+Arrow; to reach a block's end, click just past its last word or set the caret by script. For a long last line, click at the start of a line instead: a click at the box's right edge can land before the final full stop.
+- prosemirror-view reads two clicks within 500 ms and 10 px as a double-click, even after the document changed. Never click the same spot twice in a row; vary the line or x.
+- Dragging from inside an existing selection is a text drag, not a new selection. After Ctrl/⌘ Z the old selection comes back.
+- Take line positions from `getComputedStyle(block).lineHeight` × (n + 0.5), not a fixed pixel step.
+- To see "Working on it…", cancel in mid-request, or edit in mid-request, hold the request: `page.route` awaiting a promise, then `route.continue()` or `route.abort()`. Esc aborts with `net::ERR_ABORTED` (`page.waitForEvent("requestfailed")`).
+- A scripted reply built on `route.fetch()` needs a passage the demo can edit; elsewhere the server returns 422 and there is nothing to modify.
+- The leave-page prompt is real in headless Chromium after typed input. Record it with `page.once("dialog", d => { types.push(d.type()); void d.accept(); })` around `reload()`.
+- `page.clock.install()` before `goto`, then `pauseAt` before typing, stops the 300 ms debounced save, so a reload proves the save on leaving. Call `resume()` right after `reload()`: the editor opens from a timer.
+- This Bash tool runs zsh: `$SHA:src/x` applies zsh's `:s` modifier and drops the path. Write `${SHA}:src/x`.
+- In zsh, `path` is tied to `PATH`: `for path in ...` wipes the command path (curl, rm, tail all "not found"). Use another loop name (found in ENG-6b1, 2026-12-02).
+- Existing tests click the **Chiri** wordmark to move focus out of the editor (editor-polish "page shortcuts ... after clicking the header", J10.3). Anything that makes the wordmark act must keep it a no-op there.
+
+- Found in DSN-P4 (2026-12-02): `not.toBeInViewport()` and `toBeHidden()` both pass when the element does not exist at all. To prove a control is offered, assert `toHaveCount(1)` (or `toBeVisible()`) first; to prove it went, prefer `toHaveCount(0)`.
+- Computed colours mid-transition: controls here fade `background-color` over 140 ms, and Chrome reports an in-flight colour as an `oklab(...)` interpolation, and a `color-mix()` result as `color(srgb r g b)` on a 0–1 scale. A contrast check that reads `getComputedStyle` straight after `toBeDisabled()` flaked at 3.5:1 under gate load. Await `el.getAnimations().map(a => a.finished)` first, and make the parser throw on formats it does not know.
+
+Related: [[chrome-devtools-axi-quirks]], [[chiri-worker-landing-flow]], [[chiri-markdown-probing]].
+- A scripted reply built on `route.fetch()` waits on the dev server, which compiles `/api/suggestions` on first hit; under load that outlasts a default 5 s `expect`. Set up `page.waitForResponse(r => r.url().endsWith("/api/suggestions"))` before the triggering click and await it before asserting `data-session-state`. ENG-H8 fixed `propose()` in `markdown-io.spec.ts` this way; seven other sites (editor-polish, engineering-hardening, stale-passage, suggestion-flow, user-journey) still assert straight after, as of 2026-12-02.
+- Mod-Enter (Ctrl/⌘ Enter) is Tiptap HardBreak's key: unless Chiri intercepts it, it replaces the editor selection with a line break and saves (VAL-ENG-4). ENG-H9 (branch head 6cb5c5b, 2026-12-02) makes the page's capture listener take it in every open bar state, accepting only in `pending`; in `idle` it is still the line break, so don't use it as a harmless key there.
+- Playwright sends no text while a modifier is held, so a probe of Ctrl/⌘ Enter inside an input proves nothing about real key input on Windows or Linux (ENG-H9 skeptic).
+- An absence check ("nothing changed after the key") passes vacuously; type a character after the key and wait for the stored text to contain both neighbours (`!?`), or wait for a reply that would arrive stale had the passage changed (ENG-H9 cases A-C).
+- `page.goto` makes a cross-document history entry. A later Back across it reloads the page (fresh JS: injected hooks, `window` probes and the announcement region are gone, and the save happens on `pagehide`). For same-document history races, reach the second document with in-page navigation (New document from the sheet) and keep every hop a `pushState`.
+- A pending reply's `reveal()` (flow.ts) scrolls only once the `.action-bar`'s arrival animations end. Under load that lands after a test's own `scrollTo`, so a recorded scroll goes stale: "in one tab, … coming back finds the caret and scroll" failed 6/30 on main with two suites side by side (Expected 120, Received 279), 0/30 alone. Before scrolling, await `bar.getAnimations()` with `Promise.allSettled` (ENG-H10 fixed that test). Load-dependent flakes need two concurrent suites to show.
+- After a request body over the handler's 4 MiB limit, `next start` resets that keep-alive connection: the oversized request gets its 400, the next `fetch` on the same socket fails with ECONNRESET. Wrap each probe request in try/catch or use curl.
+- Found in PRD-4 (2026-12-02): a "passage in view above the bar" assertion can pass by position. J10.4's test clicks the paragraph from the page top, so the prompt's reveal scrolls it under the masthead first; a paragraph already low on screen keeps its place while prompting, and the taller suggestion dock (122 to 152 px on a touch phone, 102 to 132 in a narrow window) then covers its last line. Test reveal rules with the target already on screen near the bar, and measure docks after their 140 ms arrival settles (2 px off before).
+- Found in ENG-H11 (2026-12-02):
+  - The double-click window is about screen coordinates, not lines. A test that clicks a paragraph's line 0, lets a reveal scroll it, then clicks its line 1 can land within 10 px and 500 ms of the first click, so the editor selects a word and sends it as the focus (Fix tone then changed one sentence). Put the second click far across the line, for example with `caretAtEnd`.
+  - A locator filtered by `hasText` on a passage stops matching once a reply shows, because its text then holds the inserted words too ("utilizeuse"). Locate the passage by position, or by words the reply keeps.
+  - Context7's quota was still exhausted.
+- Found in ENG-6c (2026-12-02):
+  - Tiptap 3.35.1's `focus()` command focuses in a `requestAnimationFrame` (`@tiptap/core/dist/index.js:520-540`). Keys typed right after `chain().focus()…run()` can go nowhere under load and lose the first part of the text. In tests call `view.focus()` (synchronous) after `setTextSelection`.
+  - A toggling key and a toggling press cancel out: a test that pressed Ctrl/⌘ O, then clicked the same control, then asserted "no slip" passed with the guard removed (the key opened, the click closed). Assert after each action; the mutant that drops the guard proves it.
+  - Two Web Locks split a page's opening: holding `chiri:current-document` in another tab delays the document (`openCurrentDocument`) while `chiri:documents` (the library, `thisPage()`) still resolves, so the list arrives first; holding `chiri:documents` before a reload delays both.
+  - ProseMirror keeps a heading's kind under a paste: one pasted paragraph, and the first of several HTML paragraphs, land inside an empty heading, while several plain-text or Markdown blocks replace it.
+=== chiri-editor-focus-and-runs
+---
+name: chiri-editor-focus-and-runs
+description: "Chiri facts found in ENG-H7 (2026-12-02): one next dev per folder, BubbleMenu tab stop and shouldShow race, Chrome focus on disabled controls, scroll anchoring and smooth-scroll test traps"
+metadata:
+  node_type: memory
+  type: reference
+  originSessionId: 0db183d0-2aba-4878-85d9-891b03e1b61a
+  modified: 2026-12-02T05:40:03.063Z
+---
+
+Found while fixing ENG-H7 (keyboard and suggestion-flow defects), 2026-12-02. Check each still holds before relying on it.
+
+- **One `next dev` per folder.** Next 16.4.6 takes a lockfile ("Another next dev server is already running in this directory", `node_modules/next/dist/build/lockfile.js`). Two Playwright runs in one worktree cannot overlap, so review and council subagents must not run browser tests while the lead's suites run. Also, editing source while a run is going hot-reloads it: stop the run first.
+- **BubbleMenu's wrapper is a tab stop again after every plugin registration.** `BubbleMenuView`'s constructor sets `tabIndex = 0`, and prosemirror-view rebuilds every plugin view whenever any plugin is registered. A `tabIndex` prop or a one-time effect is overwritten. What holds: `ref` plus `options.onShow`, because `show()` is the only way the wrapper enters the page.
+- **A custom `shouldShow` must accept focus inside the menu,** as Tiptap's default does (`isChildOfMenu`). The plugin defers an `update()` with `setTimeout` when the editor gains focus. Under load that ran after Tab had moved focus onto Ask AI, and hid the button under the writer: 3 of 6 failures with `--repeat-each=6 --workers=6`, 0 after the fix.
+- **Chrome keeps focus on a control that becomes disabled.** It stays `document.activeElement` even a frame later. A layout effect can detect it and hand focus on.
+- **Scroll anchoring moves `scrollY`.** When content above the viewport changes height (for example a bar's shape out of sight), Chrome shifts `scrollY` to keep what is on screen in place. To assert "the page did not move", compare an on-screen element's `getBoundingClientRect().top` with a pixel or two of tolerance.
+- **Scrolling from keys is smooth.** Space on a non-editable focused element scrolls a screen, animated, so reading `scrollY` right after typing can pass vacuously. Listen for a `scroll` event over a bounded time instead.
+- **Holding the storage lock makes save races deterministic.** Request the Web Lock `chiri:document:<id>` and resolve it on an event, so the editor's save is still pending when the test clicks; release it to let that save meet a conflict or a refused store.
+- **Never list Next servers with `pgrep -fl` or `ps -f`.** `next-server` rewrites its process title, and the full command line it shows includes environment variables, which the secrets rule forbids printing. Use `pgrep -f <pattern>` for pids only, and `lsof -a -p <pid> -d cwd -Fn` to tell which worktree a server belongs to (ENG-6b1, 2 December 2026).
+
+- **Development masks a mount-time measurement bug (DSN-P4, 2026-12-02).** The editor's `data-session-state` attribute, which the action bar's CSS layout follows, is applied by `useEditor` in a passive effect after the bar mounts. Geometry read in the bar's own mount effect therefore sees the previous state's layout. Under `next dev`, Strict Mode's second effect run hid this; a `next build` + `next start` probe exposed it. Judge geometry once the attribute equals the state (a MutationObserver with `attributeFilter`), and check such fixes on a production build.
+- **Selecting within a frame of page load in development loses the bubble menu.** Strict Mode's delayed cleanup removes the remounted menu's element one animation frame later. Scripts and harnesses should wait about 400 ms after `data-save-state="saved"` before selecting; real users never select that fast.
+- **A `visibility: hidden` control still matches `button:not(:disabled)`.** `focus()` on it does nothing, so a focus helper that targets "the first enabled button" swallows the key. Hide-but-reserve slots must also be `disabled`, or better, not rendered.
+
+- **`coordsAtPos(range.to, -1)` measures the suggestion bar, not the passage (ENG-H11, 2026-12-02).** The bar is `Decoration.widget(range.to, bar, { side: -1 })`; prosemirror-view 1.44.0 resolves a between-blocks position with side -1 to the element before it, which is that widget (`domAtom` true). On a phone the docked action bar is `position: fixed`, so the widget is an empty box one collapsed gap (16 px; 32 after a rule) below the passage (CSS 2.1 §8.3.1). `flow.ts`'s prompting branch therefore keeps the passage a gap clear of the dock. The passage's real end is `bar.getBoundingClientRect().top - marginBlockStart`.
+- **The reveal's first branch jumps.** For a pending reply whose first changed line lies below the bar, `reveal()` scrolls the passage's start under the header (about 490 px on a phone). Since ENG-H11, a docked reply whose first change starts above the bar and fits is only lifted by the overlap.
+
+Related: [[chiri-e2e-walk-quirks]], [[chiri-worker-landing-flow]].
+=== chiri-effect-gotchas
+---
+name: chiri-effect-gotchas
+description: "Effect 4.1.7 and toolchain traps in Chiri that cost a gate run (lint, TS target, SecureRandom namespace, Context7 quota, storage-format pins)"
+metadata:
+  node_type: memory
+  type: reference
+  originSessionId: 870533a6-6e35-4b4e-82fa-ce157ec21a53
+  modified: 2026-12-02T02:25:27.570Z
+---
+
+Found while building ENG-6a (many documents) on 2026-12-01. Check that each still holds before relying on it.
+
+- `SomeService.use(f)` fails `npm run lint`: the react-hooks/rules-of-hooks rule takes `.use` for React 19's hook. Use `Effect.flatMap(SomeService, f)` or `yield* SomeService` instead. The gate config may not be changed.
+- `tsconfig` targets ES2017, and TS 6 checks regex syntax against the target, so named capture groups (`(?<x>…)`) do not compile. Lookbehind may be rejected for the same reason.
+- `import { SecureRandom } from "effect/crypto"` gives a module namespace. The service class is `SecureRandom.SecureRandom`; `uuidV4Unsafe` and `layerWebCrypto` are functions on the namespace. The declarations ask for the service, not `*Unsafe`, wherever a service can be read. `layerWebCrypto` needs only `getRandomValues`, so it works on plain HTTP.
+- Context7's monthly quota ran out on 2026-12-01. Fallback: `node_modules/effect/dist/*.d.ts`, whose comments carry "When to use" notes and examples, plus effect.website/docs/v4. List both in the report.
+- Browser storage format is pinned by tests. `e2e/core-flow.spec.ts` `saved()` compares the whole `chiri:document:<id>` record: exactly `{id, markdown, revision}` at the seeded revision, and with `savedAt: expect.any(Number)` after a save. That is the single inline save-time format the lead chose on 2026-12-02 (ENG-6a); no side keys. `tests/adapters/editor/persistence.test.ts` counts exactly 2 localStorage keys after a first open, so a new key per record breaks it.
+- `withStorageLock` (local-storage adapter) used to run its effect on a fresh runtime, so caller-provided services such as `TestClock` were lost inside the lock. ENG-6a made it pass the caller's context through.
+- Elapsed time (AI-E1, 2026-12-01): `Clock.currentTimeMillis` follows wall-clock corrections and its docs call it unsuitable for durations. Subtract two `Clock.monotonicTimeNanos` readings (bigint; convert with `Number(a - b) / 1e6`, no bigint literals under ES2017).
+- `Logger.layer([...])` replaces every logger unless `{ mergeWithExisting: true }`; the HTTP handler uses it for one `Logger.consoleJson` line per suggestion, so any `Effect.log*` added in that request path also prints as JSON.
+- Since AI-E1 the generator port never fails: `generate` returns `{ draft: Result, usage }`. Old-style tests unwrap with `draftOf` from `tests/contract/suggestion-generator.ts`.
+- eslint-plugin-react-hooks 7 (via eslint-config-next 16.4.6) enables the compiler's `refs` rule: a factory called during render whose returned closure reads `ref.current` (e.g. `onOpened={opens(key)}`) is an error. Pass the plain handler and the key as a prop instead.
+
+- The Write tool decodes `\uXXXX` in file content into the literal character (ENG-6c, 2026-12-02): `/[\u0300-\u036f]/` landed as invisible combining marks in a regex. The Edit tool kept escapes. After writing a new file, scan it for non-ASCII marks (`unicodedata.category` Mn/Cf) and spell ranges with escapes.
+
+Related: [[chiri-markdown-probing]], [[fetch-tool-summaries-fabricate]].
+=== chrome-devtools-axi-quirks
+---
+name: chrome-devtools-axi-quirks
+description: "Working and broken calls of the chrome-devtools-axi browser tool on this machine, real mouse and touch input beside it, and capturing static prototypes without stale caches (found on Chiri, 2026-12-01)"
+metadata:
+  node_type: memory
+  type: reference
+  originSessionId: f695662a-6c7e-466e-826a-ee63bbae9e2c
+  modified: 2026-12-02T05:40:06.735Z
+---
+
+Observed with `chrome-devtools-axi` on 2026-12-01 (headless Chrome 158, named session via `CHROME_DEVTOOLS_AXI_SESSION`). Re-check before relying on it; the tool may have been updated since.
+
+Calls
+- In `chrome-devtools-axi run` scripts, `page.eval`, `page.type`, `page.press` and `page.open` work. `page.click(selector)`, `page.fill(selector, text)` and `page.wait(ms or selector)` fail with "fn is not a function". Do waits and clicks inside `page.eval` instead.
+- `page.eval` with a long code string that contains regex literals also failed with "fn is not a function". Pass a function instead, and hand it data by first evaluating `window.__x = <JSON>`.
+- In `run` scripts `process.env` and `await import('node:fs')` work, so a file can be read and sent into the page.
+- The CLI `click @uid` is a real click but needs a uid from a fresh `snapshot`. There is no double-click and no drag by coordinates, so mouse text selection cannot be produced; use Shift+arrow key presses or the editor's own selection command.
+- `press "Meta+z"` is undo on macOS; `Control+z` is not.
+- `screenshot <path> --uid @<uid>` captures one element.
+
+Real pointer input (found in the third round, 2026-12-01)
+- Start the session with `CHROME_DEVTOOLS_AXI_CHROME_ARGS="--remote-debugging-port=<free port>"`. The same browser then answers on that port, and a small Node script (Node 24 has a global `WebSocket`) can send `Input.dispatchMouseEvent` and `Input.dispatchTouchEvent` to the page from `/json/list`: real drags, double- and triple-clicks (`clickCount` 1, 2, 3 in sequence) and taps.
+- Look the coordinates up over that same connection (`Runtime.evaluate`). A pointer sequence sent right after an `axi run` call is often dropped whole, with no DOM event at all; count `mousedown` in the page and repeat if it is zero.
+- A press on already selected text starts a new selection unless it is held about 700 ms first; then it is a text drag. With `Input.setInterceptDrags` on, `Input.dragIntercepted` hands back the `text/html` and `text/plain` Chrome itself serialises for that selection, which is what copy would put on the clipboard, without touching the system clipboard.
+- A touch long-press does not select a word in the emulator; use a tap plus Shift+Arrow keys.
+- Media emulation set from a second connection (`Emulation.setEmulatedMedia`) is undone when that connection closes; use the reduced-motion browser flag below instead.
+- With two tabs on one URL, address the tab by its target id; `newpage` leaves no tab selected, so call `selectpage` after it.
+
+Viewport and theme
+- `resize W H` cannot go below 500 px wide. For a phone width use `emulate --viewport "360x740x2,mobile,touch"`.
+- Each `emulate` call resets what the previous one set. Pass `--viewport` and `--color-scheme` in the same call.
+- Switching to a `mobile` viewport reloads the page, so in-page state (a pending suggestion, injected hooks) is lost. After a viewport emulation, `resize` no longer changes `innerWidth`. Switching only the colour scheme at the same viewport keeps state, and so does `--viewport "1280x800x2"` for a double-density capture.
+- Wait about half a second after a colour-scheme switch before `screenshot`: a page with colour transitions is otherwise captured mid-way.
+- Reduced motion has no `emulate` flag. Start a second session with `CHROME_DEVTOOLS_AXI_CHROME_ARGS="--force-prefers-reduced-motion"` and another session name, then `stop` it.
+
+Dialogs and clipboard
+- `open` (navigation) answers a `beforeunload` prompt by itself, so text looks silently lost when the page did ask. To see the prompt, force a reload another way (a viewport `emulate` does it and leaves the dialog open for `dialog accept|dismiss`), or dispatch a cancelable `beforeunload` event and read `defaultPrevented`.
+- The operating system's clipboard is out of reach: `Meta+v` pastes nothing and `navigator.clipboard.readText` is denied. Dispatch `ClipboardEvent("paste" | "copy")` with a `DataTransfer` on the editor; add types such as `text/html` or `vscode-editor-data` to imitate a code editor.
+- A synthetic paste sent in the same `eval` that set the DOM selection lands at ProseMirror's previous selection, because the editor has not seen `selectionchange` yet; it split a paragraph at a restored caret in VAL-REV-2. Set the selection in one call and paste in the next.
+
+Static prototypes (found in DSN-X1, 2026-12-01)
+- A plain `python3 -m http.server` lets the headless browser reuse cached scripts and styles between `open` calls, so captures can silently show an older build of a prototype. Serve with `Cache-Control: no-store` (a five-line `SimpleHTTPRequestHandler` subclass) before capturing.
+- The shell is zsh: `set -- $mode` and `for x in $list` do not split words, so a loop over "light fine 1280x800x1" style strings runs one wrong mode. Put such loops in a `#!/bin/bash` script.
+- `snapshot` prunes `role=option` nodes inside a listbox (only "interesting" nodes are kept), so options cannot be clicked by uid; drive a combobox with key presses instead.
+- The Lavish review shell loads a board in an iframe sandboxed without `allow-same-origin`; hash routes, `history.pushState` and `postMessage` still work there (checked with a local iframe using the same sandbox flags, without touching the live session).
+
+Housekeeping
+- If the page a tab points at goes away (server stopped), the tab can be dropped; run `pages` then `open` again.
+- `stop` ends the session's browser.
+- After a `stop`, the next calls can fail with "No page is currently selected". Since ENG-6b1 (2026-12-02), Chiri's root redirects to `/d/<id>`, and repeated `open` attempts left several tabs on one document, which would trip the "Another tab saved a newer version" conflict. Recover with `pages`, then `closepage <id>` for the extras and `selectpage <id>` (found in DSN-P4).
+- Keyboard document navigation: in Chiri, `press Meta+ArrowDown`/`Meta+ArrowUp` did not move the caret. Walk lines with repeated `ArrowDown`, or set the caret by script. `Alt+ArrowUp` moved to the end of the previous paragraph.
+- A fetch wrapper injected for logging must catch the read of its cloned response; an app that aborts its signal after delivery otherwise produces an unhandled rejection, and Next's dev overlay shows a red "1 Issue" pill that is the wrapper's, not the app's.
+- This shell routes `grep`, `cat`, `tail` and `tree` through `rtk`: a bash helper named `tree` is shadowed, and `grep` inside a pipe can print nothing. Use `rtk proxy <cmd>` for exact output and pick other names for helpers.
+
+Playwright on the axi browser (found in PRD-4, 2026-12-02)
+- Start the session with `--remote-debugging-port=<free port>` in `CHROME_DEVTOOLS_AXI_CHROME_ARGS`, then a script in the worktree can `chromium.connectOverCDP("http://127.0.0.1:<port>")` with the repo's own `playwright-core`. `browser.newContext({ isMobile, hasTouch, deviceScaleFactor, reducedMotion, forcedColors, colorScheme })` works there, so each journey stage gets a fresh store and a real touch phone, and `page.route`, `emulateMedia`, `newCDPSession` (for `Accessibility.getFullAXTree`) all work. `browser.close()` only disconnects; the axi browser stays up.
+- Keep such scripts in an ignored folder Playwright does not wipe (`out/`, not `test-results/`, which every e2e run empties).
+- If axi says "No page is currently selected", `open` creates a new tab each call: run `pages`, `closepage` the extras, `selectpage` one, then continue. `lighthouse --mode snapshot` audits the page as it stands (for example with a suggestion pending).
+- A contact sheet of six looks renders well from `page.setContent` with the PNGs as data URIs; no ImageMagick or PIL is installed here.
