@@ -11,16 +11,20 @@ export const inkName = (tone: Tone) => copy[`collab.writer.${tone}`];
 // What is shown of a writer who has set no name.
 export const guest = copy["collab.guest"];
 export const nameKey = "chiri:writer-name";
-export function cleanName(value: unknown) {
-  if (typeof value !== "string") return "";
-  let name = "", length = 0;
+// The name as it is kept, and how far into `value` it reads: to the end, or to its sixteenth character.
+function readName(value: string) {
+  let name = "", length = 0, end = 0;
   for (const char of value) {
+    end += char.length;
     if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(char) || (!length && !char.trim())) continue;
     name += char;
     if (++length === 16) break;
   }
-  return name.trimEnd();
+  return { name: name.trimEnd(), end };
 }
+export const cleanName = (value: unknown) => typeof value === "string" ? readName(value).name : "";
+// What the name field may hold: no more than is kept, so a long name is cut as it is typed or pasted, not on save.
+export const fieldName = (value: string) => value.slice(0, readName(value).end);
 export type Writer = { id: number; name: string; tone: Tone; label: string; named: boolean };
 // Everyone in the room, this writer too, by the label each browser prints and the caret flags carry: a name, or the guest
 // placeholder, numbered when it is not alone. Writers who chose a name come first.
@@ -43,6 +47,16 @@ export function roster(awareness: Awareness): Writer[] {
     i = end;
   }
   return list.sort((a, b) => Number(b.named) - Number(a.named));
+}
+
+/** Carets drawn at one spot read as one flag: for each point, in page order, the index of the first point at its spot. */
+export function spots(points: readonly { x: number; y: number }[]) {
+  const leads: number[] = [];
+  for (const [i, point] of points.entries()) {
+    const first = points.findIndex(other => Math.abs(other.x - point.x) < 1 && Math.abs(other.y - point.y) < 1);
+    leads.push(first === i ? i : leads[first]!);
+  }
+  return leads;
 }
 
 /**

@@ -12,7 +12,7 @@ Companion to [SPEC.md](SPEC.md). Cards run in the order below. Cards 3 and 4 wer
 | 3 Multiple documents — shipped | PRD-3 | DSN-3 | ENG-6a, ENG-6b1, ENG-6c, ENG-7 | — | QA-4 |
 | 4 Real-time co-editing — shipped in both storage modes | PRD-4 | DSN-4, DSN-5 | ENG-8, ENG-9a to ENG-9c, ENG-10 | AI-4 | QA-5 |
 | Main audit follow-ups, 3 December — shipped | — | DSN-7 | ENG-12 to ENG-14 | — | QA-6 |
-| Owner follow-ups after the audit, 4 December | — | DSN-8 | — | AI-6 | — |
+| Owner follow-ups after the audit, 4 December | — | DSN-8, DSN-9 | — | AI-6 | — |
 
 Each ticket carries its own Status line: To do, In progress, In review or Done.
 
@@ -1082,6 +1082,15 @@ Final verification, run by the project lead:
 - Owns: the command vocabulary and its reader (`src/domain/commands.ts`), the directives in `src/adapters/outbound/suggestion/prompt.ts`, the demo co-author's command rules (`fake.ts`), Ask AI's fields, quick actions and Tone menu and the manuscript's “/” (`suggestion/flow.ts`, `controls.tsx`, `commands.tsx`, `command-names.ts`, `suggestion.module.css`, `menu.tsx`, `copy.ts`, the phone field's padding in `editor-surface.module.css`), the eval runner's mock list and the command fixtures, their tests, journey stage 3 and J10.4, SPEC §§2.3, 3.3, 3.6 to 3.8, 4.2 and 5, `design.md` and two README sentences.
 - Definition: let a writer give the co-author a command by name, as command shortcuts do in other tools: “/” on an empty line, on selected words, or at the start of Ask AI's field lists the commands that apply there; typing narrows them, Enter runs one, and the writer's own words can follow it. The quick actions become commands, and “Fix tone” gives way to four tone choices.
 - Acceptance and outcome: thirteen commands (Improve, Shorten, Proofread, Expand; Formal, Friendly, Confident, Plain; Bullets, Translate; Continue, Summary and Outline on an empty line) are a closed vocabulary in the domain. The instruction stays what the writer typed, so retry, regenerate, refinement and the history carry it unchanged and the request contract is untouched; the prompt adds each named command's directive once, from the current instruction or an earlier turn, and never reads the document for commands. The slash is caught as typed text, never inserted: a second “/” types one slash where it was asked, Esc gives the next key back to the text, and a slash in prose, in code or over code is a slash as before. The list is a combobox in a menu's material that flips above a phone's dock. The six choices and Cancel do not fit one row at 1280 px, so the tones sit behind one Tone key. Demo mode runs Improve, Shorten and Formal and marks the other ten “Needs an API key” in the list and the Tone menu; a mock `npm run eval` names their ten cases instead of failing them. Checked at 1280 and 360 px in Paper and Slate, with two writers and in shared storage.
+- Landed: the commit that carries this entry.
+
+### DSN-9 · Five interface improvements from the final audit
+
+- Status: Done
+- Area: Design
+- Owns: the failed bar's words and the group's name (`src/adapters/inbound/editor/suggestion/controls.tsx`), `copy.ts`, the demo's repeated-words reason in `src/adapters/outbound/suggestion/fake.ts`, the name field and caret flags (`collaboration/presence.tsx`, `writers.ts`), `src/design/base.css`, the starter's first lines; their tests, journey stages 1, 3, 5, 7 and 10, SPEC §§2.3, 3.3, 3.4, 3.7, 3.8 and 3.9, `design.md` and the README.
+- Definition: take the five improvements the final interface audit at `2baad21` proposed and left open (its findings 4, 5, 8, 11 and 13), each by the smallest change it named.
+- Acceptance and outcome: a refinement that brings no change while the earlier suggestion is drawn says “No further change. Your earlier suggestion is still here.”, and the control that returns to it reads **Back to suggestion** after any failed refinement; Accept, Reject and Refine work at once after it, by pointer and by keys, and a first request keeps “No change suggested.” The demo's repeated-words reason no longer asks the writer to name the occurrence. Ask AI's tooltip says “Suggest an edit to this passage, focused on your selection”, as SPEC §2.3 now states the scope. A 4px sliver of paper parts struck words from the words replacing them, measured at 360 and 1280 px in all five themes with the copied Markdown unchanged, and the review controls are the group “Suggestion”. By the lead's decision the bar stays inside the editor, so the document's accessible value still holds its words, a recorded limit. The starter's first lines lead with the selection route and Ctrl/⌘ K. The name field holds at most the 16 characters a name keeps, cut as it is typed or pasted, and carets at one spot share one flag with “+N”; flags a letter apart can still overlap.
 - Landed: the commit that carries this entry.
 
 ---

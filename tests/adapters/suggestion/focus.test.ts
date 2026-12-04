@@ -37,7 +37,7 @@ test("the demo explains an exact repeat only in plain prose and leaves the text 
   const generate = (original: string, focus: string) => Effect.runSync(draftOf(fakeSuggestionGenerator.generate({
     original, markdown: original, target: { from: 0, to: original.length }, instruction: "Improve", focus, history: [],
   })));
-  const rationale = "That text appears more than once here. Select a few more words, or say which one in your instruction.";
+  const rationale = "That text appears more than once here. Select a few more words.";
   expect(generate(original, "utilize")).toEqual({ replacement: original, rationale });
   const generic = "Demo mode has no suggestion for this text; an API key enables real suggestions.";
   for (const [text, focus] of [

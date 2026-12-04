@@ -113,7 +113,7 @@ test("a request on an empty line marks that line while working; Cancel leaves it
     expect(decode((await sent).postDataJSON()).target).toEqual({ from: 8, to: 8, emptyLine: true });
     await state(editor, "generating");
     await expect(editor.locator("mark > p")).toHaveText("");
-    await expect(page.getByRole("group", { name: copy.wordmark })).toBeFocused();
+    await expect(page.getByRole("group", { name: copy["suggestion.group"] })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(editor.locator("mark > p")).toHaveText("");
     await page.getByTestId("cancel").click();

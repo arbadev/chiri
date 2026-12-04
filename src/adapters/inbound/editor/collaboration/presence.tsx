@@ -6,9 +6,16 @@ import styles from "../editor-surface.module.css";
 import { commandKey } from "../keys";
 import { showFlag, type Binding } from "./binding";
 import type { Connection } from "./room";
-import { fits, roster, type Writer } from "./writers";
+import { fieldName, fits, roster, spots, type Writer } from "./writers";
 
 type Peer = Writer & { caret: boolean };
+// A caret drawn where an earlier one is shows that one's flag, which counts the rest ("+1").
+const leads = new WeakMap<HTMLElement, HTMLElement>();
+const flagOf = (caret: HTMLElement) => leads.get(caret) ?? caret;
+function fitName(field: HTMLInputElement) {
+  const kept = fieldName(field.value), caret = Math.min(field.selectionEnd ?? kept.length, kept.length);
+  if (kept !== field.value) { field.value = kept; field.setSelectionRange(caret, caret); }
+}
 const editing = "main [contenteditable=true], main input, main textarea";
 const list = new Intl.ListFormat("en", { type: "conjunction" });
 const summary = (peers: readonly Peer[]) => peers.length ? copy["collab.connected"].replace("{writers}", () => list.format(peers.map(p => p.label))) : copy["collab.connected.alone"];
@@ -48,12 +55,21 @@ export function usePresence(binding: Binding | null, editor: Editor | null, conn
       // An advertised relative position need not resolve in this document. Only offer a pen we can actually show.
       const everyone = roster(awareness), self = everyone.find(p => p.id === awareness.clientID) ?? null;
       const peers = everyone.filter(p => p.id !== awareness.clientID).map(p => ({ ...p, caret: carets.has(p.id) }));
+      // Measured before any flag changes: every flag has no advance, so carets at one spot have one box.
+      const pens = [...dom.querySelectorAll<HTMLElement>(".writer-caret")], at = spots(pens.map(pen => pen.getBoundingClientRect()));
+      for (const [i, pen] of pens.entries()) {
+        const lead = pens[at[i]!]!, more = at.filter(first => first === i).length - 1;
+        if (lead === pen) leads.delete(pen); else leads.set(pen, lead);
+        pen.toggleAttribute("data-joins", lead !== pen);
+        if (more > 0) pen.firstElementChild?.setAttribute("data-more", String(more)); else pen.firstElementChild?.removeAttribute("data-more");
+        if (lead !== pen && pen.dataset.active !== undefined && lead.dataset.active === undefined) showFlag(lead);
+      }
       for (const peer of peers) {
         const el = carets.get(peer.id), flag = el?.firstElementChild;
         // A stationary keyed widget survives a rename. Change its print, never the editor selection or transaction.
         if (!el || !(flag instanceof HTMLElement)) continue;
         if (el.dataset.writer !== peer.label || el.dataset.tone !== peer.tone) {
-          flag.dataset.writer = el.dataset.writer = peer.label; el.dataset.tone = peer.tone; showFlag(el);
+          flag.dataset.writer = el.dataset.writer = peer.label; el.dataset.tone = peer.tone; showFlag(flagOf(el));
         }
         const width = flag.getBoundingClientRect().width;
         // Keep the flag in inline layout, but give its name no advance in the manuscript.
@@ -135,7 +151,7 @@ export function WritersMenu({ binding, editor, self, peers, invite, shared, canc
     const mark = marks(editor).get(peer.id);
     if (!mark) return;
     slip?.hidePopover();
-    back(true, null); showFlag(mark);
+    back(true, null); showFlag(flagOf(mark));
     // The explicit Go takes precedence over revealing our own insertion point.
     queueMicrotask(() => {
       cancelCaretReveal?.();
@@ -202,7 +218,9 @@ export function WritersMenu({ binding, editor, self, peers, invite, shared, canc
             }}>
             <form onSubmit={event => { event.preventDefault(); binding.rename(field.current!.value); naming.current?.hidePopover(); back(false, you.current); }}>
               <label htmlFor={`${nameId}-field`}>{copy["collab.name"]}</label>
-              <div><input id={`${nameId}-field`} ref={field} placeholder={copy["collab.guest"]} autoComplete="off" dir="auto" aria-describedby={`${nameId}-note`} /><button type="submit">{copy["collab.keepName"]}</button></div>
+              <div><input id={`${nameId}-field`} ref={field} placeholder={copy["collab.guest"]} autoComplete="off" dir="auto" aria-describedby={`${nameId}-note`}
+                onInput={event => { if (!(event.nativeEvent as InputEvent).isComposing) fitName(event.currentTarget); }}
+                onCompositionEnd={event => fitName(event.currentTarget)} /><button type="submit">{copy["collab.keepName"]}</button></div>
               <p id={`${nameId}-note`} className={styles.note}>{copy["collab.nameNote"]}</p>
             </form>
           </div>

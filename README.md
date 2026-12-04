@@ -27,6 +27,8 @@ Chiri is a Markdown editor that shows an AI co-author’s changes in place befor
 
 I kept the main flow to one proposal in the text: no chat, streaming or word-by-word acceptance. The provider receives the document and is asked to edit a passage. A selection guides the edit; it does not guarantee that nearby words stay unchanged. The demo only knows a few kinds of edits. No accounts, document deletion or history browser.
 
+The document’s accessible value still contains a suggestion’s reason and control labels, because the review bar is drawn inside the editor; lifting it out is a larger change, not done.
+
 Markdown is not a byte-for-byte round trip: for example, soft line breaks become spaces, reference links become inline links and table, image and task-list syntax stays plain text. Paste Markdown source, not a rendered page. See [the writing and Markdown walk](docs/user-journey.md) for details.
 
 ### Run with Docker
@@ -50,6 +52,7 @@ Compose reads `.env.local` if present and publishes only on loopback. Use a trus
 - Undo works on a confirmed Accept only in the same editor session, not after reloading or reopening. It keeps the other writer’s inserts but can revive a letter both writers deleted.
 - If only letters were removed and the shared save reply was lost, the store cannot tell who removed them, so the editor does not offer to undo that deletion.
 - The editor can ignore a jump to the very start within 200 ms of gaining focus.
+- Writers whose carets sit at one spot share one name flag with “+1”; flags a letter or two apart can still overlap.
 - The relay and shared saves cap edit history at 2 MiB, independent of Markdown length; browser copies are subject to browser storage quotas.
 
 See [SPEC §9](SPEC.md#9-real-time-co-editing-card-4) for joining, recovery and the remaining limits. If a save warning remains, copy your words before leaving.
@@ -101,7 +104,7 @@ See [live checks](docs/live-checks.md) to repeat a paid fixture. For an OpenRout
 
 I approved the plan first. The lead compared editors and proposed Tiptap, then used Firstmate to run tickets in isolated worktrees. Pi and Claude Code workers used small diffs, fresh reviews and repeatable gates. Ponytail kept changes narrow; Hallmark and the taste skill helped with the writing surface and themes. Early tickets used a read-only council.
 
-On 3 December I moved the review to main; the interface and engineering audits at `2baad21` found 13 issues each. The worst was Accept writing an out-of-date suggestion over the other writer’s stored words; ENG-12 to ENG-14 and DSN-7 fixed that and the other issues we took up. Still unfixed: “No change suggested” beside an old proof, a tooltip that promises to edit only the selection, proof and controls that read as part of the manuscript, puzzling starter instructions, and overlapping writer flags with silently shortened names; in engineering, tests that don’t independently parse exported Markdown, removed models still offered in long-open tabs, repeated serialization for empty-line drafts, a second download on shared open, two parses per browser-library record, reveal and scroll mixed with Accept, and about 45 removable lines of fallback and encoding code identified in the audit.
+On 3 December I moved the review to main; the interface and engineering audits at `2baad21` found 13 issues each. The worst was Accept writing an out-of-date suggestion over the other writer’s stored words; ENG-12 to ENG-14 and DSN-7 fixed that and the other issues we took up; DSN-9 then took up the five interface findings left open, with two limits noted above. Still unfixed in engineering: tests that don’t independently parse exported Markdown, removed models still offered in long-open tabs, repeated serialization for empty-line drafts, a second download on shared open, two parses per browser-library record, reveal and scroll mixed with Accept, and about 45 removable lines of fallback and encoding code identified in the audit.
 
 The published repository includes the [raw AI sessions](ai-sessions/), unchanged except for masking credentials and private details, with a [generated index](ai-sessions/GUIDE.md) and [checksums](ai-sessions/CHECKSUMS.txt). To skip that folder on a host that supports partial clone, replace `<repository-URL>` and run:
 

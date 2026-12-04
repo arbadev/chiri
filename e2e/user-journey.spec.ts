@@ -223,7 +223,7 @@ test("Stage 3: ask", async ({ page }) => {
     await expect(ask).toHaveAccessibleName("Ask AI");
     await expect(ask.locator("kbd")).toBeVisible();
     await expect(ask.locator("kbd")).toHaveText("Ctrl/⌘ K");
-    await expect(ask).toHaveAttribute("title", "Ask the AI co-author to edit the selected text (Ctrl/⌘ K)");
+    await expect(ask).toHaveAttribute("title", "Suggest an edit to this passage, focused on your selection (Ctrl/⌘ K)");
     await expect.poll(() => ask.evaluate(el => {
       const button = el.getBoundingClientRect(), words = getSelection()!.getRangeAt(0).getClientRects()[0]!;
       const sheet = el.closest("main")!.getBoundingClientRect(), text = document.querySelector('[data-testid="editor"]')!.getBoundingClientRect();
@@ -651,6 +651,27 @@ test("Stage 5: decide", async ({ page }) => {
       await state(editor, "idle"); await expect(editor).toBeFocused();
     } finally { end(false); }
   });
+  await step("J5.7", async () => {
+    const edited = await draft(page);
+    await drag(page, seed(editor), "A number of");
+    await askToImprove();
+    await refine("Improve");
+    await state(editor, "failed");
+    await expect(page.getByTestId("failure-message")).toHaveText("No further change. Your earlier suggestion is still here.");
+    await expect(removed).toHaveText("A number of");
+    await expect(added).toHaveText("Several");
+    await expect(page.getByTestId("accept")).toHaveCount(0);
+    await expect(page.getByTestId("dismiss")).toHaveText(/^Back to suggestion/);
+    await page.keyboard.press("Escape");
+    await state(editor, "pending");
+    await expect(page.getByTestId("accept")).toBeEnabled();
+    await expect(editor).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByTestId("refine")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await state(editor, "idle");
+    expect(await draft(page)).toEqual(edited);
+  });
 });
 
 test("Stage 6: keep writing", async ({ page }) => {
@@ -785,7 +806,7 @@ test("Stage 7: when it cannot help", async ({ page, context }) => {
     await page.getByTestId("quick-improve").click();
     await state(editor, "failed");
     await expect(message).toHaveText("No change suggested.");
-    await expect(why).toHaveText("That text appears more than once here. Select a few more words, or say which one in your instruction.");
+    await expect(why).toHaveText("That text appears more than once here. Select a few more words.");
     await close();
   });
   await step("J7.3", async () => {
@@ -853,6 +874,7 @@ test("Stage 7: when it cannot help", async ({ page, context }) => {
     await state(editor, "failed");
     await expect(message).toHaveText("Couldn't reach the model. Try again.");
     await expect(removed).toHaveText(firstDraft);
+    await expect(page.getByTestId("dismiss")).toHaveText(/^Back to suggestion/);
     await page.getByTestId("dismiss").click();
     await state(editor, "pending");
     await expect(page.getByTestId("accept")).toBeEnabled();
@@ -1263,6 +1285,9 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
     await state(editor, "pending");
     await expect(page.getByRole("textbox", { name: "Document text" })).toBeVisible();
     await expect(page.getByRole("main").locator('[role="status"][aria-live="polite"]')).toHaveText("Suggestion ready: Demo mode: tightened the wording.");
+    const group = page.getByRole("group", { name: "Suggestion", exact: true });
+    await expect(group.getByRole("button", { name: "Accept", exact: true })).toBeVisible();
+    await expect(group.getByRole("button", { name: "Reject", exact: true })).toBeVisible();
   });
   await step("J10.3", async () => {
     const mark = page.getByRole("banner").getByText("Chiri", { exact: true });
@@ -1442,7 +1467,7 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
     await show.click();
     expect(await layout()).toMatchObject({ firstChangeInView: true });
     await expect(show).toHaveCount(0);
-    await expect(page.getByRole("group", { name: "Chiri" })).toBeFocused();
+    await expect(page.getByRole("group", { name: "Suggestion" })).toBeFocused();
     await caretAtEnd(seed(editor));
     await page.keyboard.type(" Edited.");
     await state(editor, "stale");

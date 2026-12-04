@@ -3,13 +3,37 @@ import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate } from "y-protoc
 import * as Y from "yjs";
 import { bindManuscript, type Binding } from "../../src/adapters/inbound/editor/collaboration/binding";
 import { Manuscript } from "../../src/adapters/inbound/editor/collaboration/manuscript";
-import { cleanName, fits, inks, roster } from "../../src/adapters/inbound/editor/collaboration/writers";
+import { cleanName, fieldName, fits, inks, roster, spots } from "../../src/adapters/inbound/editor/collaboration/writers";
 
 it("names are bounded plain text, even when a peer ignores the name field", () => {
   expect(cleanName(" <b>Quill</b> ")).toBe("<b>Quill</b>");
   expect(cleanName("\u202eA\u0000\u007fB\u2029 ")).toBe("AB");
   expect(cleanName("🌱".repeat(1000))).toBe("🌱".repeat(16));
   for (const value of ["", " \n ", {}, null, 42]) expect(cleanName(value)).toBe("");
+});
+
+it("the name field holds no more than the name keeps, counted the same way, so nothing is cut on save", () => {
+  expect(fieldName("Alexandria Winterfield")).toBe("Alexandria Winte");
+  expect(fieldName("🌱".repeat(17))).toBe("🌱".repeat(16)); // Sixteen characters, not sixteen UTF-16 units.
+  // What the name drops does not count: leading spaces, control and format characters, line and paragraph separators.
+  expect(fieldName(`  \u200b${"a".repeat(16)}b`)).toBe(`  \u200b${"a".repeat(16)}`);
+  expect(fieldName("a\u2029".repeat(20))).toBe(`${"a\u2029".repeat(15)}a`);
+  // Within the budget the field is left alone, a space typed between two words included.
+  for (const value of ["", " \n ", "Ana ", "Mina", "a".repeat(16)]) expect(fieldName(value)).toBe(value);
+  for (const value of ["Alexandria Winterfield", "🌱".repeat(40), `\u0000\u0000${"x".repeat(30)}`, " <b>Moss</b> very long name"]) {
+    expect(cleanName(fieldName(value))).toBe(cleanName(value)); // Saving what the field holds keeps the same name.
+    expect(fieldName(fieldName(value))).toBe(fieldName(value)); // And the field is not cut twice.
+  }
+});
+
+it("carets at one spot read as one flag, led by the first in page order", () => {
+  expect(spots([])).toEqual([]);
+  expect(spots([{ x: 40, y: 587 }, { x: 40, y: 587 }])).toEqual([0, 0]);
+  // A letter apart is another spot; a third writer at the first spot joins it wherever it comes in the page.
+  expect(spots([{ x: 370, y: 457 }, { x: 387, y: 457 }, { x: 370, y: 457 }])).toEqual([0, 1, 0]);
+  expect(spots([{ x: 40, y: 100 }, { x: 40, y: 129 }])).toEqual([0, 1]); // The same x on the next line.
+  // Sub-pixel layout is one spot, and a run of near points follows its first.
+  expect(spots([{ x: 10, y: 10 }, { x: 10.6, y: 10 }, { x: 11.2, y: 10 }])).toEqual([0, 0, 0]);
 });
 
 it("the first six writers get different inks; a seventh reuses ink, never another person's identity", () => {

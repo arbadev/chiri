@@ -108,7 +108,7 @@ test("the floating button names its action and its shortcut, and draws no mark",
   await editor.press("ControlOrMeta+a");
   const ask = page.getByRole("button", { name: "Ask AI", exact: true });
   await expect(ask).toBeVisible();
-  await expect(ask).toHaveAttribute("title", "Ask the AI co-author to edit the selected text (Ctrl/⌘ K)");
+  await expect(ask).toHaveAttribute("title", "Suggest an edit to this passage, focused on your selection (Ctrl/⌘ K)");
   await expect(ask).toHaveAttribute("aria-keyshortcuts", "Control+K Meta+K");
   await expect(ask.locator("kbd")).toHaveText("Ctrl/⌘ K");
   await expect(ask.locator("kbd")).toBeVisible();
@@ -190,7 +190,7 @@ test("Ask AI keeps the margin on resize even when only its label can fit", async
     });
     if (placement === "label") {
       await expect(ask.locator("kbd")).toBeHidden();
-      await expect(ask).toHaveAccessibleDescription("Ask the AI co-author to edit the selected text (Ctrl/⌘ K)");
+      await expect(ask).toHaveAccessibleDescription("Suggest an edit to this passage, focused on your selection (Ctrl/⌘ K)");
     } else await expect(ask.locator("kbd")).toBeVisible();
   }
   await page.keyboard.press("Tab");
@@ -826,7 +826,7 @@ test("a reply that finds the writer typing elsewhere leaves the page still, is a
   await expectFirstChangeReadable(page);
   // Its work done, it is no longer offered.
   await expect(show).toHaveCount(0);
-  await expect(page.getByRole("group", { name: copy.wordmark })).toBeFocused();
+  await expect(page.getByRole("group", { name: copy["suggestion.group"] })).toBeFocused();
 });
 
 for (const width of [1280, 360]) {
@@ -951,7 +951,7 @@ for (const width of [1280, 360]) {
         }
         await expect(show).toHaveCount(0);
         await expectFirstChangeReadable(page);
-        await expect(input === "keyboard" ? page.getByTestId("refine") : page.getByRole("group", { name: copy.wordmark })).toBeFocused();
+        await expect(input === "keyboard" ? page.getByTestId("refine") : page.getByRole("group", { name: copy["suggestion.group"] })).toBeFocused();
         await expect(editor).toHaveAttribute("data-session-state", "pending");
       });
     }
@@ -990,7 +990,7 @@ test("Show change reveals even when the page never receives the wheel's scrollen
   await page.mouse.click(x + width / 2, y + height / 2);
   await expect(show).toHaveCount(0, { timeout: 3000 });
   await expectFirstChangeReadable(page);
-  await expect(page.getByRole("group", { name: copy.wordmark })).toBeFocused();
+  await expect(page.getByRole("group", { name: copy["suggestion.group"] })).toBeFocused();
   await expect(editor).toHaveAttribute("data-session-state", "pending");
 });
 
@@ -1071,7 +1071,7 @@ test("after a pointer press, Show change leaves focus on the bar, where Space do
   await expect(editor).toHaveAttribute("data-session-state", "pending");
   await page.getByTestId("show").click();
   await expectFirstChangeReadable(page);
-  await expect(page.getByRole("group", { name: copy.wordmark })).toBeFocused();
+  await expect(page.getByRole("group", { name: copy["suggestion.group"] })).toBeFocused();
   // The page has room below, so Space there would scroll the change just shown away, smoothly, a screen down.
   expect(await page.evaluate(() => document.documentElement.scrollHeight - scrollY - innerHeight)).toBeGreaterThan(400);
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -1352,8 +1352,8 @@ test.describe("coarse pointer", () => {
     const ask = page.getByRole("button", { name: "Ask AI", exact: true });
     await expect(ask).toBeVisible();
     await expect(ask.locator("kbd")).toBeHidden();
-    await expect(ask).toHaveAttribute("title", "Ask the AI co-author to edit the selected text (Ctrl/⌘ K)");
-    await expect(ask).toHaveAccessibleDescription("Ask the AI co-author to edit the selected text (Ctrl/⌘ K)");
+    await expect(ask).toHaveAttribute("title", "Suggest an edit to this passage, focused on your selection (Ctrl/⌘ K)");
+    await expect(ask).toHaveAccessibleDescription("Suggest an edit to this passage, focused on your selection (Ctrl/⌘ K)");
   });
 
   test("a wide touch window keeps the printed shortcut in the sheet margin", async ({ page }) => {

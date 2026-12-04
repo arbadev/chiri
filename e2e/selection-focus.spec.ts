@@ -53,7 +53,7 @@ test("the demo explains why it cannot edit the selected second occurrence", asyn
   await page.getByTestId("quick-improve").click();
   const bar = page.getByRole("status", { name: "No change suggested.", exact: true });
   await expect(bar).toBeVisible();
-  await expect(bar).toHaveAccessibleDescription("That text appears more than once here. Select a few more words, or say which one in your instruction.");
+  await expect(bar).toHaveAccessibleDescription("That text appears more than once here. Select a few more words.");
   await expect(editor.locator(":scope > p")).toHaveText(text);
 });
 
@@ -133,7 +133,8 @@ test("a selection ending at the next paragraph stays marked and refines after an
   await page.getByTestId("refine").fill("Shorter");
   await page.getByTestId("refine").press("Enter");
   expect((await post).postDataJSON().focus).toBe("utilize paper.");
-  await expect(page.getByTestId("failure-message")).toHaveText("No change suggested.");
+  await expect(page.getByTestId("failure-message")).toHaveText("No further change. Your earlier suggestion is still here.");
+  await expect(page.getByTestId("dismiss")).toHaveText(/^Back to suggestion/);
   await page.getByTestId("dismiss").click();
   await expect(editor).toHaveAttribute("data-session-state", "pending");
 });

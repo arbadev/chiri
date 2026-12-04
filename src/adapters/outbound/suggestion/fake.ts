@@ -47,7 +47,8 @@ const demo: Record<CommandId, "tighten" | "shorten" | "formal" | null> = {
   continue: null, summary: null, outline: null,
 };
 const needsModel = (id: CommandId) => `Demo mode has no rule for /${id}; an API key enables real suggestions.`;
-const repeatedFocus = "That text appears more than once here. Select a few more words, or say which one in your instruction.";
+// Naming the occurrence in the instruction does not help the demo's rules, so it asks only for a longer selection.
+const repeatedFocus = "That text appears more than once here. Select a few more words.";
 
 // Remember the container order: a quote inside a list is not a list inside a quote.
 function openingFence(body: string, quoteDepth: number, listIndent: number) {

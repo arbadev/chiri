@@ -243,7 +243,7 @@ export function SuggestionControls({ editor, flow, session, blocked, saving, dem
         onMouseDown={e => e.preventDefault()} onClick={flow.ask}>{copy["ask.open"]}<kbd aria-hidden="true">{copy["key.ask"]}</kbd></button>
     </BubbleMenu>
     {/* The visible Working group's focus target survives a reply, even when a menu needs to return to it later. */}
-    {!idle && createPortal(<div role="group" aria-label={copy.wordmark} tabIndex={-1} className={tag === "generating" ? "action-bar" : undefined}
+    {!idle && createPortal(<div role="group" aria-label={copy["suggestion.group"]} tabIndex={-1} className={tag === "generating" ? "action-bar" : undefined}
       onFocus={e => {
         if (tag !== "generating" && e.target === e.currentTarget && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) resumeBar(flow, tag);
       }}
@@ -468,7 +468,8 @@ function Actions({ session, flow, blocked, saving, lastSeen, scrolling, pendingS
         aria-describedby={session.error._tag === "NoChangeSuggested" && session.error.rationale ? "suggestion-reason" : undefined}
         className={styles.rationale}>
         <p id="suggestion-message" data-testid="failure-message">
-          {session.error._tag === "InvalidRequest" && session.error.field === "markdown" ? copy["error.documentTooLong"] : messages[session.error._tag]}
+          {session.error._tag === "InvalidRequest" && session.error.field === "markdown" ? copy["error.documentTooLong"]
+            : session.error._tag === "NoChangeSuggested" && session.attempt.previous ? copy["noChange.further"] : messages[session.error._tag]}
         </p>
         {session.error._tag === "NoChangeSuggested" && session.error.rationale && <p id="suggestion-reason" className="caption">{session.error.rationale}</p>}
       </div>
@@ -477,7 +478,8 @@ function Actions({ session, flow, blocked, saving, lastSeen, scrolling, pendingS
       {lengthWarning}
       <button type="submit" data-testid={retryable ? "retry" : undefined} disabled={!canSubmit}
         aria-describedby={described(waits && "suggestion-blocked", tooLong && "suggestion-limit")}>{retryable ? copy.retry : copy["ask.button"]}</button>
-      {button("dismiss", copy["stale.dismiss"], flow.close)}
+      {/* After a refinement this returns to the earlier suggestion, still drawn, rather than closing the bar. */}
+      {button("dismiss", copy[session.attempt.previous ? "failed.back" : "stale.dismiss"], flow.close)}
     </form>; break;
   }
   return controls;
