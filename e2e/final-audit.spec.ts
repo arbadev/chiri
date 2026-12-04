@@ -384,6 +384,26 @@ for (const width of [1280, 360]) {
         await a.getByRole("dialog", { name: "Writers here" }).getByRole("button", { name: `Go to ${folded}`, exact: true }).click();
       }
       await expect.poll(shown).toEqual([expect.stringMatching(counted)]);
+      // The same from a suggestion's Refine field with keys only: focus goes back to the field, where no redraw follows.
+      await expect.poll(shown).toEqual([]);
+      await seed(editorOf(a)).click({ position: { x: 120, y: 8 } });
+      await a.mouse.move(0, 0);
+      await ask(a, "Improve");
+      await state(a, "pending");
+      const refine = a.getByTestId("refine"), list = a.getByRole("dialog", { name: "Writers here" });
+      await expect(refine).toBeFocused();
+      const target = await go.isVisible() ? go : more(a);
+      for (let tab = 0; tab < 24 && !await target.evaluate(el => el === document.activeElement); tab++) await a.keyboard.press("Tab");
+      await expect(target).toBeFocused();
+      await a.keyboard.press("Enter");
+      if (target !== go) {
+        const inList = list.getByRole("button", { name: `Go to ${folded}`, exact: true });
+        for (let tab = 0; tab < 3 && !await inList.evaluate(el => el === document.activeElement); tab++) await a.keyboard.press("Tab");
+        await expect(inList).toBeFocused();
+        await a.keyboard.press("Enter");
+      }
+      await expect(refine).toBeFocused();
+      await expect.poll(shown).toEqual([expect.stringMatching(counted)]);
       // Every name is still in the header.
       await expect(roster(a).locator("li[data-other] bdi")).toHaveText([`${kept} (1)`, `${kept} (2)`]);
       if (phone) await expect(more(a)).toHaveText("+1");

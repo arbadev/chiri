@@ -58,7 +58,7 @@ export function usePresence(binding: Binding | null, editor: Editor | null, conn
         const lead = pens[at[i]!]!, more = at.filter(first => first === i).length - 1;
         pen.toggleAttribute("data-joins", lead !== pen);
         if (more > 0) pen.firstElementChild?.setAttribute("data-more", String(more)); else pen.firstElementChild?.removeAttribute("data-more");
-        // A caret drawn where an earlier one is shows that one's flag, which counts the rest ("+1"), when it moves or is chosen.
+        // A caret drawn where an earlier one is shows that one's flag, which counts the rest ("+1"), when it moves or is renamed.
         if (lead !== pen && pen.dataset.active !== undefined) showFlag(lead);
       }
       for (const peer of peers) {
@@ -148,7 +148,11 @@ export function WritersMenu({ binding, editor, self, peers, invite, shared, canc
     const mark = marks(editor).get(peer.id);
     if (!mark) return;
     slip?.hidePopover();
-    back(true, null); showFlag(mark);
+    back(true, null);
+    // The flag that shows for this pen is the first at its position, as in `read`. Show it now: focus may go back to a
+    // suggestion's field, and then no redraw follows to hand it on.
+    const at = editor.view.posAtDOM(mark, 0);
+    showFlag([...editor.view.dom.querySelectorAll<HTMLElement>(".writer-caret")].find(pen => editor.view.posAtDOM(pen, 0) === at) ?? mark);
     // The explicit Go takes precedence over revealing our own insertion point.
     queueMicrotask(() => {
       cancelCaretReveal?.();
