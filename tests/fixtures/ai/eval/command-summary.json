@@ -1,0 +1,27 @@
+{
+  "request": {
+    "markdown": "# Seed shelf\n\n## Rules\n\nTake one packet per visit. Return seeds from your harvest. Label every packet with the variety.\n\n",
+    "target": {
+      "from": 121,
+      "to": 121,
+      "emptyLine": true
+    },
+    "original": "",
+    "instruction": "/summary of the packet rules",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {
+      "outsideTarget": "## Rules"
+    },
+    "facts": [
+      "packet"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  },
+  "needsModel": true
+}

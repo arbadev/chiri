@@ -1,0 +1,27 @@
+{
+  "request": {
+    "markdown": "# Swap notes\n\n/translate French\n\nWe are able to make use of the hall on Sunday at 11:00 for the seed swap.",
+    "target": {
+      "from": 33,
+      "to": 106
+    },
+    "original": "We are able to make use of the hall on Sunday at 11:00 for the seed swap.",
+    "instruction": "/shorten",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {
+      "shorter": true,
+      "forbiddenText": "dimanche"
+    },
+    "facts": [
+      "Sunday",
+      "seed swap"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  }
+}

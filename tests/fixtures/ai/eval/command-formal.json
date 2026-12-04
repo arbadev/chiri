@@ -1,0 +1,28 @@
+{
+  "request": {
+    "markdown": "# Collection\n\nQuit stalling and bring the signed form by Friday. The office closes at noon.",
+    "target": {
+      "from": 14,
+      "to": 91
+    },
+    "original": "Quit stalling and bring the signed form by Friday. The office closes at noon.",
+    "instruction": "/formal",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {
+      "omit": [
+        "stalling"
+      ]
+    },
+    "facts": [
+      "signed form",
+      "Friday"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  }
+}

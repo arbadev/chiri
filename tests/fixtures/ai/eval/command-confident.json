@@ -1,0 +1,31 @@
+{
+  "request": {
+    "markdown": "# Proposal\n\nI think that maybe we could possibly try to move the meeting to Thursday, if that is okay, sorry. It would probably save about 20 minutes.",
+    "target": {
+      "from": 12,
+      "to": 150
+    },
+    "original": "I think that maybe we could possibly try to move the meeting to Thursday, if that is okay, sorry. It would probably save about 20 minutes.",
+    "instruction": "/confident",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {
+      "omit": [
+        "maybe",
+        "possibly",
+        "sorry"
+      ]
+    },
+    "facts": [
+      "Thursday",
+      "20 minutes"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  },
+  "needsModel": true
+}

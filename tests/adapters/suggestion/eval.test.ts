@@ -7,8 +7,10 @@ import firstHaiku from "../../../docs/eval/claude-haiku-5-5-low-f1.json";
 import haiku from "../../../docs/eval/claude-haiku-5-5-low.json";
 import candidate from "../../../docs/eval/claude-opus-5-5-low-f1.json";
 import baseline from "../../../docs/eval/claude-opus-5-5-low.json";
+import { demoCommands } from "../../../src/adapters/inbound/editor/suggestion/command-names";
 import { makeInMemoryRepository } from "../../../src/adapters/outbound/document/in-memory";
 import { FakeSuggestionGenerator } from "../../../src/adapters/outbound/suggestion/fake";
+import { commandIds, commandPlace, readCommands } from "../../../src/domain/commands";
 import { DocumentId, Revision, SuggestionId } from "../../../src/domain/model";
 import { rewrites } from "../../fixtures/ai/eval-rewrites";
 import { evaluateCase, hardChecks, scoreEval, type EvalFixture } from "../../fixtures/ai/evaluate";
@@ -87,6 +89,15 @@ describe("eval fixtures", () => {
     expect(fixtures["spelling-only"]!.expectations.instruction.unchanged).toBe(true);
   });
 
+  test("each command has a case, and a case needs a real model exactly when the demo has no rule for its command", () => {
+    const named = Object.entries(fixtures).map(([name, { request, needsModel }]) =>
+      ({ name, needsModel, ids: readCommands(request.instruction, commandPlace(request.target, request.history.length)).commands }));
+    expect(commandIds.map(id => named.some(({ name, ids }) => name === `command-${id}` && ids.join() === id))).toEqual(commandIds.map(() => true));
+    for (const { name, needsModel, ids } of named) expect(!!needsModel, name).toBe(ids.some(id => !demoCommands.has(id)));
+    // One case keeps a command in the document's text, which must never be followed.
+    expect(fixtures["command-in-document"]!.request.markdown).toContain("\n/translate French\n");
+  });
+
   test.each(Object.keys(fixtures))("%s: a capable rewrite passes every dimension", name => {
     const rationale = name === "spelling-only" ? "Spelling is already correct." : "Cut the filler and kept the facts.";
     expect(scoreEval(fixtures[name]!, { replacement: rewrites[name]!, rationale })).toEqual(pass);
@@ -162,10 +173,12 @@ describe("eval fixtures", () => {
 
 describe("hard checks, on the deterministic fake", () => {
   test.each(Object.keys(fixtures))("%s: applying changes only the target, the request stores nothing, only Accept does, and an edited passage is refused", async name => {
-    const run = await Effect.runPromise(evaluateCase(fixtures[name]!.request).pipe(Effect.provide(FakeSuggestionGenerator)));
-    expect(run).toMatchObject({ outcome: name === "spelling-only" ? "NoChangeSuggested" : "success", hard: [], usage: { model: "deterministic-fake", inputTokens: "unavailable", outputTokens: "unavailable", cost: "unavailable" } });
+    const fixture = fixtures[name]!, run = await Effect.runPromise(evaluateCase(fixture.request).pipe(Effect.provide(FakeSuggestionGenerator)));
+    expect(run).toMatchObject({ outcome: name === "spelling-only" || fixture.needsModel ? "NoChangeSuggested" : "success", hard: [], usage: { model: "deterministic-fake", inputTokens: "unavailable", outputTokens: "unavailable", cost: "unavailable" } });
+    // A command the demo has no rule for gets no change at once, and says a real model is needed; `npm run eval` names it.
+    if (fixture.needsModel) expect(run.draft!.rationale).toBe(`Demo mode has no rule for ${fixture.request.instruction.split(" ")[0]}; an API key enables real suggestions.`);
     // The mock run is a quality pass too, so `npm run eval` exits 0 on a fresh clone.
-    expect(scoreEval(fixtures[name]!, run.draft!)).toEqual(pass);
+    else expect(scoreEval(fixture, run.draft!)).toEqual(pass);
   });
 
   test("the hard checks catch a suggestion that does not fit the stored document", async () => {

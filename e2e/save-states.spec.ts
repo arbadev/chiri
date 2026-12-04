@@ -360,7 +360,7 @@ for (const action of ["conflict", "quota", "unavailable", "type", "refine", "rej
     }
     if (action === "documents slip") {
       await a.keyboard.press("ControlOrMeta+o");
-      await expect(a.getByRole("combobox")).toBeFocused();
+      await expect(a.getByRole("combobox", { name: copy["documents.find"] })).toBeFocused();
     }
     await b.evaluate(() => dispatchEvent(new Event("release-accept")));
     if (action === "quota" || action === "unavailable" || action === "conflict") {
@@ -389,9 +389,9 @@ for (const action of ["conflict", "quota", "unavailable", "type", "refine", "rej
       expect(JSON.parse(await stored())).toMatchObject({ revision: revision + 1,
         markdown: (markdown as string).replace("whole paragraph.", "whole paragraph. Still writing.") });
     } else if (action === "documents slip") {
-      await expect(a.getByRole("combobox")).toBeFocused();
+      await expect(a.getByRole("combobox", { name: copy["documents.find"] })).toBeFocused();
       await a.keyboard.insertText("search, not an edit");
-      await expect(a.getByRole("combobox")).toHaveValue("search, not an edit");
+      await expect(a.getByRole("combobox", { name: copy["documents.find"] })).toHaveValue("search, not an edit");
       expect(await words()).not.toEqual(original);
       expect(JSON.parse(await stored()).revision).toBe(JSON.parse(before).revision + 1);
     } else expect(await stored()).toBe(before);

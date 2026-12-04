@@ -1,0 +1,30 @@
+{
+  "request": {
+    "markdown": "# Market\n\nThe market opens at 8:00 on Saturday. Bring a bag for your vegetables.",
+    "target": {
+      "from": 10,
+      "to": 80
+    },
+    "original": "The market opens at 8:00 on Saturday. Bring a bag for your vegetables.",
+    "instruction": "/translate Spanish",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {
+      "omit": [
+        "market",
+        "bring",
+        "vegetables"
+      ]
+    },
+    "facts": [
+      "8:00"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  },
+  "needsModel": true
+}

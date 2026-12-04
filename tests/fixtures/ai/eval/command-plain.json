@@ -1,0 +1,29 @@
+{
+  "request": {
+    "markdown": "# Policy\n\nPursuant to the aforementioned regulations, individuals intending to utilise the facility must furnish documentation no later than 5 days prior to arrival.",
+    "target": {
+      "from": 10,
+      "to": 165
+    },
+    "original": "Pursuant to the aforementioned regulations, individuals intending to utilise the facility must furnish documentation no later than 5 days prior to arrival.",
+    "instruction": "/plain",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {
+      "omit": [
+        "pursuant",
+        "aforementioned"
+      ]
+    },
+    "facts": [
+      "5 days"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  },
+  "needsModel": true
+}

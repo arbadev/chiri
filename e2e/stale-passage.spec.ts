@@ -201,7 +201,7 @@ test("retrying a failed writing idea on newly typed words uses the edit's passag
   await page.getByTestId("prompt").fill("Label the jars");
   await page.getByTestId("prompt").press("Enter");
   await state(editor, "failed");
-  await expect(page.getByRole("textbox", { name: copy["ask.rephrase"] })).toHaveValue("Label the jars");
+  await expect(page.getByRole("combobox", { name: copy["ask.rephrase"] })).toHaveValue("Label the jars");
   const box = (await passage.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   expect(await passage.evaluate(p => p.contains(getSelection()?.anchorNode ?? null))).toBe(true);

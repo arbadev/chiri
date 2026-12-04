@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { Effect } from "effect";
 import { expect, test } from "vitest";
+import { demoCommands, needsKey } from "../../../src/adapters/inbound/editor/suggestion/command-names";
 import { fakeSuggestionGenerator } from "../../../src/adapters/outbound/suggestion/fake";
+import { commandIds, commands, type CommandId } from "../../../src/domain/commands";
 import { draftOf } from "../../contract/suggestion-generator";
 
 const markdown = readFileSync(new URL("../../../src/content/starter.md", import.meta.url), "utf8");
@@ -77,4 +79,56 @@ test("the three cursor actions offer distinct drafts, and either refine example 
   expect(ask("shorter", undefined, history).replacement).toBe(shorten);
   expect(ask("more formal", undefined, history).replacement).toBe(tone.replace("are able to make use of", "can use")
     .replace("A number of", "Several").replace("in order to", "to"));
+});
+
+// AI-6: the demo reads the same parsed commands as the prompt. Each command either changes the starter, or says at once that
+// it needs a real model, as the editor's list and Tone menu say beforehand (demoCommands).
+const line = { markdown: `${markdown.trimEnd()}\n\n`, from: markdown.trimEnd().length + 2 };
+function command(id: CommandId, words = "") {
+  const instruction = `/${id}${words}`;
+  return Effect.runSync(draftOf(fakeSuggestionGenerator.generate(commands[id].place === "line"
+    ? { markdown: line.markdown, original: "", target: { from: line.from, to: line.from, emptyLine: true }, instruction, history: [] }
+    : { markdown, original, target: { from, to: from + original.length }, instruction, history: [] })));
+}
+
+test.each(commandIds)("/%s either changes the starter or says plainly that it needs a real model", id => {
+  const draft = command(id);
+  if (demoCommands.has(id)) {
+    expect(draft.replacement).not.toBe(original);
+    expect(draft.rationale).toMatch(/^Demo mode: /);
+  } else {
+    expect(draft).toEqual({ replacement: commands[id].place === "line" ? "" : original, rationale: `Demo mode has no rule for /${id}; an API key enables real suggestions.` });
+  }
+});
+
+test("a command runs the rule its typed words name, and the writer's own words after it are kept back from dropping sentences", () => {
+  expect(command("improve")).toEqual(ask("Improve"));
+  expect(command("formal")).toEqual(ask("more formal"));
+  expect(command("shorten")).toEqual(ask("Shorten"));
+  expect(command("shorten", " keep the dates")).toEqual(ask("shorten, keep the dates"));
+  expect(command("shorten", " keep the dates").replacement).toContain("Take a handful");
+  // Several commands combine their rules; one that needs a model stops them all.
+  expect(ask("/shorten /formal").replacement).toBe("We are able to make use of the seed shelf adjacent to the kitchen door this spring.");
+  expect(ask("/shorten /friendly").rationale).toBe("Demo mode has no rule for /friendly; an API key enables real suggestions.");
+  // A command that does not apply here, or a name nothing answers to, is typed text the demo does not know.
+  for (const typed of ["/continue", "/zz", "/translate"]) expect(ask(typed).replacement, typed).toBe(original);
+  expect(ask("/continue").rationale).toBe("Demo mode has no suggestion for this text; an API key enables real suggestions.");
+});
+
+test.each(commandIds.filter(id => commands[id].place === "text"))("/%s refines the demo's own empty-line draft only where the editor offers it unmarked", id => {
+  const target = { from: line.from, to: line.from, emptyLine: true as const }, idea = "Label the seed jars for the shelf";
+  const draft = Effect.runSync(draftOf(fakeSuggestionGenerator.generate({ markdown: line.markdown, original: "", target, instruction: `/${id}`,
+    history: [{ instruction: idea, replacement: `Demo: ${idea}` }] })));
+  if (needsKey(true, id, true)) expect(draft).toEqual({ replacement: "", rationale: `Demo mode has no rule for /${id}; an API key enables real suggestions.` });
+  else expect(draft.replacement).toBe("Demo: Label the seed jars");
+});
+
+test("a text command refines a draft written on an empty line", () => {
+  const target = { from: line.from, to: line.from, emptyLine: true as const };
+  const draft = (instruction: string, history: { instruction: string; replacement: string }[] = []) =>
+    Effect.runSync(draftOf(fakeSuggestionGenerator.generate({ markdown: line.markdown, original: "", target, instruction, history })));
+  const first = draft("Label the seed jars for the shelf");
+  expect(first.replacement).toBe("Demo: Label the seed jars for the shelf");
+  expect(draft("/shorter", [{ instruction: "Label the seed jars for the shelf", replacement: first.replacement }]).replacement).toBe("Demo: Label the seed jars");
+  expect(draft("/bullets", [{ instruction: "Label the seed jars for the shelf", replacement: first.replacement }]).rationale).toBe("Demo mode has no rule for /bullets; an API key enables real suggestions.");
 });

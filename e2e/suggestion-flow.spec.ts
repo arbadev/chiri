@@ -72,7 +72,7 @@ test("refine sends the previous draft, reject writes nothing, and no change show
   await page.getByTestId("refine").fill("Shorter");
   await page.getByTestId("refine").press("Enter");
   const input = Schema.decodeUnknownSync(SuggestionRequest)((await req).postDataJSON());
-  expect(input.history).toEqual([{ instruction: "Improve", replacement: "We use clear words. A second sentence stays." }]);
+  expect(input.history).toEqual([{ instruction: "/improve", replacement: "We use clear words. A second sentence stays." }]);
   expect(String(input.baseRevision)).toBe(revision);
   await state(editor, "pending");
   await page.getByTestId("reject").click();
@@ -100,7 +100,7 @@ for (const failure of ["noop", "fail:GeneratorRefused"]) {
     const first = request(page);
     await refine.press("Enter");
     const previous = (await first).postDataJSON();
-    const field = page.getByRole("textbox", { name: copy["ask.placeholder"] });
+    const field = page.getByRole("combobox", { name: copy["ask.placeholder"] });
     await expect(field).toHaveValue(failure);
     await editor.getByText("Unrelated ending.").click();
     await prefix(editor, "Shift ");
@@ -300,7 +300,7 @@ test("retry after an edit sends current text and revision; every fake failure is
     const sent = Schema.decodeUnknownSync(SuggestionRequest)((await first).postDataJSON());
     await state(editor, "failed");
     await expect(page.getByTestId("failure-message")).toHaveText(message!);
-    await expect(page.getByRole("textbox", { name: copy["ask.placeholder"] })).toHaveValue(tag === "noop" ? tag : `fail:${tag}`);
+    await expect(page.getByRole("combobox", { name: copy["ask.placeholder"] })).toHaveValue(tag === "noop" ? tag : `fail:${tag}`);
     if (tag === "GeneratorMisconfigured") {
       await expect(page.getByTestId("retry")).toHaveCount(0);
       await expect(page.getByTestId("dismiss")).toBeInViewport({ ratio: 1 });

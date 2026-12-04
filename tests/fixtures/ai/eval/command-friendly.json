@@ -1,0 +1,25 @@
+{
+  "request": {
+    "markdown": "# Building notice\n\nResidents are required to remove bicycles from the hallway by 30 June. Bicycles remaining after this date will be removed by management.",
+    "target": {
+      "from": 19,
+      "to": 155
+    },
+    "original": "Residents are required to remove bicycles from the hallway by 30 June. Bicycles remaining after this date will be removed by management.",
+    "instruction": "/friendly",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {},
+    "facts": [
+      "hallway",
+      "30 June"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  },
+  "needsModel": true
+}

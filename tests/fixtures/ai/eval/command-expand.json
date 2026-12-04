@@ -1,0 +1,27 @@
+{
+  "request": {
+    "markdown": "# Seed library\n\nThe seed library lends seeds for free. Borrowers return seeds from their harvest in autumn.\n\nThe library keeps its seeds in paper envelopes in a cool cupboard by the window.",
+    "target": {
+      "from": 16,
+      "to": 107
+    },
+    "original": "The seed library lends seeds for free. Borrowers return seeds from their harvest in autumn.",
+    "instruction": "/expand",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {
+      "longer": true
+    },
+    "facts": [
+      "free",
+      "autumn"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  },
+  "needsModel": true
+}

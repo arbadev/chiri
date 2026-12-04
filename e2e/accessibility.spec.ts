@@ -16,14 +16,14 @@ test("a writer can hear a suggestion, review it and accept without leaving the k
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Home");
   await page.keyboard.press("ControlOrMeta+k");
-  await expect(page.getByRole("textbox", { name: copy["ask.placeholder"] })).toBeFocused();
+  await expect(page.getByRole("combobox", { name: copy["ask.placeholder"] })).toBeFocused();
   await page.keyboard.insertText("Improve");
   await page.keyboard.press("Enter");
 
   await expect(announcement).toHaveText("Suggestion ready: Demo mode: tightened the wording.");
   await expect(editor.getByRole("deletion").first()).toBeVisible();
   await expect(editor.getByRole("insertion").first()).toBeVisible();
-  await expect(page.getByRole("textbox", { name: copy["pending.refine.placeholder"] })).toBeFocused();
+  await expect(page.getByRole("combobox", { name: copy["pending.refine.placeholder"] })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: copy["pending.accept"] })).toBeFocused();
   await page.keyboard.press("Enter");

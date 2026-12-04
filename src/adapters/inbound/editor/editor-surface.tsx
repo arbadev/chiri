@@ -632,7 +632,7 @@ function DocumentView({
         <button type="button" className="primary" onClick={() => documents.create()}>{copy["documents.new"]}</button>
       </div> : <>{rescue(copyable, copyable === manualDraft)}
         <EditorContent editor={editor} /></>}
-      {!missing && editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} blocked={blocked} saving={savingAccept} />}
+      {!missing && editor && flow && <SuggestionControls editor={editor} flow={flow} session={session} blocked={blocked} saving={savingAccept} demo={provider === "fake"} />}
       {savingAccept && session._tag === "idle" && <p role="status">{copy["save.accepting"]}</p>}
     </main>
     <header className={styles.header} data-shared={shared || undefined}>

@@ -71,7 +71,7 @@ for (const [route, select, clickAsk, quick] of [
     await state(editor, "pending");
     await expect(refine).toBeFocused();
     await expect(accept).toBeEnabled();
-    expect(sent).toEqual(["Improve", "shorter"]);
+    expect(sent).toEqual([quick ? "/improve" : "Improve", "shorter"]);
     expect(await markdown(editor)).toBe(text);
     expect(await stored(page)).toEqual(before);
   } finally { release(); }
@@ -301,11 +301,11 @@ test("after a reply that came back unreadable, Ctrl/⌘ Enter inserts no line br
   await page.keyboard.type("?");
   await expect.poll(async () => (await stored(page)).markdown).toContain("A number of? neighbors");
   await state(editor, "failed");
-  // Had Ctrl/⌘ Enter sent the field's "Improve", the field would be gone and the first request would carry it.
+  // Had Ctrl/⌘ Enter sent the field's "/improve", the field would be gone and the first request would carry it.
   const sent: string[] = [];
   page.on("request", request => { if (request.url().endsWith("/api/suggestions")) sent.push(request.postDataJSON().instruction); });
   const field = page.getByTestId("refine");
-  await expect(field).toHaveValue("Improve");
+  await expect(field).toHaveValue("/improve");
   await field.press("ControlOrMeta+Enter");
   await field.fill("Shorten");
   const reply = replied(page);

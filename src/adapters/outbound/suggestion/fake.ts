@@ -6,6 +6,7 @@ import { Effect, Layer, Result } from "effect";
 import {
   SuggestionGenerator, unreportedUsage, type Draft, type GenerateRequest, type SuggestionGeneratorError,
 } from "../../../application/ports/suggestion-generator";
+import { commandPlace, readCommands, type CommandId } from "../../../domain/commands";
 import { GeneratorMisconfigured, GeneratorRateLimited, GeneratorRefused, GeneratorUnavailable, InvalidGeneratorOutput } from "../../../domain/errors";
 
 const failures = {
@@ -38,6 +39,14 @@ const inlineMarkup = new RegExp([
 ].join("|"), "g");
 const hide = (span: string) => "\0".repeat(span.length);
 const noSuggestion = "Demo mode has no suggestion for this text; an API key enables real suggestions.";
+// What the demo does for a command: one of its rules, or nothing, since only a real model can do it. The editor marks
+// those commands while the app is in demo mode, so none of them is found out by waiting for its answer.
+const demo: Record<CommandId, "tighten" | "shorten" | "formal" | null> = {
+  improve: "tighten", shorten: "shorten", formal: "formal",
+  fix: null, expand: null, friendly: null, confident: null, plain: null, bullets: null, translate: null,
+  continue: null, summary: null, outline: null,
+};
+const needsModel = (id: CommandId) => `Demo mode has no rule for /${id}; an API key enables real suggestions.`;
 const repeatedFocus = "That text appears more than once here. Select a few more words, or say which one in your instruction.";
 
 // Remember the container order: a quote inside a list is not a list inside a quote.
@@ -92,6 +101,10 @@ function focusedSentences(original: string, focus: string, source: string) {
 }
 
 function draft({ original, instruction, history, markdown, target, focus }: GenerateRequest) {
+  const named = readCommands(instruction, commandPlace(target, history.length));
+  // Its own placeholder on an empty line it can only shorten.
+  const unscripted = named.commands.find(id => !demo[id] || (target.emptyLine && id !== "shorten"));
+  if (unscripted) return { replacement: original, rationale: needsModel(unscripted) };
   if (target.emptyLine) {
     const previous = history.at(-1)?.replacement;
     const idea = previous?.match(/Demo: ([^\n]+)/)?.[1] ?? instruction;
@@ -122,9 +135,13 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
   const context = markdown.slice(0, target.from) + source + markdown.slice(target.to);
   const intent = instruction.trim().replace(/^please[,\s]+/i, "").replace(/[.!]$/, "");
   const command = intent.split(/[,;]? (?:and leave|(?:but |and )?keep(?:ing)?|without (?:changing|losing)|including) /i)[0] ?? "";
-  const shorten = /^(?:make (?:it|this|your latest version) |give this a )?(?:short(?:er|en)?|concise|brief)(?: this| still| title| the selected sentence)?$/i.test(command);
-  const formal = /^(?:fix tone|(?:make (?:it|this) )?more formal)$/i.test(command);
-  const tighten = /^(?:improve(?: the wording)?|tighten(?: (?:the|this|these) (?:introduction|section|wording|descriptions|packing note|selected sentence|prose)(?: further| in this note)?)?|cut (?:the )?filler(?: in this paragraph)?|(?:make|rewrite) (?:this|the whole (?:note|document)) (?:to be )?(?:less wordy|more direct))$/i.test(command);
+  // Commands name their rules; typed words must match a recognised wording.
+  const typed = !named.commands.length, rules = new Set(named.commands.map(id => demo[id]));
+  const shorten = typed ? /^(?:make (?:it|this|your latest version) |give this a )?(?:short(?:er|en)?|concise|brief)(?: this| still| title| the selected sentence)?$/i.test(command) : rules.has("shorten");
+  const formal = typed ? /^(?:fix tone|(?:make (?:it|this) )?more formal)$/i.test(command) : rules.has("formal");
+  const tighten = typed ? /^(?:improve(?: the wording)?|tighten(?: (?:the|this|these) (?:introduction|section|wording|descriptions|packing note|selected sentence|prose)(?: further| in this note)?)?|cut (?:the )?filler(?: in this paragraph)?|(?:make|rewrite) (?:this|the whole (?:note|document)) (?:to be )?(?:less wordy|more direct))$/i.test(command) : rules.has("tighten");
+  // Only a bare request may drop later sentences: words after it, such as "keep the dates", may ask to keep them.
+  const bare = typed ? command === intent : !named.rest.trim();
   if (!shorten && !formal && !tighten) {
     return { replacement: original, rationale: noSuggestion };
   }
@@ -146,7 +163,7 @@ function draft({ original, instruction, history, markdown, target, focus }: Gene
     const stop = shorten && /[.!?](?=\s+\p{Lu})/u.exec(masked);
     let retained = masked;
     // Keep literal spans and figures in later sentences; tighten their wording instead of dropping them.
-    if (stop && command === intent && !/[\0\p{N}]/u.test(masked.slice(stop.index + 1))) {
+    if (stop && bare && !/[\0\p{N}]/u.test(masked.slice(stop.index + 1))) {
       const first = masked.slice(0, stop.index + 1), rest = masked.slice(stop.index + 1);
       const open: string[] = [];
       for (const mark of first.match(/\*+|_+|~~/g) ?? []) {

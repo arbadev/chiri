@@ -1,0 +1,26 @@
+{
+  "request": {
+    "markdown": "# Volunteer day\n\nAt this point in time, a large number of volunteers are able to make use of the tool shed on Saturday 3 May. Please bring gloves.\n\nThe shed closes at 16:00.",
+    "target": {
+      "from": 17,
+      "to": 146
+    },
+    "original": "At this point in time, a large number of volunteers are able to make use of the tool shed on Saturday 3 May. Please bring gloves.",
+    "instruction": "/improve",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {
+      "shorter": true
+    },
+    "facts": [
+      "Saturday 3 May",
+      "gloves"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  }
+}

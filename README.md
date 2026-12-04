@@ -18,6 +18,7 @@ Chiri is a Markdown editor that shows an AI co-author’s changes in place befor
 
 - **Write in Markdown.** Paste Markdown or format as you type; copy it back as Markdown. Pick a look from the Theme menu.
 - **Ask for an edit in place.** Select words, or press **Ctrl/⌘ K** in a block. Give the co-author an idea on an empty line or a change to make on existing text. Read the tracked change and its reason, then **Accept**, **Reject** or type a refinement and press **Enter**. **Ctrl/⌘ Z** undoes an accepted change in the same editor session.
+- **Give a command.** Type `/` on an empty line, over selected words or in Ask AI's field to list commands such as Shorten, Proofread or Translate; the tones Formal, Friendly, Confident and Plain are under **Tone**. A command sends a tested instruction, and your own words can follow its name.
 - **Keep more than one draft.** Use the title or **Ctrl/⌘ O** to find, switch or start a document. Each has its own address.
 - **Write together.** Open a draft’s address in a private window on the same app and type in both. See the other writer’s name and caret. Only the person who asked sees the suggestion before it’s accepted.
 - **Choose the model.** With OpenRouter, uncomment the `OPENROUTER_MODELS` example in your private config and restart. The list replaces the single-model settings. An entry with `@effort` sets its own effort; without it, the request omits reasoning settings. The header remembers the choice in this browser, and the suggestion names the model that answered.
@@ -65,7 +66,7 @@ The editor, storage and model adapters sit outside the document and suggestion r
 
 ## Evaluation: cost, latency and quality
 
-`npm run eval` uses the fake with no network. The [16 fixtures](docs/eval/demo-k1.json) cover drafting paragraphs, lists and code, and editing, refining and declining to change text. The checks test scope, facts and Markdown, and that no suggestion saves before Accept. They do not measure human preference.
+`npm run eval` uses the fake with no network. The [16 fixtures](docs/eval/demo-k1.json) cover drafting paragraphs, lists and code, and editing, refining and declining to change text; 14 more give each command a case and keep one command in the note's text, unfollowed. The fake answers the 4 that use Improve, Shorten or Formal and names the other 10 for `--live`. The checks test scope, facts and Markdown, and that no suggestion saves before Accept. They do not measure human preference.
 
 ### OpenRouter live — 2026-12-03
 

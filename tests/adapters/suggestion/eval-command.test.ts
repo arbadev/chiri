@@ -14,6 +14,9 @@ afterAll(() => rmSync(cwd, { recursive: true }));
 const script = fileURLToPath(new URL("../../../scripts/eval.ts", import.meta.url));
 const names = (dir: string) => readdirSync(new URL(dir, import.meta.url)).filter(f => f.endsWith(".json")).map(f => f.slice(0, -5)).sort();
 const fixtures = names("../../fixtures/ai/"), evalFixtures = names("../../fixtures/ai/eval/");
+// The commands the demo has no rule for: their cases need a real model (AI-6), and a mock run names them instead.
+const needsModel = evalFixtures.filter(name => JSON.parse(readFileSync(new URL(`../../fixtures/ai/eval/${name}.json`, import.meta.url), "utf8")).needsModel);
+const mockFixtures = evalFixtures.filter(name => !needsModel.includes(name));
 const sentinel = "test-only-private-value";
 const replies = JSON.stringify(Object.fromEntries(cases.map(({ fixture, good, rationale }) => [fixture.request.original, { replacement: good, rationale }])));
 
@@ -40,19 +43,21 @@ test.each([{}, { ANTHROPIC_WORKSPACE_ID: " " }, { ANTHROPIC_WORKSPACE_ID: sentin
   expect(result.stderr).toBe("");
 });
 
-test("without --live every eval fixture runs on the labelled mock, with no network and no usage invented, even when a paid provider is configured", () => {
+test("without --live every eval fixture the demo can answer runs on the labelled mock, with no network and no usage invented, even when a paid provider is configured", () => {
+  expect(needsModel).toEqual(["bullets", "confident", "continue", "expand", "fix", "friendly", "outline", "plain", "summary", "translate"].map(id => `command-${id}`));
   for (const env of [{}, { SUGGESTION_PROVIDER: "claude", ANTHROPIC_API_KEY: sentinel }]) {
     const result = run([], env);
     expect(result.status).toBe(0);
     expect(result.stdout.split("\n", 1)[0]).toBe("mock: deterministic fake, no network; tokens and cost are unavailable by design");
-    expect(caseLines(result.stdout)).toEqual(evalFixtures.map(name => `${name} PASS provider=fake model=deterministic-fake outcome=${name === "spelling-only" ? "NoChangeSuggested" : "success"}` +
-      " instruction=pass facts=pass markdown=pass hard=pass input_tokens=unavailable output_tokens=unavailable cost_usd=unavailable latency_ms=*"));
-    expect(result.stdout).toContain(`\nmock sample size ${evalFixtures.length}: ${evalFixtures.length} passed, 0 failed\n` +
+    expect(caseLines(result.stdout)).toEqual([...mockFixtures.map(name => `${name} PASS provider=fake model=deterministic-fake outcome=${name === "spelling-only" ? "NoChangeSuggested" : "success"}` +
+      " instruction=pass facts=pass markdown=pass hard=pass input_tokens=unavailable output_tokens=unavailable cost_usd=unavailable latency_ms=*"),
+      `need a real model, run with --live: ${needsModel.join(", ")}`]);
+    expect(result.stdout).toContain(`\nmock sample size ${mockFixtures.length}: ${mockFixtures.length} passed, 0 failed\n` +
       "total input_tokens=unavailable output_tokens=unavailable cost_usd=unavailable\n");
     expect(result.stdout).toMatch(/\nlatency_ms total=\d+ mean=\d+\nhuman rubric: not scored \(docs\/eval-rubric\.md\)\nresults: .+\n$/);
-    expect(results(result.stdout)).toMatchObject({ mode: "mock", provider: "fake", suite: "eval", sampleSize: evalFixtures.length, passed: evalFixtures.length,
+    expect(results(result.stdout)).toMatchObject({ mode: "mock", provider: "fake", suite: "eval", sampleSize: mockFixtures.length, passed: mockFixtures.length,
       humanRubric: "not scored", totals: { inputTokens: "unavailable", outputTokens: "unavailable", costUsd: "unavailable",
-        unavailable: { inputTokens: evalFixtures.length, outputTokens: evalFixtures.length, costUsd: evalFixtures.length } } });
+        unavailable: { inputTokens: mockFixtures.length, outputTokens: mockFixtures.length, costUsd: mockFixtures.length } } });
     expect(result.stderr).toBe("");
   }
 });

@@ -62,7 +62,10 @@ async function main() {
     console.error(`Expected --only with one fixture name: ${names.join(", ")}.`);
     return 1;
   }
-  const selected = flags.only ?? (flags.contract ? suites.contract : suites.eval);
+  const read = (name: string, dir = evalDir) => JSON.parse(readFileSync(new URL(`${name}.json`, dir), "utf8"));
+  // The demo has no rule for most commands: their cases need a real model, and a mock run names them instead of failing them.
+  const needsModel = flags.live || flags.only || flags.contract ? [] : suites.eval.filter(name => read(name).needsModel);
+  const selected = flags.only ?? (flags.contract ? suites.contract : suites.eval.filter(name => !needsModel.includes(name)));
   const suite = flags.only ? (suites.eval.includes(flags.only[0]!) ? "eval" : "contract") : flags.contract ? "contract" : "eval";
 
   let withheld = false;
@@ -79,8 +82,7 @@ async function main() {
   for (const name of selected) {
     withheld = false;
     const isEval = suites.eval.includes(name);
-    const fixture = name === "near-limit" ? (await import("../tests/fixtures/ai/near-limit")).nearLimit
-      : JSON.parse(readFileSync(new URL(`${name}.json`, isEval ? evalDir : contractDir), "utf8"));
+    const fixture = name === "near-limit" ? (await import("../tests/fixtures/ai/near-limit")).nearLimit : read(name, isEval ? evalDir : contractDir);
     const run = await Effect.runPromise(evaluateCase(fixture.request).pipe(Effect.provide(Layer.succeed(SuggestionGenerator, generator))));
     const draft = withheld ? undefined : run.draft;
     const quality = draft && (isEval ? scoreEval(fixture, draft) : { structure: checkDraft(fixture, draft) });
@@ -104,6 +106,7 @@ async function main() {
       ...(shown !== undefined && !withheld ? { draft: JSON.parse(shown) } : {}) });
   }
 
+  if (needsModel.length) console.log(`need a real model, run with --live: ${needsModel.join(", ")}`);
   const passed = cases.filter(({ pass }) => pass).length;
   const totals = {
     inputTokens: sum(cases.map(({ usage }) => usage.inputTokens)), outputTokens: sum(cases.map(({ usage }) => usage.outputTokens)),

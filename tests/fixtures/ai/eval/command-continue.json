@@ -1,0 +1,27 @@
+{
+  "request": {
+    "markdown": "# Seed notes\n\nWe store Alder seeds in paper envelopes on the top shelf. Each envelope carries the date it was filled.\n\n",
+    "target": {
+      "from": 119,
+      "to": 119,
+      "emptyLine": true
+    },
+    "original": "",
+    "instruction": "/continue with where a full Alder envelope goes",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {
+      "outsideTarget": "We store Alder seeds"
+    },
+    "facts": [
+      "Alder"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  },
+  "needsModel": true
+}

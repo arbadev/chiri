@@ -24,3 +24,47 @@ ins.block { border-inline-start-style: double; border-inline-start-width: 4px; }
   content: ""; position: absolute; inset: 0 auto 0 calc(-1 * var(--space-5)); border-inline-start: 2px solid currentColor;
 }
 :is(ul, ol) > ins.block::before { border-inline-start: 4px double currentColor; }
+/* Tone is one paper key with a chevron, drawn as the documents control's is; its list is a menu of commands. */
+.tone { background: var(--surface); border-color: var(--border); }
+.tone::after {
+  content: ""; flex: none; inline-size: 0.42em; block-size: 0.42em; margin-block-start: -0.2em;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+/* Centred on its key and free to use the whole width, so a phone's dock can turn it above the key. */
+.tone + :global(.menu) {
+  position-area: block-end span-all; justify-self: anchor-center; position-try-order: most-block-size;
+  min-inline-size: 18rem; margin-inline: var(--space-4);
+}
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The command list hangs from its field in the material of a menu: the field keeps focus, the list follows it. */
+.commandField { anchor-name: --chiri-command-field; }
+.commands {
+  position: fixed; z-index: 3; inset: auto; margin: var(--space-1) 0;
+  position-anchor: --chiri-command-field; position-area: block-end span-inline-end;
+  position-try-fallbacks: flip-block; position-try-order: most-block-size;
+  inline-size: anchor-size(width); min-inline-size: min(20rem, calc(100vw - 2 * var(--space-3)));
+  max-block-size: min(100%, 28rem); overflow-y: auto; overscroll-behavior: contain;
+  padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-m);
+  background: var(--surface-raised); color: var(--text); box-shadow: var(--shadow-raised);
+  font: var(--text-size-ui)/var(--line-height-ui) var(--font-ui); scrollbar-color: var(--control-border) transparent;
+}
+/* Without anchor positioning the list docks at the foot of the window. */
+@supports not (position-area: block-end) { .commands { inset: auto var(--space-3) var(--space-3); max-block-size: 50dvh; } }
+.group { padding: var(--space-2) var(--space-3) var(--space-1); color: var(--text-muted); font-size: var(--text-size-small); }
+/* A row: the label and the name to type on one line, what it does on the next. */
+.option {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 var(--space-3); min-height: var(--control-height);
+  padding: var(--space-1) var(--space-3); border: 1px solid transparent; border-radius: var(--radius-s); cursor: pointer; text-align: start;
+  transition: background-color var(--duration-fast) var(--easing-standard);
+}
+:global(.menu) .option { display: grid; inline-size: 100%; font-weight: 400; white-space: normal; }
+.option:hover { background: var(--desk); }
+/* The marked row wears the target wash inside a pen-coloured edge, as a passage and a documents row do. */
+.option[aria-selected="true"] { background: var(--diff-target-bg); border-color: var(--accent); }
+.label { font-weight: 550; }
+.option kbd { color: var(--text-muted); }
+.hint { grid-column: 1 / -1; color: var(--text-muted); font-size: var(--text-size-small); }
+.needsKey { font-style: italic; white-space: nowrap; }
+.needsKey::before { content: " · "; font-style: normal; }
+.none { padding: var(--space-2) var(--space-3); color: var(--text-muted); }

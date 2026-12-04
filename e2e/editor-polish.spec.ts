@@ -295,7 +295,7 @@ test("asking on an empty last paragraph offers an idea field without losing the 
   const badge = page.getByRole("banner").getByText("Demo mode");
   const badgeHeight = await badge.evaluate(el => el.getBoundingClientRect().height);
   await editor.press("ControlOrMeta+k");
-  const idea = page.getByRole("textbox", { name: "What would you like to write here?" });
+  const idea = page.getByRole("combobox", { name: copy["ask.idea"] });
   await expect(idea).toBeInViewport({ ratio: 1 });
   await expect(idea).toBeFocused();
   await expect(editor.locator("mark")).toBeInViewport();
@@ -315,7 +315,7 @@ test("asking on an empty last paragraph offers an idea field without losing the 
   await expect(page.getByTestId("ask")).toBeVisible();
 });
 
-const emptyIdea = (page: Page) => page.getByRole("textbox", { name: "What would you like to write here?" });
+const emptyIdea = (page: Page) => page.getByRole("combobox", { name: copy["ask.idea"] });
 
 const blankAskPlacement = (editor: Locator) => editor.evaluate(el => {
   const { state, view } = (el as TiptapEditorHTMLElement).editor!, { $from, empty } = state.selection;
@@ -364,7 +364,7 @@ test("clicking a blank between paragraphs, then clicking Ask, opens the idea on 
   await expect.poll(() => blankAskPlacement(editor)).toMatchObject({ blank: true, inMargin: true, level: true });
   expect(await layout()).toEqual(before);
   await expect(ask.locator("kbd")).toBeHidden();
-  await expect(ask).toHaveAccessibleDescription("What would you like to write here? (Ctrl/⌘ K)");
+  await expect(ask).toHaveAccessibleDescription("What to write? / for commands (Ctrl/⌘ K)");
   await ask.click();
   await expect(emptyIdea(page)).toBeFocused();
   await expect(editor.locator(":scope > p:first-of-type + mark > p")).toBeVisible();

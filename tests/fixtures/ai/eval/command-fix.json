@@ -1,0 +1,30 @@
+{
+  "request": {
+    "markdown": "# Workshop\n\nThe workshop starts at 9:30 in Room 2. Bring a laptop and it's charger.",
+    "target": {
+      "from": 12,
+      "to": 83
+    },
+    "original": "The workshop starts at 9:30 in Room 2. Bring a laptop and it's charger.",
+    "instruction": "/fix",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {
+      "typo": {
+        "from": "it's charger",
+        "to": "its charger"
+      }
+    },
+    "facts": [
+      "9:30",
+      "Room 2"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  },
+  "needsModel": true
+}

@@ -309,7 +309,7 @@ test("an empty paragraph's storage marker is a writing point, never prose to edi
   const notice = page.getByRole("status").filter({ hasText: "Nothing to edit here. Put the cursor in some text, or select a few words." });
   await editor.locator("p").nth(1).click();
   await editor.press("ControlOrMeta+k");
-  const prompt = page.getByRole("textbox", { name: "What would you like to write here?" });
+  const prompt = page.getByRole("combobox", { name: "What to write? / for commands" });
   await expect(prompt).toBeFocused();
   await expect(page.getByTestId("quick-improve")).toHaveCount(0);
   await prompt.fill("Something about seedlings");
@@ -402,7 +402,7 @@ test("inside a list, an empty item still edits the list as a block", async ({ pa
   await page.keyboard.press("Enter");
   await expect(editor.locator("li")).toHaveText(["Beans", ""]);
   await editor.press("ControlOrMeta+k");
-  await expect(page.getByRole("textbox", { name: "What should change?" })).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "What to change? / for commands" })).toBeFocused();
   await expect(page.getByTestId("quick-improve")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(editor).toBeFocused();
@@ -416,7 +416,7 @@ test("after the last list item, Enter twice makes a trailing empty line to write
   await page.keyboard.press("Enter");
   await expectStored(page, "- Beans\n\n");
   await page.keyboard.press("ControlOrMeta+k");
-  const idea = page.getByRole("textbox", { name: "What would you like to write here?" });
+  const idea = page.getByRole("combobox", { name: "What to write? / for commands" });
   await expect(idea).toBeFocused();
   await idea.fill("Label the jars");
   await idea.press("Enter");

@@ -12,7 +12,7 @@ Companion to [SPEC.md](SPEC.md). Cards run in the order below. Cards 3 and 4 wer
 | 3 Multiple documents — shipped | PRD-3 | DSN-3 | ENG-6a, ENG-6b1, ENG-6c, ENG-7 | — | QA-4 |
 | 4 Real-time co-editing — shipped in both storage modes | PRD-4 | DSN-4, DSN-5 | ENG-8, ENG-9a to ENG-9c, ENG-10 | AI-4 | QA-5 |
 | Main audit follow-ups, 3 December — shipped | — | DSN-7 | ENG-12 to ENG-14 | — | QA-6 |
-| Owner follow-ups after the audit, 4 December | — | DSN-8 | — | — | — |
+| Owner follow-ups after the audit, 4 December | — | DSN-8 | — | AI-6 | — |
 
 Each ticket carries its own Status line: To do, In progress, In review or Done.
 
@@ -1073,6 +1073,15 @@ Final verification, run by the project lead:
 - Owns: the presence adapter files (`src/adapters/inbound/editor/collaboration/presence.tsx`, `writers.ts`, `binding.ts`, `room.ts`), `copy.ts`, `editor-surface.tsx` and its stylesheet; by the lead's decision on the presence lifetime, the stream rule in `src/adapters/outbound/collaboration/sse.ts`; their tests, journey stage 14, SPEC §§3.7, 3.9 and 9, `design.md` and one README limit.
 - Definition: show who else is in the document all the time, as a mark each in their colour with their name, and a placeholder for a writer with no name, replacing a sentence that was also a button and read a colour word as a name.
 - Acceptance and outcome: the header line under the Chiri mark holds this writer's own entry (“You as Mina”, with an invitation to add a name in place) and a pen and name for each other writer, a guest where none is set, then one “+N” opening the full list of up to 32 when the line is full. It was checked at 1280 and 360 px in all five themes, with one, two and three other writers, in browser and in shared storage, in one row with the header's height unchanged, with the contrast floors measured on the page. A name set in one browser reaches the other's header, caret flag, selection label, list and announcement without a reload. A writer stays shown while hidden or covered: the 30 s awareness timeout no longer removes a peer, a rejoining writer renews its presence (an idle writer used to stay unseen after any reconnect), and a hidden page keeps its stream while its browser holds at most four, giving it up by message when a later page needs the room. Limits: more than four Chiri pages in one browser, no Web Locks, and a dead network until the relay notices. Follow-up, not built: a relay-side presence lease (a heartbeat while hidden) would lift the first limit.
+- Landed: the commit that carries this entry.
+
+### AI-6 · Commands for Ask AI: “/” and the tone choices
+
+- Status: Done
+- Area: AI
+- Owns: the command vocabulary and its reader (`src/domain/commands.ts`), the directives in `src/adapters/outbound/suggestion/prompt.ts`, the demo co-author's command rules (`fake.ts`), Ask AI's fields, quick actions and Tone menu and the manuscript's “/” (`suggestion/flow.ts`, `controls.tsx`, `commands.tsx`, `command-names.ts`, `suggestion.module.css`, `menu.tsx`, `copy.ts`, the phone field's padding in `editor-surface.module.css`), the eval runner's mock list and the command fixtures, their tests, journey stage 3 and J10.4, SPEC §§2.3, 3.3, 3.6 to 3.8, 4.2 and 5, `design.md` and two README sentences.
+- Definition: let a writer give the co-author a command by name, as command shortcuts do in other tools: “/” on an empty line, on selected words, or at the start of Ask AI's field lists the commands that apply there; typing narrows them, Enter runs one, and the writer's own words can follow it. The quick actions become commands, and “Fix tone” gives way to four tone choices.
+- Acceptance and outcome: thirteen commands (Improve, Shorten, Proofread, Expand; Formal, Friendly, Confident, Plain; Bullets, Translate; Continue, Summary and Outline on an empty line) are a closed vocabulary in the domain. The instruction stays what the writer typed, so retry, regenerate, refinement and the history carry it unchanged and the request contract is untouched; the prompt adds each named command's directive once, from the current instruction or an earlier turn, and never reads the document for commands. The slash is caught as typed text, never inserted: a second “/” types one slash where it was asked, Esc gives the next key back to the text, and a slash in prose, in code or over code is a slash as before. The list is a combobox in a menu's material that flips above a phone's dock. The six choices and Cancel do not fit one row at 1280 px, so the tones sit behind one Tone key. Demo mode runs Improve, Shorten and Formal and marks the other ten “Needs an API key” in the list and the Tone menu; a mock `npm run eval` names their ten cases instead of failing them. Checked at 1280 and 360 px in Paper and Slate, with two writers and in shared storage.
 - Landed: the commit that carries this entry.
 
 ---

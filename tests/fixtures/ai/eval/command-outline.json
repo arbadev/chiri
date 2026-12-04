@@ -1,0 +1,25 @@
+{
+  "request": {
+    "markdown": "# Community garden plan\n\nWe have a plot behind the library and a budget for tools.\n\n",
+    "target": {
+      "from": 84,
+      "to": 84,
+      "emptyLine": true
+    },
+    "original": "",
+    "instruction": "/outline beds, compost and a watering rota",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {},
+    "facts": [
+      "compost"
+    ],
+    "markdown": {
+      "blocks": [
+        "bulletList"
+      ]
+    }
+  },
+  "needsModel": true
+}

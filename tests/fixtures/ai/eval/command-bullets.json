@@ -1,0 +1,27 @@
+{
+  "request": {
+    "markdown": "# Packing\n\nBring a sleeping bag. Bring a head torch. Bring two litres of water.\n\nThe bus leaves at noon.",
+    "target": {
+      "from": 11,
+      "to": 79
+    },
+    "original": "Bring a sleeping bag. Bring a head torch. Bring two litres of water.",
+    "instruction": "/bullets",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {},
+    "facts": [
+      "sleeping bag",
+      "head torch",
+      "litres of water"
+    ],
+    "markdown": {
+      "blocks": [
+        "bulletList"
+      ],
+      "bulletItems": 3
+    }
+  },
+  "needsModel": true
+}

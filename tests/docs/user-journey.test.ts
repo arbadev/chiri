@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { copy } from "../../src/adapters/inbound/editor/copy";
+import { commandCopy, copy } from "../../src/adapters/inbound/editor/copy";
 
 const at = (path: string) => new URL(`../../${path}`, import.meta.url);
 const journey = readFileSync(at("docs/user-journey.md"), "utf8"), walk = readFileSync(at("e2e/user-journey.spec.ts"), "utf8");
@@ -27,7 +27,8 @@ test("the journey and its walk name the same steps", () => {
 });
 
 test("the journey quotes the interface's words as copy.ts and the walk have them", () => {
-  const words = Object.values<string>(copy);
+  // Every command's label is a word of the interface too: on a key, in the Tone menu or in the command list.
+  const words = [...Object.values<string>(copy), ...Object.values(commandCopy).map(command => command.label)];
   // A control is quoted in bold, a message in curly quotes; "Suggestion ready: {rationale}" carries a real reason in its slot.
   const quoted = (text: string) => text.includes("{") ? journey.includes(`“${text.split("{")[0]}`) : journey.includes(`**${text}**`) || journey.includes(`“${text}”`);
   expect(words.filter(text => !quoted(text)), "labels and messages of copy.ts that docs/user-journey.md does not quote word for word").toEqual([]);

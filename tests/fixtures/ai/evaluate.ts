@@ -13,6 +13,8 @@ import { checkDraft, type Expectations } from "./check-draft";
 export interface EvalFixture {
   readonly request: GenerateRequest;
   readonly expectations: { readonly instruction: Expectations; readonly facts: readonly string[]; readonly factSignals?: readonly string[]; readonly markdown: Expectations };
+  /** A command the demo has no rule for: the case runs only with --live. */
+  readonly needsModel?: true;
 }
 
 const markdownCodes = new Set(["unbalanced-fence", "block-shape", "bullet-count", "missing-code-block", "lost-detail", "missing-emphasis", "link-destination"]);

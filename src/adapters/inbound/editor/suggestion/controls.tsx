@@ -2,13 +2,16 @@ import type { Editor, EditorEvents } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { type FormEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import type { CommandId, CommandPlace } from "../../../../domain/commands";
 import type { SuggestionRequestError } from "../../../../domain/errors";
 import { MAX_INSTRUCTION_LENGTH } from "../../../../domain/limits";
 import type { Suggestion } from "../../../../domain/model";
 import type { Session } from "../../../../domain/session";
-import { copy } from "../copy";
+import { commandCopy, copy } from "../copy";
 import { commandKey, plainKey } from "../keys";
+import { Menu } from "../menu";
 import { suggestionModelName } from "./client";
+import { commandRow, useCommands } from "./commands";
 import { selectionTarget, type SuggestionFlow } from "./flow";
 import styles from "./suggestion.module.css";
 
@@ -37,7 +40,11 @@ export function shortcut(event: KeyboardEvent, flow: SuggestionFlow) {
   }
   // While a bar is open Ctrl/⌘ Enter is Accept or nothing, never Tiptap's line break over the selection.
   else if (mod && event.key === "Enter" && tag !== "idle") { if (tag === "pending" && !event.repeat) flow.accept(); }
-  else if (plainKey(event) && event.key === "Escape" && tag !== "idle") { if (!event.repeat) flow.close(); }
+  // With the command list up in Refine or Rephrase, Esc is the list's: it closes the list and keeps the suggestion.
+  else if (plainKey(event) && event.key === "Escape" && tag !== "idle") {
+    if (tag !== "prompting" && event.target instanceof HTMLElement && event.target.matches("[data-commands]")) return;
+    if (!event.repeat) flow.close();
+  }
   else if (event.key === "Tab" && !event.altKey && !event.ctrlKey && !event.metaKey && tag !== "idle" && event.target instanceof HTMLElement) {
     const fromBar = flow.bar.contains(event.target), show = flow.bar.querySelector<HTMLButtonElement>("[data-floating-show]");
     if (!event.shiftKey && !fromBar && event.target.closest("[contenteditable=true]")) {
@@ -140,7 +147,7 @@ function changeInView(bar: HTMLElement) {
 
 type ShowRequest = { suggestion: Suggestion; deadline: number };
 
-export function SuggestionControls({ editor, flow, session, blocked, saving }: { editor: Editor; flow: SuggestionFlow; session: Session; blocked: boolean; saving: boolean }) {
+export function SuggestionControls({ editor, flow, session, blocked, saving, demo }: { editor: Editor; flow: SuggestionFlow; session: Session; blocked: boolean; saving: boolean; demo: boolean }) {
   const { _tag: tag } = session;
   const idle = tag === "idle", prompting = tag === "prompting";
   const suggestion = "suggestion" in session ? session.suggestion : null;
@@ -158,6 +165,8 @@ export function SuggestionControls({ editor, flow, session, blocked, saving }: {
       document.removeEventListener("scrollend", stopped);
     };
   }, []);
+  // The command list's status, heard as it changes. It stays mounted while idle, so a list that "/" opens is still announced.
+  const [heard, setHeard] = useState("");
   const rested = useRef<Editor["state"] | null>(null);
   useLayoutEffect(() => {
     // Keep one plugin: a remount's delayed Strict Mode cleanup can remove the new menu.
@@ -198,6 +207,7 @@ export function SuggestionControls({ editor, flow, session, blocked, saving }: {
       button.focus({ preventScroll: true });
     };
     editor.on("transaction", consider).on("blur", blur);
+    flow.listenForSlash(true);
     view.dom.addEventListener("keydown", tabToAsk, true);
     view.dom.addEventListener("compositionstart", hide);
     view.dom.addEventListener("compositionend", consider);
@@ -206,6 +216,7 @@ export function SuggestionControls({ editor, flow, session, blocked, saving }: {
     consider();
     return () => {
       editor.off("transaction", consider).off("blur", blur);
+      flow.listenForSlash(false);
       view.dom.removeEventListener("keydown", tabToAsk, true);
       view.dom.removeEventListener("compositionstart", hide);
       view.dom.removeEventListener("compositionend", consider);
@@ -239,17 +250,23 @@ export function SuggestionControls({ editor, flow, session, blocked, saving }: {
       onKeyDown={e => { if (e.key === " " && e.target instanceof HTMLElement && e.target.tabIndex === -1) e.preventDefault(); }}>
       {/* Going out of date keeps the same controls, so the Refine field keeps its words, caret and focus. */}
       <Actions key={tag === "stale" ? "pending" : tag} session={session} flow={flow} blocked={blocked} saving={saving} lastSeen={lastSeen}
-        scrolling={scrolling} pendingShow={pendingShow} />
+        scrolling={scrolling} pendingShow={pendingShow} demo={demo} onStatus={setHeard} />
     </div>, flow.bar)}
+    <span role="status" className={styles.srOnly}>{!idle && heard}</span>
   </>;
 }
 
-function Actions({ session, flow, blocked, saving, lastSeen, scrolling, pendingShow }: {
+// The quick actions are commands: a button sends exactly what typing its name would.
+const edits = ["improve", "shorten"] as const, tones = ["formal", "friendly", "confident", "plain"] as const;
+
+function Actions({ session, flow, blocked, saving, lastSeen, scrolling, pendingShow, demo, onStatus }: {
   session: Exclude<Session, { _tag: "idle" }>; flow: SuggestionFlow; blocked: boolean; saving: boolean;
-  lastSeen: RefObject<Suggestion | null>; scrolling: RefObject<boolean>; pendingShow: RefObject<ShowRequest | null>;
+  lastSeen: RefObject<Suggestion | null>; scrolling: RefObject<boolean>; pendingShow: RefObject<ShowRequest | null>; demo: boolean;
+  onStatus: (status: string) => void;
 }) {
   const { _tag: tag } = session;
-  const [value, setValue] = useState(tag === "failed" ? session.attempt.instruction : "");
+  // A "/" in the manuscript opens the prompt with that slash in its field, and the command list open.
+  const [value, setValue] = useState(tag === "failed" ? session.attempt.instruction : tag === "prompting" && flow.openedBySlash() ? "/" : "");
   // What saves or sends would fail while saving is blocked: it waits here. A prompt keeps closing as before.
   const waits = saving || (blocked && tag !== "prompting");
   const line = useRef<HTMLParagraphElement>(null);
@@ -357,12 +374,21 @@ function Actions({ session, flow, blocked, saving, lastSeen, scrolling, pendingS
   }, [away]);
   const retryable = tag !== "failed" || (session.error._tag !== "GeneratorMisconfigured" && session.error._tag !== "InvalidRequest");
   const instruction = value.trim(), excess = value.length - MAX_INSTRUCTION_LENGTH, tooLong = excess > 0;
-  const canSubmit = !waits && !tooLong && !!instruction && (retryable || (tag === "failed" && instruction !== session.attempt.instruction));
-  const ask = () => { if (!tooLong) void flow.request(tag === "failed" ? "retry" : tag === "prompting" ? "submit" : tag === "stale" ? "regenerate" : "refine", instruction); };
+  const canSend = (words: string) => !waits && !tooLong && !!words && (retryable || (tag === "failed" && words !== session.attempt.instruction));
+  const canSubmit = canSend(instruction);
+  const ask = (words = instruction) => { if (!tooLong) void flow.request(tag === "failed" ? "retry" : tag === "prompting" ? "submit" : tag === "stale" ? "regenerate" : "refine", words); };
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (canSubmit) ask();
   };
+  // The place of the turn this field would send. Refine edits the draft. Regenerate and Try again ask about the passage as it
+  // is now: an empty line still empty repeats its own turn, and one the writer has typed on is text.
+  const turn = "suggestion" in session ? session.suggestion.history.length : "attempt" in session ? session.attempt.history.length : 0;
+  const onLine = tag === "prompting" ? !!session.target.emptyLine : tag === "pending" ? !!session.suggestion.target.emptyLine : flow.liveLine();
+  const place: CommandPlace = tag !== "pending" && onLine && (tag === "prompting" || turn === 0) ? "line" : "text";
+  const commands = useCommands({ value, setValue, place, demo, line: onLine, quiet: tag === "failed", run: words => { if (canSend(words)) ask(words); } });
+  useEffect(() => onStatus(commands.status), [onStatus, commands.status]);
+  useEffect(() => () => onStatus(""), [onStatus]);
   // A control that waits says why, also to a screen reader that comes across it disabled.
   const described = (...ids: (string | false)[]) => ids.filter(Boolean).join(" ") || undefined;
   const button = (id: string, text: string, action: () => void, primary = false, disabled = false) => {
@@ -370,14 +396,22 @@ function Actions({ session, flow, blocked, saving, lastSeen, scrolling, pendingS
     return <button key={id} type="button" data-testid={id} className={primary ? "primary" : undefined} onClick={action} disabled={disabled}
       aria-keyshortcuts={accept ? "Control+Enter Meta+Enter" : escape ? "Escape" : undefined}
       aria-describedby={described(accept && "suggestion-reason", disabled && waits && "suggestion-blocked",
-        disabled && tooLong && (id === "regenerate" || id.startsWith("quick-")) && "suggestion-limit")}>
+        disabled && tooLong && id === "regenerate" && "suggestion-limit")}>
       {text}{(accept || escape) && <kbd aria-hidden="true">{copy[accept ? "key.accept" : "key.escape"]}</kbd>}
     </button>;
   };
-  const field = (id: string, label: string) => <input name="instruction" enterKeyHint="send" data-testid={id} aria-label={label} aria-invalid={tooLong || undefined}
-    aria-describedby={described(tooLong && "suggestion-limit", tag === "pending" && "suggestion-reason", tag === "stale" && "suggestion-stale",
-      tag === "failed" && "suggestion-message", waits && "suggestion-blocked")}
-    placeholder={label} value={value} onChange={e => setValue(e.target.value)} autoFocus={tag === "prompting"} disabled={waits} />;
+  const field = (id: string, label: string) => <>
+    <input name="instruction" enterKeyHint="send" data-testid={id} aria-label={label} aria-invalid={tooLong || undefined}
+      aria-describedby={described(tooLong && "suggestion-limit", tag === "pending" && "suggestion-reason", tag === "stale" && "suggestion-stale",
+        tag === "failed" && "suggestion-message", waits && "suggestion-blocked")}
+      placeholder={label} value={value} autoFocus={tag === "prompting"} disabled={waits} autoComplete="off" {...commands.field}
+      onChange={e => {
+        // A second slash after the manuscript's first types one slash where it was asked, and nothing else.
+        if (tag === "prompting" && flow.openedBySlash() && value === "/" && e.target.value === "//") flow.typeSlash();
+        else setValue(e.target.value);
+      }} />
+    {commands.list}
+  </>;
   const lengthWarning = tooLong && <p role="alert" id="suggestion-limit" className={styles.rationale}>
     {copy["ask.tooLong"].replace("{excess}", `${excess} ${excess === 1 ? "character" : "characters"}`)}
   </p>;
@@ -386,6 +420,8 @@ function Actions({ session, flow, blocked, saving, lastSeen, scrolling, pendingS
   const show = away && <button ref={showButton} type="button" data-testid="show"
     onClick={() => requestShow.current()}>{copy["pending.show"]}</button>;
   const model = "suggestion" in session && suggestionModelName(session.suggestion);
+  // A command key sends exactly what typing its name would.
+  const send = (id: CommandId) => void flow.request("submit", `/${id}`);
   let controls;
   switch (tag) {
     case "prompting": controls = <form className="action-bar" onSubmit={submit}>
@@ -394,8 +430,14 @@ function Actions({ session, flow, blocked, saving, lastSeen, scrolling, pendingS
         <button type="submit" className="primary" disabled={!canSubmit} aria-describedby={tooLong ? "suggestion-limit" : undefined}>{copy["ask.button"]}</button>
       </div>
       {lengthWarning}
-      {!session.target.emptyLine && ([['improve', copy['ask.improve']], ['shorten', copy['ask.shorten']], ['tone', copy['ask.tone']]] as const).map(([id, label]) =>
-        button(`quick-${id}`, label, () => void flow.request("submit", label), false, tooLong))}
+      {!session.target.emptyLine && <>
+        {edits.map(id => <button key={id} type="button" data-testid={`quick-${id}`} disabled={tooLong} aria-describedby={tooLong ? "suggestion-limit" : undefined}
+          onClick={() => send(id)}>{commandCopy[id].label}</button>)}
+        {/* The four tones would push Cancel off the row: one key opens them, each a command like the keys beside it. */}
+        <Menu label={copy["ask.tone"]} className={styles.tone!} describedBy={tooLong ? "suggestion-limit" : undefined} disabled={tooLong}>
+          {tones.map(id => <button key={id} type="button" data-testid={`quick-${id}`} className={styles.option} onClick={() => send(id)}>{commandRow(id, demo)}</button>)}
+        </Menu>
+      </>}
       {button("cancel", copy["generating.cancel"], flow.close)}
     </form>; break;
     case "generating": controls = <>
@@ -415,7 +457,7 @@ function Actions({ session, flow, blocked, saving, lastSeen, scrolling, pendingS
       <div className={styles.decisions}>
         {show}{tag === "pending" ? <>{button("accept", copy["pending.accept"], flow.accept, true, waits)}{button("reject", copy["pending.reject"], flow.close, false, saving)}</> : <>
           <button data-testid="accept" type="button" disabled>{copy["pending.accept"]}<kbd aria-hidden="true">{copy["key.accept"]}</kbd></button>
-          {button("regenerate", copy["stale.regenerate"], ask, true, waits || tooLong)}
+          {button("regenerate", copy["stale.regenerate"], () => ask(), true, waits || tooLong)}
           {button("dismiss", copy["stale.dismiss"], flow.close, false, saving)}
         </>}
       </div>

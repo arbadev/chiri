@@ -1,0 +1,26 @@
+{
+  "request": {
+    "markdown": "# Seed swap\n\nThe swap opens at 10:00 in the library hall. In fact, it is worth noting that we really need volunteers to set up tables before the doors open. Coffee is free.",
+    "target": {
+      "from": 13,
+      "to": 172
+    },
+    "original": "The swap opens at 10:00 in the library hall. In fact, it is worth noting that we really need volunteers to set up tables before the doors open. Coffee is free.",
+    "instruction": "/shorten",
+    "history": []
+  },
+  "expectations": {
+    "instruction": {
+      "shorter": true
+    },
+    "facts": [
+      "10:00",
+      "library hall"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  }
+}

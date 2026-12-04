@@ -233,8 +233,8 @@ test("Stage 3: ask", async ({ page }) => {
   await step("J3.2", async () => {
     await ask.click();
     await expect(prompt).toBeFocused();
-    await expect(prompt).toHaveAttribute("placeholder", "What should change?");
-    await expect(bar.getByRole("button")).toHaveText(["Ask", "Improve", "Shorten", "Fix tone", /^Cancel/]);
+    await expect(prompt).toHaveAttribute("placeholder", "What to change? / for commands");
+    await expect(bar.getByRole("button")).toHaveText(["Ask", "Improve", "Shorten", "Tone", /^Cancel/]);
     const sendButton = bar.getByRole("button", { name: "Ask", exact: true });
     await expect(sendButton).toBeDisabled();
     await page.keyboard.type("x");
@@ -329,7 +329,7 @@ test("Stage 3: ask", async ({ page }) => {
     await expect(editor.locator(":scope > p").nth(2)).toHaveText("");
     await page.keyboard.press("ControlOrMeta+k");
     await expect(prompt).toBeFocused();
-    await expect(prompt).toHaveAccessibleName("What would you like to write here?");
+    await expect(prompt).toHaveAccessibleName("What to write? / for commands");
     await expect(bar.getByRole("button")).toHaveText(["Ask", /^Cancel/]);
     await expect(marked).toBeVisible();
     await page.keyboard.press("Escape");
@@ -386,7 +386,7 @@ test("Stage 3: ask", async ({ page }) => {
     await editor.locator(":scope > p").filter({ hasText: /^$/ }).first().click();
     await send(page, "noop");
     await state(editor, "failed");
-    const rephrase = page.getByRole("textbox", { name: "Rephrase your request" });
+    const rephrase = page.getByRole("combobox", { name: "Rephrase your request" });
     await expect(rephrase).toHaveValue("noop");
     await rephrase.fill("Label the jars");
     await page.getByTestId("retry").click();
@@ -403,10 +403,79 @@ test("Stage 3: ask", async ({ page }) => {
     await expect(ask).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(prompt).toBeFocused();
-    await expect(prompt).toHaveAccessibleName("What would you like to write here?");
+    await expect(prompt).toHaveAccessibleName("What to write? / for commands");
     await page.keyboard.press("Escape");
     await expect(editor).toBeFocused();
     await expect(ask).toBeVisible();
+  });
+  const list = page.getByRole("listbox", { name: "Commands" }), options = list.getByRole("option");
+  const lines = (text: RegExp) => editor.locator(":scope > p").filter({ hasText: text });
+  await step("J3.12", async () => {
+    const before = (await draft(page)).markdown;
+    await page.keyboard.type("/");
+    await expect(prompt).toBeFocused();
+    await expect(prompt).toHaveValue("/");
+    await expect(list.getByRole("group", { name: "Write" }).getByRole("option")).toHaveText([/^Continue/, /^Summary/, /^Outline/]);
+    for (const option of await options.all()) await expect(option).toContainText("Needs an API key");
+    await page.keyboard.type("zz");
+    await expect(page.locator("p").filter({ hasText: "No command is called /zz. Enter sends your words as they are." })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await state(editor, "idle");
+    await page.keyboard.type("q");
+    await expect(lines(/^q$/)).toHaveCount(1);
+    await page.keyboard.press("Backspace");
+    await expect.poll(async () => (await draft(page)).markdown).toBe(before);
+  });
+  await step("J3.13", async () => {
+    await page.keyboard.type("//");
+    await state(editor, "idle");
+    await expect(lines(/^\/$/)).toHaveCount(1);
+    await page.keyboard.press("Backspace");
+    await expect(lines(/^\/$/)).toHaveCount(0);
+  });
+  await step("J3.14", async () => {
+    await drag(page, seed(editor), "A number of");
+    await page.keyboard.type("/");
+    await expect(prompt).toBeFocused();
+    await expect(editor.locator("[data-selection-focus]")).toHaveText("A number of");
+    await expect(list.getByRole("group", { name: "Edit" }).getByRole("option")).toHaveText([/^Improve/, /^Shorten/, /^Proofread/, /^Expand/]);
+    await expect(list.getByRole("group", { name: "Tone" }).getByRole("option")).toHaveCount(4);
+    await expect(list.getByRole("group", { name: "Shape and language" }).getByRole("option")).toHaveText([/^Bullets/, /^Translate/]);
+    await expect(options.first()).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ArrowDown");
+    await expect(options.nth(1)).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.type("sh");
+    await expect(options).toHaveText([/^Shorten/]);
+    await page.keyboard.press("Enter");
+    await state(editor, "pending");
+    await expect(editor.locator("del").filter({ hasText: "in small paper bags" })).toHaveCount(1);
+    await page.keyboard.type("/for");
+    await page.keyboard.press("Tab");
+    await expect(page.getByTestId("refine")).toHaveValue("/formal ");
+    await page.keyboard.type("keep it short");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#suggestion-reason")).toHaveText("Demo mode: used more formal wording.");
+    await expect(editor.locator("del").filter({ hasText: /^left$/ })).toHaveCount(1);
+    await expect(editor.locator("ins").filter({ hasText: /^contributed$/ })).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await state(editor, "idle");
+  });
+  await step("J3.15", async () => {
+    await drag(page, seed(editor), "A number of");
+    await ask.click();
+    await bar.getByRole("button", { name: "Tone", exact: true }).click();
+    const tones = page.locator(":popover-open").getByRole("button");
+    await expect(tones).toHaveText([/^Formal/, /^Friendly/, /^Confident/, /^Plain/]);
+    await expect(tones.first()).not.toContainText("Needs an API key");
+    for (const i of [1, 2, 3]) await expect(tones.nth(i)).toContainText("Needs an API key");
+    await tones.first().click();
+    await state(editor, "pending");
+    await expect(editor.locator("del").filter({ hasText: /^left$/ })).toHaveCount(1);
+    await expect(editor.locator("ins").filter({ hasText: /^contributed$/ })).toHaveCount(1);
+    await expect(page.locator("#suggestion-reason")).toHaveText("Demo mode: used more formal wording.");
+    await page.keyboard.press("Escape");
+    await state(editor, "idle");
+    expect((await draft(page)).markdown).toContain(seedShelf);
   });
 });
 
@@ -699,7 +768,7 @@ test("Stage 7: when it cannot help", async ({ page, context }) => {
     await state(editor, "failed");
     await expect(message).toHaveText("No change suggested.");
     await expect(why).toHaveText("Demo mode has no suggestion for this text; an API key enables real suggestions.");
-    await expect(field).toHaveValue("Improve");
+    await expect(field).toHaveValue("/improve");
     await expect(again).toHaveText("Try again");
     await expect(again).toBeEnabled();
     await expect(page.getByTestId("dismiss")).toHaveText(/^Dismiss/);
@@ -1250,7 +1319,8 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
         lowest = await page.locator(".action-bar").evaluate(bar =>
           bar.getBoundingClientRect().top - parseFloat(getComputedStyle(bar.closest(".ProseMirror-widget")!).marginBlockStart));
       }
-      await page.getByTestId("quick-tone").click();
+      await page.locator(".action-bar").getByRole("button", { name: "Tone", exact: true }).click();
+      await page.getByTestId("quick-formal").click();
       await state(editor, "pending");
       await expect(added).toHaveCount(3);
       expect(await preview(seed(editor))).toBe("We can use the seed shelf adjacent to the kitchen door this spring. Several neighbors have contributed beans and peas in small paper bags. Collect a handful to start a row of your own.");

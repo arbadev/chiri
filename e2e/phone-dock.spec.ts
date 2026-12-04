@@ -34,7 +34,7 @@ async function lowOnScreen(page: Page, editor: Locator, passage: Locator) {
 
 /** Tap at the passage's end, far from the earlier tap, which the editor would otherwise read as a double tap on a word;
  * ask, which leaves the page where it is; and measure once the reply has settled. */
-async function ask(page: Page, editor: Locator, passage: Locator, action: string) {
+async function ask(page: Page, editor: Locator, passage: Locator, action: string, menu?: string) {
   const { width, height } = (await passage.boundingBox())!;
   await passage.tap({ position: { x: width - 3, y: height - 3 } });
   const asked = await page.evaluate(() => scrollY);
@@ -42,6 +42,7 @@ async function ask(page: Page, editor: Locator, passage: Locator, action: string
   await expect(editor).toHaveAttribute("data-session-state", "prompting");
   expect(await page.evaluate(() => scrollY)).toBe(asked);
   const replied = page.waitForResponse(response => response.url().endsWith("/api/suggestions"));
+  if (menu) await page.locator(".action-bar").getByRole("button", { name: menu, exact: true }).tap();
   await page.getByTestId(action).tap();
   await replied;
   await expect(editor).toHaveAttribute("data-session-state", "pending");
@@ -67,10 +68,10 @@ function liftedByTheOverlap(place: Awaited<ReturnType<typeof ask>>) {
 }
 
 test("on a touch phone, a reply's taller dock lifts a passage already low on screen by the overlap alone", async ({ page }) => {
-  // The validator's steps on the starter, with the seed-shelf paragraph as low as asking allows: tap, Ctrl/⌘ K, Fix tone.
+  // The validator's steps on the starter, with the seed-shelf paragraph as low as asking allows: tap, Ctrl/⌘ K, Tone, Formal.
   const editor = await open(page), seed = editor.getByRole("paragraph").filter({ hasText: "seed shelf by" });
   await lowOnScreen(page, editor, seed);
-  liftedByTheOverlap(await ask(page, editor, seed, "quick-tone"));
+  liftedByTheOverlap(await ask(page, editor, seed, "quick-formal", "Tone"));
 });
 
 const filler = Array(12).fill("An unchanged paragraph that sits above the passage.");

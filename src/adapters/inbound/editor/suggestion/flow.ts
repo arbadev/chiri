@@ -1,12 +1,13 @@
 import { GapCursor } from "@tiptap/pm/gapcursor";
 import { closeHistory } from "@tiptap/pm/history";
 import type { Fragment, Node } from "@tiptap/pm/model";
-import { Selection, type Transaction } from "@tiptap/pm/state";
+import { type EditorState, Plugin, Selection, type Transaction } from "@tiptap/pm/state";
 import { Mapping, Transform } from "@tiptap/pm/transform";
 import { DecorationSet } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
 import { Effect, Result } from "effect";
 import { type KeyboardEvent as ReactKeyboardEvent, useState } from "react";
+import { flushSync } from "react-dom";
 import { applySuggestion, carrySuggestion } from "../../../../domain/document";
 import { InvalidGeneratorOutput, NoChangeSuggested } from "../../../../domain/errors";
 import { replacementLimit, MAX_MARKDOWN_LENGTH } from "../../../../domain/limits";
@@ -37,6 +38,16 @@ export function precedingKey(doc: Node, index: number) {
   let start = Math.max(0, index - 1);
   while (start > 0 && doc.child(start).type.name === "bulletList") start--;
   return doc.content.content.slice(start, index).map(node => `${node.type.name}:${node.content.size > 0}`);
+}
+
+// A selection that lies in code keeps its slash: a code block at either end, or code-marked text throughout.
+function inCode({ selection: { $from, $to, from, to }, doc }: EditorState) {
+  if ($from.parent.type.spec.code || $to.parent.type.spec.code) return true;
+  let text = false, prose = false;
+  doc.nodesBetween(from, to, (node, _pos, parent) => {
+    if (node.isText) { text = true; prose ||= !parent?.type.spec.code && !node.marks.some(mark => mark.type.spec.code); }
+  });
+  return text && !prose;
 }
 
 export function selectionTarget(editor: Editor, mapped?: TextRange) {
@@ -79,6 +90,10 @@ type Notice = "stale.gone" | "goneFromBar" | "ask.nothingToEdit" | null;
 export function connectSuggestion(editor: Editor, documents: Documents, render: (session: Session) => void, notice: (message: Notice) => void) {
   editor.registerPlugin(overlayPlugin);
   editor.registerPlugin(focusPlugin);
+  // "/" asks only while the controls listen (idle, saving not blocked); a prompt it opens starts with the slash.
+  let slashes = false, openedBySlash = false;
+  // Typed text, not a key, so a phone keyboard or an input method's slash counts too; the slash itself is never inserted.
+  editor.registerPlugin(new Plugin({ props: { handleTextInput: (view, _from, _to, text) => text === "/" && !view.composing && askBySlash() } }));
   const overlay = () => overlayKey.getState(editor.state)!;
   const bar = document.createElement("div");
   bar.contentEditable = "false";
@@ -186,15 +201,29 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
       session.dispatch({ _tag: "failure", requestId, error: new InvalidGeneratorOutput() });
     }
   });
-  function ask() {
+  // slash: asked by "/", which quietly types itself instead when there is nothing to ask about.
+  function ask(slash = false) {
     const selection = selectionTarget(editor);
-    if (session.current()._tag !== "idle") return;
-    if (!selection) return notice("ask.nothingToEdit");
-    const focus = selectionFocus(editor.state.doc, editor.state.selection, selection.range);
-    if (focus === "") return notice("ask.nothingToEdit");
+    if (session.current()._tag !== "idle") return false;
+    const focus = selection ? selectionFocus(editor.state.doc, editor.state.selection, selection.range) : "";
+    if (!selection || focus === "") {
+      if (!slash) notice("ask.nothingToEdit");
+      return false;
+    }
     inheritedSelection = !editor.state.selection.empty;
+    openedBySlash = slash;
     notice(null);
     session.dispatch({ _tag: "ask", target: selection.target, focus }, { range: selection.range });
+    return true;
+  }
+  // "/" asks by command on an empty line, where the idea prompt is offered, or on selected words outside code.
+  function askBySlash() {
+    const { state } = editor, { selection } = state, { $from } = selection;
+    if (!slashes || session.current()._tag !== "idle") return false;
+    const line = selection.empty && $from.depth === 1 && $from.parent.type.name === "paragraph" && !$from.parent.content.size;
+    if (line ? (state.storedMarks ?? $from.marks()).some(mark => mark.type.spec.code) : selection.empty || inCode(state)) return false;
+    // Render the prompt now: the next key, however soon, belongs in its field.
+    return flushSync(() => ask(true));
   }
   function close(refocus = true) {
     const state = session.current(), tag = state._tag;
@@ -445,7 +474,12 @@ export function connectSuggestion(editor: Editor, documents: Documents, render: 
     settled.observe(editor.view.dom, { attributeFilter: ["data-session-state"] });
   }
   return {
-    bar, ask, close: () => close(), request, accept: () => void accept(), reveal, current: session.current,
+    bar, ask: () => void ask(), close: () => close(), request, accept: () => void accept(), reveal, current: session.current,
+    listenForSlash: (on: boolean) => { slashes = on; }, openedBySlash: () => openedBySlash,
+    // Whether the passage that Regenerate or Try again would ask about now is still an empty line.
+    liveLine: () => { const { range } = overlay(); return !!(range && selectionTarget(editor, range)?.target.emptyLine); },
+    // A second slash: close the prompt and type one slash in place of the caret or selection it was asked from.
+    typeSlash: () => { closeAll(); editor.view.dispatch(editor.state.tr.insertText("/").scrollIntoView()); },
     focusText: () => editor.view.focus(), cancelCaretReveal,
     revealEditedCaret: () => {
       if (!editedIntoStale) return;

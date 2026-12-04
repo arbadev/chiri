@@ -1,16 +1,24 @@
+import type { CommandId } from "../../../domain/commands";
 import { MAX_INSTRUCTION_LENGTH, MAX_MARKDOWN_LENGTH } from "../../../domain/limits";
 
 export const copy = {
   "ask.button": "Ask",
   "ask.open": "Ask AI",
   "ask.open.tooltip": "Ask the AI co-author to edit the selected text",
-  "ask.placeholder": "What should change?",
-  "ask.idea": "What would you like to write here?",
+  "ask.placeholder": "What to change? / for commands",
+  "ask.idea": "What to write? / for commands",
   "ask.rephrase": "Rephrase your request",
   "ask.tooLong": `{excess} over the ${MAX_INSTRUCTION_LENGTH}-character limit.`,
-  "ask.improve": "Improve",
-  "ask.shorten": "Shorten",
-  "ask.tone": "Fix tone",
+  "ask.tone": "Tone",
+  "commands.label": "Commands",
+  "commands.count": "{count} commands. Enter runs the marked one; Tab completes its name.",
+  "commands.countOne": "{count} command. Enter runs it; Tab completes its name.",
+  "commands.none": "No command is called {name}. Enter sends your words as they are.",
+  "commands.needsKey": "Needs an API key",
+  "commands.edit": "Edit",
+  "commands.tone": "Tone",
+  "commands.shape": "Shape and language",
+  "commands.write": "Write",
   generating: "Working on it…",
   "generating.cancel": "Cancel",
   "key.ask": "Ctrl/⌘ K",
@@ -140,3 +148,20 @@ export const copy = {
   "announce.leftUnsaved": "Left “{title}” without saving.",
   "announce.suggestionClosed": "Closed the suggestion in “{title}”.",
 } as const;
+
+// Each command's name on its button and in the list, the one line that says what it does, and its group in the list.
+export const commandCopy = {
+  improve: { group: "edit", label: "Improve", hint: "Clearer and tighter, every fact kept" },
+  shorten: { group: "edit", label: "Shorten", hint: "Noticeably shorter, no fact lost" },
+  fix: { group: "edit", label: "Proofread", hint: "Spelling, grammar and punctuation only" },
+  expand: { group: "edit", label: "Expand", hint: "A sentence or two from what the note says" },
+  formal: { group: "tone", label: "Formal", hint: "Professional, complete sentences" },
+  friendly: { group: "tone", label: "Friendly", hint: "Warm, everyday words" },
+  confident: { group: "tone", label: "Confident", hint: "Direct, without hedging" },
+  plain: { group: "tone", label: "Plain", hint: "Everyday words, short sentences" },
+  bullets: { group: "shape", label: "Bullets", hint: "A list, one point for each item" },
+  translate: { group: "shape", label: "Translate", hint: "Into the language you name after it" },
+  continue: { group: "write", label: "Continue", hint: "The next paragraph, in the same voice" },
+  summary: { group: "write", label: "Summary", hint: "This section in two or three sentences" },
+  outline: { group: "write", label: "Outline", hint: "Three to six points that could follow" },
+} as const satisfies Record<CommandId, { group: "edit" | "tone" | "shape" | "write"; label: string; hint: string }>;

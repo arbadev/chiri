@@ -79,6 +79,25 @@ async function pending(page: Page, id: string) {
   await page.goto(`/d/${id}`); await saved(page); await propose(page);
 }
 
+// AI-6: a command runs the same in shared storage, and neither its slash nor its pending change reaches the server before Accept.
+test("a slash command on a selection runs in shared storage, and only Accept stores its change", async ({ page, request }) => {
+  const id = randomUUID(), address = `/api/documents/${id}`;
+  expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: proposalDocument } })).status()).toBe(201);
+  await page.goto(`/d/${id}`); await saved(page); await connected(page);
+  const paragraph = editor(page).locator("p").first();
+  await paragraph.click();
+  await paragraph.evaluate(el => { const node = el.firstChild!, at = node.textContent!.indexOf("utilize"); getSelection()!.setBaseAndExtent(node, at, node, at + 7); });
+  await page.keyboard.type("/im");
+  await expect(page.getByRole("combobox")).toHaveValue("/im");
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveText([/^Improve/]);
+  await page.keyboard.press("Enter");
+  await expect(editor(page)).toHaveAttribute("data-session-state", "pending");
+  expect((await (await request.get(address)).json()).markdown).toBe(proposalDocument);
+  await page.getByTestId("accept").click();
+  await expect(editor(page)).toHaveAttribute("data-session-state", "idle");
+  await expect.poll(async () => (await (await request.get(address)).json()).markdown).toBe("# Proposal\n\nWe use clear words.\n\nNotes.");
+});
+
 test("Accept checks the other browser's stored passage before their live edit arrives", async ({ page, browser, request, baseURL }) => {
   const id = randomUUID(), address = `/api/documents/${id}`;
   expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: storedPassage } })).status()).toBe(201);
@@ -486,7 +505,7 @@ for (const stay of [true, false]) {
     }
     await page.route("**/api/collaboration/**", route => route.abort()); // No peer or relay can hold this tab's draft.
     const choose = async (title: string) => {
-      await page.keyboard.press("ControlOrMeta+o"); await page.getByRole("combobox").fill(title);
+      await page.keyboard.press("ControlOrMeta+o"); await page.getByRole("combobox", { name: copy["documents.find"] }).fill(title);
       await page.getByRole("option").getByText(title, { exact: true }).click();
     };
     await page.goto(elsewhere); await saved(page); await choose(id);
