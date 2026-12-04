@@ -36,7 +36,7 @@
 .invite button { flex: none; min-block-size: var(--control-height); border-color: var(--control-border); font-size: inherit; }
 /* The writers here, always in view under the Chiri mark: this writer first, then one mark each for the others, and "+N" for
    those without room. Alone, the row says so beside the one mark. With others it is the whole row, so room can be measured. */
-.roster { display: flex; align-items: center; gap: var(--space-3); flex: 0 1 auto; min-inline-size: 0; }
+.roster { display: flex; align-items: center; gap: var(--space-3); flex: 0 1 auto; min-inline-size: 0; min-block-size: var(--control-height); }
 .roster[data-crowd] { flex: 1 1 0; }
 /* The first pen stands on the page margin, under the Chiri mark; its hover and target reach a little past it. */
 .people { --mark-pad: var(--space-2); position: relative; display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; margin: 0 0 0 calc(-1 * (var(--mark-pad) + 1px)); padding: 0; list-style: none; }

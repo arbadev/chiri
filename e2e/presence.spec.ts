@@ -541,6 +541,36 @@ test("a name set in the writer's own entry reaches the other browser's header, c
   } finally { await first.close(); await second.close(); }
 });
 
+test("naming yourself the same as the other writer numbers both and announces the new roster, not a rename; clearing the name takes the numbers away", async ({ browser, baseURL }) => {
+  const id = randomUUID(), url = `${baseURL}/d/${id}`, first = await browser.newContext(), second = await browser.newContext();
+  try {
+    await seed(first, id); await listen(first); await named("Mina")(second);
+    const a = await first.newPage(); await a.goto(url); await connected(a);
+    const b = await second.newPage(); await b.goto(url); await connected(b);
+    await expect(presence(a)).toHaveText(arrived("Mina"));
+    const setName = async (value: string) => {
+      await mine(a).click();
+      await expect(slip(a).getByLabel(copy["collab.name"])).toBeFocused();
+      await a.keyboard.press("ControlOrMeta+a"); await a.keyboard.press("Backspace");
+      if (value) await a.keyboard.type(value);
+      await a.keyboard.press("Enter");
+    };
+    await setName("Mina");
+    // Both are Mina now. Each browser numbers them the same way: what this one prints for the other is how the other prints itself.
+    await expect(pens(a).locator("bdi")).toHaveText(/^Mina \([12]\)$/); await expect(label(a)).toHaveText(/^Mina \([12]\)$/);
+    const theirs = (await pens(a).locator("bdi").textContent())!, mineNow = (await label(a).textContent())!;
+    expect(theirs).not.toBe(mineNow);
+    await expect(label(b)).toHaveText(theirs); await expect(pens(b).locator("bdi")).toHaveText(mineNow);
+    await expect(presence(a)).toHaveText(joined(theirs)); // The new roster is said, not a fictitious rename.
+    await setName("  ");
+    await expect(pens(a).locator("bdi")).toHaveText("Mina"); await expect(label(a)).toHaveText(copy["collab.guest"]);
+    await expect(presence(a)).toHaveText(joined("Mina"));
+    const said = await heard(a);
+    expect(said).toEqual([copy["collab.connected.alone"], arrived("Mina"), joined(theirs), joined("Mina")]);
+    expect(said.join(" ")).not.toContain(" is now ");
+  } finally { await first.close(); await second.close(); }
+});
+
 test("a writer names themselves from their own entry by keyboard: the first key goes in the field, Enter sets, Esc leaves a suggestion alone, and focus goes back where it came from", async ({ browser, baseURL }) => {
   const id = randomUUID(), url = `${baseURL}/d/${id}`, context = await browser.newContext();
   try {
@@ -820,12 +850,18 @@ for (const width of [1280, 360]) {
       expect(now.height).toBe(solo.height); expect(now.width).toBeLessThanOrEqual(width);
       expect(new Set(now.marks.map(mark => mark.top)).size, "one row").toBe(1);
       expect(now.rowHeight).toBeLessThanOrEqual(phone ? 44 : 34);
+      // On a phone every mark, this writer's own and "+N" included, has the full 44px target: its edges reach past the 28px the eye sees, and no other control takes them.
+      if (phone) for (const reach of await a.evaluate(() => [...document.querySelectorAll<HTMLElement>("header ul > li:not([data-overflow]) > button")].map(button => {
+        const box = button.getBoundingClientRect(), x = box.left + box.width / 2;
+        return [box.height < 44, document.elementFromPoint(x, box.top - 7)?.closest("button") === button, document.elementFromPoint(x, box.bottom + 7)?.closest("button") === button];
+      }))) expect(reach).toEqual([true, true, true]);
       // The full list: every other writer, in order, named, with the one that has a caret ready to be gone to.
       await more(a).click();
       await expect(everyone(a)).toBeVisible();
       await expect(everyone(a).getByRole("button")).toHaveCount(total);
       await expect(everyone(a).locator("button:disabled")).toHaveCount(1);
       await expect(everyone(a).getByRole("button", { name: `${names.at(-1)} — no caret in the text` })).toBeDisabled();
+      await expect(everyone(a).getByRole("button", { name: `${names.at(-1)} — no caret in the text` })).toHaveCSS("cursor", "not-allowed");
       await expect(everyone(a).getByRole("button", { name: `Go to ${names[0]}` })).toBeFocused(); // The first writer who can be gone to.
       await a.keyboard.press("Escape");
       await expect(everyone(a)).toBeHidden(); await expect(more(a)).toBeFocused(); // Back on the control that opened it.

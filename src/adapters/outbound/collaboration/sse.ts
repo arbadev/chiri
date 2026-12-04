@@ -69,7 +69,7 @@ export function makeSseTransport(mergeUpdates: (updates: Uint8Array[]) => Uint8A
               return done.promise;
             }).catch(() => { counted = false; });
           }
-          const listen =(name: string, decode: (data: unknown) => Incoming) => stream.addEventListener(name, (event: MessageEvent<string>) => {
+          const listen = (name: string, decode: (data: unknown) => Incoming) => stream.addEventListener(name, (event: MessageEvent<string>) => {
             if (source !== stream) return;
             try {
               if (name !== "hello" && !connected) return reconnect();
