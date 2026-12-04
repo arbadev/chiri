@@ -7,7 +7,7 @@ The whole flow of Chiri, in the order a writer meets it. Follow it with the app 
 - **A suggestion is saved only when you accept it.** A pending suggestion is never saved; only **Accept** writes it into your draft.
 - **Two marks.** *(hard by hand)* marks a step demo mode will not show you on its own: it answers at once, with short reasons and no links, and a full or damaged browser store takes arranging. Read such a step and move on; the browser test that follows this journey arranges it. *(real model)* needs a provider row in `.env.local`, and that test does not walk it.
 
-Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is the one that starts “We are able to make use of the seed shelf”.
+Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is the one that starts “We are able to make use of the seed shelf”. “A number of” always means those words in that paragraph; the note's first lines only name them.
 
 ## 1. Open it
 

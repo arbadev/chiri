@@ -8,7 +8,7 @@ Chiri is a Markdown editor that shows an AI co-author’s changes in place befor
 
 1. In a fresh clone with Node.js 24 or later, run `npm ci && cp .env.example .env.local`.
 2. In your private `.env.local`, set `SUGGESTION_PROVIDER=openrouter` and fill in `OPENROUTER_API_KEY`. Keep `OPENROUTER_MODEL=openai/gpt-6-luna` and `OPENROUTER_EFFORT=none` from the example.
-3. Run `npm run dev -- --hostname 127.0.0.1`. Open the printed URL, select “A number of” in the starter note and choose **Ask AI → Improve**.
+3. Run `npm run dev -- --hostname 127.0.0.1`. Open the printed URL, select “A number of” in the paragraph under the starter note's instructions and choose **Ask AI → Improve**.
 
 **No key?** Run `npm ci` and `npm run dev` without creating `.env.local`, or set `SUGGESTION_PROVIDER=fake` if you already copied it. Try the same edit: Demo mode proposes “Several” using fixed rules, not a model.
 
