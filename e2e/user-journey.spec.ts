@@ -140,7 +140,7 @@ test("Stage 1: open it", async ({ page }) => {
   await step("J1.2", async () => {
     await expect(editor.getByRole("heading", { level: 1 })).toHaveText("A shelf for spare seeds");
     await expect(editor.locator(":scope > p")).toHaveText([
-      "Try the draft below. Select the three words before “neighbors” in the next paragraph. Choose Ask AI, then Improve. Your AI co-author marks a change. Accept it, Reject it, or type “shorter” and press Enter to refine. Undo takes back an accepted edit. With just a cursor, Ctrl/⌘ K asks about the whole paragraph.", seedShelf,
+      "Select A number of below and choose Ask AI, then Improve. Or press Ctrl/⌘ K in any paragraph and type / for the commands.", seedShelf,
     ]);
     await expect(editor.getByRole("listitem")).toHaveText(items);
   });
@@ -1264,7 +1264,7 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
     await expect(editor).toBeFocused();
     await send(page, "Improve");
     await state(editor, "pending");
-    await expect(added).toHaveText(["can use", "Several"]);
+    await expect(added).toHaveText(["Several", "can use", "Several"]); // The first is in the lead, which names “A number of”.
     await expect(refine).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(editor).toBeFocused();
@@ -1330,6 +1330,8 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
       if (low) {
         await page.keyboard.press("Escape");
         await state(editor, "idle");
+        // The shorter starter lead leaves too little page above the passage at 740 to reach the lowest spot; at 640 the docked bar, and that spot, stand 100px higher.
+        await page.setViewportSize({ width: 360, height: 640 }); lowest -= 100;
         await seed(editor).evaluate((el, end) => scrollBy(0, el.getBoundingClientRect().bottom - end), lowest - 1);
         expect(Math.abs(await seed(editor).evaluate(el => el.getBoundingClientRect().bottom) - (lowest - 1))).toBeLessThan(1);
       }
@@ -1515,8 +1517,11 @@ test("Stage 10: keys, long passages and small screens", async ({ page }) => {
   await step("J10.9", async () => {
     await page.keyboard.press("Escape");
     await state(editor, "idle");
-    await caret(editor.getByRole("paragraph").first());
-    const words = "Try the draft";
+    const lead = editor.getByRole("paragraph").first();
+    await caret(lead);
+    // The lead's first three words as they stand: J10.3 accepted an Improve of the whole note, the lead's named words too.
+    const words = (await lead.innerText()).split(" ").slice(0, 3).join(" ");
+    expect(words).toBe("Select Several below");
     for (let selecting = 0; selecting < words.length; selecting++) await page.keyboard.press("Shift+ArrowRight");
     await expect.poll(() => selected(page)).toBe(words);
     await expect(page.getByTestId("ask")).toBeVisible();

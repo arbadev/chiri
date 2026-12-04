@@ -109,7 +109,7 @@ test("Shift+Tab returns a caret to the text, not the original selection or a hel
     await expect(editor).toBeFocused();
     await page.keyboard.press("Backspace");
     await state(editor, "stale");
-    expect(await markdown(editor)).toBe(text.replace("A number of", "A number o"));
+    expect(await markdown(editor)).toBe(text.replace("A number of neighbors", "A number o neighbors"));
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.press("Backspace");
     await state(editor, "idle");
@@ -160,7 +160,7 @@ for (const [instruction, interrupted] of [["shorter", "generating"], ["fail:Gene
       await expect(editor).toBeFocused();
       await page.keyboard.press("Backspace");
       await state(editor, "stale");
-      expect(await markdown(editor)).toBe(sent.replace("A number of", "A number o"));
+      expect(await markdown(editor)).toBe(sent.replace("A number of neighbors", "A number o neighbors"));
     } finally { release(); }
   });
 }

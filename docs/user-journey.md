@@ -12,7 +12,7 @@ Ctrl/⌘ is Ctrl on Windows and Linux, ⌘ on a Mac. The seed-shelf paragraph is
 ## 1. Open it
 
 - **J1.1** Open the page. The header shows the **Chiri** mark, the title “A shelf for spare seeds”, the badge “Demo mode”, “Saved” and **Theme**.
-- **J1.2** Read the sheet. The starter note has that title, instructions for trying **Ask AI** and **Improve** on the three words before “neighbors”, the seed-shelf paragraph and a list of two items. It tells you how to send a refinement: type it and press Enter.
+- **J1.2** Read the sheet. The starter note has that title, then two sentences on how to ask: select “A number of” below and choose **Ask AI**, then **Improve**, or press Ctrl/⌘ K in any paragraph and type `/` for the commands. Then come the seed-shelf paragraph and a list of two items.
 
 ## 2. Write
 

@@ -225,7 +225,7 @@ test("while storage refuses saves, a pending suggestion keeps its bar, says why,
   await page.getByTestId("quick-improve").click();
   await expect(editor).toHaveAttribute("data-session-state", "pending");
   await refuseSaves(page, true);
-  await typeAtEnd(page, "Try the draft below", " Kept.");
+  await typeAtEnd(page, "in any paragraph", " Kept.");
   await expect(editor).toHaveAttribute("data-save-state", "unavailable");
   await expect(accept).toBeDisabled();
   await expect(refine).toBeDisabled();
@@ -245,17 +245,17 @@ test("while storage refuses saves, a pending suggestion keeps its bar, says why,
   await page.keyboard.type("shorter please");
   expect(await scrolls).toBe(false);
   await expect(editor).toHaveAttribute("data-session-state", "pending");
-  await expect(first).toHaveText(/asks about the whole paragraph\. Kept\.$/);
+  await expect(first).toHaveText(/type \/ for the commands\. Kept\.$/);
   await page.keyboard.press("ControlOrMeta+Enter");
   // Wait for the save that Accept tried, so it cannot land after storage is allowed again.
   await page.evaluate(() => navigator.locks.request(`chiri:document:${localStorage.getItem("chiri:current-document")}`, () => undefined));
   await expect(editor).toHaveAttribute("data-session-state", "pending");
   // Typing on while storage still refuses keeps the decisions waiting: no flash of "Saving…".
-  await typeAtEnd(page, "Try the draft below", " More.");
+  await typeAtEnd(page, "in any paragraph", " More.");
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
   expect([await editor.getAttribute("data-save-state"), await accept.isDisabled()]).toEqual(["unavailable", true]);
   await refuseSaves(page, false);
-  await typeAtEnd(page, "Try the draft below", " Again.");
+  await typeAtEnd(page, "in any paragraph", " Again.");
   await expect(editor).toHaveAttribute("data-save-state", "saved");
   await expect(accept).toBeEnabled();
   await expect(refine).toBeEnabled();
@@ -264,7 +264,7 @@ test("while storage refuses saves, a pending suggestion keeps its bar, says why,
   await accept.click();
   await expect(editor).toHaveAttribute("data-session-state", "idle");
   const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem(`chiri:document:${localStorage.getItem("chiri:current-document")}`)!).markdown as string);
-  await expect.poll(stored).toContain("asks about the whole paragraph. Kept. More. Again.\n\nWe can use the seed shelf");
+  await expect.poll(stored).toContain("type **/** for the commands. Kept. More. Again.\n\nWe can use the seed shelf");
 });
 
 test("Accept on unsaved typing merges another tab's sentence; one undo reverses only Accept", async ({ page: a, context }) => {
@@ -276,10 +276,10 @@ test("Accept on unsaved typing merges another tab's sentence; one undo reverses 
   await a.getByTestId("quick-improve").click();
   await expect(first).toHaveAttribute("data-session-state", "pending");
   const b = await context.newPage(), second = await open(b);
-  await typeAtEnd(b, "Try the draft below", " Theirs.");
+  await typeAtEnd(b, "in any paragraph", " Theirs.");
   await expect(second).toHaveAttribute("data-save-state", "saved");
   // Accept right after typing: its own save is the one that meets the other tab's revision.
-  await typeAtEnd(a, "Try the draft below", " Mine.");
+  await typeAtEnd(a, "in any paragraph", " Mine.");
   await a.keyboard.press("ControlOrMeta+Enter");
   await expect(first).toHaveAttribute("data-session-state", "idle");
   await expect(seed).toHaveText(/^We can use the seed shelf/);
@@ -307,7 +307,7 @@ for (const action of ["conflict", "quota", "unavailable", "type", "refine", "rej
     await expect(first).toHaveAttribute("data-session-state", "pending");
     const reload = action === "reject then reload" || action === "type then reload";
     if (action === "conflict" || reload) {
-      await typeAtEnd(b, "Try the draft below", " B's new sentence.");
+      await typeAtEnd(b, "in any paragraph", " B's new sentence.");
       await expect(second).toHaveAttribute("data-save-state", "saved");
     }
     const before = await stored();
@@ -332,7 +332,7 @@ for (const action of ["conflict", "quota", "unavailable", "type", "refine", "rej
     if (action === "quota") await refuseSaves(a, true);
     if (action === "unavailable") await a.evaluate(() => { Storage.prototype.getItem = () => { throw new DOMException("Denied", "SecurityError"); }; });
     if (action === "refine") await a.getByTestId("refine").fill("Keep my instruction");
-    if (action === "type" || action === "type then reload") await typeAtEnd(a, "Try the draft below", " Still writing.");
+    if (action === "type" || action === "type then reload") await typeAtEnd(a, "in any paragraph", " Still writing.");
     if (action === "reject" || action === "reject then reload") await a.getByTestId("reject").click();
     if (reload) {
       const typed = action === "type then reload", { id, revision } = JSON.parse(before);
@@ -369,7 +369,7 @@ for (const action of ["conflict", "quota", "unavailable", "type", "refine", "rej
       await expect(first).toHaveAttribute("data-session-state", "pending");
       await expect(a.getByTestId("accept")).toBeDisabled();
       expect(await words()).toEqual(original);
-      await typeAtEnd(a, "Try the draft below", " Kept after refusal.");
+      await typeAtEnd(a, "in any paragraph", " Kept after refusal.");
       await expect(first).toContainText(" Kept after refusal.");
       if (action === "conflict") {
         await a.keyboard.press("ControlOrMeta+z");
@@ -387,7 +387,7 @@ for (const action of ["conflict", "quota", "unavailable", "type", "refine", "rej
     if (action === "type") {
       const { revision, markdown } = JSON.parse(before);
       expect(JSON.parse(await stored())).toMatchObject({ revision: revision + 1,
-        markdown: (markdown as string).replace("whole paragraph.", "whole paragraph. Still writing.") });
+        markdown: (markdown as string).replace("for the commands.", "for the commands. Still writing.") });
     } else if (action === "documents slip") {
       await expect(a.getByRole("combobox", { name: copy["documents.find"] })).toBeFocused();
       await a.keyboard.insertText("search, not an edit");
@@ -408,7 +408,7 @@ test("a refinement whose own save fails keeps the suggestion and its words, and 
   await page.evaluate(() => {
     void navigator.locks.request(`chiri:document:${localStorage.getItem("chiri:current-document")}`, () => new Promise<void>(resolve => addEventListener("release-save", () => resolve(), { once: true })));
   });
-  await typeAtEnd(page, "Try the draft below", " Kept.");
+  await typeAtEnd(page, "in any paragraph", " Kept.");
   const sent: string[] = [];
   page.on("request", req => { if (req.url().endsWith("/api/suggestions")) sent.push(req.url()); });
   await refine.fill("shorter");
@@ -422,7 +422,7 @@ test("a refinement whose own save fails keeps the suggestion and its words, and 
   await expect(page.getByTestId("save-blocked")).toBeFocused();
   expect(sent).toEqual([]);
   await refuseSaves(page, false);
-  await typeAtEnd(page, "Try the draft below", " Again.");
+  await typeAtEnd(page, "in any paragraph", " Again.");
   await expect(editor).toHaveAttribute("data-save-state", "saved");
   await expect(refine).toBeEnabled();
   await expect(refine).toHaveValue("shorter");
@@ -447,13 +447,13 @@ for (const [name, reach, action] of [
     await reach(page);
     await expect(editor).toHaveAttribute("data-session-state", action === "retry" ? "failed" : "stale");
     await refuseSaves(page, true);
-    await typeAtEnd(page, "Try the draft below", " Kept.");
+    await typeAtEnd(page, "in any paragraph", " Kept.");
     await expect(editor).toHaveAttribute("data-save-state", "unavailable");
     await expect(page.getByTestId(action)).toBeDisabled();
     await expect(why).toBeVisible();
     await expect(page.getByTestId("dismiss")).toBeEnabled();
     await refuseSaves(page, false);
-    await typeAtEnd(page, "Try the draft below", " Again.");
+    await typeAtEnd(page, "in any paragraph", " Again.");
     await expect(editor).toHaveAttribute("data-save-state", "saved");
     await expect(page.getByTestId(action)).toBeEnabled();
     await expect(why).toHaveCount(0);

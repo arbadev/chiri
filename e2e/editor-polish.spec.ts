@@ -162,7 +162,7 @@ for (const width of [1280, 1512, 1728]) {
     const editor = page.getByTestId("editor"), ask = page.getByTestId("ask");
     await expect(editor).toHaveAttribute("data-save-state", "saved");
     // The owner's selection, README step 3's words, words in the heading and in a list, and a selection that starts a line.
-    for (const [start, end] of [[". Select the three words"], ["A number of", "of"], ["spare seeds", "seeds"], ["variety on the bag", "bag"], ["We are able"]] as const) {
+    for (const [start, end] of [[". Or press"], ["A number of neighbors", "of"], ["spare seeds", "seeds"], ["variety on the bag", "bag"], ["We are able"]] as const) {
       await selectRun(editor, start, end);
       await expect(ask).toBeVisible();
       await expect.poll(() => askPlacement(page)).toMatchObject({ covered: "", inMargin: true, level: true, reachable: true });
@@ -181,7 +181,7 @@ test("Ask AI keeps the margin on resize even when only its label can fit", async
   await page.goto("/");
   const editor = page.getByTestId("editor"), ask = page.getByRole("button", { name: "Ask AI", exact: true });
   await expect(editor).toHaveAttribute("data-save-state", "saved");
-  await selectRun(editor, "A number of", "of");
+  await selectRun(editor, "A number of neighbors", "of");
   await expect(ask).toBeVisible();
   for (const [width, placement] of [[820, "label"], [1024, "full"], [820, "label"], [740, "above"], [820, "label"]] as const) {
     await setWidth(width);

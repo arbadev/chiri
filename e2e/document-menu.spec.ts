@@ -228,7 +228,7 @@ test("the leave question owns the keys while a refused save and proposal wait be
   const starter = address(page), [other] = await keep(page, [{ markdown: "# Seed swap" }]);
   await improve(page);
   await refuseSaves(page, starter.slice("/d/".length));
-  const note = editor(page).getByRole("paragraph").filter({ hasText: "Try the draft below" });
+  const note = editor(page).getByRole("paragraph").filter({ hasText: "in any paragraph" });
   await caretAtEnd(note);
   await page.keyboard.type(" Unsaved.");
   await expect(editor(page)).toHaveAttribute("data-save-state", "unavailable");

@@ -6,7 +6,7 @@ import { themeKey, themes } from "../src/design/themes";
 import { connected, mine, more, pens, roster } from "./collaboration-helpers";
 import { selectText } from "./select-text";
 
-// DSN-9: the interface improvements the final audit proposed, by its finding numbers (4, 5, 8, 13).
+// DSN-9: the interface improvements the final audit proposed, by its finding numbers (4, 5, 8, 11, 13).
 const starter = readFileSync(new URL("../src/content/starter.md", import.meta.url), "utf8");
 const editorOf = (page: Page) => page.getByTestId("editor");
 const state = (page: Page, name: string) => expect(editorOf(page)).toHaveAttribute("data-session-state", name);
@@ -123,6 +123,67 @@ test("5: Ask AI says the passage is edited, focused on the selection, as the ref
   await page.keyboard.press("Enter");
   // The edit reaches past the selected words, within their passage: here to the sentence's closing phrase.
   await expect(editor.getByRole("deletion")).toHaveText(["A number of", "in small paper bags"]);
+});
+
+test("11: the starter's first lines say how to ask, and both ways they name work from the keyboard", async ({ page }) => {
+  const editor = await open(page);
+  await expect(editor.locator(":scope > p").first()).toHaveText("Select A number of below and choose Ask AI, then Improve. Or press Ctrl/⌘ K in any paragraph and type / for the commands.");
+  // Select the words it names in the paragraph below it, then Ask AI, then Improve.
+  await selectText(seed(editor), "A number of");
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("ask")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("prompt")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("quick-improve")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await state(page, "pending");
+  await expect(editor.getByRole("deletion")).toHaveText("A number of");
+  await expect(editor.getByRole("insertion")).toHaveText("Several");
+  await page.keyboard.press("Escape");
+  await state(page, "idle");
+  // Or Ctrl/⌘ K in a paragraph, and "/" for the commands: Enter runs the first, Improve.
+  await seed(editor).click({ position: { x: 4, y: 8 } });
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByTestId("prompt")).toBeFocused();
+  await page.keyboard.type("/");
+  await expect(page.getByRole("listbox", { name: "Commands" }).getByRole("option").first()).toHaveText(/^Improve/);
+  await page.keyboard.press("Enter");
+  await state(page, "pending");
+  await expect(editor.getByRole("deletion")).toHaveText(["are able to make use of", "A number of", "in order"]);
+  await page.keyboard.press("Escape");
+  await state(page, "idle");
+  // Asked inside the lead itself: the named words alone get the demo's plain "no suggestion"; the whole lead gets the demo's
+  // usual tightening of "A number of", which the writer sees as a proposal and can reject.
+  const lead = editor.locator(":scope > p").first(), reason = page.locator("#suggestion-reason");
+  await editor.evaluate(el => {
+    const tiptap = (el as TiptapEditorHTMLElement).editor!;
+    let from = -1;
+    tiptap.state.doc.descendants((node, pos) => { if (from < 0 && node.isText && node.text === "A number of") from = pos; });
+    tiptap.commands.setTextSelection({ from, to: from + "A number of".length });
+    tiptap.view.focus();
+  });
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("ask")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("prompt")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("quick-improve")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await state(page, "failed");
+  await expect(page.getByTestId("failure-message")).toHaveText("No change suggested.");
+  await expect(reason).toHaveText("Demo mode has no suggestion for this text; an API key enables real suggestions.");
+  await page.keyboard.press("Escape");
+  await state(page, "idle");
+  await lead.click({ position: { x: 4, y: 8 } });
+  await ask(page, "Improve");
+  await state(page, "pending");
+  await expect(lead.getByRole("deletion")).toHaveText("A number of");
+  await expect(lead.getByRole("insertion")).toHaveText("Several");
+  await expect(reason).toHaveText("Demo mode: tightened the wording.");
+  await page.keyboard.press("Escape");
+  await state(page, "idle");
+  await expect(lead).toHaveText("Select A number of below and choose Ask AI, then Improve. Or press Ctrl/⌘ K in any paragraph and type / for the commands.");
 });
 
 for (const width of [1280, 360]) for (const theme of themes) {
