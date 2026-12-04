@@ -562,7 +562,12 @@ test("naming yourself the same as the other writer numbers both and announces th
     expect(theirs).not.toBe(mineNow);
     await expect(label(b)).toHaveText(theirs); await expect(pens(b).locator("bdi")).toHaveText(mineNow);
     await expect(presence(a)).toHaveText(joined(theirs)); // The new roster is said, not a fictitious rename.
+    // The caret flag and the selection carry the number the header prints, not the bare name.
+    await selectWords(b, 3);
+    await expect(editor(a).locator(".writer-caret")).toHaveAttribute("data-writer", theirs);
+    await expect(editor(a).locator("span.writer-selection")).toHaveAttribute("data-writer", theirs);
     await setName("  ");
+    await expect(editor(a).locator("span.writer-selection")).toHaveAttribute("data-writer", "Mina");
     await expect(pens(a).locator("bdi")).toHaveText("Mina"); await expect(label(a)).toHaveText(copy["collab.guest"]);
     await expect(presence(a)).toHaveText(joined("Mina"));
     const said = await heard(a);
@@ -659,6 +664,7 @@ test("go to a writer by pointer and keyboard without moving the local insertion 
     await expect(trigger).toHaveAttribute("aria-label", copy["collab.noCaret"].replace("{writer}", other));
     await expect(trigger).toHaveAttribute("aria-disabled", "true");
     await trigger.hover(); await expect(trigger).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(trigger).toHaveCSS("cursor", "not-allowed");
     const pos = await local(), y = await a.evaluate(() => scrollY);
     await trigger.click({ force: true }); await a.keyboard.press("Escape"); // Forced: Playwright waits for an aria-disabled control for ever.
     expect(await local()).toEqual(pos); expect(await a.evaluate(() => scrollY)).toBe(y);

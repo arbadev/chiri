@@ -67,7 +67,7 @@ function crowd() {
   const listener = new Channel("chiri:streams");
   listener.addEventListener("message", event => heard.push((event as MessageEvent).data));
   return {
-    locks, heard, held: () => [...held].filter(name => name.startsWith("chiri:stream:") && !name.includes("other")).length,
+    locks, heard, channels: () => channels.size, held: () => [...held].filter(name => name.startsWith("chiri:stream:") && !name.includes("other")).length,
     others: (count: number) => {
       for (const name of [...held]) if (name.includes("other")) held.delete(name); // Only the other pages' streams; this page's own stay.
       for (let i = 0; i < count; i++) held.add(`chiri:stream:other-${i}`);
@@ -158,9 +158,39 @@ collaborationTest("leaving the page closes a counted stream and releases its loc
   const h = harness(), profile = crowd(), doc = yield* makeTestDoc, writer = yield* openTestWriter(h.transport, doc);
   yield* writer.receive("joined");
   yield* Effect.promise(() => vi.waitFor(() => expect(profile.held()).toBe(1)));
+  expect(profile.channels()).toBe(2); // This stream's, and the listener the case itself keeps.
   window.dispatchEvent(new Event("pagehide"));
   expect(h.streams[0]?.abort.signal.aborted).toBe(true);
   yield* Effect.promise(() => vi.waitFor(() => expect(profile.held()).toBe(0)));
+  expect(profile.channels()).toBe(1); // The channel went with its stream.
+}));
+
+collaborationTest("a page hidden and shown again before the count answers keeps its stream, even with more than four held", Effect.gen(function* () {
+  const h = harness(), profile = crowd(), doc = yield* makeTestDoc, writer = yield* openTestWriter(h.transport, doc);
+  yield* writer.receive("joined");
+  yield* Effect.promise(() => vi.waitFor(() => expect(profile.held()).toBe(1)));
+  profile.others(4); // Five in all: a page that stays hidden would give its stream up.
+  const before = profile.queries();
+  h.hidden(true); h.hidden(false); // Back in front of the writer before the count has answered.
+  yield* Effect.promise(() => profile.decided(before));
+  expect(h.streams[0]?.abort.signal.aborted).toBe(false); // A visible page never loses its stream to a decision made while it was hidden.
+  expect(h.streams).toHaveLength(1);
+}));
+
+collaborationTest("hiding with room to keep the stream still flushes the last batch with keepalive first", Effect.gen(function* () {
+  const h = harness(), profile = crowd(), doc = yield* makeTestDoc, writer = yield* openTestWriter(h.transport, doc);
+  yield* writer.receive("joined");
+  yield* writer.channel.send({ _tag: "start", lineage, state: Y.encodeStateAsUpdate(doc) });
+  yield* Effect.promise(() => vi.waitFor(() => expect(profile.held()).toBe(1)));
+  const before = profile.queries(), posts = h.posts.length;
+  const was = Y.encodeStateVector(doc);
+  doc.getText().insert(0, "last words");
+  const sent = Effect.runPromise(writer.channel.send({ _tag: "update", lineage, update: Y.encodeStateAsUpdate(doc, was) }));
+  h.hidden(true); // Before the 30 ms batch has gone.
+  yield* Effect.promise(() => sent);
+  expect(h.posts.slice(posts).map(post => post.keepalive)).toEqual([true]);
+  yield* Effect.promise(() => profile.decided(before));
+  expect(h.streams[0]?.abort.signal.aborted).toBe(false); // And the stream stays: one held, nowhere near the limit.
 }));
 
 // Without a usable count a hidden page never holds a stream on a guess: it closes it, as it did before.

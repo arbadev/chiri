@@ -40,7 +40,7 @@ Compose reads `.env.local` if present and publishes only on loopback. Use a trus
 ### Co-editing limits
 
 - Shared storage has no accounts. As the invitation says, anyone who can reach the server can open and edit **every** shared document.
-- A hidden or covered window stays in the other writers’ headers while its browser holds at most four Chiri pages. With more, or where the browser has no Web Locks (plain HTTP at a network address), a hidden page leaves until it is shown again. A writer whose network dies without closing the connection stays listed until the server notices.
+- A hidden or covered window stays in the other writers’ headers while its browser holds at most four Chiri pages. With more, or where the browser has no Web Locks (plain HTTP at a network address), a hidden page leaves until it is shown again, as it also does if its connection drops while hidden. A writer whose network dies without closing the connection stays listed until the server notices, which can take minutes.
 - The supported case is two writers on one app process; deleting a block or changing its kind while someone types in it can lose those words.
 - In browser storage, if a copy left by a closed tab cannot merge, its backup stays in that browser. The app does not show it.
 - Accept rechecks the stored passage even if a peer edit has not arrived live. Changes neither received nor saved cannot be checked. If the passage changed but is still identifiable, Accept is disabled and Regenerate asks about the current words.

@@ -164,8 +164,8 @@ export function WritersMenu({ binding, editor, self, peers, invite, shared, canc
     window.addEventListener("keydown", keys, true); window.addEventListener("pointerdown", pointer, true); window.addEventListener("blur", leave);
     return () => { window.removeEventListener("keydown", keys, true); window.removeEventListener("pointerdown", pointer, true); window.removeEventListener("blur", leave); };
   }, []);
-  // Fit the others into the row beside this writer's own entry. Marks and "+N" are measured, so a name that grows or a window
-  // that narrows moves the count before the next paint.
+  // Fit the others into the row beside this writer's own entry. Marks and "+N" are measured: a name that grows moves the count
+  // before the next paint, a window that narrows within a frame of it.
   const layout = [self?.label, self?.named, ...peers.map(p => `${p.id}:${p.label}`)].join("|");
   useLayoutEffect(() => {
     const row = box.current;
@@ -202,8 +202,8 @@ export function WritersMenu({ binding, editor, self, peers, invite, shared, canc
             }}>
             <form onSubmit={event => { event.preventDefault(); binding.rename(field.current!.value); naming.current?.hidePopover(); back(false, you.current); }}>
               <label htmlFor={`${nameId}-field`}>{copy["collab.name"]}</label>
-              <div><input id={`${nameId}-field`} ref={field} placeholder={copy["collab.guest"]} autoComplete="off" dir="auto" /><button type="submit">{copy["collab.keepName"]}</button></div>
-              <p className={styles.note}>{copy["collab.nameNote"]}</p>
+              <div><input id={`${nameId}-field`} ref={field} placeholder={copy["collab.guest"]} autoComplete="off" dir="auto" aria-describedby={`${nameId}-note`} /><button type="submit">{copy["collab.keepName"]}</button></div>
+              <p id={`${nameId}-note`} className={styles.note}>{copy["collab.nameNote"]}</p>
             </form>
           </div>
         </li>}

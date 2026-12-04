@@ -63,10 +63,12 @@
 .call::before { content: "·"; margin-inline-end: var(--space-2); color: var(--text-muted); }
 /* One invitation, two lengths: the short one where the row is narrow. Only the one shown is in the page for a screen reader. */
 .short { display: none; }
-.mark[aria-disabled="true"] { cursor: default; }
+/* A writer with no pen in the text keeps their mark: the pen is dotted, and the mark says why and goes nowhere. */
+.mark[aria-disabled="true"] { cursor: not-allowed; }
+.mark[aria-disabled="true"]::before { border-inline-start-style: dotted; }
 .mark[aria-disabled="true"]:hover { background: transparent; border-color: transparent; }
 .mark[aria-disabled="true"]:active { translate: none; box-shadow: none; }
-.more { color: var(--text); font-variant-numeric: tabular-nums; }
+.more { min-inline-size: calc(3ch + 2 * var(--mark-pad)); justify-content: center; color: var(--text); font-variant-numeric: tabular-nums; }
 .more::before { content: none; }
 .alone { color: var(--text-muted); font-size: var(--text-size-small); white-space: nowrap; }
 .writers { position-area: block-end span-inline-end; inline-size: min(20rem, calc(100vw - 2 * var(--space-4))); padding: var(--space-3); }

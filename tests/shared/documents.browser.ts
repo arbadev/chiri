@@ -756,7 +756,8 @@ test("two isolated browsers on one shared address type at opposite ends and at o
       const joined = copy["collab.connected"].replace("{writers}", labels[i]!);
       await expect(pens(page).locator("bdi")).toHaveText(labels[i]!);
       await expect(label(page)).toHaveText(labels[1 - i]!); // Each prints the other the way the other prints itself.
-      await expect(page.getByTestId("presence")).toContainText(joined);
+      // The first writer was alone and hears who came; the second joined a room and hears who is in it.
+      await expect(page.getByTestId("presence")).toHaveText(i === 0 ? `${copy["collab.joined"].replace("{writer}", labels[0]!)} ${joined}` : joined);
     }
     // A name set in the writer's own entry reaches the other header and caret, and its mark goes to the caret.
     await mine(a).click();

@@ -23,7 +23,8 @@ let keepingAlive = 0;
 // HTTP/1.1 gives an origin six connections and two must stay free for requests and page loads. A page that opens one past
 // four tells the others by message, and the hidden ones give theirs up. Each open stream holds a Web Lock; that is how pages count.
 // shortcut: with no Web Locks or BroadcastChannel (plain HTTP on a network address, an old browser) hiding closes the stream, as
-// it always did, and so does a fifth page in one browser; lift the cap only with a relay-side lease (DSN-8's option 2).
+// it always did, and so does a fifth page in one browser; a hidden page whose stream drops waits to be shown before it retries.
+// Lift these only with a relay-side lease and heartbeat (DSN-8's option 2).
 const maxStreams = 4, streamLock = "chiri:stream:";
 const streamsHeld = async () => (await navigator.locks.query()).held?.filter(lock => lock.name?.startsWith(streamLock)).length ?? Infinity;
 
@@ -35,12 +36,13 @@ export function makeSseTransport(mergeUpdates: (updates: Uint8Array[]) => Uint8A
       let abort = new AbortController();
       let source: EventSource | undefined, retry: ReturnType<typeof setTimeout> | undefined;
       let closed = false, connected = false, backoff = 250;
-      const crowd = (() => { try { return navigator.locks ? new BroadcastChannel("chiri:streams") : undefined; } catch { return undefined; } })();
-      let counted = false, uncount: (() => void) | undefined;
+      // The channel lives as long as its stream does, so a page that has let go of its stream holds no channel either.
+      const gather = () => { try { return navigator.locks ? new BroadcastChannel("chiri:streams") : undefined; } catch { return undefined; } };
+      let crowd: BroadcastChannel | undefined, counted = false, uncount: (() => void) | undefined;
       const emit = (event: Incoming) => Queue.offerUnsafe(queue, event);
       function disconnect() {
         source?.close(); source = undefined;
-        uncount?.(); uncount = undefined; counted = false;
+        uncount?.(); uncount = undefined; counted = false; crowd?.close(); crowd = undefined;
         abort.abort(); // An obsolete POST must not hold the next stream's full-state send behind its ACK.
         clearTimeout(retry); retry = undefined;
         if (!closed && connected) emit({ _tag: "reconnecting" });
@@ -60,12 +62,14 @@ export function makeSseTransport(mergeUpdates: (updates: Uint8Array[]) => Uint8A
         try {
           const stream = new EventSource(url);
           source = stream;
-          if (crowd) {
+          const channel = crowd = gather();
+          if (channel) {
             const done = Promise.withResolvers<void>();
+            channel.addEventListener("message", yielding);
             uncount = done.resolve;
             navigator.locks.request(`${streamLock}${crypto.randomUUID()}`, () => {
               counted = source === stream;
-              if (counted) void streamsHeld().then(held => { if (held > maxStreams) crowd.postMessage(0); }, () => {});
+              if (counted) void streamsHeld().then(held => { if (held > maxStreams) channel.postMessage(0); }).catch(() => { /* The stream closed meanwhile. */ });
               return done.promise;
             }).catch(() => { counted = false; });
           }
@@ -148,14 +152,13 @@ export function makeSseTransport(mergeUpdates: (updates: Uint8Array[]) => Uint8A
         document.addEventListener("visibilitychange", visibility);
         window.addEventListener("pagehide", leave);
         window.addEventListener("pageshow", open);
-        crowd?.addEventListener("message", yielding);
         open();
       }), () => Effect.sync(() => {
         closed = true;
         document.removeEventListener("visibilitychange", visibility);
         window.removeEventListener("pagehide", leave);
         window.removeEventListener("pageshow", open);
-        hide(); crowd?.close(); Queue.shutdownUnsafe(queue);
+        hide(); Queue.shutdownUnsafe(queue);
       }));
       return {
         events: Stream.fromQueue(queue),

@@ -7,7 +7,7 @@ import { getRelativeSelection, yCursorPluginKey, ySyncPluginKey, yUndoPluginKey 
 import { Awareness } from "y-protocols/awareness";
 import * as Y from "yjs";
 import { fromDisk, Manuscript, received } from "./manuscript";
-import { cleanName, guest, inkName, inks, nameKey, toneOf, tones } from "./writers";
+import { cleanName, guest, inkName, inks, nameKey, roster, toneOf, tones } from "./writers";
 
 const flagTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
 export function showFlag(caret: HTMLElement) {
@@ -36,8 +36,16 @@ export function bindManuscript(copy: Manuscript, remember = true) {
   const awareness = new Awareness(copy.doc);
   // The relay says who is connected (`left` when a stream closes, the snapshot on rejoin). A hidden window renews its
   // presence late, so y-protocols' 30 s timeout must not remove a peer: every remote state stays until the relay says otherwise.
-  // shortcut: a writer whose network dies without closing the connection stays listed until the relay notices the dead stream.
+  // shortcut: a writer whose network dies without closing the connection stays listed until the relay notices the dead stream, which can
+  // take minutes; lift it with a relay-side lease.
   awareness.on("update", () => { for (const [id, meta] of awareness.meta) if (id !== awareness.clientID) meta.lastUpdated = Infinity; });
+  // The label the header prints for this writer: a name or the guest placeholder, numbered when it is not alone. The caret flag and
+  // the selection carry the same one. The editor's plugin hands over a copy of the writer's published user, so it is found by what it
+  // says: its name and ink. (Two writers past the sixth can share both; the caret flag is corrected by id in `usePresence`.)
+  const labelOf = (writer: { name?: unknown; color?: unknown }) => roster(awareness).find(entry => {
+    const user = awareness.getStates().get(entry.id)?.user;
+    return user?.name === writer.name && user?.color === writer.color;
+  })?.label ?? (cleanName(writer.name) || guest);
   let tone = tones[copy.doc.clientID % 2]!, preferred = "";
   try {
     const saved = localStorage.getItem("chiri:writer");
@@ -88,13 +96,13 @@ export function bindManuscript(copy: Manuscript, remember = true) {
           flag.className = "writer-flag";
           // An out-of-flow child in the last noneditable widget makes Chromium insert a real <br> on replacement.
           flag.style.cssText = "position:relative;display:inline-block;inset:auto auto auto -1px;vertical-align:text-top;transform:translateY(-100%)";
-          flag.dataset.writer = caret.dataset.writer = cleanName(writer.name) || guest;
+          flag.dataset.writer = caret.dataset.writer = labelOf(writer);
           caret.append(flag);
           showFlag(caret);
           return caret;
         },
         // An element of its own: merged onto a suggestion's del or mark, its tint would replace their wash.
-        selectionRender: writer => ({ nodeName: "span", class: "writer-selection", "data-writer": cleanName(writer.name) || guest, "data-tone": toneOf(writer.color) }),
+        selectionRender: writer => ({ nodeName: "span", class: "writer-selection", "data-writer": labelOf(writer), "data-tone": toneOf(writer.color) }),
       }),
       Extension.create({ name: "peerSelection",
         addProseMirrorPlugins() {
