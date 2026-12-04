@@ -24,14 +24,75 @@ export function scoreEval({ request, expectations }: EvalFixture, { replacement,
   // With no original passage, facts may come from the idea or its context.
   const source = request.target.emptyLine ? `${request.instruction}\n${request.markdown}` : request.original;
   const known = new Set(`${source}\n${request.history.at(-1)?.replacement ?? ""}`.match(/\d+/g));
-  const lostFact = expectations.facts.some(fact => !replacement.includes(fact)) || expectations.factSignals?.some(signal => !new RegExp(signal, "iu").test(replacement));
+  // A fact of lower-case words may open a sentence or a list item; names, dates, figures and code match exactly.
+  const has = (fact: string) => /^[\p{Ll} ]+$/u.test(fact) ? replacement.toLowerCase().includes(fact) : replacement.includes(fact);
+  const lostFact = expectations.facts.some(fact => !has(fact)) || expectations.factSignals?.some(signal => !new RegExp(signal, "iu").test(replacement));
   return {
     // The one-sentence rationale is a format rule the contract fixtures check; the segmenter also splits "Dr. Ana".
     instruction: checkDraft(request, { replacement, rationale }, expectations.instruction).filter(code => code !== "unbalanced-fence" && code !== "rationale-sentences"),
+    // A numbered list's markers count its steps; they are not figures.
     facts: [...lostFact ? ["lost-fact"] : [],
-      ...replacement.match(/\d+/g)?.some(number => !known.has(number)) ? ["new-number"] : []],
+      ...replacement.replace(/^\s*\d+[.)](?=\s)/gm, "").match(/\d+/g)?.some(number => !known.has(number)) ? ["new-number"] : []],
     markdown: checkDraft(request, { replacement, rationale }, expectations.markdown).filter(code => markdownCodes.has(code)),
   };
+}
+
+/** What a writer asks of a passage: its own checks, and facts or Markdown shape that differ from the passage's (null drops one). */
+export type WritingAsk = Expectations & {
+  readonly facts?: readonly string[];
+  readonly factSignals?: readonly string[];
+  readonly markdown?: Readonly<Record<string, unknown>>;
+  /** A tone: it must read differently from the original, from Improve and from the passage's other tones. */
+  readonly distinct?: boolean;
+};
+
+/** A writing-set passage: one document and target, what a writer would ask of it, and refinement chains run in order. */
+export interface WritingPassage {
+  readonly request: Omit<GenerateRequest, "instruction" | "history">;
+  readonly expectations: Omit<EvalFixture["expectations"], "instruction"> & { readonly instruction: Expectations };
+  readonly asks: Readonly<Record<string, WritingAsk>>;
+  readonly chains?: ReadonlyArray<ReadonlyArray<WritingAsk & { readonly instruction: string }>>;
+}
+
+/** One ask of a passage as an eval case: the passage's checks with the ask's on top. */
+export function writingFixture({ request, expectations }: WritingPassage, instruction: string, ask: WritingAsk, history: GenerateRequest["history"]): EvalFixture {
+  const { facts = expectations.facts, factSignals = expectations.factSignals, markdown = {}, ...checks } = ask;
+  return {
+    request: { ...request, instruction, history },
+    expectations: {
+      instruction: { ...expectations.instruction, ...checks }, facts, ...(factSignals ? { factSignals } : {}),
+      markdown: Object.fromEntries(Object.entries({ ...expectations.markdown, ...markdown }).filter(([, value]) => value !== null)),
+    },
+  };
+}
+
+/** How many words two texts do not share in order: the words of each outside their longest common sequence. */
+export function wordsApart(a: string, b: string) {
+  const x = a.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [], y = b.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  let row = new Array<number>(y.length + 1).fill(0);
+  for (const word of x) {
+    const next = [0];
+    for (let j = 0; j < y.length; j++) next.push(word === y[j] ? row[j]! + 1 : Math.max(row[j + 1]!, next[j]!));
+    row = next;
+  }
+  return x.length + y.length - 2 * row[y.length]!;
+}
+
+/**
+ * A tone must read differently from the original, from Improve and from every other tone: by a tenth of the passage's
+ * words, and at least three. `drafts` maps each ask to its replacement; a missing draft is too close.
+ */
+export function tonesApart({ request, asks }: WritingPassage, drafts: ReadonlyMap<string, string | undefined>) {
+  const tones = Object.keys(asks).filter(instruction => asks[instruction]!.distinct);
+  const min = Math.max(3, Math.ceil(wordsApart(request.original, "") / 10));
+  const text = (key: string) => key === "original" ? request.original : drafts.get(key);
+  // Improve is compared when it answered; its own failure is its own case's.
+  const others = (i: number) => ["original", ...drafts.get("/improve") !== undefined ? ["/improve"] : [], ...tones.slice(i + 1)];
+  const pairs = tones.flatMap((tone, i) => others(i).map(other => {
+    const a = text(tone), b = text(other);
+    return { pair: `${tone}~${other}`, words: a === undefined || b === undefined ? null : wordsApart(a, b) };
+  }));
+  return { min, pairs, close: pairs.filter(({ words }) => words === null || words < min) };
 }
 
 export interface CaseRun {

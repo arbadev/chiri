@@ -13,7 +13,8 @@
     "instruction": {
       "omit": [
         "stalling"
-      ]
+      ],
+      "noContractions": true
     },
     "facts": [
       "signed form",

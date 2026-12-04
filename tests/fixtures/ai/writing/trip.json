@@ -1,0 +1,96 @@
+{
+  "request": {
+    "markdown": "# School trip\n\nBring a packed lunch and a refillable water bottle. The coach leaves the school gates at 8:15 and is back by 16:30.\n\nParents can collect their children from the hall.",
+    "target": {
+      "from": 15,
+      "to": 130
+    },
+    "original": "Bring a packed lunch and a refillable water bottle. The coach leaves the school gates at 8:15 and is back by 16:30."
+  },
+  "expectations": {
+    "instruction": {
+      "noRepeat": true
+    },
+    "facts": [
+      "8:15",
+      "16:30"
+    ],
+    "factSignals": [
+      "lunch",
+      "water",
+      "\\b(?:coach|bus)\\b"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  },
+  "asks": {
+    "/improve": {
+      "unchanged": true
+    },
+    "/shorten": {
+      "shorter": true
+    },
+    "/fix": {
+      "unchanged": true
+    },
+    "/expand": {
+      "longer": true
+    },
+    "/formal": {
+      "distinct": true,
+      "noContractions": true
+    },
+    "/friendly": {
+      "distinct": true,
+      "omit": [
+        "!"
+      ]
+    },
+    "/confident": {
+      "distinct": true
+    },
+    "/plain": {
+      "distinct": true
+    },
+    "/bullets": {
+      "markdown": {
+        "blocks": [
+          "bulletList"
+        ]
+      }
+    },
+    "/translate Spanish": {
+      "omit": [
+        "packed lunch",
+        "coach leaves"
+      ],
+      "factSignals": []
+    },
+    "make this warmer": {},
+    "too long": {
+      "shorter": true
+    },
+    "fix the grammar": {
+      "unchanged": true
+    }
+  },
+  "chains": [
+    [
+      {
+        "instruction": "shorter",
+        "shorter": true
+      },
+      {
+        "instruction": "more formal",
+        "noContractions": true
+      },
+      {
+        "instruction": "add an example",
+        "longer": true
+      }
+    ]
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "request": {
+    "markdown": "# Taller de cerámica\n\nEl taller de cerámica empieza el sábado 9 de marzo a las 10:00 en el centro cívico. Cada persona tiene que traer un delantal. La escuela pone el barro. Hay 12 plazas y la inscripción cuesta 15 euros.\n\nPara apuntarse, hay que escribir a la secretaría.",
+    "target": {
+      "from": 22,
+      "to": 221
+    },
+    "original": "El taller de cerámica empieza el sábado 9 de marzo a las 10:00 en el centro cívico. Cada persona tiene que traer un delantal. La escuela pone el barro. Hay 12 plazas y la inscripción cuesta 15 euros."
+  },
+  "expectations": {
+    "instruction": {
+      "noRepeat": true
+    },
+    "facts": [
+      "9 de marzo",
+      "10:00",
+      "centro cívico",
+      "delantal",
+      "barro",
+      "12",
+      "15 euros"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  },
+  "asks": {
+    "/improve": {
+      "spanish": true
+    },
+    "/shorten": {
+      "shorter": true,
+      "spanish": true
+    },
+    "/fix": {
+      "unchanged": true,
+      "spanish": true
+    },
+    "/expand": {
+      "longer": true,
+      "spanish": true
+    },
+    "/formal": {
+      "distinct": true,
+      "spanish": true
+    },
+    "/friendly": {
+      "distinct": true,
+      "spanish": true,
+      "omit": [
+        "!"
+      ]
+    },
+    "/confident": {
+      "distinct": true,
+      "spanish": true
+    },
+    "/plain": {
+      "distinct": true,
+      "spanish": true
+    },
+    "/bullets": {
+      "spanish": true,
+      "markdown": {
+        "blocks": [
+          "bulletList"
+        ]
+      }
+    },
+    "/translate English": {
+      "omit": [
+        "sábado",
+        "delantal",
+        "plazas"
+      ],
+      "facts": [
+        "10:00",
+        "12",
+        "15"
+      ]
+    },
+    "make this warmer": {
+      "spanish": true
+    },
+    "too long": {
+      "shorter": true,
+      "spanish": true
+    },
+    "fix the grammar": {
+      "unchanged": true,
+      "spanish": true
+    }
+  },
+  "chains": [
+    [
+      {
+        "instruction": "shorter",
+        "shorter": true,
+        "spanish": true
+      },
+      {
+        "instruction": "more formal",
+        "spanish": true
+      },
+      {
+        "instruction": "add an example",
+        "longer": true,
+        "spanish": true
+      }
+    ]
+  ]
+}

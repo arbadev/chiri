@@ -14,6 +14,10 @@ Run these by hand from the project root **where the owner keeps `.env.local`**. 
 
 2. **Run the chosen provider** (POSIX shell). For OpenRouter, the copied `.env.example` already sets `OPENROUTER_MODEL` to a model supporting strict JSON-schema output. Keep it or choose another compatible model. Claude uses the writer’s own Anthropic key and defaults to `claude-haiku-5-5` at low effort; set `CLAUDE_MODEL=claude-opus-5-5` to use Opus instead. These overrides select a provider for one command without changing source or the running app:
 
+   With `OPENROUTER_MODELS` set, each writer chooses a model in their own browser. Two writers in one document on 4 December 2026, before the assessment’s OpenRouter key expired:
+
+   <img src="model-menu-writer-green.png" width="420" alt="The writer Green in the document “A Fish-First Cooking Book”, with Blue also there, and the model menu open on GPT Luna, Claude Haiku 5.5, DeepSeek V4.1 Flash and GPT 6.1 Terra."> <img src="model-menu-writer-blue.png" width="420" alt="The same document as the writer Blue sees it, with Green also there and the same model menu open on GPT Luna.">
+
    ```sh
    SUGGESTION_PROVIDER=claude npm run eval -- --live --only shorten --show
    ```

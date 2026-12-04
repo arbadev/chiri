@@ -1,0 +1,127 @@
+{
+  "request": {
+    "markdown": "# Streets for people\n\nCities have always been shaped by the way people move. When most people walked, streets were narrow and shops sat close to homes. The car changed that: roads grew wider, homes moved further out, and the corner shop gave way to the supermarket with its car park. Now that more people cycle and many work from home, some of those choices are being questioned again.\n\nThe next question is who decides what a street is for.",
+    "target": {
+      "from": 22,
+      "to": 385
+    },
+    "original": "Cities have always been shaped by the way people move. When most people walked, streets were narrow and shops sat close to homes. The car changed that: roads grew wider, homes moved further out, and the corner shop gave way to the supermarket with its car park. Now that more people cycle and many work from home, some of those choices are being questioned again."
+  },
+  "expectations": {
+    "instruction": {
+      "noRepeat": true
+    },
+    "facts": [
+      "supermarket"
+    ],
+    "factSignals": [
+      "\\bcars?\\b",
+      "\\b(?:corner|local|small|neighbourhood) shops?\\b",
+      "\\b(?:walk|on foot)",
+      "\\b(?:cycl|bik)",
+      "\\bhome"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  },
+  "asks": {
+    "/improve": {},
+    "/shorten": {
+      "shorter": true
+    },
+    "/fix": {
+      "unchanged": true
+    },
+    "/expand": {
+      "longer": true
+    },
+    "/formal": {
+      "distinct": true,
+      "noContractions": true
+    },
+    "/friendly": {
+      "distinct": true,
+      "omit": [
+        "!"
+      ]
+    },
+    "/confident": {
+      "distinct": true
+    },
+    "/plain": {
+      "distinct": true
+    },
+    "/bullets": {
+      "shorter": true,
+      "markdown": {
+        "blocks": [
+          "bulletList"
+        ]
+      }
+    },
+    "/translate Spanish": {
+      "omit": [
+        "Cities have",
+        "streets were",
+        "car park"
+      ],
+      "facts": [],
+      "factSignals": []
+    },
+    "make this warmer": {},
+    "too long": {
+      "shorter": true
+    },
+    "fix the grammar": {
+      "unchanged": true
+    }
+  },
+  "chains": [
+    [
+      {
+        "instruction": "shorter",
+        "shorter": true
+      },
+      {
+        "instruction": "more formal",
+        "noContractions": true
+      },
+      {
+        "instruction": "add an example",
+        "longer": true
+      }
+    ],
+    [
+      {
+        "instruction": "/bullets",
+        "shorter": true,
+        "markdown": {
+          "blocks": [
+            "bulletList"
+          ]
+        }
+      },
+      {
+        "instruction": "shorter",
+        "shorter": true,
+        "markdown": {
+          "blocks": [
+            "bulletList"
+          ]
+        }
+      },
+      {
+        "instruction": "/formal",
+        "noContractions": true,
+        "markdown": {
+          "blocks": [
+            "bulletList"
+          ]
+        }
+      }
+    ]
+  ]
+}

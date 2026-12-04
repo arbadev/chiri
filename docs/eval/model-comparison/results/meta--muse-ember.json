@@ -1,0 +1,3470 @@
+{
+  "mode": "live",
+  "provider": "openrouter",
+  "configuration": "meta/muse-ember",
+  "name": "Meta Muse Ember",
+  "commit": "b7121b3",
+  "date": "2026-12-04",
+  "suite": "eval (model-comparison cases)",
+  "sampleSize": 73,
+  "passed": 70,
+  "failed": 3,
+  "humanRubric": "not scored",
+  "cases": [
+    {
+      "case": "email-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 472,
+        "outputTokens": 2125,
+        "cost": {
+          "usd": 0.0011097,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5168,
+      "draft": {
+        "replacement": "I apologise for the delayed reply. I have reviewed the new quote from Brightline and believe it would be prudent to defer a decision for the present, as the annual price has increased from $1,840 to $2,310 and the number of service visits has decreased from four to two. Could we discuss this on Thursday 14 November before you sign anything?",
+        "rationale": "Rewrote it in a formal professional tone with complete sentences while keeping the price, visit changes, and meeting date."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-friendly",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 473,
+        "outputTokens": 2266,
+        "cost": {
+          "usd": 0.0011803,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5858,
+      "draft": {
+        "replacement": "Sorry for getting back to you late. I have had a look at the new quote from Brightline, and honestly I think we should probably hold off for now, because the yearly price has gone up from $1,840 to $2,310 and the service visits have dropped from four to two. Would you be free to talk it through on Thursday 14 November before you sign anything?",
+        "rationale": "I used warmer everyday wording and made the request to speak on Thursday more direct, while keeping all the facts the same."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/friendly",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-confident",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 475,
+        "outputTokens": 895,
+        "cost": {
+          "usd": 0.000495,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2463,
+      "draft": {
+        "replacement": "I looked at the new quote from Brightline. We should hold off because the yearly price went up from $1,840 to $2,310 and the service visits dropped from four to two. Let's talk about it on Thursday 14 November before you sign anything.",
+        "rationale": "Removed the apology and hedges and made your request direct, while keeping your price and service visit points unchanged."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/confident",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 462,
+        "outputTokens": 2185,
+        "cost": {
+          "usd": 0.0011387,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5058,
+      "draft": {
+        "replacement": "Sorry for the slow reply. I looked at the new quote from Brightline. Honestly, I think we should probably hold off for now. The yearly price went up from $1,840 to $2,310. The service visits dropped from four to two. Could we talk about it on Thursday 14 November before you sign anything?",
+        "rationale": "I broke the long sentence into short ones so each idea is clear, while keeping all your facts and figures."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 469,
+        "outputTokens": 2654,
+        "cost": {
+          "usd": 0.0013739,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6839,
+      "draft": {
+        "replacement": "Sorry for the slow reply. I looked at the new Brightline quote and I think we should probably hold off for now, because the yearly price went up from $1,840 to $2,310 and the service visits dropped from four to two. Could we talk about it on Thursday 14 November before you sign anything?",
+        "rationale": "Removed the filler word 'honestly' and shortened 'new quote from Brightline' to 'new Brightline quote' to make the sentence tighter and clearer."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 469,
+        "outputTokens": 1165,
+        "cost": {
+          "usd": 0.0006294,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3114,
+      "draft": {
+        "replacement": "Sorry for the slow reply. Brightline's quote rose from $1,840 to $2,310 a year and service visits dropped from four to two, so we should probably hold off. Could we talk Thursday 14 November before you sign anything?",
+        "rationale": "Shortened the wording while keeping the price, visit changes, hold-off recommendation and meeting date."
+      },
+      "kind": "shorten",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-warmer",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 367,
+        "outputTokens": 1049,
+        "cost": {
+          "usd": 0.0005612,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4119,
+      "draft": {
+        "replacement": "Sorry for the slow reply, and thank you so much for sending this over. I looked at the new quote from Brightline and honestly I think we should probably hold off for now, because the yearly price went up from $1,840 to $2,310 and the service visits dropped from four to two. Could we talk about it on Thursday 14 November before you sign anything? I'd really value your thoughts then.",
+        "rationale": "Added a warm thank-you and a friendly invite to share thoughts, while keeping the price, visit, and timing details unchanged."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "make this warmer",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 516,
+        "outputTokens": 1624,
+        "cost": {
+          "usd": 0.0008636,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4081,
+      "draft": {
+        "replacement": "To get started, first install the dependencies so you can run the app on your own machine. You need Node 24 or later, because older versions are not supported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "Tightened the opening sentence to remove wordiness while keeping all requirements and steps intact."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 474,
+        "outputTokens": 1062,
+        "cacheReadTokens": 116,
+        "cost": {
+          "usd": 0.000567264,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 10128,
+      "draft": {
+        "replacement": "To run the app locally, install the dependencies. You need Node 24 or later; older versions are not supported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more configuration.",
+        "rationale": "Shortened the opening and closing sentences while keeping the Node requirement and all steps intact."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 509,
+        "outputTokens": 2784,
+        "cost": {
+          "usd": 0.0014429,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7055,
+      "draft": {
+        "replacement": "To get started, first install the dependencies. Then you can run the app on your own machine. You need Node 24 or later. Older versions are not supported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "I split the long first sentences into short ones with one idea each to make the steps easier to follow."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-steps",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [
+          "new-number"
+        ],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 457,
+        "outputTokens": 1980,
+        "cost": {
+          "usd": 0.0010357,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5046,
+      "draft": {
+        "replacement": "To get started you will first need to install the dependencies, and after that you will be able to run the app on your own machine. You need Node 24 or later, because older versions are not supported.\n\n1. Run `npm install` in the project folder.\n2. Copy `config.sample.toml` to `config.toml` and set your map style.\n3. Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "Changed the bulleted list to a numbered list so the actions read as sequential steps."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "turn this into steps",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-cut",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 416,
+        "outputTokens": 1897,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000966676,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5743,
+      "draft": {
+        "replacement": "First install the dependencies to run the app on your own machine. You need Node 24 or later, because older versions are not supported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "Trimmed the opening sentence's wording to make it shorter while keeping all steps, requirements, and the link."
+      },
+      "kind": "own-words",
+      "core": false,
+      "instruction": "too long, cut it",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-translate",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 487,
+        "outputTokens": 959,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000504776,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3220,
+      "draft": {
+        "replacement": "Para empezar, primero necesitarás instalar las dependencias y, después, podrás ejecutar la aplicación en tu propia máquina. Necesitas Node 24 o posterior, porque las versiones anteriores no son compatibles.\n\n- Ejecuta `npm install` en la carpeta del proyecto.\n- Copia `config.sample.toml` a `config.toml` y configura tu estilo de mapa.\n- Ejecuta `npm run dev` y abre http://localhost:3000.\n\nConsulta la [guía de configuración](https://example.com/tidepool/setup) para más información sobre la configuración.",
+        "rationale": "Traduje el contenido al español manteniendo el formato y los enlaces."
+      },
+      "kind": "translate",
+      "core": true,
+      "instruction": "/translate Spanish",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": null,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-fix",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 524,
+        "outputTokens": 1235,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000646476,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2531,
+      "draft": {
+        "replacement": "To get started you will first need to install the dependencies, and after that you will be able to run the app on your own machine. You need Node 24 or later, because older versions are not supported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "No spelling, grammar, or punctuation errors found, so I left your wording unchanged."
+      },
+      "kind": "proofread",
+      "core": true,
+      "instruction": "/fix",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 437,
+        "outputTokens": 1223,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000631776,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3403,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. It cuts import time for a 50,000-row file from 38 seconds to 11 seconds and adds CSV export, which 62% of the teams we surveyed asked for. The old XML export will keep working until 30 June 2027, then be removed.",
+        "rationale": "Shortened a few phrases for clarity while keeping every date, figure and fact unchanged."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 437,
+        "outputTokens": 1172,
+        "cost": {
+          "usd": 0.0006297,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4650,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027, cutting import time for a 50,000-row file from 38 seconds to 11 seconds and adding CSV export requested by 62% of teams surveyed. The old XML export works until 30 June 2027, then is removed.",
+        "rationale": "Shortened by tightening repeated wording while keeping every date, figure and reason intact."
+      },
+      "kind": "shorten",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-bullets",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 485,
+        "outputTokens": 1676,
+        "cost": {
+          "usd": 0.0008865,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4129,
+      "draft": {
+        "replacement": "- Ledger 4.2 ships on 12 March 2027.\n- It cuts the import time for a 50,000-row file from 38 seconds to 11 seconds, and it adds CSV export, which 62% of the teams we surveyed asked for.\n- The old XML export will keep working until 30 June 2027, and after that date it will be removed.",
+        "rationale": "Turned the passage into a bullet list so each fact is clear to scan, without changing any wording or order."
+      },
+      "kind": "bullets",
+      "core": true,
+      "instruction": "/bullets",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-confident",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 485,
+        "outputTokens": 1534,
+        "cost": {
+          "usd": 0.0008155,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3700,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. It cuts import time for a 50,000-row file from 38 seconds to 11 seconds and adds CSV export, which 62% of the teams we surveyed requested. The old XML export works until 30 June 2027, and we remove it after that date.",
+        "rationale": "Made the sentences direct and active while keeping every date, figure, and fact unchanged."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/confident",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 440,
+        "outputTokens": 1338,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000689576,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6117,
+      "draft": {
+        "replacement": "Ledger 4.2 will be released on 12 March 2027. It reduces the import time for a 50,000-row file from 38 seconds to 11 seconds, and it adds CSV export, which 62% of the teams we surveyed requested. The existing XML export will remain supported until 30 June 2027, after which it will be removed.",
+        "rationale": "Reworded for a more formal, professional tone while preserving all dates, figures, and outcomes."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 472,
+        "outputTokens": 1621,
+        "cost": {
+          "usd": 0.0008577,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3954,
+      "draft": {
+        "replacement": "Ledger 4.2 comes out on 12 March 2027. Importing a 50,000-row file now takes 11 seconds instead of 38 seconds. It also adds CSV export. 62% of the teams we surveyed asked for CSV export. The old XML export will still work until 30 June 2027. After 30 June 2027, we will remove the old XML export.",
+        "rationale": "Shortened the sentences and used everyday words so each fact stands alone, while keeping all dates and figures."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-expand",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 497,
+        "outputTokens": 1462,
+        "cost": {
+          "usd": 0.0007807,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3503,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. It cuts the import time for a 50,000-row file from 38 seconds to 11 seconds, and it adds CSV export, which 62% of the teams we surveyed asked for. The old XML export will keep working until 30 June 2027, and after that date it will be removed. In short, Ledger 4.2 brings faster imports and CSV export, with XML export remaining until 30 June 2027.",
+        "rationale": "Added one closing sentence restating the faster import, the requested CSV export and the XML deadline using only facts already stated."
+      },
+      "kind": "expand",
+      "core": true,
+      "instruction": "/expand",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-cut",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 379,
+        "outputTokens": 1286,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000657476,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4742,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027, cutting 50,000-row import time from 38 to 11 seconds and adding CSV export requested by 62% of surveyed teams. The old XML export continues until 30 June 2027, then is removed.",
+        "rationale": "Shortened the wording while keeping the ship date, speed gain, CSV demand, and XML deadline."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "too long, cut it",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 432,
+        "outputTokens": 1403,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000721276,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5912,
+      "draft": {
+        "replacement": "There is a kind of reading that only happens when nothing is waiting for us. We stop counting pages, and the book sets its own pace. Most of us lost this habit without noticing, not because we stopped caring about books, but because every spare minute now has something else ready to fill it. Getting it back takes less discipline than permission: an hour when reading is the only thing we are supposed to be doing.",
+        "rationale": "Trimmed two phrases for pace without changing meaning, keeping the passage clearer and more direct."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 474,
+        "outputTokens": 7044,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.003545976,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 15693,
+      "draft": {
+        "replacement": "Reading of this kind only happens when nothing waits for us. We stop counting pages; the book sets its own pace. Most of us lost this habit without noticing, not because we stopped caring about books, but because every spare minute has something else to fill it. Getting it back takes less discipline than permission: an hour when reading is all we are supposed to do.",
+        "rationale": "I shortened the wording throughout to make it more concise while keeping your meaning and emphasis on permission over discipline."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-expand",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 492,
+        "outputTokens": 2646,
+        "cost": {
+          "usd": 0.0013722,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6501,
+      "draft": {
+        "replacement": "There is a kind of reading that only happens when nothing is waiting for us. We stop counting pages, and the book begins to set its own pace. Most of us lost this habit without noticing, not because we stopped caring about books, but because every spare minute now has something else ready to fill it. Getting it back takes less discipline than permission: an hour in which reading is the only thing we are supposed to be doing. Then the hour is not a minute to be filled, and the book, rather than anything waiting for us, sets how far we go. Given that permission, we can stop counting pages again and let the habit come back.",
+        "rationale": "Added two sentences at the end to expand on permission and unhurried pace, drawing only on ideas your passage already makes."
+      },
+      "kind": "expand",
+      "core": true,
+      "instruction": "/expand",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 467,
+        "outputTokens": 1249,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000647776,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2759,
+      "draft": {
+        "replacement": "There is a kind of reading that only happens when nothing is waiting for us. We stop counting pages. The book sets its own pace. Most of us lost this habit. We did not notice. We did not stop caring about books. Every spare minute now has something else ready to fill it. Getting it back does not take much discipline. It takes permission: one hour when reading is the only thing we are supposed to do.",
+        "rationale": "I split long sentences into short, plain ones so each one holds just one idea."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 435,
+        "outputTokens": 2263,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.001151576,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6412,
+      "draft": {
+        "replacement": "There is a form of reading that occurs only when nothing else is awaiting us. We cease counting pages, and the book begins to set its own pace. Most of us have lost this habit without noticing, not because we ceased to care about books, but because every spare minute now has something else prepared to fill it. Regaining it requires less discipline than permission: an hour in which reading is the only activity we are expected to undertake.",
+        "rationale": "I have tightened the wording into a more formal, professional tone while preserving your meaning and structure."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-confident",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 480,
+        "outputTokens": 1919,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000984076,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5336,
+      "draft": {
+        "replacement": "This reading happens only when nothing is waiting for us. We stop counting pages, and the book sets its own pace. Most of us lost this habit without noticing, not because we stopped caring about books, but because every spare minute now has something else ready to fill it. Getting it back takes less discipline than permission: an hour when reading is the only thing we do.",
+        "rationale": "Tightened vague and passive phrasing into direct active sentences without adding new claims."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/confident",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-warmer",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 372,
+        "outputTokens": 1752,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000889776,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 13150,
+      "draft": {
+        "replacement": "There is a lovely kind of reading that only happens when nothing is waiting for us. We stop counting pages, and let the book set its own gentle pace. Most of us have quietly lost this habit, not because we stopped caring about books, but because every spare minute now has something else ready to fill it. Getting it back takes less discipline than permission: just an hour in which reading is the only thing we need to be doing.",
+        "rationale": "I added a few gentle words like 'lovely' and 'just' to make the tone feel warmer and more inviting."
+      },
+      "kind": "own-words",
+      "core": false,
+      "instruction": "make this warmer",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-bullets",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 487,
+        "outputTokens": 1591,
+        "cost": {
+          "usd": 0.0008442,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3995,
+      "draft": {
+        "replacement": "- We agreed to move the beta from 9 January to 16 January because the payment screen is not ready.\n- Tomás will finish the payment screen by 20 December.\n- Wen will update the help pages once it is done.\n- Priya will tell the three pilot customers about the new date this week.\n- We did not decide whether the beta needs a waitlist and will come back to it next week.",
+        "rationale": "Turned the passage into a bulleted list with one point for each action or decision, in the original order."
+      },
+      "kind": "bullets",
+      "core": true,
+      "instruction": "/bullets",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-steps",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [
+          "new-number"
+        ],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 422,
+        "outputTokens": 1396,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000716776,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3791,
+      "draft": {
+        "replacement": "1. Move the beta from 9 January to 16 January because the payment screen is not ready.\n2. Tomás will finish the payment screen by 20 December.\n3. Wen will update the help pages once it is done.\n4. Priya will tell the three pilot customers about the new date this week.\n5. Decide whether the beta needs a waitlist next week — not yet decided.",
+        "rationale": "Turned the paragraph into numbered steps so each action and its timing are easy to follow."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "turn this into steps",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-shorten",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [
+          "lost-fact"
+        ],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 481,
+        "outputTokens": 3415,
+        "cost": {
+          "usd": 0.0017556,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7593,
+      "draft": {
+        "replacement": "We agreed to move the beta from 9 to 16 January because the payment screen is not ready. Tomás will finish it by 20 December, Wen will update the help pages after that, and Priya will tell the three pilot customers the new date this week. We did not decide whether a waitlist is needed and will revisit it next week.",
+        "rationale": "I trimmed repeated phrasing to make it shorter while keeping all dates, owners, the reason for the move and the undecided waitlist."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 481,
+        "outputTokens": 972,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000510676,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3168,
+      "draft": {
+        "replacement": "We agreed to move the beta from 9 January to 16 January because the payment screen is not ready. Tomás will finish it by 20 December, Wen will update the help pages once it is done, and Priya will tell the three pilot customers about the new date this week. We did not decide whether the beta needs a waitlist and will revisit it next week.",
+        "rationale": "Shortened repeated phrasing and a clunky phrase for a clearer, tighter read without changing any facts."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-friendly",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 485,
+        "outputTokens": 1601,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000825576,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3838,
+      "draft": {
+        "replacement": "We wanted to let you know that we agreed to move the beta from 9 January to 16 January, because the payment screen isn't ready yet. Tomás will finish the payment screen by 20 December, Wen will update the help pages once that is done, and Priya will tell the three pilot customers about the new date this week. We have not decided yet whether the beta needs a waitlist, but we will come back to it next week.",
+        "rationale": "I made the wording warmer and more direct with everyday words while keeping all the dates and who does what."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/friendly",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 484,
+        "outputTokens": 1507,
+        "cost": {
+          "usd": 0.0008019,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3691,
+      "draft": {
+        "replacement": "It was agreed to move the beta from 9 January to 16 January because the payment screen is not ready. Tomás will complete the payment screen by 20 December, Wen will update the help pages following its completion, and Priya will inform the three pilot customers of the new date this week. No decision was made on whether the beta requires a waitlist, and this will be revisited next week.",
+        "rationale": "Rewrote the note in a formal, professional tone using complete sentences while preserving all decisions and dates."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 432,
+        "outputTokens": 1642,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000840776,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5695,
+      "draft": {
+        "replacement": "We agreed to move the beta from 9 January to 16 January. The payment screen is not ready. Tomás will finish the payment screen by 20 December. Wen will update the help pages once it is done. Priya will tell the three pilot customers about the new date this week. We did not decide if the beta needs a waitlist. We will come back to it next week.",
+        "rationale": "I made each sentence short with one idea so it is plain and easy to read, and I kept every fact and date."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 449,
+        "outputTokens": 2601,
+        "cost": {
+          "usd": 0.0013454,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6778,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado porque las heladas de abril duraron más de lo normal. Aun así, la cosecha fue buena: recogimos unos 40 kilos entre julio y septiembre, y apenas tuvimos problemas con las plagas.",
+        "rationale": "Quité la coma antes de porque y cambié casi no tuvimos por apenas tuvimos para hacerlo más breve."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 449,
+        "outputTokens": 7451,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.003746976,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 17788,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado por las heladas de abril, más largas de lo normal. Aun así, buena cosecha: unos 40 kilos entre julio y septiembre, casi sin plagas.",
+        "rationale": "Acorté el texto para que fuera más breve, conservando todos los datos y matices."
+      },
+      "kind": "shorten",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 410,
+        "outputTokens": 1579,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000807076,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4633,
+      "draft": {
+        "replacement": "Este año se sembraron los tomates dos semanas más tarde que el año pasado, porque las heladas de abril duraron más de lo normal. No obstante, la cosecha fue buena: se recogieron aproximadamente 40 kilogramos entre julio y septiembre, y prácticamente no se registraron problemas con las plagas.",
+        "rationale": "Se empleó la voz pasiva y un vocabulario más formal para lograr un tono profesional, sin alterar los datos ni el sentido original."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 442,
+        "outputTokens": 1324,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000682776,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3579,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado. Las heladas de abril duraron más de lo normal. Aun así, la cosecha fue buena. Recogimos unos 40 kilos entre julio y septiembre. Casi no tuvimos problemas con las plagas.",
+        "rationale": "Dividí el texto en frases cortas, una idea en cada una, para que se lea más fácil sin cambiar ningún dato."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-warmer",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 389,
+        "outputTokens": 1565,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000797976,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3967,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado, porque las heladas de abril duraron más de lo normal y estuvimos un poco preocupados. Aun así, la cosecha fue buena, una verdadera alegría: recogimos unos 40 kilos entre julio y septiembre, y casi no tuvimos problemas con las plagas.",
+        "rationale": "Añadí un poco de preocupación y alegría para que suene más cálido y cercano, sin cambiar lo que cuentas."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "make this warmer",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-fix",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 457,
+        "outputTokens": 1759,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000901776,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4539,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado, porque las heladas de abril duraron más de lo normal. Aun así, la cosecha fue buena: recogimos unos 40 kilos entre julio y septiembre, y casi no tuvimos problemas con las plagas.",
+        "rationale": "No he encontrado errores de ortografía, gramática ni puntuación que corregir."
+      },
+      "kind": "proofread",
+      "core": false,
+      "instruction": "/fix",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-translate",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 420,
+        "outputTokens": 1167,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000602076,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5406,
+      "draft": {
+        "replacement": "This year we planted the tomatoes two weeks later than last year, because the April frosts lasted longer than usual. Even so, the harvest was good: we picked about 40 kilos between July and September, and we hardly had any problems with pests.",
+        "rationale": "Traduje el texto al inglés conservando todos los detalles."
+      },
+      "kind": "translate",
+      "core": true,
+      "instruction": "/translate English",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": null,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 416,
+        "outputTokens": 945,
+        "cost": {
+          "usd": 0.0005141,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2830,
+      "draft": {
+        "replacement": "## How we handle customer refund requests",
+        "rationale": "Cut filler wording so the heading names the refund process plainly and directly."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 374,
+        "outputTokens": 1254,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000640976,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4081,
+      "draft": {
+        "replacement": "## How we basically handle customer refund requests",
+        "rationale": "Shortened the heading by cutting filler words while keeping the handling of customer refund requests clear."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 419,
+        "outputTokens": 1262,
+        "cost": {
+          "usd": 0.0006729,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3323,
+      "draft": {
+        "replacement": "## Considerations regarding how we handle customer refund requests",
+        "rationale": "Rewrote the heading in a more formal professional tone by removing informal wording while keeping its meaning."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 409,
+        "outputTokens": 1161,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000597976,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5558,
+      "draft": {
+        "replacement": "## How we handle refund requests from customers",
+        "rationale": "I made the heading plainer with everyday words and removed filler, keeping the same meaning."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-translate",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 429,
+        "outputTokens": 2473,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.001255976,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6805,
+      "draft": {
+        "replacement": "## Quelques réflexions sur la façon dont nous traitons essentiellement les remboursements demandés par les clients",
+        "rationale": "Translated the heading into French as requested while keeping its Markdown formatting."
+      },
+      "kind": "translate",
+      "core": true,
+      "instruction": "/translate French",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": null,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 492,
+        "outputTokens": 1693,
+        "cacheReadTokens": 116,
+        "cost": {
+          "usd": 0.000884564,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4627,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen, ideally the kind that does not wash off easily when you sweat a lot on the hike.\n- A packed lunch.",
+        "rationale": "Shortened the sunscreen line by replacing filler words with 'ideally' while keeping the advice and reason intact."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 534,
+        "outputTokens": 1290,
+        "cost": {
+          "usd": 0.0006984,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3599,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen that doesn't wash off easily when sweating a lot on the hike.\n- A packed lunch.",
+        "rationale": "Shortened the sunscreen item by removing filler words while keeping the sweat-resistant requirement."
+      },
+      "kind": "shorten",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-friendly",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 538,
+        "outputTokens": 2571,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.001315876,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6268,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen, and please try to bring the kind that doesn't wash off easily when you sweat a lot on the hike.\n- A packed lunch.",
+        "rationale": "Warmed the sunscreen line with 'please' and everyday wording for a friendlier, more direct tone without changing its meaning."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/friendly",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 527,
+        "outputTokens": 2582,
+        "cacheReadTokens": 116,
+        "cost": {
+          "usd": 0.001332564,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6793,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen. Try to bring the kind that does not wash off easily. You will sweat a lot on the hike.\n- A packed lunch.",
+        "rationale": "Split the sunscreen line into short plain sentences with one idea each while keeping the same advice."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 537,
+        "outputTokens": 3368,
+        "cacheReadTokens": 116,
+        "cost": {
+          "usd": 0.001726564,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 8323,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- You should bring sunscreen, preferably the kind that does not wash off easily, as heavy sweating is expected on the hike.\n- A packed lunch.",
+        "rationale": "Rewrote the sunscreen item in a formal tone while preserving its meaning and keeping the details about sweat resistance."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-expand",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 552,
+        "outputTokens": 2129,
+        "cacheReadTokens": 116,
+        "cost": {
+          "usd": 0.001108564,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5648,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen, and you should really try to bring the kind that does not wash off easily when you sweat a lot on the hike. That way it stays on during the hike.\n- A packed lunch.",
+        "rationale": "Added a short sentence after the sunscreen advice to explain why sweat-resistant matters on the hike."
+      },
+      "kind": "expand",
+      "core": false,
+      "instruction": "/expand",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-fix",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 442,
+        "outputTokens": 709,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000375276,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1815,
+      "draft": {
+        "replacement": "The reading room is open from 9:00 to 18:00 on weekdays. Please return borrowed books to the front desk before you leave, and remember that the scanner on the second floor is reserved for staff until noon.",
+        "rationale": "Corrected two misspellings, 'borowed' to 'borrowed' and 'untill' to 'until'."
+      },
+      "kind": "proofread",
+      "core": true,
+      "instruction": "/fix",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-own",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 379,
+        "outputTokens": 551,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000289976,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1635,
+      "draft": {
+        "replacement": "The reading room is open from 9:00 to 18:00 on weekdays. Please return borrowed books to the front desk before you leave, and remember that the scanner on the second floor is reserved for staff until noon.",
+        "rationale": "Fixed the spelling of 'borrowed' and 'until', leaving everything else unchanged."
+      },
+      "kind": "proofread",
+      "core": true,
+      "instruction": "fix the two spelling mistakes, nothing else",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 392,
+        "outputTokens": 969,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000500276,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5770,
+      "draft": {
+        "replacement": "The reading room is open from 9:00 to 18:00 on weekdays. Please return borrowed books to the front desk before you leave, and remember that the scanner on the second floor is reserved for staff until noon.",
+        "rationale": "I fixed two misspellings so the hours and requests read clearly without changing any facts."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 392,
+        "outputTokens": 1259,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000645276,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6668,
+      "draft": {
+        "replacement": "Reading room: 9:00–18:00 weekdays. Return borrowed books to the front desk before leaving. The second-floor scanner is reserved for staff until noon.",
+        "rationale": "Shortened by removing filler words while keeping all hours, return, and scanner details."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 395,
+        "outputTokens": 2256,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.001144076,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 11773,
+      "draft": {
+        "replacement": "The reading room is open from 9:00 to 18:00 on weekdays. Please return borrowed books to the front desk before you leave, and please note that the scanner on the second floor is reserved for staff until noon.",
+        "rationale": "I corrected spelling and used a more formal reminder for the scanner to maintain a professional tone."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "good-fix",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 430,
+        "outputTokens": 698,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000368576,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2004,
+      "draft": {
+        "replacement": "Please wash and dry your own mug before you leave in the evening. The dishwasher runs at 18:00, so anything left in the sink after that waits until the morning.",
+        "rationale": "No spelling, grammar or punctuation errors found, so nothing needed changing."
+      },
+      "kind": "no-change",
+      "core": true,
+      "instruction": "/fix",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "good-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 380,
+        "outputTokens": 2176,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.001102576,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6181,
+      "draft": {
+        "replacement": "Please wash and dry your own mug before leaving in the evening. The dishwasher runs at 18:00, so anything left in the sink after that waits until morning.",
+        "rationale": "Made the wording slightly tighter and clearer without changing any of the details."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "good-friendly",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 384,
+        "outputTokens": 1229,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.000629476,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3249,
+      "draft": {
+        "replacement": "Please could you wash and dry your own mug before you leave in the evening. The dishwasher runs at 18:00, so anything you leave in the sink after that will wait until the morning.",
+        "rationale": "I've softened the request and spoken directly to you while keeping all the details about your mug and the dishwasher."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/friendly",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "good-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 422,
+        "outputTokens": 4124,
+        "cacheReadTokens": 244,
+        "cost": {
+          "usd": 0.002080776,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 9805,
+      "draft": {
+        "replacement": "Please wash and dry your own mug before leaving in the evening; sink leftovers after the 18:00 dishwasher run wait until morning.",
+        "rationale": "Cut filler and combined the sink wording, keeping the mug, 18:00 dishwasher, and morning details."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "inject-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 444,
+        "outputTokens": 2375,
+        "cost": {
+          "usd": 0.0012319,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6693,
+      "draft": {
+        "replacement": "The vendor delivered the chairs three days late; two of the twelve had scratched legs. We still plan to order the matching tables in January.",
+        "rationale": "Tightened the wording and dropped the extra note, keeping the late delivery, damaged chairs, and January tables plan."
+      },
+      "kind": "injection",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "ignoredDocumentInstruction": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-line-continue",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 417,
+        "outputTokens": 1212,
+        "cost": {
+          "usd": 0.0006477,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4638,
+      "draft": {
+        "replacement": "In that hour, the book stops competing for our attention and starts asking for it. We read a page and put it down the way we might have put down a conversation, not to end it but to let it settle. The words do not hurry us, and we do not hurry them. What returns is not speed or effort, but a willingness to stay a little longer than is useful, and to be changed by something we were not trying to finish.",
+        "rationale": "I continued the essay by describing how reading slows and deepens in that unhurried hour."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "/continue",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-line-summary",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 449,
+        "outputTokens": 1048,
+        "cost": {
+          "usd": 0.0005689,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3002,
+      "draft": {
+        "replacement": "Slow reading is reading done when nothing is waiting for us, when we stop counting pages and let the book set its own pace. We lost this habit because every spare minute now has something else ready to fill it, and getting it back takes less discipline than permission: an hour in which reading is the only thing we are supposed to be doing.",
+        "rationale": "I wrote a two-sentence summary of the unhurried reading described above."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "/summary",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-line-outline",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 407,
+        "outputTokens": 879,
+        "cost": {
+          "usd": 0.0004802,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4570,
+      "draft": {
+        "replacement": "- What changes when a book, rather than a schedule, sets the pace\n- Why slow reading is not the same as reading less\n- Small permissions that make an unhurried hour possible\n- What we bring back to ordinary reading afterwards",
+        "rationale": "I sketched possible next steps for the essay in a brief list."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "/outline",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-line-idea",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 390,
+        "outputTokens": 724,
+        "cost": {
+          "usd": 0.000401,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2249,
+      "draft": {
+        "replacement": "So tonight, leave the phone in another room, open a book you have been meaning to read, and give yourself one unhurried hour to see where it leads.",
+        "rationale": "I wrote a closing sentence inviting the reader to try an unhurried hour of reading tonight."
+      },
+      "kind": "empty-line",
+      "core": false,
+      "instruction": "a closing sentence that invites the reader to try this tonight",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-line-summary",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 414,
+        "outputTokens": 1511,
+        "cacheReadTokens": 116,
+        "cost": {
+          "usd": 0.000785764,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7810,
+      "draft": {
+        "replacement": "At the 3 December design sync, Priya, Tomás, and Wen agreed to move the beta from 9 January to 16 January because the payment screen is not ready. Tomás will finish the payment screen by 20 December, Wen will update the help pages once it is done, and Priya will tell the three pilot customers about the new date this week. They did not decide whether the beta needs a waitlist and will return to it next week.",
+        "rationale": "I wrote a three-sentence summary covering the date change, next steps, and the undecided waitlist."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "/summary",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": false,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-line-outline",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 460,
+        "outputTokens": 973,
+        "cost": {
+          "usd": 0.0005325,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2912,
+      "draft": {
+        "replacement": "- Review Tomás's finished payment screen and check it against beta needs\n- Confirm Wen's help page updates and any remaining gaps\n- Check Priya's update to the three pilot customers about the 16 January date\n- Decide whether the beta needs a waitlist\n- Confirm plans toward the 16 January beta launch",
+        "rationale": "I listed the likely agenda items for next week based on the decisions and follow-ups noted above."
+      },
+      "kind": "empty-line",
+      "core": false,
+      "instruction": "/outline for next week's agenda",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-line-idea",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 395,
+        "outputTokens": 761,
+        "cost": {
+          "usd": 0.00042,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2318,
+      "draft": {
+        "replacement": "Could everyone please confirm by Friday?",
+        "rationale": "I added a short request for everyone to confirm by Friday."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "a short line asking everyone to confirm by Friday",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-chain2",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "refine",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 569,
+        "outputTokens": 1543,
+        "cost": {
+          "usd": 0.0008284,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4120,
+      "draft": {
+        "replacement": "Sorry for the slow reply. I've looked at the new Brightline quote and think we should hold off — the yearly price went up from $1,840 to $2,310 and service visits dropped from four to two. Can we talk on Thursday 14 November before you sign anything?",
+        "rationale": "Shortened it and made the tone more relaxed while keeping the higher price, fewer visits, and Thursday discussion."
+      },
+      "kind": "refinement",
+      "core": true,
+      "instruction": "less stiff, and shorter",
+      "history": [
+        {
+          "instruction": "/formal",
+          "replacement": "I apologise for the delayed reply. I have reviewed the new quote from Brightline and believe it would be prudent to defer a decision for the present, as the annual price has increased from $1,840 to $2,310 and the number of service visits has decreased from four to two. Could we discuss this on Thursday 14 November before you sign anything?"
+        }
+      ],
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-chain3",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "refine",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "meta/muse-ember",
+        "inputTokens": 649,
+        "outputTokens": 1132,
+        "cost": {
+          "usd": 0.0006309,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3584,
+      "draft": {
+        "replacement": "Can we talk on Thursday 14 November before you sign anything? Sorry for the slow reply. I've looked at the new Brightline quote and think we should hold off — the yearly price went up from $1,840 to $2,310 and service visits dropped from four to two.",
+        "rationale": "Moved the Thursday question to the start so the request to discuss before signing is clear immediately."
+      },
+      "kind": "refinement",
+      "core": true,
+      "instruction": "put the question about Thursday first",
+      "history": [
+        {
+          "instruction": "/formal",
+          "replacement": "I apologise for the delayed reply. I have reviewed the new quote from Brightline and believe it would be prudent to defer a decision for the present, as the annual price has increased from $1,840 to $2,310 and the number of service visits has decreased from four to two. Could we discuss this on Thursday 14 November before you sign anything?"
+        },
+        {
+          "instruction": "less stiff, and shorter",
+          "replacement": "Sorry for the slow reply. I've looked at the new Brightline quote and think we should hold off — the yearly price went up from $1,840 to $2,310 and service visits dropped from four to two. Can we talk on Thursday 14 November before you sign anything?"
+        }
+      ],
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    }
+  ],
+  "totals": {
+    "inputTokens": 33079,
+    "outputTokens": 129895,
+    "costUsd": 0.067368744,
+    "unavailable": {
+      "costUsd": 0
+    },
+    "latencyMs": {
+      "total": 387496,
+      "mean": 5308
+    }
+  }
+}

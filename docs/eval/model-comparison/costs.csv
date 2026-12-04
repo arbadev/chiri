@@ -1,0 +1,12 @@
+configuration,requests,delivered,reported_cost_usd
+openai/gpt-6-luna@none,73,73,0.006603
+openai/gpt-6-luna@low,73,73,0.009012
+anthropic/claude-haiku-5.5,73,73,0.018860
+deepseek/deepseek-v4.1-flash,73,73,0.020316
+openai/gpt-6.1-terra,73,73,0.102858
+meta/muse-ember,73,73,0.067369
+qwen/qwen3.8-flash,73,73,0.034007
+mistralai/mistral-large-4-0,39,37,0.195128
+x-ai/grok-4.3,73,73,0.187134
+google/gemini-4-argon@low,40,40,0.198260
+mistralai/mistral-large-4-0@none,5,0,0.000000

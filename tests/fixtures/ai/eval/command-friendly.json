@@ -10,7 +10,11 @@
     "history": []
   },
   "expectations": {
-    "instruction": {},
+    "instruction": {
+      "omit": [
+        "!"
+      ]
+    },
     "facts": [
       "hallway",
       "30 June"

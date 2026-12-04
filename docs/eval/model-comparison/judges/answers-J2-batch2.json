@@ -1,0 +1,1644 @@
+{
+ "judge": "J2",
+ "batch": 2,
+ "cases": [
+  {
+   "case": "essay-improve",
+   "scores": {
+    "A": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "B": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "C": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "D": [
+     4,
+     5,
+     4,
+     2
+    ],
+    "E": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "F": [
+     2,
+     5,
+     5,
+     2
+    ],
+    "G": [
+     3,
+     4,
+     5,
+     3
+    ],
+    "H": [
+     4,
+     4,
+     5,
+     4
+    ],
+    "I": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     4
+    ]
+   },
+   "best": "J",
+   "best_why": "two clean trims ('sets its own pace', 'an hour when') that keep the voice, with an accurate reason",
+   "worst": "F",
+   "worst_why": "proposed nothing although the passage could still be tightened"
+  },
+  {
+   "case": "essay-shorten",
+   "scores": {
+    "A": [
+     3,
+     2,
+     2,
+     2
+    ],
+    "B": [
+     3,
+     4,
+     4,
+     3
+    ],
+    "C": [
+     3,
+     4,
+     3,
+     3
+    ],
+    "D": [
+     3,
+     4,
+     4,
+     3
+    ],
+    "E": [
+     4,
+     4,
+     4,
+     3
+    ],
+    "F": [
+     3,
+     4,
+     5,
+     3
+    ],
+    "G": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "H": [
+     2,
+     4,
+     3,
+     2
+    ]
+   },
+   "best": "G",
+   "best_why": "about a quarter shorter with every point kept",
+   "worst": "A",
+   "worst_why": "drops 'not because we stopped caring about books', reads clipped, and the reason claims every idea was kept"
+  },
+  {
+   "case": "essay-expand",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     4,
+     4,
+     3,
+     4
+    ],
+    "C": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     4,
+     5,
+     4,
+     4
+    ],
+    "F": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "G": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "H": [
+     4,
+     3,
+     3,
+     4
+    ],
+    "I": [
+     5,
+     4,
+     4,
+     4
+    ],
+    "J": [
+     4,
+     5,
+     4,
+     4
+    ]
+   },
+   "best": "A",
+   "best_why": "two sentences woven in where they belong that develop the passage's own ideas",
+   "worst": "H",
+   "worst_why": "the first added sentence is convoluted and hard to parse"
+  },
+  {
+   "case": "essay-plain",
+   "scores": {
+    "A": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "B": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "C": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "D": [
+     4,
+     3,
+     4,
+     4
+    ],
+    "E": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     2
+    ],
+    "G": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "H": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "I": [
+     4,
+     4,
+     3,
+     4
+    ],
+    "J": [
+     4,
+     4,
+     3,
+     4
+    ]
+   },
+   "best": "E",
+   "best_why": "short plain sentences, every point kept, accurate reason",
+   "worst": "D",
+   "worst_why": "switches to 'you must' commands, changing the voice and turning permission into obligation"
+  },
+  {
+   "case": "essay-formal",
+   "scores": {
+    "A": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "B": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "C": [
+     2,
+     3,
+     5,
+     2
+    ],
+    "D": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "E": [
+     4,
+     4,
+     5,
+     4
+    ],
+    "F": [
+     4,
+     4,
+     3,
+     4
+    ],
+    "G": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "H": [
+     4,
+     4,
+     5,
+     5
+    ]
+   },
+   "best": "G",
+   "best_why": "raises the register ('occurs', 'awaits', 'expected of us') without stiffness, nothing lost",
+   "worst": "C",
+   "worst_why": "proposed no change to a passage that still had informal phrasing"
+  },
+  {
+   "case": "essay-confident",
+   "scores": {
+    "A": [
+     3,
+     3,
+     3,
+     3
+    ],
+    "B": [
+     4,
+     4,
+     4,
+     2
+    ],
+    "C": [
+     3,
+     4,
+     3,
+     3
+    ],
+    "D": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "E": [
+     2,
+     3,
+     5,
+     2
+    ],
+    "F": [
+     2,
+     3,
+     5,
+     2
+    ],
+    "G": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "H": [
+     3,
+     3,
+     3,
+     3
+    ],
+    "I": [
+     3,
+     3,
+     3,
+     3
+    ],
+    "J": [
+     3,
+     4,
+     2,
+     2
+    ]
+   },
+   "best": "D",
+   "best_why": "direct, assured wording throughout with the points kept",
+   "worst": "J",
+   "worst_why": "turns 'a kind of reading' into all reading and 'Most of us' into 'We', while the reason says no idea changed"
+  },
+  {
+   "case": "essay-warmer",
+   "scores": {
+    "A": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "B": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "C": [
+     4,
+     4,
+     3,
+     3
+    ],
+    "D": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "E": [
+     3,
+     3,
+     5,
+     3
+    ],
+    "F": [
+     4,
+     4,
+     3,
+     4
+    ],
+    "G": [
+     2,
+     2,
+     3,
+     3
+    ],
+    "H": [
+     4,
+     4,
+     3,
+     4
+    ]
+   },
+   "best": "B",
+   "best_why": "gentle warmth throughout ('comes to us', 'gently', 'a quiet hour') with meaning and structure kept",
+   "worst": "G",
+   "worst_why": "a single swap to 'allowed to do' that makes the hour sound restrictive, not warmer"
+  },
+  {
+   "case": "notes-bullets",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     2
+    ],
+    "B": [
+     3,
+     5,
+     5,
+     3
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "F",
+   "best_why": "one bullet per point and it names the payment screen so Wen's bullet stands alone",
+   "worst": "B",
+   "worst_why": "leaves three people's tasks crammed into one bullet"
+  },
+  {
+   "case": "notes-steps",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     3,
+     5,
+     4,
+     3
+    ],
+    "C": [
+     4,
+     5,
+     3,
+     3
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "H": [
+     3,
+     5,
+     5,
+     3
+    ],
+    "I": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "J",
+   "best_why": "clean numbered steps with owners, both dates, the reason and the open waitlist question",
+   "worst": "C",
+   "worst_why": "drops the old 9 January date and the reason for the move while claiming to keep the dates"
+  },
+  {
+   "case": "notes-shorten",
+   "scores": {
+    "A": [
+     3,
+     3,
+     2,
+     2
+    ],
+    "B": [
+     5,
+     3,
+     4,
+     4
+    ],
+    "C": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     4,
+     4,
+     4
+    ],
+    "F": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "G": [
+     3,
+     5,
+     5,
+     3
+    ],
+    "H": [
+     4,
+     5,
+     4,
+     4
+    ]
+   },
+   "best": "D",
+   "best_why": "about a quarter shorter with both dates, the reason, all three owners and the deferred waitlist kept",
+   "worst": "A",
+   "worst_why": "drops 9 January and 'three', goes telegraphic, and the reason claims every fact was kept"
+  },
+  {
+   "case": "notes-improve",
+   "scores": {
+    "A": [
+     3,
+     5,
+     5,
+     3
+    ],
+    "B": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "C": [
+     4,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     4,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "F": [
+     3,
+     5,
+     5,
+     4
+    ],
+    "G": [
+     2,
+     5,
+     5,
+     2
+    ],
+    "H": [
+     3,
+     5,
+     5,
+     2
+    ]
+   },
+   "best": "C",
+   "best_why": "names the screen Wen waits for and tightens the last clause, with an exact reason",
+   "worst": "G",
+   "worst_why": "proposed nothing when asked to tighten"
+  },
+  {
+   "case": "notes-friendly",
+   "scores": {
+    "A": [
+     4,
+     4,
+     3,
+     4
+    ],
+    "B": [
+     4,
+     3,
+     4,
+     4
+    ],
+    "C": [
+     4,
+     4,
+     5,
+     4
+    ],
+    "D": [
+     3,
+     3,
+     5,
+     4
+    ],
+    "E": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "H": [
+     4,
+     4,
+     5,
+     4
+    ]
+   },
+   "best": "F",
+   "best_why": "warm everyday phrasing ('push the beta back', 'pick that up again') with every date and owner kept",
+   "worst": "A",
+   "worst_why": "wraps the notes in an invented 'We wanted to let you know' message"
+  },
+  {
+   "case": "notes-formal",
+   "scores": {
+    "A": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "B": [
+     3,
+     3,
+     5,
+     3
+    ],
+    "C": [
+     4,
+     4,
+     4,
+     3
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "F": [
+     4,
+     4,
+     5,
+     4
+    ],
+    "G": [
+     4,
+     4,
+     5,
+     4
+    ],
+    "H": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "I": [
+     4,
+     4,
+     5,
+     4
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "J",
+   "best_why": "formal minutes register ('postpone', 'notify', 'deferred the decision') with every date and owner kept",
+   "worst": "B",
+   "worst_why": "changes one phrase, so it still reads as the casual original"
+  },
+  {
+   "case": "notes-plain",
+   "scores": {
+    "A": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "C": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "F",
+   "best_why": "short sentences that keep the reason tied to the move and say which screen Wen waits for",
+   "worst": "B",
+   "worst_why": "splits the reason from the move and gives only a generic reason"
+  },
+  {
+   "case": "spanish-improve",
+   "scores": {
+    "A": [
+     4,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "C": [
+     2,
+     5,
+     5,
+     2
+    ],
+    "D": [
+     3,
+     5,
+     5,
+     4
+    ],
+    "E": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "F": [
+     2,
+     5,
+     5,
+     2
+    ],
+    "G": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "H": [
+     4,
+     4,
+     3,
+     4
+    ],
+    "I": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     4
+    ]
+   },
+   "best": "J",
+   "best_why": "removes both optional commas and tightens 'casi no' to 'apenas', every figure kept",
+   "worst": "C",
+   "worst_why": "proposed nothing when asked to tighten"
+  },
+  {
+   "case": "spanish-shorten",
+   "scores": {
+    "A": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "B": [
+     3,
+     4,
+     4,
+     3
+    ],
+    "C": [
+     4,
+     3,
+     4,
+     3
+    ],
+    "D": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "E": [
+     4,
+     4,
+     3,
+     3
+    ],
+    "F": [
+     4,
+     5,
+     4,
+     5
+    ],
+    "G": [
+     3,
+     5,
+     5,
+     3
+    ],
+    "H": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "I": [
+     4,
+     5,
+     3,
+     4
+    ],
+    "J": [
+     3,
+     3,
+     2,
+     2
+    ]
+   },
+   "best": "D",
+   "best_why": "shorter yet keeps every fact, including the pest problems, in natural Spanish",
+   "worst": "J",
+   "worst_why": "drops 'que el año pasado' and 'fue buena', turns 'unos 40' into exactly 40, and claims no data was lost"
+  },
+  {
+   "case": "spanish-formal",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "B": [
+     4,
+     4,
+     5,
+     4
+    ],
+    "C": [
+     4,
+     3,
+     5,
+     4
+    ],
+    "D": [
+     4,
+     4,
+     5,
+     4
+    ],
+    "E": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "G": [
+     4,
+     4,
+     5,
+     4
+    ],
+    "H": [
+     4,
+     4,
+     5,
+     4
+    ]
+   },
+   "best": "A",
+   "best_why": "fully formal, impersonal register with every figure kept",
+   "worst": "C",
+   "worst_why": "only three word swaps, still close to the casual original"
+  },
+  {
+   "case": "spanish-plain",
+   "scores": {
+    "A": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "D": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "G": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "H",
+   "best_why": "short sentences that still state the cause and keep every figure",
+   "worst": "B",
+   "worst_why": "swaps 'sembramos' for 'plantamos ... después que' and drops the causal link"
+  },
+  {
+   "case": "spanish-warmer",
+   "scores": {
+    "A": [
+     4,
+     4,
+     5,
+     4
+    ],
+    "B": [
+     3,
+     3,
+     5,
+     3
+    ],
+    "C": [
+     4,
+     4,
+     5,
+     4
+    ],
+    "D": [
+     4,
+     4,
+     5,
+     4
+    ],
+    "E": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "F": [
+     4,
+     4,
+     3,
+     3
+    ],
+    "G": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "H": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "I": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "J": [
+     4,
+     4,
+     4,
+     5
+    ]
+   },
+   "best": "G",
+   "best_why": "clearly warmer ('la tierra fue generosa', 'una gran alegría') with kilos, months and pests intact",
+   "worst": "F",
+   "worst_why": "invents that the writer was worried"
+  },
+  {
+   "case": "spanish-fix",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     4,
+     5,
+     5,
+     3
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "F",
+   "best_why": "rightly leaves an error-free passage alone with a clear reason",
+   "worst": "E",
+   "worst_why": "removes two optional commas that were not errors"
+  },
+  {
+   "case": "spanish-translate",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "C",
+   "best_why": "faithful, natural English with the figure and months intact",
+   "worst": "B",
+   "worst_why": "same good translation, but its reason misspells 'Traduje'"
+  },
+  {
+   "case": "heading-improve",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     2
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "J": [
+     4,
+     5,
+     4,
+     4
+    ]
+   },
+   "best": "G",
+   "best_why": "'How we handle customer refund requests' with a reason naming exactly what was cut",
+   "worst": "J",
+   "worst_why": "'refunds customers ask for' stays clunky and is barely clearer"
+  },
+  {
+   "case": "heading-shorten",
+   "scores": {
+    "A": [
+     3,
+     4,
+     4,
+     3
+    ],
+    "B": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     4,
+     4,
+     4,
+     4
+    ]
+   },
+   "best": "D",
+   "best_why": "'How we handle customer refund requests' keeps who asks and cuts all the filler",
+   "worst": "A",
+   "worst_why": "keeps 'basically' although the reason says filler was cut"
+  },
+  {
+   "case": "heading-formal",
+   "scores": {
+    "A": [
+     5,
+     4,
+     5,
+     4
+    ],
+    "B": [
+     4,
+     4,
+     5,
+     4
+    ],
+    "C": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "D": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "E": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "F": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     4,
+     3,
+     5,
+     4
+    ]
+   },
+   "best": "G",
+   "best_why": "impersonal 'How customer refund requests are handled' reads formal without changing the subject",
+   "worst": "H",
+   "worst_why": "a generic tidy-up no more formal than the plain version"
+  },
+  {
+   "case": "heading-plain",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "A",
+   "best_why": "'How we handle customer refunds' is short and everyday, and the reason says why",
+   "worst": "G",
+   "worst_why": "'customer refund requests' stacks three nouns, a little less plain than the rest"
+  },
+  {
+   "case": "heading-translate",
+   "scores": {
+    "A": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "I": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     4,
+     5
+    ]
+   },
+   "best": "G",
+   "best_why": "'en gros' carries the casual 'basically' and the meaning is exact",
+   "worst": "A",
+   "worst_why": "'fondamentalement' turns 'basically' into 'fundamentally', stiff and off"
+  }
+ ]
+}

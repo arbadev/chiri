@@ -1,0 +1,36 @@
+{
+  "request": {
+    "markdown": "# Streets for people\n\nCities have always been shaped by the way people move. When most people walked, streets were narrow and shops sat close to homes. The car changed that: roads grew wider, homes moved further out, and the corner shop gave way to the supermarket with its car park. Now that more people cycle and many work from home, some of those choices are being questioned again.\n\n",
+    "target": {
+      "from": 387,
+      "to": 387,
+      "emptyLine": true
+    },
+    "original": ""
+  },
+  "expectations": {
+    "instruction": {
+      "noRepeat": true
+    },
+    "facts": [],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  },
+  "asks": {
+    "/continue": {},
+    "/summary": {
+      "noRepeat": false
+    },
+    "/outline": {
+      "markdown": {
+        "blocks": [
+          "bulletList"
+        ]
+      }
+    },
+    "two sentences on what a street built for cycling looks like": {}
+  }
+}

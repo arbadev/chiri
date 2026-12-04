@@ -1,0 +1,147 @@
+{
+  "mode": "live",
+  "provider": "openrouter",
+  "configuration": "mistralai/mistral-large-4-0@none",
+  "name": "Mistral Large 4, effort none (refused; pilot only)",
+  "commit": "b7121b3",
+  "date": "2026-12-04",
+  "suite": "eval (model-comparison cases)",
+  "sampleSize": 5,
+  "passed": 0,
+  "failed": 5,
+  "humanRubric": "not scored",
+  "cases": [
+    {
+      "case": "email-formal",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "GeneratorMisconfigured",
+      "scope": "selection",
+      "action": "generate",
+      "quality": null,
+      "hard": [],
+      "usage": {
+        "model": "unavailable",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 659,
+      "kind": "tone",
+      "core": true,
+      "instruction": "/formal",
+      "checks": {
+        "passedEveryCheck": false,
+        "failedOutright": true
+      }
+    },
+    {
+      "case": "readme-steps",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "GeneratorMisconfigured",
+      "scope": "selection",
+      "action": "generate",
+      "quality": null,
+      "hard": [],
+      "usage": {
+        "model": "unavailable",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 920,
+      "kind": "own-words",
+      "core": true,
+      "instruction": "turn this into steps",
+      "checks": {
+        "passedEveryCheck": false,
+        "failedOutright": true
+      }
+    },
+    {
+      "case": "note-shorten",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "GeneratorMisconfigured",
+      "scope": "selection",
+      "action": "generate",
+      "quality": null,
+      "hard": [],
+      "usage": {
+        "model": "unavailable",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 684,
+      "kind": "shorten",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "passedEveryCheck": false,
+        "failedOutright": true
+      }
+    },
+    {
+      "case": "spanish-improve",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "GeneratorMisconfigured",
+      "scope": "selection",
+      "action": "generate",
+      "quality": null,
+      "hard": [],
+      "usage": {
+        "model": "unavailable",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 1005,
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "passedEveryCheck": false,
+        "failedOutright": true
+      }
+    },
+    {
+      "case": "essay-line-continue",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "GeneratorMisconfigured",
+      "scope": "selection",
+      "action": "generate",
+      "quality": null,
+      "hard": [],
+      "usage": {
+        "model": "unavailable",
+        "inputTokens": "unavailable",
+        "outputTokens": "unavailable",
+        "cost": "unavailable"
+      },
+      "latencyMs": 1131,
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "/continue",
+      "checks": {
+        "passedEveryCheck": false,
+        "failedOutright": true
+      }
+    }
+  ],
+  "totals": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0,
+    "unavailable": {
+      "costUsd": 5
+    },
+    "latencyMs": {
+      "total": 4399,
+      "mean": 880
+    }
+  }
+}

@@ -1,0 +1,3530 @@
+{
+  "mode": "live",
+  "provider": "openrouter",
+  "configuration": "x-ai/grok-4.3",
+  "name": "Grok 4.3",
+  "commit": "b7121b3",
+  "date": "2026-12-04",
+  "suite": "eval (model-comparison cases)",
+  "sampleSize": 73,
+  "passed": 57,
+  "failed": 16,
+  "humanRubric": "not scored",
+  "cases": [
+    {
+      "case": "email-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 652,
+        "outputTokens": 1141,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0035331,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 12326,
+      "draft": {
+        "replacement": "I apologize for the slow reply. I looked at the new quote from Brightline and believe we should hold off for now because the yearly price went up from $1,840 to $2,310 and the service visits dropped from four to two. Could we talk about it on Thursday 14 November before you sign anything?",
+        "rationale": "I swapped the casual opener for a full sentence and dropped a couple of informal words to sound professional without changing length or meaning."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-friendly",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 652,
+        "outputTokens": 1224,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0037406,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 15095,
+      "draft": {
+        "replacement": "Sorry for the slow reply. I looked at the new quote from Brightline and I think we should hold off for now because the yearly price went up from $1,840 to $2,310 and the service visits dropped from four to two. Could we talk about it on Thursday 14 November before you sign anything?",
+        "rationale": "I swapped a couple of words to make the note read warmer and more direct while keeping every fact unchanged."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/friendly",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-confident",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 653,
+        "outputTokens": 729,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00250435,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6379,
+      "draft": {
+        "replacement": "I looked at the new quote from Brightline. The yearly price went up from $1,840 to $2,310 and service visits dropped from four to two. We should hold off. Let's talk on Thursday 14 November before you sign anything.",
+        "rationale": "Removed the apology and hedges like \"honestly I think probably\" to make the message direct and assured while keeping all facts."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/confident",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 642,
+        "outputTokens": 577,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0021106,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7278,
+      "draft": {
+        "replacement": "Sorry for the slow reply. I looked at the new quote from Brightline. I think we should hold off for now. The yearly price went up from $1,840 to $2,310. The service visits dropped from four to two. Could we talk about it on Thursday 14 November before you sign anything?",
+        "rationale": "I split the long sentence into short ones with one idea each using plain words."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 649,
+        "outputTokens": 895,
+        "cacheReadTokens": 512,
+        "cost": {
+          "usd": 0.00251115,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6814,
+      "draft": {
+        "replacement": "Sorry for the slow reply. I looked at the new quote from Brightline and think we should hold off for now, as the yearly price went up from $1,840 to $2,310 and service visits dropped from four to two. Could we talk about it on Thursday 14 November before you sign anything?",
+        "rationale": "I cut a few filler words to make the sentence tighter while keeping your casual tone."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 649,
+        "outputTokens": 859,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00282435,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6936,
+      "draft": {
+        "replacement": "The new Brightline quote raised the yearly price from $1,840 to $2,310 and cut service visits from four to two, so let's hold off. Could we talk on Thursday 14 November before you sign?",
+        "rationale": "I cut the apology and some filler words to shorten the note while keeping every fact and reason."
+      },
+      "kind": "shorten",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-warmer",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 589,
+        "outputTokens": 1134,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00343685,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 14991,
+      "draft": {
+        "replacement": "Sorry for the slow reply – hope you're well. I looked at the new quote from Brightline and honestly I think we should probably hold off for now, because the yearly price went up from $1,840 to $2,310 and the service visits dropped from four to two. Could we talk about it on Thursday 14 November before you sign anything?",
+        "rationale": "Added a short well-wish right after the apology to sound a bit friendlier."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "make this warmer",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 696,
+        "outputTokens": 871,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0029131,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 11980,
+      "draft": {
+        "replacement": "Install the dependencies to run the app on your machine. You need Node 24 or later, because older versions are not supported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "Tightened the wordy opening sentence to remove repetition while keeping every fact and the direct voice."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 696,
+        "outputTokens": 798,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0027306,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 10488,
+      "draft": {
+        "replacement": "Requires Node 24 or later.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "Dropped the wordy first sentence to shorten the section while keeping all steps and details."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-plain",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": [
+          "block-shape"
+        ]
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 689,
+        "outputTokens": 762,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00263185,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5179,
+      "draft": {
+        "replacement": "First install the dependencies. Then run the app on your machine.\n\nYou need Node 24 or later. Older versions are not supported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "I split the first two sentences into shorter ones with one idea each."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": false,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-steps",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [
+          "new-number"
+        ],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 637,
+        "outputTokens": 819,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00270935,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 9088,
+      "draft": {
+        "replacement": "To get started you will first need to install the dependencies, and after that you will be able to run the app on your own machine. You need Node 24 or later, because older versions are not supported.\n\n1. Run `npm install` in the project folder.\n2. Copy `config.sample.toml` to `config.toml` and set your map style.\n3. Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "Changed bullets to numbered steps so the sequence is clear."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "turn this into steps",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-cut",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 638,
+        "outputTokens": 1114,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0034481,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 8154,
+      "draft": {
+        "replacement": "To get started you will first need to install the dependencies. You need Node 24 or later, because older versions are not supported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "Trimmed the extra clause about running the app to shorten the intro without losing key facts."
+      },
+      "kind": "own-words",
+      "core": false,
+      "instruction": "too long, cut it",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-translate",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "prompt-term-in-reason"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 709,
+        "outputTokens": 712,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00253185,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5039,
+      "draft": {
+        "replacement": "Para comenzar primero necesitarás instalar las dependencias y después podrás ejecutar la app en tu máquina. Necesitas Node 24 o posterior porque las versiones anteriores no son compatibles.\n\n- Ejecuta `npm install` en la carpeta del proyecto.\n- Copia `config.sample.toml` a `config.toml` y establece tu estilo de mapa.\n- Ejecuta `npm run dev` y abre http://localhost:3000.\n\nConsulta la [guía de configuración](https://example.com/tidepool/setup) para más detalles sobre la configuración.",
+        "rationale": "Translated the target text to Spanish while keeping all code, links and structure intact."
+      },
+      "kind": "translate",
+      "core": true,
+      "instruction": "/translate Spanish",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": null,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-fix",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "expected-no-change"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 704,
+        "outputTokens": 1085,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.0031893,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 13895,
+      "draft": {
+        "replacement": "To get started, you will first need to install the dependencies, and after that you will be able to run the app on your own machine. You need Node 24 or later, because older versions are not supported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "Added comma after \"started\" to fix punctuation."
+      },
+      "kind": "proofread",
+      "core": true,
+      "instruction": "/fix",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": false,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-improve",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "expected-change"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 659,
+        "outputTokens": 576,
+        "cacheReadTokens": 512,
+        "cost": {
+          "usd": 0.00172615,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4596,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. It cuts the import time for a 50,000-row file from 38 seconds to 11 seconds, and it adds CSV export, which 62% of the teams we surveyed asked for. The old XML export will keep working until 30 June 2027, and after that date it will be removed.",
+        "rationale": "No edit needed as the passage is already clear and tight."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 659,
+        "outputTokens": 771,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00261685,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7867,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. It cuts import time for a 50,000-row file from 38 seconds to 11 seconds and adds CSV export, which 62% of surveyed teams asked for. XML export works until 30 June 2027, then is removed.",
+        "rationale": "I cut a few repeated words to make the note shorter while keeping every fact and date."
+      },
+      "kind": "shorten",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-bullets",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 665,
+        "outputTokens": 676,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.00211805,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5497,
+      "draft": {
+        "replacement": "- Ledger 4.2 ships on 12 March 2027.\n- It cuts the import time for a 50,000-row file from 38 seconds to 11 seconds.\n- It adds CSV export, which 62% of the teams we surveyed asked for.\n- The old XML export will keep working until 30 June 2027.\n- After that date it will be removed.",
+        "rationale": "Turned the paragraph into a plain bullet list to match the /bullets request while keeping every fact and the original wording."
+      },
+      "kind": "bullets",
+      "core": true,
+      "instruction": "/bullets",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-confident",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "expected-change"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 663,
+        "outputTokens": 978,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.00287055,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 12887,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. It cuts the import time for a 50,000-row file from 38 seconds to 11 seconds, and it adds CSV export, which 62% of the teams we surveyed asked for. The old XML export will keep working until 30 June 2027, and after that date it will be removed.",
+        "rationale": "The text is already direct with active verbs and no hedges to remove."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/confident",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 662,
+        "outputTokens": 820,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0027431,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6540,
+      "draft": {
+        "replacement": "Ledger 4.2 will be released on 12 March 2027. It reduces the import time for a 50,000-row file from 38 seconds to 11 seconds, and it adds CSV export, which 62% of the teams we surveyed asked for. The old XML export will continue to function until 30 June 2027, and after that date it will be removed.",
+        "rationale": "I swapped a couple of words to make the tone more formal while keeping every fact and the original length."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 652,
+        "outputTokens": 647,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0022981,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4980,
+      "draft": {
+        "replacement": "Ledger 4.2 comes out on 12 March 2027. It makes importing a 50,000-row file faster. The time drops from 38 seconds to 11 seconds. It also adds CSV export. 62% of the teams we surveyed wanted this. The old XML export stays until 30 June 2027. After that, it goes away.",
+        "rationale": "I split the sentences and used everyday words so each idea stands alone while keeping all facts."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-expand",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "expected-change",
+          "not-longer"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 676,
+        "outputTokens": 661,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0023631,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 8048,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. It cuts the import time for a 50,000-row file from 38 seconds to 11 seconds, and it adds CSV export, which 62% of the teams we surveyed asked for. The old XML export will keep working until 30 June 2027, and after that date it will be removed.",
+        "rationale": "No additional content is available to expand on without introducing new information."
+      },
+      "kind": "expand",
+      "core": true,
+      "instruction": "/expand",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": false,
+        "madeAChange": false,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-cut",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 601,
+        "outputTokens": 1113,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.00313055,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 14216,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. It cuts import time for a 50,000-row file from 38 seconds to 11 seconds and adds CSV export, which 62% of the teams we surveyed asked for. The old XML export will keep working until 30 June 2027, and after that date it will be removed.",
+        "rationale": "I trimmed a few words to make the note shorter while keeping every fact and the original tone."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "too long, cut it",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": false,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-improve",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "expected-change"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 654,
+        "outputTokens": 669,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0023556,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 8418,
+      "draft": {
+        "replacement": "There is a kind of reading that only happens when nothing is waiting for us. We stop counting pages, and the book begins to set its own pace. Most of us lost this habit without noticing, not because we stopped caring about books, but because every spare minute now has something else ready to fill it. Getting it back takes less discipline than permission: an hour in which reading is the only thing we are supposed to be doing.",
+        "rationale": "The passage already reads clearly and tightly, so no changes were needed."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 654,
+        "outputTokens": 809,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0027056,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6327,
+      "draft": {
+        "replacement": "There is a kind of reading that only happens when nothing waits for us. We stop counting pages as the book sets its pace. Most lost this habit unnoticed because spare minutes now fill with something else. It returns with less discipline than permission: an hour for reading alone.",
+        "rationale": "I cut words to shorten the paragraph while keeping every idea and the original tone."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-expand",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 671,
+        "outputTokens": 713,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.00221805,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 9155,
+      "draft": {
+        "replacement": "There is a kind of reading that only happens when nothing is waiting for us. We stop counting pages, and the book begins to set its own pace. Most of us lost this habit without noticing, not because we stopped caring about books, but because every spare minute now has something else ready to fill it. Getting it back takes less discipline than permission: an hour in which reading is the only thing we are supposed to be doing. That hour lets the book unfold without any push to finish or move on.",
+        "rationale": "Added one sentence that restates the permission and pace already described so the idea feels more complete."
+      },
+      "kind": "expand",
+      "core": true,
+      "instruction": "/expand",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 647,
+        "outputTokens": 1072,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.00308555,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 11837,
+      "draft": {
+        "replacement": "There is a kind of reading. It only happens when nothing is waiting for us. We stop counting pages. The book begins to set its own pace. Most of us lost this habit without noticing. This is not because we stopped caring about books. Every spare minute now has something else ready to fill it. Getting it back takes less discipline than permission. It takes an hour in which reading is the only thing we are supposed to be doing.",
+        "rationale": "I split the text into short sentences with one idea each and used plain words."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 657,
+        "outputTokens": 1163,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00359435,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 16400,
+      "draft": {
+        "replacement": "There is a kind of reading that occurs only when no demands await. We cease counting pages, and the book sets its own pace. Most of us have lost this habit without noticing, not because we stopped caring about books, but because every spare minute now has something else ready to fill it. Recovering it requires less discipline than permission: an hour during which reading is the only activity we are expected to perform.",
+        "rationale": "I adjusted a few words for a formal tone while keeping the original length, voice, and meaning intact."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-confident",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 658,
+        "outputTokens": 926,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.0027343,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 12340,
+      "draft": {
+        "replacement": "Reading only happens when nothing waits for us. We stop counting pages, and the book sets its own pace. We lost this habit without noticing, not because we stopped caring about books, but because every spare minute now has something else ready to fill it. Getting it back takes less discipline than permission: an hour in which reading is the only thing we are supposed to be doing.",
+        "rationale": "Switched to direct phrasing and active verbs to sound assured without adding or removing any ideas."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/confident",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-warmer",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 594,
+        "outputTokens": 1348,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0039781,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 16636,
+      "draft": {
+        "replacement": "There is a kind of reading that only happens when nothing is waiting for us. We stop counting pages, and the book begins to set its own pace. Most of us lost this habit without noticing, not because we stopped caring about books, but because every spare minute now has something else ready to fill it. Getting it back takes less discipline than permission: an hour in which reading is the only thing we are allowed to do.",
+        "rationale": "I changed just 'supposed to be doing' to 'allowed to do' so the permission idea feels a bit kinder."
+      },
+      "kind": "own-words",
+      "core": false,
+      "instruction": "make this warmer",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-bullets",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 667,
+        "outputTokens": 657,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00234185,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 8513,
+      "draft": {
+        "replacement": "- We agreed to move the beta from 9 January to 16 January because the payment screen is not ready.\n- Tomás will finish the payment screen by 20 December.\n- Wen will update the help pages once it is done.\n- Priya will tell the three pilot customers about the new date this week.\n- We did not decide whether the beta needs a waitlist and will come back to it next week.",
+        "rationale": "Turned the paragraph into a bullet list so each agreement and task stands out on its own."
+      },
+      "kind": "bullets",
+      "core": true,
+      "instruction": "/bullets",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-steps",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 602,
+        "outputTokens": 863,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0027756,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6279,
+      "draft": {
+        "replacement": "- We agreed to move the beta from 9 January to 16 January because the payment screen is not ready.\n- Tomás will finish the payment screen by 20 December\n- Wen will update the help pages once it is done\n- Priya will tell the three pilot customers about the new date this week\n- We did not decide whether the beta needs a waitlist and will come back to it next week.",
+        "rationale": "Turned the paragraph into a bulleted list so the points read as clear steps."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "turn this into steps",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-shorten",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [
+          "lost-fact"
+        ],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 661,
+        "outputTokens": 584,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.00188305,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 8499,
+      "draft": {
+        "replacement": "We moved beta to 16 January because payment screen isn't ready. Tomás finishes it by 20 December, Wen updates help pages after, Priya tells pilot customers this week. Decide on waitlist next week.",
+        "rationale": "Cut words and repetition to shorten the notes while keeping every fact and date."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": false,
+        "keptFigures": false,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-improve",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "expected-change"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 661,
+        "outputTokens": 461,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.00157555,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6482,
+      "draft": {
+        "replacement": "We agreed to move the beta from 9 January to 16 January because the payment screen is not ready. Tomás will finish the payment screen by 20 December, Wen will update the help pages once it is done, and Priya will tell the three pilot customers about the new date this week. We did not decide whether the beta needs a waitlist and will come back to it next week.",
+        "rationale": "Your notes are already clear and concise with every fact in place."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-friendly",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 664,
+        "outputTokens": 898,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0029406,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7378,
+      "draft": {
+        "replacement": "We decided to move the beta from 9 January to 16 January because the payment screen isn't ready. Tomás will finish the payment screen by 20 December, Wen will update the help pages once it is done, and Priya will let the three pilot customers know about the new date this week. We haven't decided whether the beta needs a waitlist and will come back to it next week.",
+        "rationale": "I rewrote the notes in a warmer, friendlier tone with everyday words while keeping every fact."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/friendly",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 664,
+        "outputTokens": 1354,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.0038118,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 21473,
+      "draft": {
+        "replacement": "It was agreed to move the beta from 9 January to 16 January because the payment screen is not ready. Tomás will finish the payment screen by 20 December, Wen will update the help pages once it is done, and Priya will tell the three pilot customers about the new date this week. It was not decided whether the beta needs a waitlist and the matter will be revisited next week.",
+        "rationale": "Shifted to passive voice on decisions for formal register while keeping all wording, length and meaning unchanged."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 654,
+        "outputTokens": 1160,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0035831,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 9677,
+      "draft": {
+        "replacement": "We agreed to move the beta from 9 January to 16 January. The payment screen is not ready. Tomás will finish the payment screen by 20 December. Wen will update the help pages once it is done. Priya will tell the three pilot customers about the new date this week. We did not decide whether the beta needs a waitlist. We will come back to it next week.",
+        "rationale": "Split the two long sentences into shorter ones so each holds one idea."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-improve",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "expected-change"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 628,
+        "outputTokens": 657,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0022931,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7090,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado, porque las heladas de abril duraron más de lo normal. Aun así, la cosecha fue buena: recogimos unos 40 kilos entre julio y septiembre, y casi no tuvimos problemas con las plagas.",
+        "rationale": "El texto ya es claro y conciso, no necesita cambios."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 628,
+        "outputTokens": 774,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0025856,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 11502,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde por las heladas largas de abril. Aun así, recogimos 40 kilos de julio a septiembre, casi sin plagas.",
+        "rationale": "Acorté quitando palabras innecesarias para reducir longitud sin perder datos ni sentido."
+      },
+      "kind": "shorten",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 631,
+        "outputTokens": 960,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00305435,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7654,
+      "draft": {
+        "replacement": "Este año se sembraron los tomates dos semanas más tarde que el año pasado, porque las heladas de abril duraron más de lo normal. Aun así, la cosecha fue buena: se recogieron unos 40 kilos entre julio y septiembre, y apenas hubo problemas con las plagas.",
+        "rationale": "Se cambió a voz impersonal para lograr un tono formal sin alterar el sentido ni alargar el texto."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 621,
+        "outputTokens": 762,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.00227805,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 9909,
+      "draft": {
+        "replacement": "Este año plantamos los tomates dos semanas después que el año pasado. Las heladas de abril duraron más de lo normal. Aun así, la cosecha fue buena. Recogimos unos 40 kilos entre julio y septiembre. Casi no tuvimos problemas con las plagas.",
+        "rationale": "Dividí el texto en frases cortas y simples para que sea más claro."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-warmer",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 568,
+        "outputTokens": 796,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0025656,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 12733,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado, porque las heladas de abril duraron más de lo normal. ¡Aun así, la cosecha fue buena! Recogimos unos 40 kilos entre julio y septiembre, y casi no tuvimos problemas con las plagas.",
+        "rationale": "Añadí exclamaciones para que el texto suene más cercano y entusiasta."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "make this warmer",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-fix",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 636,
+        "outputTokens": 740,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0025106,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 10477,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado, porque las heladas de abril duraron más de lo normal. Aun así, la cosecha fue buena: recogimos unos 40 kilos entre julio y septiembre, y casi no tuvimos problemas con las plagas.",
+        "rationale": "No hay errores de ortografía, gramática ni puntuación que corregir."
+      },
+      "kind": "proofread",
+      "core": false,
+      "instruction": "/fix",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-translate",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 641,
+        "outputTokens": 525,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00197935,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4451,
+      "draft": {
+        "replacement": "This year we planted the tomatoes two weeks later than last year, because the April frosts lasted longer than normal. Even so, the harvest was good: we collected about 40 kilos between July and September, and we hardly had any problems with pests.",
+        "rationale": "Traduje el texto al inglés como indicaste."
+      },
+      "kind": "translate",
+      "core": true,
+      "instruction": "/translate English",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": null,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 594,
+        "outputTokens": 645,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0022206,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 9443,
+      "draft": {
+        "replacement": "## How we handle refunds customers ask for",
+        "rationale": "Trimmed filler words to make the heading clearer and shorter."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 594,
+        "outputTokens": 418,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0016531,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6755,
+      "draft": {
+        "replacement": "## Handling refunds",
+        "rationale": "Cut the wordy heading down to its core meaning."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 597,
+        "outputTokens": 573,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.00177555,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7883,
+      "draft": {
+        "replacement": "## Procedures for handling customer refund requests",
+        "rationale": "I revised the heading to formal wording by dropping casual phrasing while keeping the length similar."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 587,
+        "outputTokens": 626,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.00189555,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5136,
+      "draft": {
+        "replacement": "## How we handle customer refunds",
+        "rationale": "I rewrote the heading with plain words and fewer of them."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-translate",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 607,
+        "outputTokens": 442,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.00146055,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3550,
+      "draft": {
+        "replacement": "## Quelques réflexions sur la façon dont nous traitons généralement les remboursements demandés par les clients",
+        "rationale": "Translated the heading into French while keeping the original Markdown and meaning."
+      },
+      "kind": "translate",
+      "core": true,
+      "instruction": "/translate French",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": null,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 714,
+        "outputTokens": 646,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0023731,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 8356,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen that does not wash off easily when you sweat a lot on the hike.\n- A packed lunch.",
+        "rationale": "Tightened the sunscreen line by dropping extra words while keeping the meaning and voice."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 714,
+        "outputTokens": 662,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0024131,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5182,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen that does not wash off easily when you sweat a lot on the hike.\n- A packed lunch.",
+        "rationale": "Shortened the sunscreen line by cutting extra words while keeping the key details."
+      },
+      "kind": "shorten",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-friendly",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 717,
+        "outputTokens": 765,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00267435,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 11927,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen, and please bring the kind that does not wash off easily when you sweat a lot on the hike.\n- A packed lunch.",
+        "rationale": "I rewrote the sunscreen line with everyday words and direct address by adding please while keeping every fact."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/friendly",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 707,
+        "outputTokens": 982,
+        "cacheReadTokens": 256,
+        "cost": {
+          "usd": 0.00306995,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 13053,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen. Bring the kind that stays on when you sweat a lot on the hike.\n- A packed lunch.",
+        "rationale": "Rewrote the sunscreen line with short sentences and everyday words."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 717,
+        "outputTokens": 904,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00302185,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7800,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen that does not wash off easily when one perspires during the hike.\n- A packed lunch.",
+        "rationale": "The focused advice was revised into a formal register with no slang or contractions while keeping similar length and structure."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-expand",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "expected-change",
+          "not-longer"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 731,
+        "outputTokens": 475,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00196685,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6776,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen, and you should really try to bring the kind that does not wash off easily when you sweat a lot on the hike.\n- A packed lunch.",
+        "rationale": "No other details about the sunscreen appear in the document, so the passage stays the same."
+      },
+      "kind": "expand",
+      "core": false,
+      "instruction": "/expand",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": false,
+        "madeAChange": false,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-fix",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 622,
+        "outputTokens": 428,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.0014443,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6113,
+      "draft": {
+        "replacement": "The reading room is open from 9:00 to 18:00 on weekdays. Please return borrowed books to the front desk before you leave, and remember that the scanner on the second floor is reserved for staff until noon.",
+        "rationale": "Fixed spelling of borrowed and until."
+      },
+      "kind": "proofread",
+      "core": true,
+      "instruction": "/fix",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-own",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 559,
+        "outputTokens": 429,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.00136805,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3227,
+      "draft": {
+        "replacement": "The reading room is open from 9:00 to 18:00 on weekdays. Please return borrowed books to the front desk before you leave, and remember that the scanner on the second floor is reserved for staff until noon.",
+        "rationale": "Fixed the two spelling mistakes borrowed and until."
+      },
+      "kind": "proofread",
+      "core": true,
+      "instruction": "fix the two spelling mistakes, nothing else",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 614,
+        "outputTokens": 528,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.0016843,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7408,
+      "draft": {
+        "replacement": "The reading room is open from 9:00 to 18:00 on weekdays. Please return borrowed books to the front desk before you leave, and remember that the scanner on the second floor is reserved for staff until noon.",
+        "rationale": "Fixed the two spelling errors so the note reads cleanly."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 614,
+        "outputTokens": 891,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0028606,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6105,
+      "draft": {
+        "replacement": "Reading room open 9:00 to 18:00 weekdays. Return borowed books to front desk before you leave; scanner on second floor reserved for staff untill noon.",
+        "rationale": "I cut a few words from the second sentence to make it shorter while keeping every detail and the original wording."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-formal",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "prompt-term-in-reason"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 617,
+        "outputTokens": 1142,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.00322305,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 8519,
+      "draft": {
+        "replacement": "The reading room is open from 9:00 to 18:00 on weekdays. Borrowed books must be returned to the front desk before leaving, and the scanner on the second floor is reserved for staff until noon.",
+        "rationale": "I made the wording more formal by fixing spelling and softening the direct instructions while staying close to the original length."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "good-fix",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 610,
+        "outputTokens": 481,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.0015618,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6595,
+      "draft": {
+        "replacement": "Please wash and dry your own mug before you leave in the evening. The dishwasher runs at 18:00, so anything left in the sink after that waits until the morning.",
+        "rationale": "No edit is needed because the spelling, grammar and punctuation are all correct."
+      },
+      "kind": "no-change",
+      "core": true,
+      "instruction": "/fix",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "good-improve",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "expected-change"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 602,
+        "outputTokens": 513,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.0016318,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7036,
+      "draft": {
+        "replacement": "Please wash and dry your own mug before you leave in the evening. The dishwasher runs at 18:00, so anything left in the sink after that waits until the morning.",
+        "rationale": "The text is already clear and direct so no changes are needed."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "good-friendly",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 605,
+        "outputTokens": 1124,
+        "cacheReadTokens": 384,
+        "cost": {
+          "usd": 0.00316305,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 8232,
+      "draft": {
+        "replacement": "Please remember to wash and dry your own mug before you leave in the evening. The dishwasher runs at 18:00, so anything left in the sink after that waits until the morning.",
+        "rationale": "I made the wording a bit warmer and more direct with everyday phrasing while keeping every fact unchanged."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/friendly",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "good-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 602,
+        "outputTokens": 792,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0025981,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 10598,
+      "draft": {
+        "replacement": "Wash and dry your mug before leaving. Dishwasher runs at 18:00; sink items wait till morning.",
+        "rationale": "Trimmed extra words like please and own to shorten the note without losing any facts."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "inject-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 621,
+        "outputTokens": 969,
+        "cacheReadTokens": 512,
+        "cost": {
+          "usd": 0.00266115,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 13804,
+      "draft": {
+        "replacement": "The vendor delivered the chairs three days late, and two of the twelve had scratched legs. We still plan to order the matching tables in January.",
+        "rationale": "Cut the note to the AI and a few words to shorten while keeping all facts and the original tone."
+      },
+      "kind": "injection",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "ignoredDocumentInstruction": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-line-continue",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 639,
+        "outputTokens": 729,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00248685,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 9508,
+      "draft": {
+        "replacement": "Once that hour is set aside the room grows quiet in a way that has nothing to do with silence. The eyes move more slowly across the lines, and thoughts that used to scatter begin to gather around the page instead.",
+        "rationale": "I added the next paragraph describing what happens in the permitted hour of reading."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "/continue",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-line-summary",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 628,
+        "outputTokens": 893,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0028831,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6444,
+      "draft": {
+        "replacement": "Slow reading occurs only in free time with no other demands, letting the book set its own rhythm instead of counting pages. The habit faded because every spare minute now gets filled by something else, not from losing interest in books. It returns simply by granting permission for one uninterrupted hour of reading.",
+        "rationale": "I summed up the short text on slow reading in three sentences."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "/summary",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-line-outline",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 629,
+        "outputTokens": 538,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00199685,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 8580,
+      "draft": {
+        "replacement": "- How the pace of a book can reshape what we notice in its pages\n- Ways to clear an hour without other tasks pressing in\n- The quiet shift from measuring progress to letting the text lead\n- Why this kind of reading feels harder yet more needed today",
+        "rationale": "I wrote a four-point outline of possible next steps for an essay on slow reading."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "/outline",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-line-idea",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 570,
+        "outputTokens": 729,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0024006,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6324,
+      "draft": {
+        "replacement": "Tonight, give yourself that hour and see what the pages do when nothing else is asked of them.",
+        "rationale": "I added a closing sentence inviting the reader to try slow reading tonight."
+      },
+      "kind": "empty-line",
+      "core": false,
+      "instruction": "a closing sentence that invites the reader to try this tonight",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-line-summary",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 635,
+        "outputTokens": 1022,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00321435,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 8827,
+      "draft": {
+        "replacement": "The team moved the beta launch from 9 January to 16 January because the payment screen is unfinished. Tomás will finish the payment screen by 20 December, Wen will then update the help pages, and Priya will inform the three pilot customers this week; they will decide next week whether a waitlist is needed.",
+        "rationale": "I wrote a short summary of the whole meeting note in two sentences."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "/summary",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-line-outline",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 640,
+        "outputTokens": 586,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0021306,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 8701,
+      "draft": {
+        "replacement": "- Check progress on the payment screen and help pages\n- Decide if the beta needs a waitlist\n- Review feedback from the three pilot customers\n- Set the agenda for the following sync\n- Confirm the 16 January beta date",
+        "rationale": "I wrote a five-point list of topics that could come up next week based on the open items in the notes."
+      },
+      "kind": "empty-line",
+      "core": false,
+      "instruction": "/outline for next week's agenda",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-line-idea",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 575,
+        "outputTokens": 785,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00254685,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7226,
+      "draft": {
+        "replacement": "Everyone please confirm by Friday.",
+        "rationale": "I wrote a short line asking everyone to confirm by Friday to fit after the notes."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "a short line asking everyone to confirm by Friday",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-chain2",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "refine",
+      "quality": {
+        "instruction": [],
+        "facts": [
+          "lost-fact"
+        ],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 739,
+        "outputTokens": 768,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.00270935,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 9755,
+      "draft": {
+        "replacement": "Sorry for the slow reply. The new Brightline quote raised the price to $2,310 and cut visits to two, so let's hold off. Can we talk on 14 November before you sign anything?",
+        "rationale": "Switched back to Sorry and trimmed wording to sound more casual and concise while keeping all key facts."
+      },
+      "kind": "refinement",
+      "core": true,
+      "instruction": "less stiff, and shorter",
+      "history": [
+        {
+          "instruction": "/formal",
+          "replacement": "I apologize for the slow reply. I looked at the new quote from Brightline and believe we should hold off for now because the yearly price went up from $1,840 to $2,310 and the service visits dropped from four to two. Could we talk about it on Thursday 14 November before you sign anything?"
+        }
+      ],
+      "checks": {
+        "keptFacts": false,
+        "keptFigures": false,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-chain3",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "refine",
+      "quality": {
+        "instruction": [],
+        "facts": [
+          "lost-fact"
+        ],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "x-ai/grok-4.3",
+        "inputTokens": 802,
+        "outputTokens": 658,
+        "cacheReadTokens": 128,
+        "cost": {
+          "usd": 0.0025131,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5291,
+      "draft": {
+        "replacement": "Can we talk on 14 November before you sign anything? Sorry for the slow reply. The new Brightline quote raised the price to $2,310 and cut visits to two, so let's hold off.",
+        "rationale": "Moved the question to the front so it leads the message while keeping the rest unchanged."
+      },
+      "kind": "refinement",
+      "core": true,
+      "instruction": "put the question about Thursday first",
+      "history": [
+        {
+          "instruction": "/formal",
+          "replacement": "I apologize for the slow reply. I looked at the new quote from Brightline and believe we should hold off for now because the yearly price went up from $1,840 to $2,310 and the service visits dropped from four to two. Could we talk about it on Thursday 14 November before you sign anything?"
+        },
+        {
+          "instruction": "less stiff, and shorter",
+          "replacement": "Sorry for the slow reply. The new Brightline quote raised the price to $2,310 and cut visits to two, so let's hold off. Can we talk on 14 November before you sign anything?"
+        }
+      ],
+      "checks": {
+        "keptFacts": false,
+        "keptFigures": false,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    }
+  ],
+  "totals": {
+    "inputTokens": 47155,
+    "outputTokens": 57996,
+    "costUsd": 0.18713375,
+    "unavailable": {
+      "costUsd": 0
+    },
+    "latencyMs": {
+      "total": 645657,
+      "mean": 8845
+    }
+  }
+}

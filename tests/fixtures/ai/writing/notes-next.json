@@ -1,0 +1,42 @@
+{
+  "request": {
+    "markdown": "# Team meeting, 2 December\n\n- Sam will send the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- We still need a venue for the team dinner, and Lea is checking two places.\n\n",
+    "target": {
+      "from": 217,
+      "to": 217,
+      "emptyLine": true
+    },
+    "original": ""
+  },
+  "expectations": {
+    "instruction": {
+      "noRepeat": true
+    },
+    "facts": [],
+    "markdown": {}
+  },
+  "asks": {
+    "/continue": {},
+    "/summary": {
+      "noRepeat": false,
+      "markdown": {
+        "blocks": [
+          "paragraph"
+        ]
+      }
+    },
+    "/outline": {
+      "markdown": {
+        "blocks": [
+          "bulletList"
+        ]
+      }
+    },
+    "a reminder to Sam about the budget": {
+      "facts": [
+        "Sam",
+        "budget"
+      ]
+    }
+  }
+}

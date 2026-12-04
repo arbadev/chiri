@@ -229,3 +229,58 @@ test("a paid eval run scores each case per dimension, totals what was reported a
     quality: { instruction: [], facts: ["lost-fact"], markdown: [] }, hard: [], usage: { model: "claude-opus-5-5", inputTokens: 137, outputTokens: 21 } });
   expect(written.cases.every(({ draft }: { draft?: unknown }) => draft === undefined)).toBe(true);
 });
+
+test("--writing runs a passage's asks and chains, feeds each chain step the drafts before it, and fails tones that read alike", () => {
+  // Tones differ from each other by one word here: too close for a passage of this length.
+  const preload = `globalThis.fetch = async (_, init) => {
+    const { document, instruction, history } = JSON.parse(JSON.parse(init.body).messages[1].content);
+    const tone = ["/formal", "/friendly", "/confident", "/plain"].includes(instruction);
+    const replacement = document.target + (tone ? \` Written as \${instruction.slice(1)} by the test.\` : \` Then \${instruction} after \${history.map(turn => turn.instruction).join(" > ") || "nothing"}.\`);
+    return Response.json({ model: "test/served", usage: { prompt_tokens: 10, completion_tokens: 4 },
+      choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ replacement, rationale: "Edited by the test." }) } }] });
+  };`;
+  const out = join(cwd, "writing.json");
+  const result = run(["--live", "--writing", "--only", "trip", "--show", "--out", out], openRouterEnv, preload);
+  expect(result.status).toBe(1);
+  const lines = result.stdout.trimEnd().split("\n");
+  const chain = lines.filter(line => line.startsWith("trip chain1 ")).map(line => line.split(" provider=")[0]!.replace(/ (?:PASS|FAIL)$/, ""));
+  expect(chain).toEqual(["trip chain1 shorter", "trip chain1 more formal", "trip chain1 add an example"]);
+  const last = lines[lines.findIndex(line => line.startsWith("trip chain1 add an example ")) + 1]!;
+  expect(JSON.parse(last).replacement).toMatch(/ Then add an example after shorter > more formal\.$/);
+  expect(lines).toContain("trip distinct FAIL min_words_apart=3 /formal~/friendly=2 /formal~/confident=2 /formal~/plain=2 /friendly~/confident=2 /friendly~/plain=2 /confident~/plain=2");
+  expect(lines).toContain("distinct tones: 0 of 1 passages");
+  const written = JSON.parse(readFileSync(out, "utf8"));
+  expect(written).toMatchObject({ suite: "writing", sampleSize: 16, distinct: [{ passage: "trip", pass: false }] });
+  expect(written.cases.every(({ suite }: { suite: string }) => suite === "writing")).toBe(true);
+  expect(result.stderr).toBe("");
+});
+
+test("a chain step with no change leaves the earlier draft to refine, as the editor does", () => {
+  const preload = `globalThis.fetch = async (_, init) => {
+    const { document, instruction, history } = JSON.parse(JSON.parse(init.body).messages[1].content);
+    const replacement = instruction === "shorter" ? document.target : document.target + \` Then \${instruction} after \${history.map(turn => turn.instruction).join(" > ") || "nothing"}.\`;
+    return Response.json({ model: "test/served", usage: { prompt_tokens: 10, completion_tokens: 4 },
+      choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ replacement, rationale: "Edited by the test." }) } }] });
+  };`;
+  const result = run(["--live", "--writing", "--only", "trip", "--show"], openRouterEnv, preload);
+  const lines = result.stdout.trimEnd().split("\n");
+  expect(lines.filter(line => line.startsWith("trip chain1 ")).map(line => line.split(" provider=")[0]!.replace(/ (?:PASS|FAIL)$/, "")))
+    .toEqual(["trip chain1 shorter", "trip chain1 more formal", "trip chain1 add an example"]);
+  expect(lines.find(line => line.startsWith("trip chain1 shorter "))).toContain(" outcome=NoChangeSuggested ");
+  const last = lines[lines.findIndex(line => line.startsWith("trip chain1 add an example ")) + 1]!;
+  expect(JSON.parse(last).replacement).toMatch(/ Then add an example after more formal\.$/);
+});
+
+test("--writing runs alone: with --contract it refuses before any request", () => {
+  const result = run(["--live", "--writing", "--contract"], openRouterEnv, 'globalThis.fetch = () => { console.log("unexpected request"); throw Error() }');
+  expect(result.status).toBe(1);
+  expect(result.stdout).toBe("");
+  expect(result.stderr).toBe("Choose one suite: --contract or --writing.\n");
+});
+
+test("--writing --only names a passage, and refuses anything else before any request", () => {
+  const result = run(["--live", "--writing", "--only", "no-change"], openRouterEnv, 'globalThis.fetch = () => { console.log("unexpected request"); throw Error() }');
+  expect(result.status).toBe(1);
+  expect(result.stdout).toBe("");
+  expect(result.stderr).toMatch(/^Expected --only with one passage name: email, /);
+});

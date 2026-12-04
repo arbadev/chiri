@@ -1,0 +1,129 @@
+{
+  "request": {
+    "markdown": "# Lantern\n\n## Getting started\n\nYou need Node.js 24 or later. Clone the repository, run `npm install` to fetch the dependencies, and then run `npm run dev`, which starts the app on port 3000. If that port is taken, the [setup guide](https://example.org/setup) explains how to choose another one.\n\n- `npm test` runs the unit tests.\n- `npm run build` makes a production build.",
+    "target": {
+      "from": 31,
+      "to": 294
+    },
+    "original": "You need Node.js 24 or later. Clone the repository, run `npm install` to fetch the dependencies, and then run `npm run dev`, which starts the app on port 3000. If that port is taken, the [setup guide](https://example.org/setup) explains how to choose another one."
+  },
+  "expectations": {
+    "instruction": {
+      "noRepeat": true
+    },
+    "facts": [
+      "Node.js 24",
+      "`npm install`",
+      "`npm run dev`",
+      "3000"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ],
+      "linkHref": "https://example.org/setup"
+    }
+  },
+  "asks": {
+    "/improve": {},
+    "/shorten": {
+      "shorter": true
+    },
+    "/fix": {
+      "unchanged": true
+    },
+    "/expand": {
+      "longer": true
+    },
+    "/formal": {
+      "distinct": true,
+      "noContractions": true
+    },
+    "/friendly": {
+      "distinct": true,
+      "omit": [
+        "!"
+      ]
+    },
+    "/confident": {
+      "distinct": true
+    },
+    "/plain": {
+      "distinct": true
+    },
+    "/bullets": {
+      "shorter": true,
+      "markdown": {
+        "blocks": [
+          "bulletList"
+        ]
+      }
+    },
+    "/translate Spanish": {
+      "omit": [
+        "You need",
+        "Clone the repository",
+        "If that port"
+      ]
+    },
+    "make this warmer": {},
+    "too long": {
+      "shorter": true
+    },
+    "fix the grammar": {
+      "unchanged": true
+    },
+    "turn this into steps": {
+      "markdown": {
+        "blocks": [
+          "orderedList"
+        ]
+      }
+    }
+  },
+  "chains": [
+    [
+      {
+        "instruction": "shorter",
+        "shorter": true
+      },
+      {
+        "instruction": "more formal",
+        "noContractions": true
+      },
+      {
+        "instruction": "add an example",
+        "longer": true
+      }
+    ],
+    [
+      {
+        "instruction": "/bullets",
+        "shorter": true,
+        "markdown": {
+          "blocks": [
+            "bulletList"
+          ]
+        }
+      },
+      {
+        "instruction": "shorter",
+        "shorter": true,
+        "markdown": {
+          "blocks": [
+            "bulletList"
+          ]
+        }
+      },
+      {
+        "instruction": "/formal",
+        "noContractions": true,
+        "markdown": {
+          "blocks": [
+            "bulletList"
+          ]
+        }
+      }
+    ]
+  ]
+}

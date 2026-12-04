@@ -1,0 +1,100 @@
+{
+  "request": {
+    "markdown": "# Team meeting, 2 December\n\n- Sam will send the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- We still need a venue for the team dinner, and Lea is checking two places.\n\nNext meeting: 9 December.",
+    "target": {
+      "from": 28,
+      "to": 215
+    },
+    "original": "- Sam will send the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- We still need a venue for the team dinner, and Lea is checking two places."
+  },
+  "expectations": {
+    "instruction": {
+      "noRepeat": true
+    },
+    "facts": [
+      "Sam",
+      "budget",
+      "Friday",
+      "14 January",
+      "printer",
+      "Lea"
+    ],
+    "markdown": {
+      "blocks": [
+        "bulletList"
+      ],
+      "bulletItems": 3
+    }
+  },
+  "asks": {
+    "/improve": {
+      "unchanged": true
+    },
+    "/shorten": {
+      "shorter": true
+    },
+    "/fix": {
+      "unchanged": true
+    },
+    "/expand": {
+      "longer": true,
+      "markdown": {
+        "bulletItems": null
+      }
+    },
+    "/formal": {
+      "distinct": true,
+      "noContractions": true
+    },
+    "/friendly": {
+      "distinct": true,
+      "omit": [
+        "!"
+      ]
+    },
+    "/confident": {
+      "distinct": true
+    },
+    "/plain": {
+      "distinct": true
+    },
+    "/translate Spanish": {
+      "omit": [
+        "will send",
+        "moves to",
+        "still need"
+      ],
+      "facts": [
+        "Sam",
+        "14",
+        "Lea"
+      ]
+    },
+    "make this warmer": {},
+    "too long": {
+      "shorter": true
+    },
+    "fix the grammar": {
+      "unchanged": true
+    }
+  },
+  "chains": [
+    [
+      {
+        "instruction": "shorter",
+        "shorter": true
+      },
+      {
+        "instruction": "more formal",
+        "noContractions": true
+      },
+      {
+        "instruction": "add an example",
+        "longer": true,
+        "markdown": {
+          "bulletItems": null
+        }
+      }
+    ]
+  ]
+}

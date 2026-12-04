@@ -23,6 +23,10 @@ Chiri is a Markdown editor that shows an AI co-author’s changes in place befor
 - **Write together.** Open a draft’s address in a private window on the same app and type in both. See the other writer’s name and caret. Only the person who asked sees the suggestion before it’s accepted.
 - **Choose the model.** With OpenRouter, uncomment the `OPENROUTER_MODELS` example in your private config and restart. The list replaces the single-model settings. An entry with `@effort` sets its own effort; without it, the request omits reasoning settings. The header remembers the choice in this browser, and the suggestion names the model that answered.
 
+<img src="docs/model-menu.png" width="520" alt="The editor with the document “A Fish-First Cooking Book” open and the model menu showing four models: GPT Luna, checked and noted as low cost in our tests, then Claude Haiku 5.5, DeepSeek V4.1 Flash and GPT 6.1 Terra.">
+
+The assessment’s OpenRouter key was used so that a writer can switch the co-author between models: GPT Luna, Claude Haiku 5.5, DeepSeek V4.1 Flash and GPT 6.1 Terra; this picture was taken on 4 December 2026, before that key expired. The provider is a setting, `SUGGESTION_PROVIDER`, so the same app runs on OpenRouter, on the Claude adapter or on the demo co-author; with an OpenRouter key of your own and the `OPENROUTER_MODELS` example uncommented, the menu appears as shown.
+
 ## Trade-offs and what I left out on purpose
 
 I kept the main flow to one proposal in the text: no chat, streaming or word-by-word acceptance. The provider receives the document and is asked to edit a passage. A selection guides the edit; it does not guarantee that nearby words stay unchanged. The demo only knows a few kinds of edits. No accounts, document deletion or history browser. Anyone who can reach the server can use its AI key, and plain `npm run dev` listens on every network interface; the key commands above add `--hostname 127.0.0.1` to keep it local.
@@ -70,7 +74,23 @@ The editor, storage and model adapters sit outside the document and suggestion r
 
 ## Evaluation: cost, latency and quality
 
-`npm run eval` uses the fake with no network. The [16 fixtures](docs/eval/demo-k1.json) cover drafting paragraphs, lists and code, and editing, refining and declining to change text; 14 more give each command a case and keep one command in the note's text, unfollowed. The fake answers the 4 that use Improve, Shorten or Formal and names the other 10 for `--live`. The checks test scope, facts and Markdown, and that no suggestion saves before Accept. They do not measure human preference.
+`npm run eval` uses the fake with no network. The [16 fixtures](docs/eval/demo-k1.json) cover drafting paragraphs, lists and code, and editing, refining and declining to change text; 14 more give each command a case and keep one command in the note's text, unfollowed. The fake answers the 4 that use Improve, Shorten or Formal and names the other 10 for `--live`. `--live --writing` runs a [writing set](tests/fixtures/ai/writing/) of twelve passages a reviewer would try: 174 requests, refinement chains included. The checks test scope, facts and Markdown, that tones read differently, and that no suggestion saves before Accept. They do not measure human preference.
+
+The [model comparison](docs/model-comparison.md) judged ten model configurations blind on 4 December, with costs. It would make GPT Luna at effort `low` the default, beside Claude Haiku 5.5; the app still ships GPT Luna at effort `none`, with the four-model list as the example in `.env.example`, until the owner decides.
+
+### Writing set on GPT Luna — 2026-12-04
+
+AI-7 ran the writing set three times on `openai/gpt-6-luna`, effort `none` (the `.env.example` setting), before and after rewriting the prompt. The assessment’s OpenRouter key expired on 4 December 2026 at about 16:33 UTC, and every figure in this section was measured before then. Because of it, three things were not measured: the rules, taller and trip passages beyond their Improve and tones, the old prompt on Haiku, DeepSeek and Terra, and a walk through the editor on a real model. The table compares the nine passages measured in full; the tone row covers all ten text passages, three from tone-only runs.
+
+| Nine passages, three samples | Before | After |
+| --- | ---: | ---: |
+| Requests passing every check | 69% | 90% |
+| No change, when nothing should change | 59% | 100% |
+| Facts, links, code and Markdown kept | 94% | 97% |
+| Same verdict in all three samples | 80% | 90% |
+| Passages of ten where the tones read differently | 1, 2, 1 | 6, 7, 7 |
+
+[Recorded drafts](docs/eval/luna-none-writing-final.json) let the tests recheck the tone and no-change rows; the other figures come from the run logs, kept outside the repository. Tones never differ on a heading, Plain can match Improve on text already plain, and Improve still reworded the already-good note in two of three samples. The eval suite passed 28 of 30 before (today's checks) and 30 and 29 after. Median latency stayed 1.2 s; the longer prompt costs $0.106 per 1,000 requests, up from $0.086. On the new prompt, Haiku 5.5 passed 28, DeepSeek V4.1 Flash 29 and GPT 6.1 Terra 29 of the 30.
 
 ### OpenRouter live — 2026-12-03
 
@@ -129,3 +149,13 @@ At `bbd099a`, the last product commit, main had 324 reachable commits. Of the 77
 ## What I would do differently with more time
 
 I’d start with writing and one OpenRouter edit, then watch a new writer try it without instructions. I’d spend less time on demo rules and use saved drafts to see whether real edits keep the writer’s voice and facts. For co-editing I’d watch two writers on real devices lose a connection, then simplify saving, review and Undo around what they couldn’t tell.
+
+### What I’d build with more time
+
+1. Document templates. Start from a blank document or choose a template for a project brief, meeting notes, or an SOP. Each template is regular Markdown users can edit freely.
+2. Projects and books. Group related documents into folders so users can keep specs, notes, and drafts together. Add custom ordering so a collection can also work as a book with chapters.
+3. Export. Download the original Markdown or a formatted PDF. Export only the current document, not pending AI suggestions, so users can share a copy without granting access to the original.
+4. Accounts and sharing. Add sign-in and sessions, with three roles per document: editors can edit and apply AI suggestions, commenters can leave feedback without changing the text, and viewers can only read. Enforce those permissions on the server.
+5. Markdown extensions. Start with a curated set: Mermaid diagrams, math notation, and code highlighting. Make sure they render consistently in preview and PDF before supporting third-party plugins.
+
+I’d ship templates and Markdown export first. They make the editor more useful right away without requiring accounts or changing the AI review flow.

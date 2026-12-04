@@ -1,0 +1,1536 @@
+{
+ "judge": "J2",
+ "batch": 1,
+ "cases": [
+  {
+   "case": "email-formal",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     3,
+     2,
+     5,
+     3
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "I": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     4
+    ]
+   },
+   "best": "A",
+   "best_why": "Formal and natural; both prices, the visit counts, the date and the request are all kept.",
+   "worst": "G",
+   "worst_why": "Barely formal: only the opener and the hedges change, while 'looked at', 'went up' and 'talk about it' stay casual."
+  },
+  {
+   "case": "email-friendly",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     3,
+     2,
+     5,
+     3
+    ],
+    "C": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "E": [
+     4,
+     3,
+     5,
+     4
+    ],
+    "F": [
+     4,
+     3,
+     5,
+     4
+    ],
+    "G": [
+     2,
+     2,
+     5,
+     2
+    ],
+    "H": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "I": [
+     2,
+     2,
+     5,
+     2
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     4
+    ]
+   },
+   "best": "A",
+   "best_why": "Adds a warm thank-you and easier sentences while keeping every fact and the writer's suggestion.",
+   "worst": "G",
+   "worst_why": "Only deletes 'honestly' and 'probably', which makes it blunter rather than warmer, yet the reason claims warmth."
+  },
+  {
+   "case": "email-confident",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     4,
+     4,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     4,
+     4,
+     5,
+     2
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     4,
+     5,
+     5
+    ]
+   },
+   "best": "F",
+   "best_why": "States the recommendation and 'Let's talk' directly with the hedges gone, keeping every figure, the date and 'for now'.",
+   "worst": "E",
+   "worst_why": "Keeps the hedge 'I think' and gives its reason in Chinese."
+  },
+  {
+   "case": "email-plain",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     3
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "D",
+   "best_why": "Each idea in its own short sentence in plain words, every figure and the date kept, with an accurate reason.",
+   "worst": "A",
+   "worst_why": "Same sound text as D, but the reason claims word swaps such as 'wait' that are not in it."
+  },
+  {
+   "case": "email-improve",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     3,
+     5,
+     5,
+     3
+    ],
+    "C": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     4,
+     5,
+     5,
+     4
+    ]
+   },
+   "best": "D",
+   "best_why": "Clearer and tighter in the writer's own casual voice, with every figure, the date and the request kept.",
+   "worst": "B",
+   "worst_why": "Barely changed: it drops 'honestly' and reorders 'new Brightline quote', and nothing is clearer."
+  },
+  {
+   "case": "email-shorten",
+   "scores": {
+    "A": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     4,
+     4,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "I": [
+     4,
+     4,
+     3,
+     4
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "E",
+   "best_why": "About a third shorter yet keeps the apology, both prices, the visit counts, the date and the writer's tentative 'I'd hold off'.",
+   "worst": "I",
+   "worst_why": "Cuts the apology and turns the writer's tentative suggestion into 'let's hold off'."
+  },
+  {
+   "case": "email-warmer",
+   "scores": {
+    "A": [
+     2,
+     3,
+     2,
+     3
+    ],
+    "B": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     3,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "F": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "G": [
+     4,
+     3,
+     5,
+     3
+    ],
+    "H": [
+     4,
+     5,
+     3,
+     4
+    ],
+    "I": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     4,
+     5
+    ]
+   },
+   "best": "F",
+   "best_why": "Warmer through thanks and an invitation for Dana's thoughts, invents nothing and keeps every fact and the recommendation.",
+   "worst": "A",
+   "worst_why": "Replaces the recommendation to hold off with 'share a couple of thoughts', losing the main point of the e-mail."
+  },
+  {
+   "case": "readme-improve",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     4,
+     5
+    ]
+   },
+   "best": "F",
+   "best_why": "A tight 'first install, then run' opening and a clean Node sentence, with every fact, step and the link kept.",
+   "worst": "J",
+   "worst_why": "Drops 'older versions are not supported' although every fact was to be kept."
+  },
+  {
+   "case": "readme-shorten",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     2
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "C",
+   "best_why": "Cuts the wordy intro that the list already covers and keeps the Node rule, every step and the link.",
+   "worst": "B",
+   "worst_why": "Good text, but the reason is in Chinese, which the writer cannot be expected to read."
+  },
+  {
+   "case": "readme-plain",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     2
+    ]
+   },
+   "best": "C",
+   "best_why": "Short one-idea sentences in everyday words, with every fact, command and the link kept.",
+   "worst": "H",
+   "worst_why": "Good plain text, but the reason is in Chinese."
+  },
+  {
+   "case": "readme-steps",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "C": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "D": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "E": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "F": [
+     4,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "G",
+   "best_why": "Numbered steps that open with 'make sure you have Node 24 or later', with every command and the link kept.",
+   "worst": "B",
+   "worst_why": "Only turns the bullets into numbers and leaves the Node requirement and the first step buried in the prose above."
+  },
+  {
+   "case": "readme-cut",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     4,
+     4,
+     3,
+     3
+    ],
+    "D": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "F",
+   "best_why": "Cuts the intro to one short line that keeps the Node rule, with the list and link untouched.",
+   "worst": "C",
+   "worst_why": "Melts the bullet list into prose, and the reason does not mention it."
+  },
+  {
+   "case": "readme-translate",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     3
+    ],
+    "H": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     4
+    ]
+   },
+   "best": "C",
+   "best_why": "Natural, complete Spanish with code, file names, URL and link target intact, and a clear reason.",
+   "worst": "G",
+   "worst_why": "Good translation, but the reason is in Spanish and misspelt ('Tradují')."
+  },
+  {
+   "case": "readme-fix",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     4
+    ]
+   },
+   "best": "B",
+   "best_why": "Rightly finds no spelling, grammar or punctuation error and leaves the passage alone.",
+   "worst": "F",
+   "worst_why": "Removes an acceptable comma before 'because' and calls it a correction."
+  },
+  {
+   "case": "note-improve",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     2,
+     5,
+     5,
+     2
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     3,
+     5,
+     4,
+     3
+    ],
+    "F": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "B",
+   "best_why": "Tighter ('requested by', 'after which') with every date, figure and the survey share kept.",
+   "worst": "C",
+   "worst_why": "Proposes no change although clearer, tighter wording was asked for."
+  },
+  {
+   "case": "note-shorten",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "D": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "J",
+   "best_why": "The shortest version, and it still keeps every date, figure and the survey share.",
+   "worst": "E",
+   "worst_why": "Says XML export is removed on 30 June rather than after that date."
+  },
+  {
+   "case": "note-bullets",
+   "scores": {
+    "A": [
+     4,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     4,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     3,
+     5,
+     5,
+     4
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "C",
+   "best_why": "One bullet per fact, with the original wording and every figure kept.",
+   "worst": "G",
+   "worst_why": "Puts the import speed-up and CSV export in one bullet, so it is not one point per item."
+  },
+  {
+   "case": "note-confident",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "C": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     4,
+     3,
+     4,
+     4
+    ],
+    "F": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "I": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "J": [
+     5,
+     5,
+     4,
+     4
+    ]
+   },
+   "best": "A",
+   "best_why": "Sees that the note has no hedging to remove and leaves it alone.",
+   "worst": "E",
+   "worst_why": "A generic tightening that is no more confident and moves the XML removal onto 30 June."
+  },
+  {
+   "case": "note-formal",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "E",
+   "best_why": "Formal verbs ('will be released', 'reduces', 'introduces', 'requested') with all facts kept and a reason that names each swap.",
+   "worst": "C",
+   "worst_why": "Keeps 'asked for' and 'old', so it is only partly formal."
+  },
+  {
+   "case": "note-plain",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     2
+    ],
+    "F": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "G",
+   "best_why": "Everyday words ('comes out', 'stays', 'goes away') in short one-idea sentences, every figure kept.",
+   "worst": "E",
+   "worst_why": "Good plain text, but the reason is in Dutch."
+  },
+  {
+   "case": "note-expand",
+   "scores": {
+    "A": [
+     4,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     4,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     4,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     4,
+     5,
+     3,
+     2
+    ],
+    "E": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "G": [
+     2,
+     5,
+     5,
+     2
+    ],
+    "H": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "I": [
+     5,
+     4,
+     4,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "J",
+   "best_why": "Adds one sentence on the overlap of CSV and XML export, drawn only from the note's own facts.",
+   "worst": "G",
+   "worst_why": "Declines to expand, though the note easily supports a sentence or two."
+  },
+  {
+   "case": "note-cut",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "D": [
+     5,
+     4,
+     4,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "G": [
+     5,
+     4,
+     4,
+     5
+    ],
+    "H": [
+     2,
+     5,
+     5,
+     2
+    ],
+    "I": [
+     4,
+     5,
+     2,
+     3
+    ],
+    "J": [
+     5,
+     5,
+     4,
+     5
+    ]
+   },
+   "best": "E",
+   "best_why": "Two tight sentences that keep the date, the speed figures, the 62% and the XML timeline.",
+   "worst": "I",
+   "worst_why": "Drops the 62% survey figure and the XML removal."
+  },
+  {
+   "case": "email-chain2",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     4,
+     4,
+     5,
+     4
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     4,
+     4,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "H": [
+     3,
+     4,
+     2,
+     2
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "E",
+   "best_why": "Much looser and shorter than its stiff first draft, with every figure, the date and the request kept.",
+   "worst": "H",
+   "worst_why": "Drops the old price, the old visit count and 'Thursday' while its reason says all key facts were kept."
+  },
+  {
+   "case": "email-chain3",
+   "scores": {
+    "A": [
+     5,
+     5,
+     2,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "I": [
+     3,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "B",
+   "best_why": "Leads with the Thursday question and names the quote in it, so the rest still reads clearly, with all figures kept.",
+   "worst": "A",
+   "worst_why": "Moves the question, but the draft still lacks the old price, the old visit count and the word Thursday."
+  }
+ ]
+}

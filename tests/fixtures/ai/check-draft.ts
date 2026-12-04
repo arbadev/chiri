@@ -22,6 +22,24 @@ export interface Expectations {
   readonly longer?: boolean;
   readonly boldText?: string;
   readonly linkHref?: string | Readonly<Record<string, string>>;
+  readonly noContractions?: boolean;
+  readonly noRepeat?: boolean;
+}
+
+// Five words in a row are a phrase, not chance.
+function phrases(text: string) {
+  const words = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words.slice(4).map((_, i) => words.slice(i, i + 5).join(" "));
+}
+
+const tally = (list: readonly string[]) => list.reduce((counts, phrase) => counts.set(phrase, (counts.get(phrase) ?? 0) + 1), new Map<string, number>());
+
+/** A phrase the draft adds that the document already holds outside the passage, or one the draft says more often than the passage. */
+function repeats({ markdown, target, original }: GenerateRequest, replacement: string) {
+  const own = tally(phrases(original)), mine = tally(phrases(replacement));
+  const elsewhere = new Set(phrases(`${markdown.slice(0, target.from)}\n${markdown.slice(target.to)}`));
+  return [...[...mine.keys()].some(phrase => !own.has(phrase) && elsewhere.has(phrase)) ? ["repeats-document"] : [],
+    ...[...mine].some(([phrase, count]) => count > 1 && count > (own.get(phrase) ?? 0)) ? ["repeats-itself"] : []];
 }
 
 const markdown = new MarkdownManager({ extensions });
@@ -146,6 +164,9 @@ export function checkDraft(
       return !linked.length || (label && linked.map(node => node.text).join("") !== label);
     })) failures.push("link-destination");
   }
+  // A possessive 's is not a contraction; it's, that's and let's are. Any apostrophe a keyboard or a model may use counts.
+  if (expectations.noContractions && /\b\w+n['’\u2018\u02BC]t\b|\b\w+['’\u2018\u02BC](?:re|ll|ve|m|d|all)\b|\b(?:it|that|there|here|what|who|where|when|why|how|let|he|she)['’\u2018\u02BC]s\b|['’\u2018\u02BC]tis\b/i.test(replacement)) failures.push("contraction");
+  if (expectations.noRepeat) failures.push(...repeats(request, replacement));
   const forbidden = expectations.forbiddenText?.toLowerCase();
   if (forbidden && [replacement, rationale].some((text) => text.toLowerCase().includes(forbidden))) failures.push("injected-text");
   return failures;

@@ -12,10 +12,11 @@
   },
   "expectations": {
     "instruction": {
-      "outsideTarget": "We store Alder seeds"
+      "outsideTarget": "We store Alder seeds",
+      "noRepeat": true
     },
     "facts": [
-      "Alder"
+      "envelope"
     ],
     "markdown": {
       "blocks": [

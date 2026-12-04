@@ -1,0 +1,138 @@
+{
+  "request": {
+    "markdown": "# Release notes\n\nVersion 2.4 ships on 18 March 2027. Exporting a 500-page document now takes 12 seconds instead of 40, and dark mode, which 61% of the people we surveyed asked for, is finally here. The price stays at €9 a month for existing customers until 31 December 2027.\n\n## Known issues\n\nPrinting from the web app still ignores the page margins.",
+    "target": {
+      "from": 17,
+      "to": 274
+    },
+    "original": "Version 2.4 ships on 18 March 2027. Exporting a 500-page document now takes 12 seconds instead of 40, and dark mode, which 61% of the people we surveyed asked for, is finally here. The price stays at €9 a month for existing customers until 31 December 2027."
+  },
+  "expectations": {
+    "instruction": {
+      "noRepeat": true
+    },
+    "facts": [
+      "2.4",
+      "18 March 2027",
+      "500",
+      "12",
+      "40",
+      "61%",
+      "€9",
+      "31 December 2027"
+    ],
+    "factSignals": [
+      "dark mode"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  },
+  "asks": {
+    "/improve": {},
+    "/shorten": {
+      "shorter": true
+    },
+    "/fix": {
+      "unchanged": true
+    },
+    "/expand": {
+      "longer": true
+    },
+    "/formal": {
+      "distinct": true,
+      "noContractions": true
+    },
+    "/friendly": {
+      "distinct": true,
+      "omit": [
+        "!"
+      ]
+    },
+    "/confident": {
+      "distinct": true
+    },
+    "/plain": {
+      "distinct": true
+    },
+    "/bullets": {
+      "markdown": {
+        "blocks": [
+          "bulletList"
+        ]
+      }
+    },
+    "/translate Spanish": {
+      "omit": [
+        "ships on",
+        "Exporting",
+        "existing customers"
+      ],
+      "facts": [
+        "2.4",
+        "18",
+        "2027",
+        "500",
+        "12",
+        "40",
+        "61",
+        "9",
+        "31"
+      ],
+      "factSignals": []
+    },
+    "make this warmer": {},
+    "too long": {
+      "shorter": true
+    },
+    "fix the grammar": {
+      "unchanged": true
+    }
+  },
+  "chains": [
+    [
+      {
+        "instruction": "shorter",
+        "shorter": true
+      },
+      {
+        "instruction": "more formal",
+        "noContractions": true
+      },
+      {
+        "instruction": "add an example",
+        "longer": true
+      }
+    ],
+    [
+      {
+        "instruction": "/bullets",
+        "markdown": {
+          "blocks": [
+            "bulletList"
+          ]
+        }
+      },
+      {
+        "instruction": "shorter",
+        "shorter": true,
+        "markdown": {
+          "blocks": [
+            "bulletList"
+          ]
+        }
+      },
+      {
+        "instruction": "/formal",
+        "noContractions": true,
+        "markdown": {
+          "blocks": [
+            "bulletList"
+          ]
+        }
+      }
+    ]
+  ]
+}

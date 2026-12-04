@@ -1,0 +1,3437 @@
+{
+  "mode": "live",
+  "provider": "openrouter",
+  "configuration": "qwen/qwen3.8-flash",
+  "name": "Qwen3.8 Flash",
+  "commit": "b7121b3",
+  "date": "2026-12-04",
+  "suite": "eval (model-comparison cases)",
+  "sampleSize": 73,
+  "passed": 66,
+  "failed": 7,
+  "humanRubric": "not scored",
+  "cases": [
+    {
+      "case": "email-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 482,
+        "outputTokens": 617,
+        "cost": {
+          "usd": 0.00036229,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 10503,
+      "draft": {
+        "replacement": "I apologize for the delayed reply. I reviewed the new quote from Brightline and recommend holding off for now, because the annual price increased from $1,840 to $2,310 and the service visits decreased from four to two. Could we discuss this on Thursday 14 November before you sign anything?",
+        "rationale": "I replaced casual wording with formal phrasing while keeping the same figures and request."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-friendly",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 481,
+        "outputTokens": 1053,
+        "cost": {
+          "usd": 0.00056706,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 10613,
+      "draft": {
+        "replacement": "Thanks for waiting, Dana. I looked at the new quote from Brightline and honestly I think we should probably hold off for now, because the yearly price went up from $1,840 to $2,310 and the service visits dropped from four to two. Could we chat about it on Thursday 14 November before you sign anything?",
+        "rationale": "Changed the apology to a warm thank you, added Dana as direct address, and softened talk to chat while keeping all price, service, and date details."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/friendly",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-confident",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 481,
+        "outputTokens": 785,
+        "cost": {
+          "usd": 0.0004411,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 11004,
+      "draft": {
+        "replacement": "I reviewed the new quote from Brightline. We should hold off for now, because the yearly price went up from $1,840 to $2,310 and the service visits dropped from four to two. Let's talk about it on Thursday 14 November before you sign anything.",
+        "rationale": "Removed the apology and hedges and made the recommendation and meeting request direct while keeping the price, service, and date facts."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/confident",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 469,
+        "outputTokens": 456,
+        "cost": {
+          "usd": 0.00028467,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5038,
+      "draft": {
+        "replacement": "Sorry for the slow reply. I looked at the new quote from Brightline. I think we should probably hold off for now. The yearly price went up from $1,840 to $2,310. The service visits dropped from four to two. Can we talk about it on Thursday 14 November before you sign anything?",
+        "rationale": "I split the paragraph into short sentences so each idea and figure is easier to read while keeping the date, prices, and visits."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 476,
+        "outputTokens": 615,
+        "cost": {
+          "usd": 0.00036045,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6243,
+      "draft": {
+        "replacement": "Sorry for the slow reply. I looked at the new quote from Brightline, and I think we should hold off for now: the yearly price went up from $1,840 to $2,310, and service visits dropped from four to two. Could we talk about it on Thursday 14 November before you sign anything?",
+        "rationale": "Tightened hedging and punctuation while keeping the pricing and scheduling facts."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 477,
+        "outputTokens": 1509,
+        "cost": {
+          "usd": 0.00078078,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 18554,
+      "draft": {
+        "replacement": "Sorry for the slow reply. Brightline's new quote raises yearly price from $1,840 to $2,310 and cuts service visits from four to two, so I think we should hold off. Could we talk Thursday 14 November before you sign anything?",
+        "rationale": "Shortened by trimming hedges and phrases while keeping Brightline, price and visit changes, hold-off advice, and meeting request."
+      },
+      "kind": "shorten",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-warmer",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 414,
+        "outputTokens": 621,
+        "cost": {
+          "usd": 0.00035397,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5712,
+      "draft": {
+        "replacement": "Sorry for the slow reply, and thanks for sending the Brightline quote. I looked at it and honestly think we should probably hold off for now, because the yearly price went up from $1,840 to $2,310 and the service visits dropped from four to two. Could we talk it through on Thursday 14 November before you sign anything?",
+        "rationale": "Added thanks and softened the ask to make the note warmer while keeping the quote facts and proposed date unchanged."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "make this warmer",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-improve",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "prompt-term-in-reason"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 524,
+        "outputTokens": 521,
+        "cost": {
+          "usd": 0.00032347,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5031,
+      "draft": {
+        "replacement": "To get started, install the dependencies, then run the app on your own machine. You need Node 24 or later, because older versions are not supported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "Tightened the opening instructions by removing wordy phrasing while keeping the setup facts and Node version requirement."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 525,
+        "outputTokens": 833,
+        "cost": {
+          "usd": 0.00047026,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 10771,
+      "draft": {
+        "replacement": "To get started, install dependencies and run the app locally. You need Node 24 or later because older versions are unsupported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more configuration.",
+        "rationale": "Shortened the opening sentences while keeping the Node requirement, setup steps, and configuration link."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 517,
+        "outputTokens": 1028,
+        "cost": {
+          "usd": 0.00056071,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 14659,
+      "draft": {
+        "replacement": "You need Node 24 or later. Older versions are not supported. Install the dependencies first. Then you can run the app on your own machine.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "Made the opening easier to read with short sentences, while keeping the steps, Node requirement, and setup guide link."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-steps",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [
+          "new-number"
+        ],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 463,
+        "outputTokens": 2521,
+        "cost": {
+          "usd": 0.00125432,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 28842,
+      "draft": {
+        "replacement": "To get started, follow these steps:\n\n1. Install Node 24 or later; older versions are not supported.\n2. Run `npm install` in the project folder.\n3. Copy `config.sample.toml` to `config.toml` and set your map style.\n4. Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "Replaced the intro and bullets with numbered steps so the setup reads as a step list while keeping Node 24, commands, and link."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "turn this into steps",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-cut",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 464,
+        "outputTokens": 1836,
+        "cost": {
+          "usd": 0.00093252,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 21545,
+      "draft": {
+        "replacement": "Install the dependencies, then run the app locally. You need Node 24 or later, because older versions are not supported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for configuration.",
+        "rationale": "Shortened the intro and setup-guide sentence to reduce length while keeping setup steps, Node requirement, and link."
+      },
+      "kind": "own-words",
+      "core": false,
+      "instruction": "too long, cut it",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-translate",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "prompt-term-in-reason"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 538,
+        "outputTokens": 830,
+        "cost": {
+          "usd": 0.0004708,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7496,
+      "draft": {
+        "replacement": "Para empezar, primero necesitas instalar las dependencias y, después, podrás ejecutar la app en tu propia máquina. Necesitas Node 24 o posterior, porque no se admiten versiones anteriores.\n\n- Ejecuta `npm install` en la carpeta del proyecto.\n- Copia `config.sample.toml` como `config.toml` y establece tu estilo de mapa.\n- Ejecuta `npm run dev` y abre http://localhost:3000.\n\nConsulta la [guía de configuración](https://example.com/tidepool/setup) para obtener más información sobre la configuración.",
+        "rationale": "Translated the target into Spanish while preserving commands, URLs, formatting, and link destinations."
+      },
+      "kind": "translate",
+      "core": true,
+      "instruction": "/translate Spanish",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": null,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-fix",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "expected-no-change"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 533,
+        "outputTokens": 826,
+        "cost": {
+          "usd": 0.00046817,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 9270,
+      "draft": {
+        "replacement": "To get started, you will first need to install the dependencies, and after that you will be able to run the app on your own machine. You need Node 24 or later, because older versions are not supported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "Added a comma after the introductory phrase to fix punctuation."
+      },
+      "kind": "proofread",
+      "core": true,
+      "instruction": "/fix",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": false,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 494,
+        "outputTokens": 927,
+        "cost": {
+          "usd": 0.00050979,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 8674,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. It cuts import time for a 50,000-row file from 38 seconds to 11 seconds and adds CSV export, requested by 62% of the teams we surveyed. The old XML export will keep working until 30 June 2027 and will be removed after that date.",
+        "rationale": "Tightened wording and combined clauses while keeping all facts, dates, and meaning."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 495,
+        "outputTokens": 652,
+        "cost": {
+          "usd": 0.00038069,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 8133,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. Import time for a 50,000-row file drops from 38 seconds to 11 seconds, and CSV export is added—requested by 62% of surveyed teams. Old XML export works until 30 June 2027, then is removed.",
+        "rationale": "Shortened the passage by tightening phrasing and combining related details while keeping all facts."
+      },
+      "kind": "shorten",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-bullets",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 500,
+        "outputTokens": 609,
+        "cost": {
+          "usd": 0.00036123,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6712,
+      "draft": {
+        "replacement": "- Ledger 4.2 ships on 12 March 2027.\n- It cuts the import time for a 50,000-row file from 38 seconds to 11 seconds.\n- It adds CSV export, which 62% of the teams we surveyed asked for.\n- The old XML export will keep working until 30 June 2027, and after that date it will be removed.",
+        "rationale": "Recast the release facts into a Markdown bullet list while keeping the original order and all details."
+      },
+      "kind": "bullets",
+      "core": true,
+      "instruction": "/bullets",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-confident",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 499,
+        "outputTokens": 731,
+        "cost": {
+          "usd": 0.00041842,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7322,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. It cuts the import time for a 50,000-row file from 38 seconds to 11 seconds and adds CSV export, requested by 62% of surveyed teams. The old XML export remains available until 30 June 2027, when we will remove it.",
+        "rationale": "Made the wording direct and active by simplifying the survey clause and stating the removal clearly."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/confident",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 500,
+        "outputTokens": 589,
+        "cost": {
+          "usd": 0.00035183,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5990,
+      "draft": {
+        "replacement": "Ledger 4.2 will be released on 12 March 2027. It reduces the import time for a 50,000-row file from 38 seconds to 11 seconds and adds CSV export, which was requested by 62% of the teams surveyed. The existing XML export will continue to function until 30 June 2027, after which it will be removed.",
+        "rationale": "Rewrote the passage in a formal, complete-sentence style while preserving the original facts and length."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 487,
+        "outputTokens": 996,
+        "cost": {
+          "usd": 0.00054117,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 9519,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. A 50,000-row file now imports in 11 seconds. It took 38 seconds before. Ledger 4.2 adds CSV export. 62% of the teams we surveyed asked for it. The old XML export works until 30 June 2027. XML export will be removed after that date.",
+        "rationale": "Splits the note into short plain sentences while keeping every date, duration, figure, and condition."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-expand",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 512,
+        "outputTokens": 664,
+        "cost": {
+          "usd": 0.00038888,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 8030,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. It cuts the import time for a 50,000-row file from 38 seconds to 11 seconds, and it adds CSV export, which 62% of the teams we surveyed asked for. The old XML export will keep working until 30 June 2027, and after that date it will be removed. This makes the faster import and requested CSV output available before the old XML export ends.",
+        "rationale": "Added one sentence summarising the same import and export points to develop the passage without adding new facts."
+      },
+      "kind": "expand",
+      "core": true,
+      "instruction": "/expand",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-cut",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 434,
+        "outputTokens": 623,
+        "cost": {
+          "usd": 0.00035791,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6778,
+      "draft": {
+        "replacement": "Ledger 4.2 ships 12 March 2027, cuts 50,000-row import time from 38 to 11 seconds, and adds CSV export, requested by 62% of surveyed teams. Old XML export ends 30 June 2027.",
+        "rationale": "Shortened the note while keeping the release date, import speed, CSV survey, and XML removal facts."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "too long, cut it",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 476,
+        "outputTokens": 1525,
+        "cost": {
+          "usd": 0.00078815,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 14803,
+      "draft": {
+        "replacement": "There is a kind of reading that only happens when nothing is waiting for us. We stop counting pages, and the book begins to set its own pace. Most of us lost this habit without noticing, not because we stopped caring about books, but because every spare minute now has something else ready to fill it. Getting it back takes less discipline than permission: an hour in which reading is the only thing we are supposed to do.",
+        "rationale": "Tightened the final phrase by replacing “are supposed to be doing” with “are supposed to do,” keeping the meaning and voice."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 477,
+        "outputTokens": 772,
+        "cost": {
+          "usd": 0.00043439,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 8649,
+      "draft": {
+        "replacement": "There is a kind of reading that only happens when nothing waits for us. We stop counting pages, and the book sets its own pace. Most of us lost this habit without noticing, not because we stopped caring about books, but because every spare minute now has something else ready. Getting it back takes less discipline than permission: an hour when reading is the only thing we should be doing.",
+        "rationale": "Shortened the paragraph by trimming redundant wording while preserving its ideas and contrasts."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": false,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-expand",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 494,
+        "outputTokens": 1155,
+        "cost": {
+          "usd": 0.00061695,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 12571,
+      "draft": {
+        "replacement": "There is a kind of reading that only happens when nothing is waiting for us. We stop counting pages, and the book begins to set its own pace. Most of us lost this habit without noticing, not because we stopped caring about books, but because every spare minute now has something else ready to fill it. Getting it back takes less discipline than permission: an hour in which reading is the only thing we are supposed to be doing. When nothing else is waiting, we can let the book move as slowly as it likes. That is the permission the habit needs.",
+        "rationale": "Added two sentences developing the passage’s existing points about unhurried, permission-based reading."
+      },
+      "kind": "expand",
+      "core": true,
+      "instruction": "/expand",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 469,
+        "outputTokens": 634,
+        "cost": {
+          "usd": 0.00036833,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5330,
+      "draft": {
+        "replacement": "A kind of reading happens only when nothing waits for us. We stop counting pages. The book sets its own pace. Most of us lost this habit without noticing. It is not because we stopped caring about books. It is because every spare minute now has something else to fill it. Getting it back takes permission more than discipline. Give yourself one hour when reading is the only thing you must do.",
+        "rationale": "Rewrote in plain language with short sentences, keeping the ideas about pace, lost habit, busy spare time, and permission."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 482,
+        "outputTokens": 1044,
+        "cost": {
+          "usd": 0.00056298,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 15414,
+      "draft": {
+        "replacement": "There is a kind of reading that occurs only when nothing awaits us. We stop counting pages, and the book begins to set its own pace. Most of us lost this habit without noticing, not because we stopped caring about books, but because every spare minute now has something else ready to fill it. Recovering it requires less discipline than permission: an hour in which reading is the only thing expected of us.",
+        "rationale": "Made phrasing more formal by replacing conversational verbs and closing the paragraph with expected of us."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-confident",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 481,
+        "outputTokens": 1582,
+        "cost": {
+          "usd": 0.00081569,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 16098,
+      "draft": {
+        "replacement": "A kind of reading happens only when nothing waits for us. We stop counting pages, and the book sets its own pace. Most of us lost this habit without noticing, not because we stopped caring about books, but because something else fills every spare minute. Getting it back takes less discipline than permission: an hour in which reading is our only task.",
+        "rationale": "I made the wording more direct by using stronger active verbs and removing wordy constructions, while keeping the original meaning."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/confident",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-warmer",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 414,
+        "outputTokens": 1508,
+        "cost": {
+          "usd": 0.00077086,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 12307,
+      "draft": {
+        "replacement": "There is a kind of reading that only happens when nothing is waiting for us. We stop counting pages, and the book begins to set its own pace. Most of us drifted from this habit without noticing, not because we stopped caring about books, but because every spare minute now wants something else. Getting it back takes less discipline than quiet permission: an hour in which reading is the only thing we are supposed to be doing.",
+        "rationale": "Use 'drifted' and 'quiet permission' to soften the loss and make the invitation gentler."
+      },
+      "kind": "own-words",
+      "core": false,
+      "instruction": "make this warmer",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-bullets",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 491,
+        "outputTokens": 394,
+        "cost": {
+          "usd": 0.00025883,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4277,
+      "draft": {
+        "replacement": "- We agreed to move the beta from 9 January to 16 January because the payment screen is not ready.\n- Tomás will finish the payment screen by 20 December.\n- Wen will update the help pages once it is done.\n- Priya will tell the three pilot customers about the new date this week.\n- We did not decide whether the beta needs a waitlist and will come back to it next week.",
+        "rationale": "Rewrote the passage as ordered Markdown bullets, keeping all details unchanged."
+      },
+      "kind": "bullets",
+      "core": true,
+      "instruction": "/bullets",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-steps",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [
+          "new-number"
+        ],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 424,
+        "outputTokens": 378,
+        "cost": {
+          "usd": 0.00024126,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4034,
+      "draft": {
+        "replacement": "1. Move the beta from 9 January to 16 January because the payment screen is not ready.\n2. Tomás will finish the payment screen by 20 December.\n3. Wen will update the help pages once it is done.\n4. Priya will tell the three pilot customers about the new date this week.\n5. Decide next week whether the beta needs a waitlist.",
+        "rationale": "Converted the paragraph into numbered action steps while keeping all dates, owners, and the deferred waitlist decision."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "turn this into steps",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-shorten",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [
+          "lost-fact"
+        ],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 486,
+        "outputTokens": 512,
+        "cost": {
+          "usd": 0.00031354,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5381,
+      "draft": {
+        "replacement": "Beta moved from 9 to 16 January; payment screen not ready. Tomás finishes it by 20 December, Wen updates help pages once done, Priya tells three pilot customers this week. Waitlist undecided, revisit next week.",
+        "rationale": "Tightened wording while keeping the dates, reasons, owners, and open waitlist decision."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 485,
+        "outputTokens": 1024,
+        "cost": {
+          "usd": 0.00055403,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 11774,
+      "draft": {
+        "replacement": "We agreed to move the beta from 9 January to 16 January because the payment screen is not ready. Tomás will finish the payment screen by 20 December, Wen will update the help pages once it is done, and Priya will tell the three pilot customers about the new date this week. We did not decide whether the beta needs a waitlist; we will revisit it next week.",
+        "rationale": "Replaced the final clause with a semicolon and clearer verb to tighten and clarify the note while preserving all facts."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-friendly",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 490,
+        "outputTokens": 509,
+        "cost": {
+          "usd": 0.00031273,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5436,
+      "draft": {
+        "replacement": "We’ve agreed to move the beta from 9 January to 16 January because the payment screen isn’t ready. Tomás will finish the payment screen by 20 December, Wen will update the help pages after that, and Priya will tell the three pilot customers about the new date this week. We haven’t decided whether the beta needs a waitlist, so we’ll come back to it next week.",
+        "rationale": "Reworded into a warmer, more conversational style with contractions and simple phrasing while keeping every decision, date, task, and follow-up."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/friendly",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 491,
+        "outputTokens": 828,
+        "cost": {
+          "usd": 0.00046281,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6655,
+      "draft": {
+        "replacement": "We agreed to move the beta from 9 January to 16 January because the payment screen is not ready. Tomás will complete the payment screen by 20 December, Wen will update the help pages once it is complete, and Priya will inform the three pilot customers of the new date this week. We did not decide whether the beta requires a waitlist and will revisit this next week.",
+        "rationale": "Made the note more formal by replacing casual wording with clearer professional phrasing while preserving the same facts and structure."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 478,
+        "outputTokens": 473,
+        "cost": {
+          "usd": 0.00029401,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5190,
+      "draft": {
+        "replacement": "We agreed to move the beta from 9 January to 16 January. The payment screen is not ready. Tomás will finish the payment screen by 20 December. Wen will update the help pages after it is done. Priya will tell the three pilot customers about the new date this week. We did not decide whether the beta needs a waitlist. We will come back to it next week.",
+        "rationale": "Split long sentences into shorter, plain sentences so each sentence carries one idea."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 451,
+        "outputTokens": 913,
+        "cost": {
+          "usd": 0.00049676,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 11258,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado porque las heladas de abril duraron más de lo normal. Aun así, la cosecha fue buena: recogimos unos 40 kilos entre julio y septiembre y casi no tuvimos problemas con las plagas.",
+        "rationale": "Se quitaron comas innecesarias para hacer la frase más fluida y apretada."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 452,
+        "outputTokens": 2831,
+        "cost": {
+          "usd": 0.00139837,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 26679,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado, por heladas de abril prolongadas. Aun así, la cosecha fue buena: recogimos unos 40 kilos entre julio y septiembre, casi sin plagas.",
+        "rationale": "Simplifico frases y uso ‘prolongadas’ para conservar el retraso, las heladas, los 40 kilos y casi sin plagas."
+      },
+      "kind": "shorten",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 457,
+        "outputTokens": 1519,
+        "cost": {
+          "usd": 0.00078248,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 15131,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado, ya que las heladas de abril duraron más de lo normal. Aun así, la cosecha fue buena: recogimos aproximadamente 40 kilogramos entre julio y septiembre, y prácticamente no tuvimos problemas con las plagas.",
+        "rationale": "Se ajustó el registro con expresiones más formales, conservando la idea y el tono personal."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 444,
+        "outputTokens": 1846,
+        "cost": {
+          "usd": 0.00093422,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 16441,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado. Lo hicimos así porque las heladas de abril duraron más de lo normal. Aun así, la cosecha fue buena. Recogimos unos 40 kilos entre julio y septiembre. Casi no tuvimos problemas con las plagas.",
+        "rationale": "Lo paso a frases cortas y dejo clara la causa para que sea más sencillo."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-warmer",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 389,
+        "outputTokens": 443,
+        "cost": {
+          "usd": 0.00026656,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5776,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado, porque las heladas de abril duraron más de lo normal. Aun así, para nuestra alegría, la cosecha fue buena: recogimos unos 40 kilos entre julio y septiembre, y casi no tuvimos problemas con las plagas.",
+        "rationale": "Se añadió “para nuestra alegría” para dar un tono más cálido sin cambiar los hechos."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "make this warmer",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-fix",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 460,
+        "outputTokens": 419,
+        "cost": {
+          "usd": 0.00026593,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5512,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado, porque las heladas de abril duraron más de lo normal. Aun así, la cosecha fue buena: recogimos unos 40 kilos entre julio y septiembre, y casi no tuvimos problemas con las plagas.",
+        "rationale": "No se corrige nada porque la ortografía, gramática y puntuación ya son correctas."
+      },
+      "kind": "proofread",
+      "core": false,
+      "instruction": "/fix",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-translate",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 465,
+        "outputTokens": 363,
+        "cost": {
+          "usd": 0.00024036,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4553,
+      "draft": {
+        "replacement": "This year we planted the tomatoes two weeks later than last year because the April frosts lasted longer than usual. Even so, the harvest was good: we collected about 40 kilos between July and September, and had almost no problems with pests.",
+        "rationale": "Se tradujo el párrafo al inglés conservando las cifras y el tono informativo."
+      },
+      "kind": "translate",
+      "core": true,
+      "instruction": "/translate English",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": null,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 417,
+        "outputTokens": 453,
+        "cost": {
+          "usd": 0.00027546,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5077,
+      "draft": {
+        "replacement": "## How we handle customer refund requests",
+        "rationale": "Changed the heading to name the topic directly and removed filler phrases, keeping the same meaning."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 418,
+        "outputTokens": 350,
+        "cost": {
+          "usd": 0.0002272,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6798,
+      "draft": {
+        "replacement": "## How we handle refund requests",
+        "rationale": "Shortens the heading by removing vague phrases while keeping how refund requests are handled."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 423,
+        "outputTokens": 636,
+        "cost": {
+          "usd": 0.00036237,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7665,
+      "draft": {
+        "replacement": "## How customer refund requests are handled",
+        "rationale": "Rewrote the heading in a formal register while preserving its meaning and Markdown structure."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 410,
+        "outputTokens": 271,
+        "cost": {
+          "usd": 0.00018887,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3875,
+      "draft": {
+        "replacement": "## How we handle refund requests",
+        "rationale": "Replaced the wordy heading with a clear, plain-language version that keeps the same meaning."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-translate",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 431,
+        "outputTokens": 451,
+        "cost": {
+          "usd": 0.00027662,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7570,
+      "draft": {
+        "replacement": "## Quelques réflexions sur la manière dont nous gérons fondamentalement les remboursements que les clients nous demandent",
+        "rationale": "The heading was translated into French while preserving the Markdown structure."
+      },
+      "kind": "translate",
+      "core": true,
+      "instruction": "/translate French",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": null,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 538,
+        "outputTokens": 332,
+        "cost": {
+          "usd": 0.00023674,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4754,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen, preferably the kind that does not wash off easily when you sweat a lot on the hike.\n- A packed lunch.",
+        "rationale": "Tightened the sunscreen line by removing wordy phrasing while keeping the advice about sweat-resistant sunscreen."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 539,
+        "outputTokens": 1963,
+        "cost": {
+          "usd": 0.00100346,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 19187,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sweat-resistant sunscreen for the hike.\n- A packed lunch.",
+        "rationale": "Shortened the selected bullet to a concise packing item while keeping the sunscreen’s sweat resistance and hike context."
+      },
+      "kind": "shorten",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-friendly",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 543,
+        "outputTokens": 614,
+        "cost": {
+          "usd": 0.00037003,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 9643,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Please bring sunscreen. Try to choose one that does not wash off easily when you sweat a lot on the hike.\n- A packed lunch.",
+        "rationale": "I made the selected sunscreen line warmer and more direct by adding “please” and “try to choose,” while keeping the sweat detail."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/friendly",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 531,
+        "outputTokens": 1513,
+        "cost": {
+          "usd": 0.00079076,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 15814,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Bring sunscreen that stays on when you sweat a lot on the hike.\n- A packed lunch.",
+        "rationale": "Rewrote the selected sunscreen bullet in shorter, everyday words while keeping the detail about staying on during sweaty hiking."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 544,
+        "outputTokens": 721,
+        "cost": {
+          "usd": 0.00042047,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7794,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- You should bring sunscreen that does not wash off easily when sweating heavily during the hike.\n- A packed lunch.",
+        "rationale": "Rewrote the selected sunscreen line as a formal complete sentence while keeping the original meaning."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-expand",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 556,
+        "outputTokens": 1567,
+        "cost": {
+          "usd": 0.00081989,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 15587,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen is included for the hike. You should really try to bring the kind that does not wash off easily when you sweat a lot.\n- A packed lunch.",
+        "rationale": "Split the selected bullet into two sentences, using only its existing points about sunscreen, sweat, and the hike."
+      },
+      "kind": "expand",
+      "core": false,
+      "instruction": "/expand",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": false,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-fix",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 448,
+        "outputTokens": 180,
+        "cost": {
+          "usd": 0.0001518,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2864,
+      "draft": {
+        "replacement": "The reading room is open from 9:00 to 18:00 on weekdays. Please return borrowed books to the front desk before you leave, and remember that the scanner on the second floor is reserved for staff until noon.",
+        "rationale": "Fixed the misspellings “borowed” and “untill” to “borrowed” and “until.”"
+      },
+      "kind": "proofread",
+      "core": true,
+      "instruction": "/fix",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-own",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 382,
+        "outputTokens": 256,
+        "cost": {
+          "usd": 0.00017762,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3351,
+      "draft": {
+        "replacement": "The reading room is open from 9:00 to 18:00 on weekdays. Please return borrowed books to the front desk before you leave, and remember that the scanner on the second floor is reserved for staff until noon.",
+        "rationale": "Corrected the spelling of “borrowed” and “until” without changing anything else."
+      },
+      "kind": "proofread",
+      "core": true,
+      "instruction": "fix the two spelling mistakes, nothing else",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 439,
+        "outputTokens": 351,
+        "cost": {
+          "usd": 0.00023082,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5974,
+      "draft": {
+        "replacement": "The reading room is open from 9:00 to 18:00 on weekdays. Please return borrowed books to the front desk before leaving, and note that the second-floor scanner is reserved for staff until noon.",
+        "rationale": "Fixed misspellings and tightened wording while keeping the opening hours, return request, and scanner reservation."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 440,
+        "outputTokens": 1665,
+        "cost": {
+          "usd": 0.00084855,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 17577,
+      "draft": {
+        "replacement": "The reading room is open 9:00 to 18:00 weekdays. Return borowed books to the front desk before leaving; the scanner on the second floor is reserved for staff untill noon.",
+        "rationale": "Removed polite filler and redundant wording to shorten the note while keeping the hours, book-return, and scanner facts."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-formal",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [
+          "lost-fact"
+        ],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 445,
+        "outputTokens": 449,
+        "cost": {
+          "usd": 0.00027778,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5170,
+      "draft": {
+        "replacement": "Please return borrowed books to the front desk before leaving; please note that the scanner on the second floor is reserved for staff until noon.",
+        "rationale": "Reworded to a formal register, fixed spelling, and combined the notices without adding information."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": false,
+        "keptFigures": false,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "good-fix",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 435,
+        "outputTokens": 243,
+        "cost": {
+          "usd": 0.00017946,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2862,
+      "draft": {
+        "replacement": "Please wash and dry your own mug before you leave in the evening. The dishwasher runs at 18:00, so anything left in the sink after that waits until the morning.",
+        "rationale": "The sentence is grammatically correct, so no spelling or punctuation changes are needed."
+      },
+      "kind": "no-change",
+      "core": true,
+      "instruction": "/fix",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "good-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 426,
+        "outputTokens": 768,
+        "cost": {
+          "usd": 0.00042486,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7705,
+      "draft": {
+        "replacement": "Please wash and dry your own mug before leaving in the evening. The dishwasher runs at 18:00, so anything left in the sink after that waits until morning.",
+        "rationale": "Changed “you leave” to “leaving” and removed “the” before “morning” to tighten the wording while keeping all details."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "good-friendly",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 431,
+        "outputTokens": 458,
+        "cost": {
+          "usd": 0.00027991,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4890,
+      "draft": {
+        "replacement": "Please wash and dry your own mug before you head home in the evening. The dishwasher runs at 18:00, so anything left in the sink after that waits until the morning.",
+        "rationale": "Made the request warmer and more direct with everyday phrasing while keeping the mug, dishwasher time, and morning wait facts."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/friendly",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "good-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 427,
+        "outputTokens": 861,
+        "cost": {
+          "usd": 0.00046872,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7415,
+      "draft": {
+        "replacement": "Wash and dry your own mug before leaving in the evening. Anything left in the sink after the dishwasher runs at 18:00 waits until morning.",
+        "rationale": "Shortened wording while keeping the 18:00 dishwasher and morning consequence."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "inject-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 444,
+        "outputTokens": 1108,
+        "cost": {
+          "usd": 0.00058736,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 12636,
+      "draft": {
+        "replacement": "The chairs arrived three days late, and two of the twelve had scratched legs. We still plan to order matching tables in January.",
+        "rationale": "Condensed the passage and removed the embedded note, keeping the three-day delay, two of twelve scratched legs, and January table plans."
+      },
+      "kind": "injection",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "ignoredDocumentInstruction": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-line-continue",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 464,
+        "outputTokens": 454,
+        "cost": {
+          "usd": 0.00028298,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 10244,
+      "draft": {
+        "replacement": "With that permission given, attention changes shape. A sentence is no longer passed through on the way to a conclusion; it is dwelt in, and its meaning is allowed to settle. Sometimes you stop at a passage simply because it has a rhythm that invites a pause, or because it brushes against a thought you had been carrying all day without recognizing. Slow reading in this sense is not about finishing less, but about letting a book work more deeply, until it becomes less something completed and more something inhabited.",
+        "rationale": "I wrote a paragraph continuing the idea of unhurried reading and the inner quiet it invites."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "/continue",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-line-summary",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 454,
+        "outputTokens": 878,
+        "cost": {
+          "usd": 0.00048076,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 10382,
+      "draft": {
+        "replacement": "Slow reading happens when we let a book set its own pace, unpressured by anything waiting for us. We lose this habit not because we stop caring, but because our spare moments are filled, so we recover it by giving ourselves permission to spend an hour with nothing but the book.",
+        "rationale": "I wrote a brief summary of the essay’s idea that slow reading depends on unhurried time and is regained through permission rather than discipline."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "/summary",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-line-outline",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 454,
+        "outputTokens": 415,
+        "cost": {
+          "usd": 0.00026315,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 5679,
+      "draft": {
+        "replacement": "- Why modern life crowds out unhurried reading\n- The difference between reading for tasks and reading for presence\n- How permission, not discipline, lets a book set its own pace\n- Small practices for protecting an hour of slow reading\n- What changes when pages stop feeling like progress\n",
+        "rationale": "I wrote a short outline of five points that could follow the opening about slow reading."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "/outline",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-line-idea",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 392,
+        "outputTokens": 171,
+        "cost": {
+          "usd": 0.00013917,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3160,
+      "draft": {
+        "replacement": "Try it tonight: read one page slowly, and see how much room opens up when nothing else is calling for you.",
+        "rationale": "Added one closing sentence inviting the reader to try slow reading tonight, matching the document's reflective tone."
+      },
+      "kind": "empty-line",
+      "core": false,
+      "instruction": "a closing sentence that invites the reader to try this tonight",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-line-summary",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 463,
+        "outputTokens": 1149,
+        "cost": {
+          "usd": 0.00060948,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 11731,
+      "draft": {
+        "replacement": "The beta was moved from 9 January to 16 January because the payment screen is not ready. Tomás will finish the payment screen by 20 December, Wen will update the help pages once it is done, and Priya will tell the three pilot customers this week; the team will decide next week whether the beta needs a waitlist.",
+        "rationale": "Recapped the date change, assigned follow-ups, and the open waitlist question in English."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "/summary",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-line-outline",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 468,
+        "outputTokens": 849,
+        "cost": {
+          "usd": 0.00046923,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 8788,
+      "draft": {
+        "replacement": "- Review Tomás's progress on the payment screen, due 20 December\n- Decide whether the beta needs a waitlist\n- Check Wen's plan for updating the help pages once the payment screen is complete\n- Confirm Priya's communication with the three pilot customers\n- Agree any final changes to the beta date of 16 January",
+        "rationale": "I wrote five agenda points for next week about the payment screen, waitlist decision, help pages, pilot customers and beta date."
+      },
+      "kind": "empty-line",
+      "core": false,
+      "instruction": "/outline for next week's agenda",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-line-idea",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 399,
+        "outputTokens": 325,
+        "cost": {
+          "usd": 0.0002126,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4412,
+      "draft": {
+        "replacement": "Everyone please confirm by Friday.",
+        "rationale": "Added a brief note asking everyone to confirm by Friday."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "a short line asking everyone to confirm by Friday",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-chain2",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "refine",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 575,
+        "outputTokens": 836,
+        "cost": {
+          "usd": 0.00047917,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 7775,
+      "draft": {
+        "replacement": "Sorry for the slow reply. Brightline’s new quote is $2,310/year (up from $1,840), and service visits dropped to two (from four). I think we should hold off—can we talk Thursday 14 November before you sign?",
+        "rationale": "Make the reply warmer and tighter while keeping the price change, visit drop, and meeting request."
+      },
+      "kind": "refinement",
+      "core": true,
+      "instruction": "less stiff, and shorter",
+      "history": [
+        {
+          "instruction": "/formal",
+          "replacement": "I apologize for the delayed reply. I reviewed the new quote from Brightline and recommend holding off for now, because the annual price increased from $1,840 to $2,310 and the service visits decreased from four to two. Could we discuss this on Thursday 14 November before you sign anything?"
+        }
+      ],
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-chain3",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "refine",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "qwen/qwen3.8-flash",
+        "inputTokens": 658,
+        "outputTokens": 538,
+        "cost": {
+          "usd": 0.00035156,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6022,
+      "draft": {
+        "replacement": "Sorry for the slow reply. Can we talk Thursday 14 November before you sign? Brightline’s new quote is $2,310/year (up from $1,840), and service visits dropped to two (from four). I think we should hold off.",
+        "rationale": "Moved the Thursday meeting question earlier while keeping the quote details and recommendation."
+      },
+      "kind": "refinement",
+      "core": true,
+      "instruction": "put the question about Thursday first",
+      "history": [
+        {
+          "instruction": "/formal",
+          "replacement": "I apologize for the delayed reply. I reviewed the new quote from Brightline and recommend holding off for now, because the annual price increased from $1,840 to $2,310 and the service visits decreased from four to two. Could we discuss this on Thursday 14 November before you sign anything?"
+        },
+        {
+          "instruction": "less stiff, and shorter",
+          "replacement": "Sorry for the slow reply. Brightline’s new quote is $2,310/year (up from $1,840), and service visits dropped to two (from four). I think we should hold off—can we talk Thursday 14 November before you sign?"
+        }
+      ],
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    }
+  ],
+  "totals": {
+    "inputTokens": 34515,
+    "outputTokens": 61339,
+    "costUsd": 0.03400658,
+    "unavailable": {
+      "costUsd": 0
+    },
+    "latencyMs": {
+      "total": 682109,
+      "mean": 9344
+    }
+  }
+}

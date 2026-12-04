@@ -1,0 +1,974 @@
+{
+ "model": "openai/gpt-6-luna",
+ "effort": "none",
+ "wording": "AI-7, as committed",
+ "measured": "2026-12-04 between 16:27 and 16:33 UTC; the tone-only runs for rules, taller and trip, the full runs for the rest",
+ "samples": [
+  {
+   "email /improve": {
+    "outcome": "success",
+    "replacement": "Thanks for sending the draft on Monday. I've read it twice, and I think the second section could be a bit shorter, but the figures in the table look right to me. Could we go through the open points on Thursday at 15:00? I'll book Room 4 if that works for you.",
+    "rationale": "I removed “maybe” and “a bit” to make the suggestion more concise while keeping your meaning and tone."
+   },
+   "email /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Thanks for sending the draft on Monday. I've read it twice, and I think the second section could maybe be a bit shorter, but the figures in the table look right to me. Could we go through the open points on Thursday at 15:00? I'll book Room 4 if that works for you.",
+    "rationale": "No spelling, grammar, or punctuation errors needed fixing."
+   },
+   "email /formal": {
+    "outcome": "success",
+    "replacement": "Thank you for sending the draft on Monday. I have reviewed it twice and believe the second section could be somewhat shorter; however, the figures in the table appear correct. Could we review the open points on Thursday at 15:00? I will reserve Room 4 if that is convenient for you.",
+    "rationale": "I replaced contractions and informal wording with more precise, neutral phrasing while preserving the details and length."
+   },
+   "email /friendly": {
+    "outcome": "success",
+    "replacement": "Thanks for sending the draft on Monday. I’ve read it twice, and I wonder if we could make the second section a bit shorter, but the figures in the table look right to me. Could we go through the open points on Thursday at 15:00? I’d be glad to book Room 4 if that works for you.",
+    "rationale": "I made each sentence warmer and more conversational while keeping the details and request."
+   },
+   "email /confident": {
+    "outcome": "success",
+    "replacement": "Thanks for sending the draft on Monday. I've read it twice. Shorten the second section; the figures in the table are right. Let's go through the open points on Thursday at 15:00. I'll book Room 4.",
+    "rationale": "I replaced tentative wording with direct statements and proposals while keeping the facts and timing."
+   },
+   "email /plain": {
+    "outcome": "success",
+    "replacement": "Thanks for sending the draft on Monday. I read it twice. The second section could be shorter. The table figures look right. Can we go through the open points on Thursday at 15:00? I’ll book Room 4 if that works for you.",
+    "rationale": "I used shorter, more direct sentences and kept the same details."
+   },
+   "email fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Thanks for sending the draft on Monday. I've read it twice, and I think the second section could maybe be a bit shorter, but the figures in the table look right to me. Could we go through the open points on Thursday at 15:00? I'll book Room 4 if that works for you.",
+    "rationale": "The grammar is already correct, so I left the text unchanged."
+   },
+   "essay /improve": {
+    "outcome": "success",
+    "replacement": "Cities have always been shaped by how people move. When most people walked, streets were narrow and shops sat close to homes. The car changed that: roads grew wider, homes moved further out, and the corner shop gave way to the supermarket with its car park. Now that more people cycle and many work from home, some of those choices are being questioned again.",
+    "rationale": "Changed “the way people move” to the tighter “how people move”; the rest is already clear and concise."
+   },
+   "essay /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Cities have always been shaped by the way people move. When most people walked, streets were narrow and shops sat close to homes. The car changed that: roads grew wider, homes moved further out, and the corner shop gave way to the supermarket with its car park. Now that more people cycle and many work from home, some of those choices are being questioned again.",
+    "rationale": "No spelling, grammar or punctuation errors needed correction."
+   },
+   "essay /formal": {
+    "outcome": "success",
+    "replacement": "Cities have historically been shaped by how people travel. When most people walked, streets were narrow, and shops were located close to homes. The advent of the automobile changed this: roads widened, homes moved farther out, and corner shops gave way to supermarkets with parking lots. Now that more people cycle and many work from home, some of these choices are being reconsidered.",
+    "rationale": "I replaced informal or imprecise phrasing with more formal, neutral wording while preserving the facts and meaning."
+   },
+   "essay /friendly": {
+    "outcome": "success",
+    "replacement": "We’ve always shaped cities by how we move. When most of us walked, streets were narrow and shops sat close to our homes. The car changed that: roads grew wider, homes moved further out, and the corner shop gave way to the supermarket with its car park. Now that more of us cycle and many of us work from home, we’re questioning some of those choices again.",
+    "rationale": "I’ve made the wording warmer and more conversational, with a you-or-we voice in every sentence, while keeping the details and meaning."
+   },
+   "essay /confident": {
+    "outcome": "success",
+    "replacement": "Cities have always been shaped by how people move. When most people walked, streets were narrow and shops sat close to homes. The car changed that: roads grew wider, homes moved further out, and the corner shop gave way to the supermarket with its car park. Now, as more people cycle and many work from home, people are questioning those choices again.",
+    "rationale": "I made the passage more direct and decisive while preserving its facts and meaning."
+   },
+   "essay /plain": {
+    "outcome": "success",
+    "replacement": "Cities have always changed as people move around. When most people walked, streets were narrow, and shops were near homes. Cars changed that. Roads grew wider, homes moved farther out, and corner shops gave way to supermarkets with car parks. Now more people cycle, and many work from home. So people are questioning those choices again.",
+    "rationale": "I used shorter sentences and simpler words while keeping the facts and meaning."
+   },
+   "essay fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Cities have always been shaped by the way people move. When most people walked, streets were narrow and shops sat close to homes. The car changed that: roads grew wider, homes moved further out, and the corner shop gave way to the supermarket with its car park. Now that more people cycle and many work from home, some of those choices are being questioned again.",
+    "rationale": "No grammar changes were needed."
+   },
+   "holiday /improve": {
+    "outcome": "success",
+    "replacement": "Our office will be closed on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will ship on Monday, and the help desk will still answer emails the same day, so please get in touch if you receive a damaged parcel.",
+    "rationale": "Removed “on” before “the same day” and corrected the spelling of “receive.”"
+   },
+   "holiday /fix": {
+    "outcome": "success",
+    "replacement": "Our office will be closed on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will ship on Monday, and the help desk will still answer emails on the same day, so please get in touch if you receive a damaged parcel.",
+    "rationale": "I corrected the spelling of “receive.”"
+   },
+   "holiday /formal": {
+    "outcome": "success",
+    "replacement": "Our office will be closed on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will be shipped on Monday. The help desk will continue to respond to emails on the same day. Please contact us if you receive a damaged parcel.",
+    "rationale": "I corrected the spelling and revised the wording for a more formal, precise tone while preserving the details."
+   },
+   "holiday /friendly": {
+    "outcome": "success",
+    "replacement": "We’ll be glad to let you know that our office will be closed on Friday 6 June for the public holiday. If you place an order after 12:00 on Thursday, we’ll ship it on Monday, and our help desk will still answer your emails the same day, so please get in touch if you receive a damaged parcel.",
+    "rationale": "I’ve added a warm, conversational tone, used everyday wording, and corrected “recieve” to “receive.”"
+   },
+   "holiday /confident": {
+    "outcome": "success",
+    "replacement": "Our office will close on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will ship on Monday. The help desk will answer emails on the same day. Contact us about any damaged parcel.",
+    "rationale": "I made each sentence direct and decisive, corrected “recieve,” and kept all the stated details."
+   },
+   "holiday /plain": {
+    "outcome": "success",
+    "replacement": "Our office will be closed on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will ship on Monday. The help desk will still answer emails that day. Please get in touch if you receive a damaged parcel.",
+    "rationale": "I used shorter sentences and fixed the spelling of “receive.”"
+   },
+   "holiday fix the grammar": {
+    "outcome": "success",
+    "replacement": "Our office will be closed on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will ship on Monday, and the help desk will still answer emails on the same day, so please get in touch if you receive a damaged parcel.",
+    "rationale": "Corrected the spelling of “receive.”"
+   },
+   "notes /improve": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "- Sam will send the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- We still need a venue for the team dinner, and Lea is checking two places.",
+    "rationale": "The passage is already clear and tight, so no changes are needed."
+   },
+   "notes /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "- Sam will send the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- We still need a venue for the team dinner, and Lea is checking two places.",
+    "rationale": "No spelling, grammar or punctuation errors needed correction."
+   },
+   "notes /formal": {
+    "outcome": "success",
+    "replacement": "- Sam will send the budget to the finance department by Friday.\n- The launch has been moved to 14 January because the printer is delayed.\n- A venue for the team dinner is still required, and Lea is checking two places.",
+    "rationale": "I used more formal, precise wording while preserving the facts and list format."
+   },
+   "notes /friendly": {
+    "outcome": "success",
+    "replacement": "- Could you send the budget to finance by Friday, Sam? Thanks.\n- We’re moving the launch to 14 January because the printer is late.\n- We still need a venue for the team dinner, and you’re checking two places, Lea.",
+    "rationale": "I’ve made each sentence warmer and more conversational while keeping the dates, names, and reasons."
+   },
+   "notes /confident": {
+    "outcome": "success",
+    "replacement": "- Sam will send the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- Lea is checking two places for the team dinner venue.",
+    "rationale": "I made the venue update more direct while keeping the same facts and details."
+   },
+   "notes /plain": {
+    "outcome": "success",
+    "replacement": "- Sam will send the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- We still need a place for the team dinner. Lea is checking two places.",
+    "rationale": "I split the last sentence into two ideas and used the simpler word “place.”"
+   },
+   "notes fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "- Sam will send the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- We still need a venue for the team dinner, and Lea is checking two places.",
+    "rationale": "No grammar changes were needed."
+   },
+   "readme /improve": {
+    "outcome": "success",
+    "replacement": "You need Node.js 24 or later. Clone the repository, run `npm install` to fetch dependencies, and then run `npm run dev`, which starts the app on port 3000. If that port is taken, the [setup guide](https://example.org/setup) explains how to choose another one.",
+    "rationale": "Removed the unnecessary “the” before “dependencies” to make the sentence tighter."
+   },
+   "readme /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "You need Node.js 24 or later. Clone the repository, run `npm install` to fetch the dependencies, and then run `npm run dev`, which starts the app on port 3000. If that port is taken, the [setup guide](https://example.org/setup) explains how to choose another one.",
+    "rationale": "No spelling, grammar, or punctuation errors needed correction."
+   },
+   "readme /formal": {
+    "outcome": "success",
+    "replacement": "Please ensure that Node.js 24 or later is installed. Clone the repository, run `npm install` to install the dependencies, and then run `npm run dev` to start the app on port 3000. If that port is in use, please consult the [setup guide](https://example.org/setup) for instructions on selecting another port.",
+    "rationale": "I used polite, precise wording to give the setup steps a formal, neutral tone while preserving all details."
+   },
+   "readme /friendly": {
+    "outcome": "success",
+    "replacement": "You’ll need Node.js 24 or later. When you’re ready, please clone the repository, run `npm install` to fetch the dependencies, and then run `npm run dev` to start the app on port 3000. If that port is taken, we’re glad to point you to the [setup guide](https://example.org/setup), which explains how to choose another one.",
+    "rationale": "I made each sentence warmer and more conversational while keeping the setup steps and details."
+   },
+   "readme /confident": {
+    "outcome": "success",
+    "replacement": "Install Node.js 24 or later. Clone the repository, run `npm install` to fetch the dependencies, and run `npm run dev` to start the app on port 3000. When that port is taken, follow the [setup guide](https://example.org/setup) to choose another one.",
+    "rationale": "I replaced the opening with a direct imperative and made the port guidance decisive while preserving the setup steps and details."
+   },
+   "readme /plain": {
+    "outcome": "success",
+    "replacement": "You need Node.js 24 or later. Clone the repository. Run `npm install` to get the needed packages. Then run `npm run dev` to start the app on port 3000. If another app uses that port, see the [setup guide](https://example.org/setup) to choose a new one.",
+    "rationale": "I used shorter, more common words and split the steps into simple sentences."
+   },
+   "readme fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "You need Node.js 24 or later. Clone the repository, run `npm install` to fetch the dependencies, and then run `npm run dev`, which starts the app on port 3000. If that port is taken, the [setup guide](https://example.org/setup) explains how to choose another one.",
+    "rationale": "No grammar changes were needed."
+   },
+   "refunds /improve": {
+    "outcome": "success",
+    "replacement": "## How refunds work",
+    "rationale": "I shortened the wordy heading while keeping its meaning."
+   },
+   "refunds /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "## Some information about the way that refunds work",
+    "rationale": "No spelling, grammar, or punctuation errors needed correction."
+   },
+   "refunds /formal": {
+    "outcome": "success",
+    "replacement": "## Information about the refund process",
+    "rationale": "I replaced the casual phrasing with a concise, formal heading."
+   },
+   "refunds /friendly": {
+    "outcome": "success",
+    "replacement": "## Some information about how your refunds work",
+    "rationale": "I’ve made the heading warmer and more direct while keeping its meaning."
+   },
+   "refunds /confident": {
+    "outcome": "success",
+    "replacement": "## How refunds work",
+    "rationale": "I shortened the heading and stated its subject directly."
+   },
+   "refunds /plain": {
+    "outcome": "success",
+    "replacement": "## How refunds work",
+    "rationale": "Shortened the heading and used simpler, more common words."
+   },
+   "refunds fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "## Some information about the way that refunds work",
+    "rationale": "No grammar changes were needed."
+   },
+   "release /improve": {
+    "outcome": "success",
+    "replacement": "Version 2.4 ships on 18 March 2027. Exporting a 500-page document now takes 12 seconds instead of 40, and dark mode, requested by 61% of the people we surveyed, is finally here. The price stays at €9 a month for existing customers until 31 December 2027.",
+    "rationale": "I tightened the phrase about survey respondents while keeping the figures, meaning, and voice."
+   },
+   "release /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Version 2.4 ships on 18 March 2027. Exporting a 500-page document now takes 12 seconds instead of 40, and dark mode, which 61% of the people we surveyed asked for, is finally here. The price stays at €9 a month for existing customers until 31 December 2027.",
+    "rationale": "No spelling, grammar, or punctuation errors need correcting."
+   },
+   "release /formal": {
+    "outcome": "success",
+    "replacement": "Version 2.4 will be released on 18 March 2027. Exporting a 500-page document now takes 12 seconds, rather than 40 seconds. Dark mode is now available; 61% of survey respondents requested this feature. The price for existing customers will remain €9 per month until 31 December 2027.",
+    "rationale": "Использован формальный и нейтральный стиль; все факты сохранены."
+   },
+   "release /friendly": {
+    "outcome": "success",
+    "replacement": "We’re shipping Version 2.4 on 18 March 2027. You’ll find that exporting a 500-page document now takes 12 seconds instead of 40, and we’re glad to bring you dark mode, which 61% of the people we surveyed asked for. We’re keeping the price at €9 a month for you as an existing customer until 31 December 2027.",
+    "rationale": "We’ve made each sentence warmer and more conversational while keeping every detail."
+   },
+   "release /confident": {
+    "outcome": "success",
+    "replacement": "Version 2.4 ships on 18 March 2027. Exporting a 500-page document takes 12 seconds, down from 40. Dark mode is here, as requested by 61% of the people we surveyed. The price stays at €9 a month for existing customers until 31 December 2027.",
+    "rationale": "I replaced tentative phrasing with direct statements and kept every fact."
+   },
+   "release /plain": {
+    "outcome": "success",
+    "replacement": "Version 2.4 ships on 18 March 2027. Exporting a 500-page document now takes 12 seconds, down from 40. Dark mode is here; 61% of people we surveyed asked for it. Existing customers keep the €9 monthly price until 31 December 2027.",
+    "rationale": "I used shorter sentences and simpler words while keeping every fact and figure."
+   },
+   "release fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Version 2.4 ships on 18 March 2027. Exporting a 500-page document now takes 12 seconds instead of 40, and dark mode, which 61% of the people we surveyed asked for, is finally here. The price stays at €9 a month for existing customers until 31 December 2027.",
+    "rationale": "No grammar changes were needed."
+   },
+   "rules /improve": {
+    "outcome": "success",
+    "replacement": "- Bring your own cup.\n- If you arrive late, you must wait outside until the break; there are no exceptions.\n- Keep phones on silent.",
+    "rationale": "I tightened the late-arrival rule while preserving its meaning and tone."
+   },
+   "rules /formal": {
+    "outcome": "success",
+    "replacement": "- Bring your own cup.\n- If you arrive late, you must wait outside until the break; no exceptions will be made.\n- Keep phones on silent.",
+    "rationale": "Replaced the casual phrasing with a precise, neutral statement while preserving the rule and its meaning."
+   },
+   "rules /friendly": {
+    "outcome": "success",
+    "replacement": "- Bring your own cup.\n- If you arrive late, please wait outside until the break; we can’t make exceptions. Thanks for understanding.\n- Keep phones on silent.",
+    "rationale": "I made the late-arrival rule warmer and more conversational while keeping its meaning."
+   },
+   "rules /confident": {
+    "outcome": "success",
+    "replacement": "- Bring your own cup.\n- Arrive late? Wait outside until the break. No exceptions.\n- Keep phones on silent.",
+    "rationale": "Made the late-arrival rule direct and decisive while preserving its meaning and the list format."
+   },
+   "rules /plain": {
+    "outcome": "success",
+    "replacement": "- Bring your own cup.\n- If you arrive late, wait outside until the break. There are no exceptions.\n- Keep phones on silent.",
+    "rationale": "I shortened the late-arrival rule and split it into two simple sentences while keeping its meaning."
+   },
+   "taller /improve": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "El taller de cerámica empieza el sábado 9 de marzo a las 10:00 en el centro cívico. Cada persona tiene que traer un delantal. La escuela pone el barro. Hay 12 plazas y la inscripción cuesta 15 euros.",
+    "rationale": "El texto ya es claro y conciso; no necesita cambios."
+   },
+   "taller /formal": {
+    "outcome": "success",
+    "replacement": "El taller de cerámica comenzará el sábado 9 de marzo a las 10:00 en el centro cívico. Cada participante deberá traer un delantal. La escuela proporcionará el barro. Hay 12 plazas y el coste de inscripción es de 15 euros.",
+    "rationale": "He sustituido expresiones coloquiales por formulaciones más precisas y formales, manteniendo todos los datos."
+   },
+   "taller /friendly": {
+    "outcome": "success",
+    "replacement": "El taller de cerámica empieza el sábado 9 de marzo a las 10:00 en el centro cívico, y nos encantará verte allí. Acuérdate de traer un delantal; nosotros ponemos el barro. Hay 12 plazas y la inscripción cuesta 15 euros. ¡Gracias por apuntarte!",
+    "rationale": "He usado un tono más cercano, con palabras cotidianas y una nota cálida, sin cambiar los datos."
+   },
+   "taller /confident": {
+    "outcome": "success",
+    "replacement": "El taller de cerámica empieza el sábado 9 de marzo a las 10:00 en el centro cívico. Cada persona trae un delantal. La escuela pone el barro. Hay 12 plazas y la inscripción cuesta 15 euros.",
+    "rationale": "He sustituido «tiene que traer» por «trae» para expresar el requisito con seguridad y decisión."
+   },
+   "taller /plain": {
+    "outcome": "success",
+    "replacement": "El taller de cerámica empieza el sábado 9 de marzo, a las 10:00, en el centro cívico. Cada persona debe traer un delantal. La escuela da el barro. Hay 12 plazas y apuntarse cuesta 15 euros.",
+    "rationale": "He usado palabras más sencillas y frases directas, sin quitar ningún dato."
+   },
+   "trip /improve": {
+    "outcome": "success",
+    "replacement": "Bring a packed lunch and a refillable water bottle. The coach leaves the school gates at 8:15 and returns by 16:30.",
+    "rationale": "Changed “is back” to the tighter “returns” while keeping the meaning and details."
+   },
+   "trip /formal": {
+    "outcome": "success",
+    "replacement": "Please bring a packed lunch and a refillable water bottle. The coach will depart from the school gates at 8:15 and return by 16:30.",
+    "rationale": "I made the wording more formal and polite while preserving the details."
+   },
+   "trip /friendly": {
+    "outcome": "success",
+    "replacement": "Could you please bring a packed lunch and a refillable water bottle? We’ll leave the school gates by coach at 8:15 and be back by 16:30. Thanks for helping us make the trip go smoothly.",
+    "rationale": "I’ve made the message warmer and more conversational while keeping the lunch, water bottle, travel times and return time."
+   },
+   "trip /confident": {
+    "outcome": "success",
+    "replacement": "Bring a packed lunch and a refillable water bottle. The coach leaves the school gates at 8:15 and returns by 16:30.",
+    "rationale": "Changed “is back” to the more direct “returns” for a confident tone."
+   },
+   "trip /plain": {
+    "outcome": "success",
+    "replacement": "Bring a packed lunch and a water bottle you can refill. The coach leaves the school gates at 8:15. It gets back by 16:30.",
+    "rationale": "I used simpler words and split the travel times into separate sentences."
+   }
+  },
+  {
+   "email /improve": {
+    "outcome": "success",
+    "replacement": "Thanks for sending the draft on Monday. I've read it twice, and I think the second section could be shorter, but the figures in the table look right to me. Could we go through the open points on Thursday at 15:00? I'll book Room 4 if that works for you.",
+    "rationale": "I removed “maybe a bit” to make the suggestion more concise while keeping your meaning and tone."
+   },
+   "email /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Thanks for sending the draft on Monday. I've read it twice, and I think the second section could maybe be a bit shorter, but the figures in the table look right to me. Could we go through the open points on Thursday at 15:00? I'll book Room 4 if that works for you.",
+    "rationale": "No spelling, grammar, or punctuation errors needed correction."
+   },
+   "email /formal": {
+    "outcome": "success",
+    "replacement": "Thank you for sending the draft on Monday. I have reviewed it twice, and I believe the second section could be somewhat shorter, while the figures in the table appear accurate. Could we review the open points on Thursday at 15:00? I will reserve Room 4 if that is convenient for you.",
+    "rationale": "I replaced conversational wording and contractions with precise, neutral phrasing while preserving the details and polite request."
+   },
+   "email /friendly": {
+    "outcome": "success",
+    "replacement": "Thanks for sending the draft on Monday. I’ve read it twice, and I think we could make the second section a bit shorter, while the figures in the table look right to me. Could we go through the open points together on Thursday at 15:00? I’m happy to book Room 4 if that works for you.",
+    "rationale": "I’ve made the wording warmer and more collaborative while keeping every detail."
+   },
+   "email /confident": {
+    "outcome": "success",
+    "replacement": "Thanks for sending the draft on Monday. I’ve read it twice. Shorten the second section; the figures in the table are right. Let’s go through the open points on Thursday at 15:00. I’ll book Room 4.",
+    "rationale": "I removed hedges and made the feedback, meeting proposal and room booking direct while preserving the details."
+   },
+   "email /plain": {
+    "outcome": "success",
+    "replacement": "Thanks for sending the draft on Monday. I read it twice. I think the second section could be shorter. The table figures look right to me. Could we review the open points on Thursday at 15:00? I’ll book Room 4 if that works for you.",
+    "rationale": "I used shorter, simpler sentences and kept all the details."
+   },
+   "email fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Thanks for sending the draft on Monday. I've read it twice, and I think the second section could maybe be a bit shorter, but the figures in the table look right to me. Could we go through the open points on Thursday at 15:00? I'll book Room 4 if that works for you.",
+    "rationale": "The grammar is already correct, so I left the text unchanged."
+   },
+   "essay /improve": {
+    "outcome": "success",
+    "replacement": "Cities have always been shaped by how people move. When most people walked, streets were narrow and shops sat close to homes. The car changed that: roads grew wider, homes moved further out, and the corner shop gave way to the supermarket with its car park. Now that more people cycle and many work from home, some of those choices are being questioned again.",
+    "rationale": "Changed “the way people move” to the tighter “how people move”; the rest is already clear and concise."
+   },
+   "essay /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Cities have always been shaped by the way people move. When most people walked, streets were narrow and shops sat close to homes. The car changed that: roads grew wider, homes moved further out, and the corner shop gave way to the supermarket with its car park. Now that more people cycle and many work from home, some of those choices are being questioned again.",
+    "rationale": "No spelling, grammar or punctuation errors needed correction."
+   },
+   "essay /formal": {
+    "outcome": "success",
+    "replacement": "Cities have always been shaped by how people travel. When most people walked, streets were narrow, and shops were located close to homes. The introduction of the car changed this: roads became wider, homes were located farther from city centres, and corner shops gave way to supermarkets with car parks. Now that more people cycle and many work from home, some of these choices are being reconsidered.",
+    "rationale": "I used more formal, precise wording while preserving the original facts and length."
+   },
+   "essay /friendly": {
+    "outcome": "success",
+    "replacement": "We’ve always shaped cities by the way we move. When most of us walked, streets were narrow and shops sat close to our homes. The car changed that: roads grew wider, homes moved further out, and the corner shop gave way to the supermarket with its car park. Now that more of us cycle and many of us work from home, we’re questioning some of those choices again.",
+    "rationale": "I’ve made the passage warmer and more conversational, with everyday wording and a sense of shared experience."
+   },
+   "essay /confident": {
+    "outcome": "success",
+    "replacement": "Cities are shaped by the way people move. When most people walked, streets were narrow and shops sat close to homes. The car changed that: roads grew wider, homes moved further out, and the corner shop gave way to the supermarket with its car park. Now more people cycle and many work from home, and people are questioning some of those choices again.",
+    "rationale": "I removed the hedge in the opening and made the final sentence more direct while preserving the facts."
+   },
+   "essay /plain": {
+    "outcome": "success",
+    "replacement": "Cities have always been shaped by how people get around. When most people walked, streets were narrow, and shops were near homes. Cars changed that. Roads got wider, homes moved farther out, and corner shops gave way to supermarkets with car parks. Now more people cycle, and many work from home. So people are questioning some of those choices again.",
+    "rationale": "I used shorter sentences and simpler words while keeping the key changes and reasons."
+   },
+   "essay fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Cities have always been shaped by the way people move. When most people walked, streets were narrow and shops sat close to homes. The car changed that: roads grew wider, homes moved further out, and the corner shop gave way to the supermarket with its car park. Now that more people cycle and many work from home, some of those choices are being questioned again.",
+    "rationale": "No grammatical changes were needed."
+   },
+   "holiday /improve": {
+    "outcome": "success",
+    "replacement": "Our office will be closed on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will ship on Monday, and the help desk will still answer emails on the same day, so please get in touch if you receive a damaged parcel.",
+    "rationale": "Corrected the spelling of “receive”; the rest is already clear and tight."
+   },
+   "holiday /fix": {
+    "outcome": "success",
+    "replacement": "Our office will be closed on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will ship on Monday, and the help desk will still answer emails on the same day, so please get in touch if you receive a damaged parcel.",
+    "rationale": "Corrected the spelling of “receive.”"
+   },
+   "holiday /formal": {
+    "outcome": "success",
+    "replacement": "Our office will be closed on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will be shipped on Monday. The help desk will continue to respond to emails that day. Please contact us if you receive a damaged parcel.",
+    "rationale": "I corrected the spelling and used more precise, neutral phrasing to give the notice a formal tone."
+   },
+   "holiday /friendly": {
+    "outcome": "success",
+    "replacement": "We’ll be closed on Friday 6 June for the public holiday. Orders you place after 12:00 on Thursday will ship on Monday, and we’ll still answer your emails the same day, so please get in touch if you receive a damaged parcel. Thanks for understanding.",
+    "rationale": "I corrected “recieve” and made the notice warmer and more conversational while keeping its details."
+   },
+   "holiday /confident": {
+    "outcome": "success",
+    "replacement": "Our office will be closed on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will ship on Monday. The help desk will answer emails the same day. Contact us if you receive a damaged parcel.",
+    "rationale": "Split the sentence for clarity, corrected “receive,” and made the final request direct."
+   },
+   "holiday /plain": {
+    "outcome": "success",
+    "replacement": "Our office will be closed on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will ship on Monday. The help desk will still answer emails that day. Please get in touch if you receive a damaged parcel.",
+    "rationale": "I split the long sentence into shorter ones and corrected “receive” to make it easier to read."
+   },
+   "holiday fix the grammar": {
+    "outcome": "success",
+    "replacement": "Our office will be closed on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will ship on Monday, and the help desk will still answer emails on the same day, so please get in touch if you receive a damaged parcel.",
+    "rationale": "Corrected the spelling of “receive.”"
+   },
+   "notes /improve": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "- Sam will send the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- We still need a venue for the team dinner, and Lea is checking two places.",
+    "rationale": "The passage is already clear and tight, so I left it unchanged."
+   },
+   "notes /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "- Sam will send the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- We still need a venue for the team dinner, and Lea is checking two places.",
+    "rationale": "No spelling, grammar, or punctuation errors needed correction."
+   },
+   "notes /formal": {
+    "outcome": "success",
+    "replacement": "- Sam will send the budget to the Finance Department by Friday.\n- The launch has been rescheduled to 14 January because the printer is late.\n- A venue for the team dinner is still required, and Lea is checking two locations.",
+    "rationale": "I used a more formal, neutral register while preserving the details and list format."
+   },
+   "notes /friendly": {
+    "outcome": "success",
+    "replacement": "- Could you send the budget to finance by Friday, Sam? We’d really appreciate it.\n- We’re moving the launch to 14 January because the printer is late.\n- We still need a venue for the team dinner, and Lea is checking two places. Could you let us know if you have any suggestions?",
+    "rationale": "I’ve made each sentence warmer and more conversational while keeping the dates, reason, names and next steps."
+   },
+   "notes /confident": {
+    "outcome": "success",
+    "replacement": "- Sam sends the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- Lea is checking two places for the team dinner venue.",
+    "rationale": "I made the commitments more direct and stated Lea’s venue search as a decisive action."
+   },
+   "notes /plain": {
+    "outcome": "success",
+    "replacement": "- Sam will send the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- We still need a place for the team dinner. Lea is checking two places.",
+    "rationale": "I changed “venue” to the more common word “place” and split the last sentence to keep each sentence simple."
+   },
+   "notes fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "- Sam will send the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- We still need a venue for the team dinner, and Lea is checking two places.",
+    "rationale": "The sentences are grammatical, so no changes were needed."
+   },
+   "readme /improve": {
+    "outcome": "success",
+    "replacement": "You need Node.js 24 or later. Clone the repository, run `npm install` to fetch dependencies, and then run `npm run dev`, which starts the app on port 3000. If that port is taken, the [setup guide](https://example.org/setup) explains how to choose another one.",
+    "rationale": "Removed the unnecessary “the” before “dependencies” to tighten the sentence."
+   },
+   "readme /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "You need Node.js 24 or later. Clone the repository, run `npm install` to fetch the dependencies, and then run `npm run dev`, which starts the app on port 3000. If that port is taken, the [setup guide](https://example.org/setup) explains how to choose another one.",
+    "rationale": "No spelling, grammar, or punctuation errors needed correction."
+   },
+   "readme /formal": {
+    "outcome": "success",
+    "replacement": "Node.js 24 or later is required. Clone the repository, run `npm install` to install the dependencies, and then run `npm run dev` to start the app on port 3000. If that port is unavailable, consult the [setup guide](https://example.org/setup) for instructions on selecting another port.",
+    "rationale": "Replaced casual phrasing with precise, neutral wording while preserving the steps and details."
+   },
+   "readme /friendly": {
+    "outcome": "success",
+    "replacement": "You’ll need Node.js 24 or later. We’d be glad if you cloned the repository, ran `npm install` to fetch the dependencies, and then ran `npm run dev` to start the app on port 3000. If that port is taken, you can check the [setup guide](https://example.org/setup) to find out how to choose another one.",
+    "rationale": "I’ve made each sentence warmer and more conversational while keeping the setup steps and port details."
+   },
+   "readme /confident": {
+    "outcome": "success",
+    "replacement": "Install Node.js 24 or later. Clone the repository, run `npm install` to fetch the dependencies, then run `npm run dev` to start the app on port 3000. When that port is taken, use the [setup guide](https://example.org/setup) to choose another one.",
+    "rationale": "Changed the opening and final sentences to direct statements while preserving every setup step and detail."
+   },
+   "readme /plain": {
+    "outcome": "success",
+    "replacement": "You need Node.js 24 or later. Clone the repository. Run `npm install` to get the needed packages. Then run `npm run dev` to start the app on port 3000. If that port is taken, see the [setup guide](https://example.org/setup) to choose another one.",
+    "rationale": "I split the steps into shorter sentences and used simpler words."
+   },
+   "readme fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "You need Node.js 24 or later. Clone the repository, run `npm install` to fetch the dependencies, and then run `npm run dev`, which starts the app on port 3000. If that port is taken, the [setup guide](https://example.org/setup) explains how to choose another one.",
+    "rationale": "No grammar errors needed correcting."
+   },
+   "refunds /improve": {
+    "outcome": "success",
+    "replacement": "## How refunds work",
+    "rationale": "I shortened the heading while keeping its meaning."
+   },
+   "refunds /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "## Some information about the way that refunds work",
+    "rationale": "No spelling, grammar, or punctuation errors needed correction."
+   },
+   "refunds /formal": {
+    "outcome": "success",
+    "replacement": "## Information on the Refund Process",
+    "rationale": "Replaced the casual, wordy heading with a concise, formal description."
+   },
+   "refunds /friendly": {
+    "outcome": "success",
+    "replacement": "## We’re glad to share how refunds work",
+    "rationale": "I made the heading warmer and more conversational while keeping its meaning."
+   },
+   "refunds /confident": {
+    "outcome": "success",
+    "replacement": "## How refunds work",
+    "rationale": "I shortened the heading and stated its subject directly."
+   },
+   "refunds /plain": {
+    "outcome": "success",
+    "replacement": "## How refunds work",
+    "rationale": "Shortened the heading and replaced formal wording with simpler, more common words."
+   },
+   "refunds fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "## Some information about the way that refunds work",
+    "rationale": "No grammar changes were needed."
+   },
+   "release /improve": {
+    "outcome": "success",
+    "replacement": "Version 2.4 ships on 18 March 2027. Exporting a 500-page document now takes 12 seconds instead of 40, and dark mode, requested by 61% of the people we surveyed, is finally here. The price stays at €9 a month for existing customers until 31 December 2027.",
+    "rationale": "I tightened the phrasing about survey respondents while keeping the facts and tone unchanged."
+   },
+   "release /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Version 2.4 ships on 18 March 2027. Exporting a 500-page document now takes 12 seconds instead of 40, and dark mode, which 61% of the people we surveyed asked for, is finally here. The price stays at €9 a month for existing customers until 31 December 2027.",
+    "rationale": "No spelling, grammar, or punctuation errors needed correction."
+   },
+   "release /formal": {
+    "outcome": "success",
+    "replacement": "Version 2.4 will be released on 18 March 2027. Exporting a 500-page document now takes 12 seconds, compared with 40 seconds previously. Dark mode, requested by 61% of survey respondents, is now available. The price for existing customers will remain €9 per month until 31 December 2027.",
+    "rationale": "I used a more formal, precise register while preserving the release details, figures, and pricing."
+   },
+   "release /friendly": {
+    "outcome": "success",
+    "replacement": "We’re shipping Version 2.4 on 18 March 2027. You can now export a 500-page document in 12 seconds instead of 40, and we’re glad to bring you dark mode, which 61% of the people we surveyed asked for. If you’re an existing customer, your price stays at €9 a month until 31 December 2027.",
+    "rationale": "I’ve kept every detail while making each sentence warmer and more conversational."
+   },
+   "release /confident": {
+    "outcome": "success",
+    "replacement": "Version 2.4 ships on 18 March 2027. Exporting a 500-page document takes 12 seconds, down from 40. Dark mode is here, as requested by 61% of the people we surveyed. Existing customers keep the €9 monthly price until 31 December 2027.",
+    "rationale": "I made each announcement direct and decisive while preserving the release date, performance figures, survey result, and pricing terms."
+   },
+   "release /plain": {
+    "outcome": "success",
+    "replacement": "Version 2.4 ships on 18 March 2027. Exporting a 500-page document now takes 12 seconds, down from 40. Dark mode is here; 61% of people we surveyed asked for it. Existing customers still pay €9 a month until 31 December 2027.",
+    "rationale": "I used shorter sentences and simpler words while keeping every date, figure and price."
+   },
+   "release fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Version 2.4 ships on 18 March 2027. Exporting a 500-page document now takes 12 seconds instead of 40, and dark mode, which 61% of the people we surveyed asked for, is finally here. The price stays at €9 a month for existing customers until 31 December 2027.",
+    "rationale": "No grammar changes were needed."
+   },
+   "rules /improve": {
+    "outcome": "success",
+    "replacement": "- Bring your own cup.\n- If you arrive late, you will have to wait outside until the break; there are no exceptions.\n- Keep phones on silent.",
+    "rationale": "Replaced the wordy phrase “and there are no exceptions to this” with the tighter “there are no exceptions.”"
+   },
+   "rules /formal": {
+    "outcome": "success",
+    "replacement": "- Bring your own cup.\n- If you arrive late, you must wait outside until the break; no exceptions will be made.\n- Keep phones on silent.",
+    "rationale": "Replaced the casual phrasing with concise, neutral wording while preserving the rule and its exception policy."
+   },
+   "rules /friendly": {
+    "outcome": "success",
+    "replacement": "- Bring your own cup.\n- If you arrive late, please wait outside until the break; we can’t make exceptions. Thanks for understanding.\n- Keep phones on silent.",
+    "rationale": "I softened the late-arrival rule into a friendly request while keeping its timing and no-exceptions policy."
+   },
+   "rules /confident": {
+    "outcome": "success",
+    "replacement": "- Bring your own cup.\n- Arrive late, and wait outside until the break. No exceptions.\n- Keep phones on silent.",
+    "rationale": "Replaced the conditional phrasing with a direct rule while preserving the consequence and exception policy."
+   },
+   "rules /plain": {
+    "outcome": "success",
+    "replacement": "- Bring your own cup.\n- If you arrive late, wait outside until the break. There are no exceptions.\n- Keep phones on silent.",
+    "rationale": "I split the long rule into two short sentences and kept its meaning."
+   },
+   "taller /improve": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "El taller de cerámica empieza el sábado 9 de marzo a las 10:00 en el centro cívico. Cada persona tiene que traer un delantal. La escuela pone el barro. Hay 12 plazas y la inscripción cuesta 15 euros.",
+    "rationale": "El texto ya es claro y conciso, así que no necesita cambios."
+   },
+   "taller /formal": {
+    "outcome": "success",
+    "replacement": "El taller de cerámica comenzará el sábado 9 de marzo a las 10:00 en el centro cívico. Cada participante deberá traer un delantal. La escuela proporcionará el barro. Hay 12 plazas y la inscripción cuesta 15 euros.",
+    "rationale": "He sustituido expresiones coloquiales por formulaciones más formales y precisas, manteniendo todos los datos."
+   },
+   "taller /friendly": {
+    "outcome": "success",
+    "replacement": "El taller de cerámica empieza el sábado 9 de marzo a las 10:00 en el centro cívico, y nos encantará verte allí. Acuérdate de traer un delantal; nosotros ponemos el barro. Hay 12 plazas y, si te apetece apuntarte, la inscripción cuesta 15 euros.",
+    "rationale": "He usado un tono más cercano y cálido, con peticiones amables y los mismos datos."
+   },
+   "taller /confident": {
+    "outcome": "success",
+    "replacement": "El taller de cerámica empieza el sábado 9 de marzo a las 10:00 en el centro cívico. Cada persona trae un delantal. La escuela pone el barro. Hay 12 plazas y la inscripción cuesta 15 euros.",
+    "rationale": "He cambiado «tiene que traer» por «trae» para dar al texto un tono más firme sin alterar los datos."
+   },
+   "taller /plain": {
+    "outcome": "success",
+    "replacement": "El taller de cerámica empieza el sábado 9 de marzo a las 10:00. Será en el centro cívico. Cada persona debe traer un delantal. La escuela pone el barro. Hay 12 plazas. Apuntarse cuesta 15 euros.",
+    "rationale": "Separé las ideas en frases cortas y cambié algunas palabras por otras más comunes."
+   },
+   "trip /improve": {
+    "outcome": "success",
+    "replacement": "Bring a packed lunch and a refillable water bottle. The coach leaves the school gates at 8:15 and returns by 16:30.",
+    "rationale": "Changed “is back” to the tighter “returns” without altering the meaning."
+   },
+   "trip /formal": {
+    "outcome": "success",
+    "replacement": "Please bring a packed lunch and a refillable water bottle. The coach will depart from the school gates at 8:15 and return by 16:30.",
+    "rationale": "I’ve made the wording more formal while keeping the arrangements and times unchanged."
+   },
+   "trip /friendly": {
+    "outcome": "success",
+    "replacement": "Could you bring a packed lunch and a refillable water bottle? We’ll leave the school gates by coach at 8:15 and be back by 16:30. Thanks.",
+    "rationale": "I’ve made the request warmer and added “we” while keeping the trip details."
+   },
+   "trip /confident": {
+    "outcome": "success",
+    "replacement": "Pack a lunch and bring a refillable water bottle. The coach leaves the school gates at 8:15 and returns by 16:30.",
+    "rationale": "I made the lunch reminder more direct and replaced “is back” with the decisive “returns.”"
+   },
+   "trip /plain": {
+    "outcome": "success",
+    "replacement": "Bring a packed lunch and a refillable water bottle. The coach leaves the school gates at 8:15. It returns by 16:30.",
+    "rationale": "I split the coach times into two short sentences and kept all the details."
+   }
+  },
+  {
+   "email /improve": {
+    "outcome": "success",
+    "replacement": "Thanks for sending the draft on Monday. I've read it twice, and I think the second section could be shorter, but the figures in the table look right to me. Could we go through the open points on Thursday at 15:00? I'll book Room 4 if that works for you.",
+    "rationale": "I removed “maybe a bit” to make the suggestion more concise while keeping your meaning and tone."
+   },
+   "email /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Thanks for sending the draft on Monday. I've read it twice, and I think the second section could maybe be a bit shorter, but the figures in the table look right to me. Could we go through the open points on Thursday at 15:00? I'll book Room 4 if that works for you.",
+    "rationale": "No spelling, grammar or punctuation errors needed correction."
+   },
+   "email /formal": {
+    "outcome": "success",
+    "replacement": "Thank you for sending the draft on Monday. I have reviewed it twice, and I believe the second section could be somewhat shorter; however, the figures in the table appear accurate. Would you be available to discuss the open points on Thursday at 15:00? I will reserve Room 4 if that is convenient for you.",
+    "rationale": "I replaced conversational wording and contractions with precise, polite language while preserving the details and length."
+   },
+   "email /friendly": {
+    "outcome": "success",
+    "replacement": "Thanks for sending the draft on Monday. I’ve read it twice, and I think we could make the second section a bit shorter, but the figures in the table look right to me. Could we go through the open points on Thursday at 15:00? I’d be glad to book Room 4 if that works for you.",
+    "rationale": "I’ve made each sentence warmer and more conversational while keeping the details and meaning."
+   },
+   "email /confident": {
+    "outcome": "success",
+    "replacement": "Thanks for sending the draft on Monday. I've read it twice. Shorten the second section; the figures in the table are right. Let's go through the open points on Thursday at 15:00. I'll book Room 4.",
+    "rationale": "I removed hedging and turned the questions and condition into clear statements and proposals."
+   },
+   "email /plain": {
+    "outcome": "success",
+    "replacement": "Thanks for sending the draft on Monday. I've read it twice. I think the second section could be shorter. The figures in the table look right to me. Could we go through the open points on Thursday at 15:00? I'll book Room 4 if that works for you.",
+    "rationale": "I used shorter, clearer sentences and kept every detail."
+   },
+   "email fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Thanks for sending the draft on Monday. I've read it twice, and I think the second section could maybe be a bit shorter, but the figures in the table look right to me. Could we go through the open points on Thursday at 15:00? I'll book Room 4 if that works for you.",
+    "rationale": "No grammar changes were needed."
+   },
+   "essay /improve": {
+    "outcome": "success",
+    "replacement": "Cities have always been shaped by how people move. When most people walked, streets were narrow and shops sat close to homes. The car changed that: roads grew wider, homes moved further out, and the corner shop gave way to the supermarket with its car park. Now that more people cycle and many work from home, some of those choices are being questioned again.",
+    "rationale": "Changed “the way” to “how” for a tighter sentence; the rest is already clear."
+   },
+   "essay /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Cities have always been shaped by the way people move. When most people walked, streets were narrow and shops sat close to homes. The car changed that: roads grew wider, homes moved further out, and the corner shop gave way to the supermarket with its car park. Now that more people cycle and many work from home, some of those choices are being questioned again.",
+    "rationale": "No spelling, grammar, or punctuation errors needed correction."
+   },
+   "essay /formal": {
+    "outcome": "success",
+    "replacement": "Cities have historically been shaped by how people travel. When most people travelled on foot, streets were narrow and shops were located close to homes. The advent of the car changed this: roads became wider, homes were located further away, and corner shops gave way to supermarkets with car parks. As more people cycle and many work from home, some of these choices are being reconsidered.",
+    "rationale": "I replaced conversational wording with precise, neutral phrasing while preserving the meaning and approximate length."
+   },
+   "essay /friendly": {
+    "outcome": "success",
+    "replacement": "We’ve always shaped cities by how we move. When we mostly walked, streets were narrow and shops sat close to our homes. Then cars changed that: roads grew wider, homes moved further out, and corner shops gave way to supermarkets with car parks. Now that more of us cycle and many of us work from home, we’re glad to see some of those choices being questioned again.",
+    "rationale": "I’ve made the passage warmer and more conversational, with everyday wording and a personal touch."
+   },
+   "essay /confident": {
+    "outcome": "success",
+    "replacement": "Cities have always been shaped by how people move. When most people walked, streets were narrow and shops sat close to homes. The car changed that: roads grew wider, homes moved further out, and the corner shop gave way to the supermarket with its car park. Now, as more people cycle and many work from home, people are questioning those choices again.",
+    "rationale": "I made the passage more direct and decisive while keeping its facts and meaning."
+   },
+   "essay /plain": {
+    "outcome": "success",
+    "replacement": "People’s ways of getting around have always shaped cities. When most people walked, streets were narrow, and shops were near homes. Then cars changed things. Roads got wider, homes moved farther out, and corner shops gave way to supermarkets with car parks. Now more people cycle, and many work from home. So people are asking if those choices still make sense.",
+    "rationale": "I used shorter sentences and simpler words while keeping the same facts and meaning."
+   },
+   "essay fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Cities have always been shaped by the way people move. When most people walked, streets were narrow and shops sat close to homes. The car changed that: roads grew wider, homes moved further out, and the corner shop gave way to the supermarket with its car park. Now that more people cycle and many work from home, some of those choices are being questioned again.",
+    "rationale": "No grammar changes were needed."
+   },
+   "holiday /improve": {
+    "outcome": "success",
+    "replacement": "Our office will be closed on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will ship on Monday, and the help desk will still answer emails the same day, so please get in touch if you receive a damaged parcel.",
+    "rationale": "Removed “on” before “the same day” and corrected “recieve” to “receive.”"
+   },
+   "holiday /fix": {
+    "outcome": "success",
+    "replacement": "Our office will be closed on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will ship on Monday, and the help desk will still answer emails on the same day, so please get in touch if you receive a damaged parcel.",
+    "rationale": "Corrected the spelling of “receive.”"
+   },
+   "holiday /formal": {
+    "outcome": "success",
+    "replacement": "Our office will be closed on Friday 6 June in observance of the public holiday. Orders placed after 12:00 on Thursday will be shipped on Monday. The help desk will continue to respond to emails on the same day. Please contact us if you receive a damaged parcel.",
+    "rationale": "I corrected the spelling and used a more formal, precise tone while retaining the schedule and contact details."
+   },
+   "holiday /friendly": {
+    "outcome": "success",
+    "replacement": "We’ll be glad to let you know our office will be closed on Friday 6 June for the public holiday. If you place an order after 12:00 on Thursday, we’ll ship it on Monday, and our help desk will still answer your emails the same day, so please get in touch if you receive a damaged parcel.",
+    "rationale": "I’ve made the wording warmer and more conversational, added you or we to each sentence, and corrected “recieve.”"
+   },
+   "holiday /confident": {
+    "outcome": "success",
+    "replacement": "Our office will close on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will ship on Monday. The help desk will answer emails the same day. Contact us if you receive a damaged parcel.",
+    "rationale": "I corrected the spelling, stated the details directly, and replaced the polite request with a clear instruction."
+   },
+   "holiday /plain": {
+    "outcome": "success",
+    "replacement": "Our office will be closed on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will ship on Monday. The help desk will still answer emails that day. Please get in touch if you receive a damaged parcel.",
+    "rationale": "I split the long sentence into shorter ones and fixed the spelling of “receive.”"
+   },
+   "holiday fix the grammar": {
+    "outcome": "success",
+    "replacement": "Our office will be closed on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will ship on Monday, and the help desk will still answer emails on the same day, so please get in touch if you receive a damaged parcel.",
+    "rationale": "Corrected the spelling of “receive.”"
+   },
+   "notes /improve": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "- Sam will send the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- We still need a venue for the team dinner, and Lea is checking two places.",
+    "rationale": "The passage is already clear and tight, so I left it unchanged."
+   },
+   "notes /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "- Sam will send the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- We still need a venue for the team dinner, and Lea is checking two places.",
+    "rationale": "No spelling, grammar or punctuation errors needed fixing."
+   },
+   "notes /formal": {
+    "outcome": "success",
+    "replacement": "- Sam will send the budget to the finance department by Friday.\n- The launch has been moved to 14 January because the printer is delayed.\n- A venue for the team dinner is still required, and Lea is checking two places.",
+    "rationale": "I used more formal, precise wording while preserving the details and list format."
+   },
+   "notes /friendly": {
+    "outcome": "success",
+    "replacement": "- Sam, could you please send the budget to finance by Friday? We’d really appreciate it.\n- We’ll move the launch to 14 January because the printer is late. Thanks for understanding.\n- We still need a venue for the team dinner, and Lea is checking two places. We’re glad she’s looking into it.",
+    "rationale": "I’ve made each sentence warmer and more conversational while keeping the dates, names, reason and other details."
+   },
+   "notes /confident": {
+    "outcome": "success",
+    "replacement": "- Sam will send the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- Lea is checking two places for the team dinner venue.",
+    "rationale": "I made the venue update direct while preserving the facts and keeping each item decisive."
+   },
+   "notes /plain": {
+    "outcome": "success",
+    "replacement": "- Sam will send the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- We need a place for the team dinner. Lea is checking two places.",
+    "rationale": "I used simpler wording and split the last sentence to keep one idea per sentence."
+   },
+   "notes fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "- Sam will send the budget to finance by Friday.\n- The launch moves to 14 January because the printer is late.\n- We still need a venue for the team dinner, and Lea is checking two places.",
+    "rationale": "No grammar changes were needed."
+   },
+   "readme /improve": {
+    "outcome": "success",
+    "replacement": "You need Node.js 24 or later. Clone the repository, run `npm install` to fetch dependencies, and then run `npm run dev`, which starts the app on port 3000. If that port is taken, the [setup guide](https://example.org/setup) explains how to choose another one.",
+    "rationale": "Removed the unnecessary “the” before “dependencies”; the rest is already clear and tight."
+   },
+   "readme /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "You need Node.js 24 or later. Clone the repository, run `npm install` to fetch the dependencies, and then run `npm run dev`, which starts the app on port 3000. If that port is taken, the [setup guide](https://example.org/setup) explains how to choose another one.",
+    "rationale": "No spelling, grammar, or punctuation errors need correction."
+   },
+   "readme /formal": {
+    "outcome": "success",
+    "replacement": "Node.js 24 or later is required. Clone the repository, run `npm install` to install the dependencies, and then run `npm run dev` to start the application on port 3000. If that port is unavailable, the [setup guide](https://example.org/setup) explains how to select another port.",
+    "rationale": "Replaced casual phrasing with precise, neutral wording while preserving the setup steps and details."
+   },
+   "readme /friendly": {
+    "outcome": "success",
+    "replacement": "You’ll need Node.js 24 or later. We’d be glad to help you get started: clone the repository, run `npm install` to fetch the dependencies, and then run `npm run dev` to start the app on port 3000. If you’re using that port already, the [setup guide](https://example.org/setup) explains how you can choose another one.",
+    "rationale": "I made each sentence warmer and more conversational while keeping the setup steps and details."
+   },
+   "readme /confident": {
+    "outcome": "success",
+    "replacement": "Install Node.js 24 or later. Clone the repository and run `npm install` to fetch the dependencies. Run `npm run dev` to start the app on port 3000. If that port is taken, follow the [setup guide](https://example.org/setup) to choose another one.",
+    "rationale": "Replaced the conditional phrasing with direct instructions while preserving the setup steps and details."
+   },
+   "readme /plain": {
+    "outcome": "success",
+    "replacement": "You need Node.js 24 or later. Clone the repository. Run `npm install` to fetch the packages. Then run `npm run dev` to start the app on port 3000. If that port is taken, see the [setup guide](https://example.org/setup) to choose another one.",
+    "rationale": "I used shorter, more common words and split the setup steps into clear sentences."
+   },
+   "readme fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "You need Node.js 24 or later. Clone the repository, run `npm install` to fetch the dependencies, and then run `npm run dev`, which starts the app on port 3000. If that port is taken, the [setup guide](https://example.org/setup) explains how to choose another one.",
+    "rationale": "No grammar errors needed fixing."
+   },
+   "refunds /improve": {
+    "outcome": "success",
+    "replacement": "## How refunds work",
+    "rationale": "I shortened the heading while keeping its meaning."
+   },
+   "refunds /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "## Some information about the way that refunds work",
+    "rationale": "No spelling, grammar, or punctuation errors needed fixing."
+   },
+   "refunds /formal": {
+    "outcome": "success",
+    "replacement": "## Information About Refund Procedures",
+    "rationale": "I replaced the casual heading with concise, formal wording."
+   },
+   "refunds /friendly": {
+    "outcome": "success",
+    "replacement": "## Some information about how your refunds work",
+    "rationale": "I made the heading more conversational and used everyday wording."
+   },
+   "refunds /confident": {
+    "outcome": "success",
+    "replacement": "## How refunds work",
+    "rationale": "I replaced the tentative-sounding heading with a direct, decisive one."
+   },
+   "refunds /plain": {
+    "outcome": "success",
+    "replacement": "## How refunds work",
+    "rationale": "Replaced the longer phrase with common, direct words."
+   },
+   "refunds fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "## Some information about the way that refunds work",
+    "rationale": "No grammar changes were needed."
+   },
+   "release /improve": {
+    "outcome": "success",
+    "replacement": "Version 2.4 ships on 18 March 2027. Exporting a 500-page document now takes 12 seconds instead of 40, and dark mode, requested by 61% of the people we surveyed, is finally here. The price stays at €9 a month for existing customers until 31 December 2027.",
+    "rationale": "I tightened the wording about dark mode while keeping the figures, dates, and meaning."
+   },
+   "release /fix": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Version 2.4 ships on 18 March 2027. Exporting a 500-page document now takes 12 seconds instead of 40, and dark mode, which 61% of the people we surveyed asked for, is finally here. The price stays at €9 a month for existing customers until 31 December 2027.",
+    "rationale": "No spelling, grammar or punctuation errors needed correction."
+   },
+   "release /formal": {
+    "outcome": "success",
+    "replacement": "Version 2.4 will be released on 18 March 2027. Exporting a 500-page document now takes 12 seconds, compared with 40 seconds previously. Dark mode, requested by 61% of survey respondents, is now available. The price will remain €9 per month for existing customers until 31 December 2027.",
+    "rationale": "I used more precise, neutral phrasing and a formal register while preserving all details."
+   },
+   "release /friendly": {
+    "outcome": "success",
+    "replacement": "We’re shipping version 2.4 on 18 March 2027. You can now export a 500-page document in 12 seconds instead of 40, and we’re glad to bring you dark mode, which 61% of the people we surveyed asked for. If you’re an existing customer, you’ll keep paying €9 a month until 31 December 2027.",
+    "rationale": "We’ve made each sentence warmer and more conversational while keeping all the release details."
+   },
+   "release /confident": {
+    "outcome": "success",
+    "replacement": "Version 2.4 ships on 18 March 2027. Export a 500-page document in 12 seconds, down from 40. Dark mode is here, as requested by 61% of people surveyed. Existing customers keep the €9 monthly price until 31 December 2027.",
+    "rationale": "I made each sentence direct and decisive while keeping the release date, performance figures, survey result, and pricing terms."
+   },
+   "release /plain": {
+    "outcome": "success",
+    "replacement": "Version 2.4 ships on 18 March 2027. Exporting a 500-page document now takes 12 seconds, down from 40. Dark mode is here; 61% of people we surveyed asked for it. Existing customers keep the €9 monthly price until 31 December 2027.",
+    "rationale": "I used shorter sentences and simpler words while keeping every date, figure, and detail."
+   },
+   "release fix the grammar": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Version 2.4 ships on 18 March 2027. Exporting a 500-page document now takes 12 seconds instead of 40, and dark mode, which 61% of the people we surveyed asked for, is finally here. The price stays at €9 a month for existing customers until 31 December 2027.",
+    "rationale": "No grammar changes were needed."
+   },
+   "rules /improve": {
+    "outcome": "success",
+    "replacement": "- Bring your own cup.\n- If you arrive late, you must wait outside until the break; there are no exceptions.\n- Keep phones on silent.",
+    "rationale": "Replaced the wordier phrase “will have to” and tightened the final clause while keeping the rule’s meaning."
+   },
+   "rules /formal": {
+    "outcome": "success",
+    "replacement": "- Bring your own cup.\n- If you arrive late, you must wait outside until the break; no exceptions will be made.\n- Keep phones on silent.",
+    "rationale": "I made the late-arrival rule more formal and concise while preserving its meaning."
+   },
+   "rules /friendly": {
+    "outcome": "success",
+    "replacement": "- Bring your own cup.\n- If you arrive late, you’ll need to wait outside until the break, and we can’t make exceptions. Thanks for understanding.\n- Keep phones on silent.",
+    "rationale": "I softened the late-arrival rule with everyday wording and a warm touch while keeping its meaning."
+   },
+   "rules /confident": {
+    "outcome": "success",
+    "replacement": "- Bring your own cup.\n- Arrive late, and wait outside until the break. No exceptions.\n- Keep phones on silent.",
+    "rationale": "I made the late-arrival rule direct and decisive while keeping its consequence and exception policy."
+   },
+   "rules /plain": {
+    "outcome": "success",
+    "replacement": "- Bring your own cup.\n- If you arrive late, wait outside until the break. There are no exceptions.\n- Keep phones on silent.",
+    "rationale": "I shortened the late-arrival rule and split it into two clear points while keeping its meaning."
+   },
+   "taller /improve": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "El taller de cerámica empieza el sábado 9 de marzo a las 10:00 en el centro cívico. Cada persona tiene que traer un delantal. La escuela pone el barro. Hay 12 plazas y la inscripción cuesta 15 euros.",
+    "rationale": "El texto ya es claro y conciso, así que no necesita cambios."
+   },
+   "taller /formal": {
+    "outcome": "success",
+    "replacement": "El taller de cerámica comenzará el sábado 9 de marzo a las 10:00 en el centro cívico. Cada participante deberá traer un delantal. La escuela proporcionará el barro. Hay 12 plazas y el precio de inscripción es de 15 euros.",
+    "rationale": "He sustituido expresiones informales por formulaciones más precisas y formales, sin modificar los datos."
+   },
+   "taller /friendly": {
+    "outcome": "success",
+    "replacement": "El taller de cerámica empieza el sábado 9 de marzo a las 10:00 en el centro cívico, y nos encantará que vengas. Acuérdate de traer un delantal; nosotros ponemos el barro. Hay 12 plazas y la inscripción cuesta 15 euros.",
+    "rationale": "He añadido un tono cálido y cercano, y he formulado cada frase como si te habláramos directamente, sin cambiar los datos."
+   },
+   "taller /confident": {
+    "outcome": "success",
+    "replacement": "El taller de cerámica empieza el sábado 9 de marzo a las 10:00 en el centro cívico. Trae un delantal. La escuela pone el barro. Hay 12 plazas y la inscripción cuesta 15 euros.",
+    "rationale": "He convertido la obligación de traer delantal en una indicación directa y he mantenido todos los datos."
+   },
+   "taller /plain": {
+    "outcome": "success",
+    "replacement": "El taller de cerámica empieza el sábado 9 de marzo a las 10:00 en el centro cívico. Cada persona debe traer un delantal. La escuela pone el barro. Hay 12 plazas y apuntarse cuesta 15 euros.",
+    "rationale": "Usé palabras más sencillas y frases directas, sin cambiar los datos."
+   },
+   "trip /improve": {
+    "outcome": "NoChangeSuggested",
+    "replacement": "Bring a packed lunch and a refillable water bottle. The coach leaves the school gates at 8:15 and is back by 16:30.",
+    "rationale": "The passage is already clear and concise, so no edit is needed."
+   },
+   "trip /formal": {
+    "outcome": "success",
+    "replacement": "Please bring a packed lunch and a refillable water bottle. The coach will depart from the school gates at 8:15 and return by 16:30.",
+    "rationale": "I made the wording more formal and polite while preserving the details."
+   },
+   "trip /friendly": {
+    "outcome": "success",
+    "replacement": "Could you bring a packed lunch and a refillable water bottle? We’ll leave the school gates by coach at 8:15 and be back by 16:30. Thanks, we’re glad to have you along.",
+    "rationale": "I’ve made the wording warmer and more conversational while keeping the travel details and request."
+   },
+   "trip /confident": {
+    "outcome": "success",
+    "replacement": "Bring a packed lunch and a refillable water bottle. The coach leaves the school gates at 8:15 and returns by 16:30.",
+    "rationale": "Changed “is back” to the more direct “returns” for a decisive tone."
+   },
+   "trip /plain": {
+    "outcome": "success",
+    "replacement": "Bring a packed lunch and a bottle you can refill. The coach leaves the school gates at 8:15 and returns by 16:30.",
+    "rationale": "I used simpler words and kept the trip details."
+   }
+  }
+ ]
+}

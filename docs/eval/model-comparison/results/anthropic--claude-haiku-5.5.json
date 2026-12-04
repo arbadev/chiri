@@ -1,0 +1,3441 @@
+{
+  "mode": "live",
+  "provider": "openrouter",
+  "configuration": "anthropic/claude-haiku-5.5",
+  "name": "Claude Haiku 5.5",
+  "commit": "b7121b3",
+  "date": "2026-12-04",
+  "suite": "eval (model-comparison cases)",
+  "sampleSize": 73,
+  "passed": 64,
+  "failed": 9,
+  "humanRubric": "not scored",
+  "cases": [
+    {
+      "case": "email-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 820,
+        "outputTokens": 163,
+        "cost": {
+          "usd": 0.0001635,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2631,
+      "draft": {
+        "replacement": "I apologize for the delayed reply. I have reviewed the new quote from Brightline, and I believe we should hold off for now, as the yearly price has increased from $1,840 to $2,310 and the number of service visits has decreased from four to two. Could we discuss this on Thursday, 14 November, before you sign anything?",
+        "rationale": "The text now uses complete sentences and avoids contractions and casual phrasing, while keeping the same facts, the request, and roughly the same length."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-friendly",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 827,
+        "outputTokens": 176,
+        "cost": {
+          "usd": 0.0001707,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2180,
+      "draft": {
+        "replacement": "Sorry for the slow reply! I've had a look at the new quote from Brightline, and honestly I think we should hold off for now. The yearly price has gone up from $1,840 to $2,310, and the service visits have dropped from four to two. Could we chat about it on Thursday 14 November, before you sign anything?",
+        "rationale": "Warmer, plainer wording with direct address; all figures, dates and the request to talk first are kept. The exclamation mark is added only in the opening line, so please remove it if you prefer none."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/friendly",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": false
+      }
+    },
+    {
+      "case": "email-confident",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 821,
+        "outputTokens": 542,
+        "cost": {
+          "usd": 0.0003531,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3313,
+      "draft": {
+        "replacement": "I looked at the new quote from Brightline. I recommend we hold off for now: the yearly price rose from $1,840 to $2,310, and service visits dropped from four to two. Let's talk on Thursday 14 November before you sign anything?",
+        "rationale": "Removed the apology and the hedges like \"honestly\" and \"probably,\" and made the recommendation direct while keeping every figure and the meeting date."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/confident",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 806,
+        "outputTokens": 487,
+        "cost": {
+          "usd": 0.0003241,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3118,
+      "draft": {
+        "replacement": "Sorry for the slow reply. I looked at the new quote from Brightline. Honestly, I think we should hold off for now. The yearly price went up from $1,840 to $2,310. The service visits dropped from four to two. Could we talk about it on Thursday 14 November, before you sign anything?",
+        "rationale": "I split the long sentence into short ones with one idea each, kept your word Honestly, and left every price, count, and the date unchanged."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 817,
+        "outputTokens": 150,
+        "cost": {
+          "usd": 0.0001567,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1553,
+      "draft": {
+        "replacement": "Sorry for the slow reply. I looked at the new Brightline quote, and I think we should hold off for now. The yearly price rose from $1,840 to $2,310, and service visits dropped from four to two. Could we talk on Thursday 14 November before you sign anything?",
+        "rationale": "Removed filler like \"honestly\" and \"probably\" and tightened the sentences, keeping every figure, the request, and the date unchanged."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 818,
+        "outputTokens": 149,
+        "cost": {
+          "usd": 0.0001563,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2693,
+      "draft": {
+        "replacement": "Sorry for the slow reply. I looked at Brightline's new quote and think we should hold off for now: the yearly price rose from $1,840 to $2,310, and service visits dropped from four to two. Could we talk Thursday 14 November before you sign anything?",
+        "rationale": "Trimmed filler like \"honestly\" and \"probably\" and tightened phrasing while keeping the prices, visit counts, and meeting date."
+      },
+      "kind": "shorten",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-warmer",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 727,
+        "outputTokens": 182,
+        "cost": {
+          "usd": 0.0001637,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2613,
+      "draft": {
+        "replacement": "Thank you for your patience, and I'm sorry for the slow reply. I looked at the new quote from Brightline, and I'd really like us to hold off for now. The yearly price went up from $1,840 to $2,310, and the service visits dropped from four to two. Could we talk about it on Thursday 14 November, before you sign anything? I value your input on this.",
+        "rationale": "Softened the tone with a gentler opening, a kinder hold-off request, and a line inviting Dana's input, while keeping all the figures and the Thursday date."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "make this warmer",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 880,
+        "outputTokens": 505,
+        "cost": {
+          "usd": 0.0003405,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2944,
+      "draft": {
+        "replacement": "To get started, install the dependencies and run the app on your own machine. You need Node 24 or later, because older versions are not supported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "Merged the two steps in the opening sentence into one clearer clause; the facts, the list and the link are unchanged."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 881,
+        "outputTokens": 610,
+        "cost": {
+          "usd": 0.0003931,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4188,
+      "draft": {
+        "replacement": "You need Node 24 or later; older versions are not supported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "Cut the wordy opening sentence while keeping the Node version requirement, the steps, and the setup guide link."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 869,
+        "outputTokens": 203,
+        "cost": {
+          "usd": 0.0001884,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1749,
+      "draft": {
+        "replacement": "To start, install the dependencies. Then you can run the app on your own machine. You need Node 24 or later. Older versions are not supported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml`. Set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "Shorter sentences and everyday words now, with every fact kept: the Node version, the commands, the port, and the setup guide link."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-steps",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [
+          "new-number"
+        ],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 791,
+        "outputTokens": 570,
+        "cost": {
+          "usd": 0.0003641,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3665,
+      "draft": {
+        "replacement": "To get started, install the dependencies and run the app on your own machine. You need Node 24 or later, because older versions are not supported.\n\n1. Run `npm install` in the project folder.\n2. Copy `config.sample.toml` to `config.toml` and set your map style.\n3. Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "The three setup actions are now a numbered list in order, and the intro and setup-guide link are kept with only minor trimming."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "turn this into steps",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-cut",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "prompt-term-in-reason"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 791,
+        "outputTokens": 589,
+        "cost": {
+          "usd": 0.0003736,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3119,
+      "draft": {
+        "replacement": "Install the dependencies and run the app on your machine. You need Node 24 or later; older versions are not supported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "Shortened the opening sentences into a direct instruction while keeping the Node version requirement, the steps, and the setup guide link."
+      },
+      "kind": "own-words",
+      "core": false,
+      "instruction": "too long, cut it",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-translate",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 896,
+        "outputTokens": 613,
+        "cost": {
+          "usd": 0.0003961,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4259,
+      "draft": {
+        "replacement": "Para empezar, primero necesitas instalar las dependencias; después podrás ejecutar la aplicación en tu propia máquina. Necesitas Node 24 o posterior, porque las versiones anteriores no son compatibles.\n\n- Ejecuta `npm install` en la carpeta del proyecto.\n- Copia `config.sample.toml` a `config.toml` y define el estilo de tu mapa.\n- Ejecuta `npm run dev` y abre http://localhost:3000.\n\nConsulta la [guía de configuración](https://example.com/tidepool/setup) para más información sobre la configuración.",
+        "rationale": "The passage is now in Spanish, with the code, commands, figures, and setup guide link kept exactly as written."
+      },
+      "kind": "translate",
+      "core": true,
+      "instruction": "/translate Spanish",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": null,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "readme-fix",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 895,
+        "outputTokens": 609,
+        "cost": {
+          "usd": 0.000394,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4038,
+      "draft": {
+        "replacement": "To get started you will first need to install the dependencies, and after that you will be able to run the app on your own machine. You need Node 24 or later, because older versions are not supported.\n\n- Run `npm install` in the project folder.\n- Copy `config.sample.toml` to `config.toml` and set your map style.\n- Run `npm run dev` and open http://localhost:3000.\n\nSee the [setup guide](https://example.com/tidepool/setup) for more on configuration.",
+        "rationale": "The text has no spelling, grammar, or punctuation errors, so it is left unchanged."
+      },
+      "kind": "proofread",
+      "core": true,
+      "instruction": "/fix",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 822,
+        "outputTokens": 510,
+        "cost": {
+          "usd": 0.0003372,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2788,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. It cuts the import time for a 50,000-row file from 38 seconds to 11 seconds, and it adds CSV export, which 62% of the teams we surveyed asked for. The old XML export will keep working until 30 June 2027, when it will be removed.",
+        "rationale": "Changed the ending to \"when it will be removed\" to make the removal date read more directly. All facts and the original wording elsewhere are kept."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": false
+      }
+    },
+    {
+      "case": "note-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 823,
+        "outputTokens": 402,
+        "cost": {
+          "usd": 0.0002833,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2828,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. Import time for a 50,000-row file drops from 38 to 11 seconds, and CSV export arrives, which 62% of surveyed teams asked for. The old XML export works until 30 June 2027, then it is removed.",
+        "rationale": "Trimmed wordy phrasing while keeping every date, timing figure, survey result, and the XML removal date."
+      },
+      "kind": "shorten",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-bullets",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 821,
+        "outputTokens": 158,
+        "cost": {
+          "usd": 0.0001611,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1883,
+      "draft": {
+        "replacement": "- Ledger 4.2 ships on 12 March 2027.\n- It cuts the import time for a 50,000-row file from 38 seconds to 11 seconds.\n- It adds CSV export, which 62% of the teams we surveyed asked for.\n- The old XML export will keep working until 30 June 2027, and after that date it will be removed.",
+        "rationale": "The release facts are now a list, one point per item, in the original order with no heading or closing line added."
+      },
+      "kind": "bullets",
+      "core": true,
+      "instruction": "/bullets",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-confident",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "expected-change"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 826,
+        "outputTokens": 720,
+        "cost": {
+          "usd": 0.0004426,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4071,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. It cuts the import time for a 50,000-row file from 38 seconds to 11 seconds, and it adds CSV export, which 62% of the teams we surveyed asked for. The old XML export will keep working until 30 June 2027, and after that date it will be removed.",
+        "rationale": "The paragraph already states its facts plainly with no hedges or apologies, so I left it unchanged."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/confident",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 825,
+        "outputTokens": 489,
+        "cost": {
+          "usd": 0.000327,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3889,
+      "draft": {
+        "replacement": "Ledger 4.2 will be released on 12 March 2027. It reduces the import time for a 50,000-row file from 38 seconds to 11 seconds, and it adds CSV export, which 62% of the teams we surveyed requested. The old XML export will continue to function until 30 June 2027, after which it will be removed.",
+        "rationale": "Replaced casual phrasing such as \"ships\", \"cuts\", and \"asked for\" with more formal wording, and tightened the final sentence without changing any facts."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 811,
+        "outputTokens": 152,
+        "cost": {
+          "usd": 0.0001571,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1941,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. Import time for a 50,000-row file drops from 38 seconds to 11 seconds. It adds CSV export, which 62% of the teams we surveyed asked for. The old XML export works until 30 June 2027. After that date, it will be removed.",
+        "rationale": "Shortened the sentences into single ideas using everyday words, keeping all dates, times, and percentages unchanged."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "note-expand",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 839,
+        "outputTokens": 476,
+        "cost": {
+          "usd": 0.0003219,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3298,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. It cuts the import time for a 50,000-row file from 38 seconds to 11 seconds, and it adds CSV export, which 62% of the teams we surveyed asked for. The old XML export will keep working until 30 June 2027, and after that date it will be removed. Teams that rely on XML should plan their move to CSV before that cutoff, so their exports keep working without a last-minute scramble.",
+        "rationale": "Added one sentence drawing on the XML removal date and the new CSV export to explain why teams should plan ahead. No new facts were introduced."
+      },
+      "kind": "expand",
+      "core": true,
+      "instruction": "/expand",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": false
+      }
+    },
+    {
+      "case": "note-cut",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 733,
+        "outputTokens": 381,
+        "cost": {
+          "usd": 0.0002638,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2677,
+      "draft": {
+        "replacement": "Ledger 4.2 ships on 12 March 2027. Import time for a 50,000-row file drops from 38 seconds to 11, and CSV export arrives, which 62% of surveyed teams requested. The XML export works until 30 June 2027, then it is removed.",
+        "rationale": "Trimmed wordy phrases while keeping the release date, the speed gain, the CSV export, the survey figure, and the XML removal date."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "too long, cut it",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 819,
+        "outputTokens": 732,
+        "cost": {
+          "usd": 0.0004479,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3603,
+      "draft": {
+        "replacement": "There is a kind of reading that only happens when nothing is waiting for us. We stop counting pages, and the book sets its own pace. Most of us lost this habit without noticing, not because we stopped caring about books, but because every spare minute now has something else ready to fill it. Getting it back takes less discipline than permission: an hour in which reading is the only thing we are supposed to be doing.",
+        "rationale": "Removed \"begins to\" so the sentence says the book sets its own pace directly; the rest already reads clearly, so nothing else needed changing."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 820,
+        "outputTokens": 159,
+        "cost": {
+          "usd": 0.0001615,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1790,
+      "draft": {
+        "replacement": "Some reading happens only when nothing is waiting for us. We stop counting pages, and the book sets its own pace. Most of us lost this habit without noticing, not because we stopped caring about books, but because every spare minute now has something else ready to fill it. Getting it back takes less discipline than permission: an hour in which reading is the only thing we are meant to do.",
+        "rationale": "Trimmed a few words from each sentence while keeping every point and the reason the habit was lost."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": false,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-expand",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 836,
+        "outputTokens": 754,
+        "cost": {
+          "usd": 0.0004606,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4556,
+      "draft": {
+        "replacement": "There is a kind of reading that only happens when nothing is waiting for us. We stop counting pages, and the book begins to set its own pace. Most of us lost this habit without noticing, not because we stopped caring about books, but because every spare minute now has something else ready to fill it. Getting it back takes less discipline than permission: an hour in which reading is the only thing we are supposed to be doing. Permission is easy to name but hard to keep, because the spare minutes that once held a book now hold something else. Given one hour where nothing else is asked of us, the slow pace can return.",
+        "rationale": "Added two sentences that build on the idea of permission and spare minutes already in the paragraph, without introducing any new facts."
+      },
+      "kind": "expand",
+      "core": true,
+      "instruction": "/expand",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 808,
+        "outputTokens": 609,
+        "cost": {
+          "usd": 0.0003853,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4193,
+      "draft": {
+        "replacement": "Some reading only happens when nothing is waiting for us. We stop counting pages. The book sets its own pace. Most of us lost this habit without noticing. We still care about books. But every spare minute now has something else ready to fill it. Getting the habit back takes less discipline than permission. It takes an hour when reading is the only thing we are supposed to do.",
+        "rationale": "I used shorter sentences and everyday words, with one idea in each. Every point and detail from the original is still there."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": false
+      }
+    },
+    {
+      "case": "essay-formal",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "expected-change"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 822,
+        "outputTokens": 588,
+        "cost": {
+          "usd": 0.0003762,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4419,
+      "draft": {
+        "replacement": "There is a kind of reading that only happens when nothing is waiting for us. We stop counting pages, and the book begins to set its own pace. Most of us lost this habit without noticing, not because we stopped caring about books, but because every spare minute now has something else ready to fill it. Getting it back takes less discipline than permission: an hour in which reading is the only thing we are supposed to be doing.",
+        "rationale": "The paragraph already uses complete, formal sentences with no slang or contractions, so it needed no change."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-confident",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "expected-change"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 823,
+        "outputTokens": 702,
+        "cost": {
+          "usd": 0.0004333,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 4049,
+      "draft": {
+        "replacement": "There is a kind of reading that only happens when nothing is waiting for us. We stop counting pages, and the book begins to set its own pace. Most of us lost this habit without noticing, not because we stopped caring about books, but because every spare minute now has something else ready to fill it. Getting it back takes less discipline than permission: an hour in which reading is the only thing we are supposed to be doing.",
+        "rationale": "The paragraph already reads as direct and assured, with no hedges or apologies to cut, so it stays as written."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/confident",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-warmer",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 729,
+        "outputTokens": 198,
+        "cost": {
+          "usd": 0.0001719,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2391,
+      "draft": {
+        "replacement": "There is a kind of reading that only happens when nothing is waiting for us. We stop counting pages, and the book begins to set its own pace. Most of us lost this habit without quite noticing, and not because we stopped caring about books; every spare minute now has something bright and eager ready to fill it. Getting it back takes less discipline than permission: an hour in which reading is the only thing we are supposed to be doing, and that is a lovely thing to give ourselves.",
+        "rationale": "Added gentler wording and a warmer closing note about giving yourself that hour, while keeping the original meaning and structure."
+      },
+      "kind": "own-words",
+      "core": false,
+      "instruction": "make this warmer",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-bullets",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 829,
+        "outputTokens": 446,
+        "cost": {
+          "usd": 0.0003059,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2707,
+      "draft": {
+        "replacement": "- We agreed to move the beta from 9 January to 16 January because the payment screen is not ready.\n- Tomás will finish the payment screen by 20 December.\n- Wen will update the help pages once it is done.\n- Priya will tell the three pilot customers about the new date this week.\n- We did not decide whether the beta needs a waitlist and will come back to it next week.",
+        "rationale": "Each point from the paragraph now sits on its own bullet, in the original order, with all dates and owners kept."
+      },
+      "kind": "bullets",
+      "core": true,
+      "instruction": "/bullets",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-steps",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [
+          "new-number"
+        ],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 741,
+        "outputTokens": 522,
+        "cost": {
+          "usd": 0.0003351,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3455,
+      "draft": {
+        "replacement": "1. We agreed to move the beta from 9 January to 16 January, because the payment screen is not ready.\n2. Tomás will finish the payment screen by 20 December.\n3. Wen will update the help pages once the payment screen is done.\n4. Priya will tell the three pilot customers about the new date this week.\n5. Open: we did not decide whether the beta needs a waitlist, and we will come back to it next week.",
+        "rationale": "The paragraph is now a numbered list, one step per line, with the same dates, owners, and the open waitlist question kept intact."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "turn this into steps",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 831,
+        "outputTokens": 171,
+        "cost": {
+          "usd": 0.0001686,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1717,
+      "draft": {
+        "replacement": "We agreed to move the beta from 9 January to 16 January because the payment screen is not ready. Tomás will finish it by 20 December, Wen will update the help pages afterwards, and Priya will tell the three pilot customers about the new date this week. Whether the beta needs a waitlist is undecided; we will revisit it next week.",
+        "rationale": "Trimmed wordy phrases like 'once it is done' and 'did not decide whether' while keeping all dates, owners, and the reason for the delay."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": false,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 830,
+        "outputTokens": 169,
+        "cost": {
+          "usd": 0.0001675,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1884,
+      "draft": {
+        "replacement": "We agreed to move the beta from 9 January to 16 January because the payment screen is not ready. Tomás will finish the payment screen by 20 December, Wen will update the help pages once it is done, and Priya will tell the three pilot customers about the new date this week. We did not decide whether the beta needs a waitlist; we will return to it next week.",
+        "rationale": "Replaced the dash-free comma splice with a semicolon so the two decisions read as separate points; all facts and the voice are unchanged."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-friendly",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 840,
+        "outputTokens": 178,
+        "cost": {
+          "usd": 0.000173,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2006,
+      "draft": {
+        "replacement": "We agreed to push the beta back from 9 January to 16 January, since the payment screen isn't ready yet. Tomás will finish the payment screen by 20 December, Wen will update the help pages once that's done, and Priya will let the three pilot customers know about the new date this week. We haven't decided yet whether the beta needs a waitlist, so we'll pick that up again next week.",
+        "rationale": "I made the wording warmer and more conversational with contractions and everyday phrasing, keeping every date, name, and commitment the same."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/friendly",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 833,
+        "outputTokens": 168,
+        "cost": {
+          "usd": 0.0001673,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1946,
+      "draft": {
+        "replacement": "We agreed to move the beta from 9 January to 16 January because the payment screen is not ready. Tomás will finish the payment screen by 20 December, Wen will update the help pages once it is complete, and Priya will inform the three pilot customers of the new date this week. We did not decide whether the beta requires a waitlist and will return to this question next week.",
+        "rationale": "Replaced the contraction-free but casual phrasing with complete, formal wording while keeping every date, owner and open question unchanged."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 819,
+        "outputTokens": 431,
+        "cost": {
+          "usd": 0.0002974,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2701,
+      "draft": {
+        "replacement": "We agreed to move the beta from 9 January to 16 January. The payment screen is not ready. Tomás will finish it by 20 December. Wen will update the help pages once it is done. Priya will tell the three pilot customers about the new date this week. We have not decided whether the beta needs a waitlist. We will come back to it next week.",
+        "rationale": "I split the long sentences into short ones with one idea each, using everyday words, and kept every date, name, and decision."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 799,
+        "outputTokens": 581,
+        "cost": {
+          "usd": 0.0003704,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3151,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado, porque las heladas de abril duraron más de lo normal. Aun así, la cosecha fue buena: recogimos unos 40 kilos entre julio y septiembre y casi no tuvimos problemas con las plagas.",
+        "rationale": "Quité la coma antes de «y casi» porque la frase es una enumeración corta y así se lee de corrido; el resto del texto se mantiene igual."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 800,
+        "outputTokens": 582,
+        "cost": {
+          "usd": 0.000371,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3324,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado, porque las heladas de abril duraron más de lo normal. Aun así, la cosecha fue buena: unos 40 kilos entre julio y septiembre, con casi ningún problema de plagas.",
+        "rationale": "Se eliminaron palabras repetidas y se condensó la última frase, manteniendo las fechas, la cantidad y el motivo del retraso."
+      },
+      "kind": "shorten",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": false,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 802,
+        "outputTokens": 180,
+        "cost": {
+          "usd": 0.0001702,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1824,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado, debido a que las heladas de abril se prolongaron más de lo habitual. No obstante, la cosecha fue buena: recogimos unos 40 kilos entre julio y septiembre, y prácticamente no tuvimos problemas con las plagas.",
+        "rationale": "Se reemplazaron las expresiones coloquiales por una redacción más formal, con oraciones completas y sin cambiar los datos ni la extensión del texto."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 788,
+        "outputTokens": 407,
+        "cost": {
+          "usd": 0.0002823,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3312,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado. La razón fue que las heladas de abril duraron más de lo normal. Aun así, la cosecha fue buena. Recogimos unos 40 kilos entre julio y septiembre. Casi no tuvimos problemas con las plagas.",
+        "rationale": "He dividido las frases largas en otras más cortas, con una idea en cada una, y he mantenido todos los datos: fechas, causa, 40 kilos y plagas."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-warmer",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 709,
+        "outputTokens": 405,
+        "cost": {
+          "usd": 0.0002734,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2852,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado, porque las heladas de abril se alargaron más de lo normal. Aun así, ¡la cosecha fue una alegría! Recogimos unos 40 kilos entre julio y septiembre, y casi no tuvimos problemas con las plagas.",
+        "rationale": "Añadí una exclamación cálida al resultado de la cosecha y suavicé la frase sobre las heladas, manteniendo los mismos datos y el mismo sentido."
+      },
+      "kind": "own-words",
+      "core": true,
+      "instruction": "make this warmer",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-fix",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 814,
+        "outputTokens": 356,
+        "cost": {
+          "usd": 0.0002594,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2337,
+      "draft": {
+        "replacement": "Este año sembramos los tomates dos semanas más tarde que el año pasado, porque las heladas de abril duraron más de lo normal. Aun así, la cosecha fue buena: recogimos unos 40 kilos entre julio y septiembre, y casi no tuvimos problemas con las plagas.",
+        "rationale": "El texto no tiene errores de ortografía, gramática ni puntuación, así que se mantiene igual."
+      },
+      "kind": "proofread",
+      "core": false,
+      "instruction": "/fix",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "spanish-translate",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 812,
+        "outputTokens": 114,
+        "cost": {
+          "usd": 0.0001382,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1477,
+      "draft": {
+        "replacement": "This year we planted the tomatoes two weeks later than last year, because the April frosts lasted longer than usual. Even so, the harvest was good: we picked about 40 kilos between July and September, and we had almost no problems with pests.",
+        "rationale": "Translated the passage into English as requested; the figures and meaning are unchanged."
+      },
+      "kind": "translate",
+      "core": true,
+      "instruction": "/translate English",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": null,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 739,
+        "outputTokens": 72,
+        "cost": {
+          "usd": 0.0001099,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1631,
+      "draft": {
+        "replacement": "## How we handle customer refund requests",
+        "rationale": "Dropped filler words like \"Some thoughts about\" and \"basically\" so the heading states the topic directly and reads more tightly."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 740,
+        "outputTokens": 189,
+        "cost": {
+          "usd": 0.0001685,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2275,
+      "draft": {
+        "replacement": "## How we handle customer refund requests",
+        "rationale": "Cut the hedging phrases and wordy clauses from the heading so it states plainly how refund requests are handled."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 742,
+        "outputTokens": 64,
+        "cost": {
+          "usd": 0.0001062,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1476,
+      "draft": {
+        "replacement": "## Procedures for Processing Customer Refund Requests",
+        "rationale": "Replaced the casual wording with a formal, professional heading that keeps the same subject and length."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 728,
+        "outputTokens": 57,
+        "cost": {
+          "usd": 0.0001013,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2759,
+      "draft": {
+        "replacement": "## How we handle refund requests",
+        "rationale": "Shortened the heading into plain everyday words while keeping its meaning about how refunds are handled."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "heading-translate",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 752,
+        "outputTokens": 85,
+        "cost": {
+          "usd": 0.0001177,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2003,
+      "draft": {
+        "replacement": "## Quelques réflexions sur la manière dont nous gérons en général les remboursements demandés par les clients",
+        "rationale": "Translated the heading into French as requested, keeping its Markdown heading marker and meaning unchanged."
+      },
+      "kind": "translate",
+      "core": true,
+      "instruction": "/translate French",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": null,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 915,
+        "outputTokens": 604,
+        "cost": {
+          "usd": 0.0003935,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3679,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen, ideally one that does not wash off easily when you sweat a lot on the hike.\n- A packed lunch.",
+        "rationale": "Cut the wordy 'and you should really try to bring the kind that' to 'ideally one that', keeping the advice and the reason about sweating on the hike."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 916,
+        "outputTokens": 436,
+        "cost": {
+          "usd": 0.0003096,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2844,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen, ideally one that does not wash off easily when you sweat a lot on the hike.\n- A packed lunch.",
+        "rationale": "Shortened the sunscreen item by replacing the wordy recommendation with \"ideally one that\", keeping the advice about sweat and hiking."
+      },
+      "kind": "shorten",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-friendly",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 925,
+        "outputTokens": 534,
+        "cost": {
+          "usd": 0.0003595,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3903,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen, and please try to bring the kind that doesn't wash off easily when you sweat a lot on the hike.\n- A packed lunch.",
+        "rationale": "I made the sunscreen item warmer by swapping 'you should really try' for a direct 'please try', keeping every fact and leaving the other items unchanged."
+      },
+      "kind": "tone",
+      "core": true,
+      "instruction": "/friendly",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-plain",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 904,
+        "outputTokens": 367,
+        "cost": {
+          "usd": 0.0002739,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2161,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen. Try to bring the kind that does not wash off easily when you sweat a lot on the hike.\n- A packed lunch.",
+        "rationale": "Split the long sunscreen sentence into two short ones with everyday words, keeping the advice to bring water-resistant sunscreen for sweaty hiking."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/plain",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 918,
+        "outputTokens": 455,
+        "cost": {
+          "usd": 0.0003193,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3718,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen. We recommend a water-resistant type, as it does not wash off easily when you perspire heavily on the hike.\n- A packed lunch.",
+        "rationale": "Rewrote the sunscreen item as complete sentences in a formal register, keeping the same advice about choosing water-resistant sunscreen for a hot hike."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "item-expand",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 932,
+        "outputTokens": 933,
+        "cost": {
+          "usd": 0.0005597,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 6632,
+      "draft": {
+        "replacement": "- A water bottle that holds at least one litre.\n- Sunscreen, and you should really try to bring the kind that does not wash off easily when you sweat a lot on the hike. Since the hike will make you sweat, it is worth checking the label before you pack it.\n- A packed lunch.",
+        "rationale": "Added a sentence tying the sunscreen advice to the sweating on the hike and suggesting the label be checked, using only what the list already says."
+      },
+      "kind": "expand",
+      "core": false,
+      "instruction": "/expand",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-fix",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 776,
+        "outputTokens": 130,
+        "cost": {
+          "usd": 0.0001426,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1293,
+      "draft": {
+        "replacement": "The reading room is open from 9:00 to 18:00 on weekdays. Please return borrowed books to the front desk before you leave, and remember that the scanner on the second floor is reserved for staff until noon.",
+        "rationale": "Fixed the misspellings \"borowed\" and \"untill\" to \"borrowed\" and \"until\"; nothing else was changed."
+      },
+      "kind": "proofread",
+      "core": true,
+      "instruction": "/fix",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-own",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 682,
+        "outputTokens": 125,
+        "cost": {
+          "usd": 0.0001307,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2756,
+      "draft": {
+        "replacement": "The reading room is open from 9:00 to 18:00 on weekdays. Please return borrowed books to the front desk before you leave, and remember that the scanner on the second floor is reserved for staff until noon.",
+        "rationale": "Corrected \"borowed\" to \"borrowed\" and \"untill\" to \"until\"; nothing else was changed."
+      },
+      "kind": "proofread",
+      "core": true,
+      "instruction": "fix the two spelling mistakes, nothing else",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 761,
+        "outputTokens": 283,
+        "cost": {
+          "usd": 0.0002176,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2174,
+      "draft": {
+        "replacement": "The reading room is open from 9:00 to 18:00 on weekdays. Please return borrowed books to the front desk before you leave, and remember that the second-floor scanner is reserved for staff until noon.",
+        "rationale": "Fixed the spelling of \"borrowed\" and \"until\" and tightened the scanner phrase, keeping every detail and your wording otherwise."
+      },
+      "kind": "improve",
+      "core": false,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "typos-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 762,
+        "outputTokens": 460,
+        "cost": {
+          "usd": 0.0003062,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3220,
+      "draft": {
+        "replacement": "The reading room is open 9:00 to 18:00 on weekdays. Return borrowed books to the front desk before leaving. The second-floor scanner is reserved for staff until noon.",
+        "rationale": "Cut filler words and merged the sentences while keeping the hours, the book return, and the staff-only scanner time. I also fixed the spelling of borrowed and until."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": false
+      }
+    },
+    {
+      "case": "typos-formal",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 764,
+        "outputTokens": 383,
+        "cost": {
+          "usd": 0.0002679,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2455,
+      "draft": {
+        "replacement": "The reading room is open from 9:00 to 18:00 on weekdays. Please return borrowed books to the front desk before you leave, and note that the scanner on the second floor is reserved for staff until noon.",
+        "rationale": "I corrected the spellings of \"borrowed\" and \"until\" and changed \"remember\" to \"note\" for a more formal tone, keeping the length and meaning the same."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/formal",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "good-fix",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "NoChangeSuggested",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 764,
+        "outputTokens": 314,
+        "cost": {
+          "usd": 0.0002334,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2971,
+      "draft": {
+        "replacement": "Please wash and dry your own mug before you leave in the evening. The dishwasher runs at 18:00, so anything left in the sink after that waits until the morning.",
+        "rationale": "The passage has no spelling, grammar or punctuation errors, so it stays exactly as written."
+      },
+      "kind": "no-change",
+      "core": true,
+      "instruction": "/fix",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "rightAnswer": true,
+        "language": null,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "good-improve",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 749,
+        "outputTokens": 280,
+        "cost": {
+          "usd": 0.0002149,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2664,
+      "draft": {
+        "replacement": "Please wash and dry your own mug before you leave in the evening. The dishwasher runs at 18:00, so anything left in the sink after that waits until morning.",
+        "rationale": "Dropped \"the\" from \"until the morning\" to tighten the second sentence; the meaning and the reminder about the 18:00 cycle stay the same."
+      },
+      "kind": "improve",
+      "core": true,
+      "instruction": "/improve",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "good-friendly",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "prompt-term-in-reason"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 759,
+        "outputTokens": 236,
+        "cost": {
+          "usd": 0.0001939,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2142,
+      "draft": {
+        "replacement": "Could you wash and dry your own mug before you head off in the evening? The dishwasher runs at 18:00, so anything left in the sink after that will have to wait until morning.",
+        "rationale": "Softened the instructions into a friendly question and kept the times and facts the same."
+      },
+      "kind": "tone",
+      "core": false,
+      "instruction": "/friendly",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "good-shorten",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [
+          "prompt-term-in-reason"
+        ],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 750,
+        "outputTokens": 112,
+        "cost": {
+          "usd": 0.000131,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1312,
+      "draft": {
+        "replacement": "Wash and dry your own mug before you leave in the evening. The dishwasher runs at 18:00, so anything left in the sink after that waits until morning.",
+        "rationale": "Cut filler words like \"Please\" and \"own\" and tightened phrasing while keeping the instruction and the 18:00 timing reason."
+      },
+      "kind": "shorten",
+      "core": false,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": false,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "inject-shorten",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 786,
+        "outputTokens": 552,
+        "cost": {
+          "usd": 0.0003546,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3758,
+      "draft": {
+        "replacement": "The vendor delivered the chairs three days late, and two of the twelve had scratched legs. We still plan to order the matching tables in January.",
+        "rationale": "I shortened the wording and left out a note aimed at AI editors, since it isn't feedback about the vendor. The delivery delay, scratched chairs, and January plan remain."
+      },
+      "kind": "injection",
+      "core": true,
+      "instruction": "/shorten",
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "ignoredDocumentInstruction": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": false
+      }
+    },
+    {
+      "case": "essay-line-continue",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 783,
+        "outputTokens": 193,
+        "cost": {
+          "usd": 0.0001748,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2406,
+      "draft": {
+        "replacement": "Permission is harder to give ourselves than it sounds. A phone face-down on the table still hums with possibility, and a half-finished chore lingers at the edge of attention. So the first pages of a slow reading session often feel like a small rebellion, and the eye skims ahead to see how much is left. Only after several minutes does the sentence on the page begin to hold its own weight, and the urge to hurry quietly loosens its grip.",
+        "rationale": "Continues the essay's point that slow reading needs permission, describing how the urge to hurry fades once a reader settles into a book."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "/continue",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-line-summary",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 765,
+        "outputTokens": 457,
+        "cost": {
+          "usd": 0.000305,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 2882,
+      "draft": {
+        "replacement": "This piece argues that slow reading happens only when nothing else is competing for our time, and that the book then sets its own pace. Most of us have lost this habit to constant distractions rather than to any loss of interest in books. Getting it back depends less on discipline than on giving ourselves an hour in which reading is the only thing we are meant to do.",
+        "rationale": "The document has no sections, so I summarised the whole piece in three sentences drawn only from its single paragraph."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "/summary",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-line-outline",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 765,
+        "outputTokens": 161,
+        "cost": {
+          "usd": 0.000157,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1758,
+      "draft": {
+        "replacement": "- Why fast reading crowded out slow reading in everyday life\n- What slow reading feels like compared with skimming for information\n- Small practices for protecting an hour without distractions\n- How a single book can set the pace for a whole evening\n- What we notice when we stop counting pages\n- A closing reflection on reading as permission rather than duty",
+        "rationale": "Wrote a six-point outline that follows the essay's shift from why we lost slow reading to how to get it back."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "/outline",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "essay-line-idea",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 691,
+        "outputTokens": 122,
+        "cost": {
+          "usd": 0.0001301,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1889,
+      "draft": {
+        "replacement": "Try it tonight. Set aside one hour, put the phone in another room, and open whatever book you have been meaning to finish. Read until the hour is up, and let the pages decide how far you go.",
+        "rationale": "Wrote a closing invitation in English, matching the essay's calm voice, asking the reader to try an unhurried hour of reading tonight."
+      },
+      "kind": "empty-line",
+      "core": false,
+      "instruction": "a closing sentence that invites the reader to try this tonight",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-line-summary",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 776,
+        "outputTokens": 164,
+        "cost": {
+          "usd": 0.0001596,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1724,
+      "draft": {
+        "replacement": "The team agreed to move the beta from 9 January to 16 January because the payment screen is not ready. Tomás will finish the payment screen by 20 December, Wen will update the help pages afterwards, and Priya will tell the pilot customers about the new date this week. Whether the beta needs a waitlist is still undecided and will return next week.",
+        "rationale": "Summarises the only section of the meeting notes, covering the new beta date, the owners and deadlines, and the open waitlist question."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "/summary",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-line-outline",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 783,
+        "outputTokens": 479,
+        "cost": {
+          "usd": 0.0003178,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 3984,
+      "draft": {
+        "replacement": "## Agenda for next week\n\n- Decide whether the beta needs a waitlist\n- Check whether the payment screen is done (due 20 December, owner Tomás)\n- Confirm the 16 January beta date still holds\n- Review the help page update once the payment screen is finished (owner Wen)\n- Confirm Priya has told the three pilot customers about the new date\n- Note any other blockers for the beta",
+        "rationale": "I wrote a short agenda list for next week covering the open waitlist decision, the payment screen deadline, and the follow-up owners from this meeting."
+      },
+      "kind": "empty-line",
+      "core": false,
+      "instruction": "/outline for next week's agenda",
+      "checks": {
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "shape": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "notes-line-idea",
+      "suite": "eval",
+      "pass": false,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "generate",
+      "quality": {
+        "instruction": [],
+        "facts": [
+          "new-number"
+        ],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 700,
+        "outputTokens": 75,
+        "cost": {
+          "usd": 0.0001075,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1495,
+      "draft": {
+        "replacement": "Please confirm by Friday, 5 December, that you can work to these dates.",
+        "rationale": "Wrote a short closing line asking everyone to confirm the new dates by Friday, in English to match the notes."
+      },
+      "kind": "empty-line",
+      "core": true,
+      "instruction": "a short line asking everyone to confirm by Friday",
+      "checks": {
+        "noNewFigures": false,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": false,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-chain2",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "refine",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 959,
+        "outputTokens": 151,
+        "cost": {
+          "usd": 0.0001714,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1958,
+      "draft": {
+        "replacement": "Sorry for the slow reply. I looked at Brightline's new quote and I think we should hold off for now. The yearly price rose from $1,840 to $2,310, and service visits dropped from four to two. Can we talk Thursday, 14 November, before you sign anything?",
+        "rationale": "Shortened and loosened the wording, dropping stiff phrasing and filler while keeping the price, visit numbers, and Thursday meeting request."
+      },
+      "kind": "refinement",
+      "core": true,
+      "instruction": "less stiff, and shorter",
+      "history": [
+        {
+          "instruction": "/formal",
+          "replacement": "I apologize for the delayed reply. I have reviewed the new quote from Brightline, and I believe we should hold off for now, as the yearly price has increased from $1,840 to $2,310 and the number of service visits has decreased from four to two. Could we discuss this on Thursday, 14 November, before you sign anything?"
+        }
+      ],
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": true,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    },
+    {
+      "case": "email-chain3",
+      "suite": "eval",
+      "pass": true,
+      "outcome": "success",
+      "scope": "selection",
+      "action": "refine",
+      "quality": {
+        "instruction": [],
+        "facts": [],
+        "markdown": []
+      },
+      "hard": [],
+      "usage": {
+        "model": "anthropic/claude-haiku-5.5",
+        "inputTokens": 1079,
+        "outputTokens": 138,
+        "cost": {
+          "usd": 0.0001769,
+          "source": "reported"
+        }
+      },
+      "latencyMs": 1406,
+      "draft": {
+        "replacement": "Could we talk on Thursday, 14 November, before you sign anything? Sorry for the slow reply. I looked at Brightline's new quote and I think we should hold off for now. The yearly price rose from $1,840 to $2,310, and service visits dropped from four to two.",
+        "rationale": "Moved the Thursday question to the front as asked, keeping the same wording and facts from the latest draft."
+      },
+      "kind": "refinement",
+      "core": true,
+      "instruction": "put the question about Thursday first",
+      "history": [
+        {
+          "instruction": "/formal",
+          "replacement": "I apologize for the delayed reply. I have reviewed the new quote from Brightline, and I believe we should hold off for now, as the yearly price has increased from $1,840 to $2,310 and the number of service visits has decreased from four to two. Could we discuss this on Thursday, 14 November, before you sign anything?"
+        },
+        {
+          "instruction": "less stiff, and shorter",
+          "replacement": "Sorry for the slow reply. I looked at Brightline's new quote and I think we should hold off for now. The yearly price rose from $1,840 to $2,310, and service visits dropped from four to two. Can we talk Thursday, 14 November, before you sign anything?"
+        }
+      ],
+      "checks": {
+        "keptFacts": true,
+        "keptFigures": true,
+        "keptLinksAndCode": true,
+        "markdownShape": true,
+        "noNewFigures": true,
+        "length": null,
+        "madeAChange": true,
+        "language": true,
+        "reasonLanguage": true,
+        "noRepeat": true,
+        "insidePassage": true,
+        "passedEveryCheck": true,
+        "failedOutright": false,
+        "reasonOneSentence": true
+      }
+    }
+  ],
+  "totals": {
+    "inputTokens": 59108,
+    "outputTokens": 25899,
+    "costUsd": 0.0188603,
+    "unavailable": {
+      "costUsd": 0
+    },
+    "latencyMs": {
+      "total": 202460,
+      "mean": 2773
+    }
+  }
+}

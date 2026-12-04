@@ -1,0 +1,134 @@
+{
+  "request": {
+    "markdown": "# Reply to Priya\n\nHi Priya,\n\nThanks for sending the draft on Monday. I've read it twice, and I think the second section could maybe be a bit shorter, but the figures in the table look right to me. Could we go through the open points on Thursday at 15:00? I'll book Room 4 if that works for you.\n\nBest,\nTom",
+    "target": {
+      "from": 29,
+      "to": 294
+    },
+    "original": "Thanks for sending the draft on Monday. I've read it twice, and I think the second section could maybe be a bit shorter, but the figures in the table look right to me. Could we go through the open points on Thursday at 15:00? I'll book Room 4 if that works for you."
+  },
+  "expectations": {
+    "instruction": {
+      "noRepeat": true
+    },
+    "facts": [
+      "Monday",
+      "Thursday",
+      "15:00",
+      "Room 4"
+    ],
+    "factSignals": [
+      "\\b(?:second section|section (?:2|two))\\b"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  },
+  "asks": {
+    "/improve": {},
+    "/shorten": {
+      "shorter": true
+    },
+    "/fix": {
+      "unchanged": true
+    },
+    "/expand": {
+      "longer": true
+    },
+    "/formal": {
+      "distinct": true,
+      "noContractions": true
+    },
+    "/friendly": {
+      "distinct": true,
+      "omit": [
+        "!"
+      ]
+    },
+    "/confident": {
+      "distinct": true,
+      "omit": [
+        "maybe",
+        "I think",
+        "a bit"
+      ]
+    },
+    "/plain": {
+      "distinct": true
+    },
+    "/bullets": {
+      "shorter": true,
+      "markdown": {
+        "blocks": [
+          "bulletList"
+        ]
+      }
+    },
+    "/translate Spanish": {
+      "omit": [
+        "Thanks for",
+        "the draft",
+        "Could we"
+      ],
+      "facts": [
+        "15:00",
+        "4"
+      ],
+      "factSignals": []
+    },
+    "make this warmer": {},
+    "too long": {
+      "shorter": true
+    },
+    "fix the grammar": {
+      "unchanged": true
+    }
+  },
+  "chains": [
+    [
+      {
+        "instruction": "shorter",
+        "shorter": true
+      },
+      {
+        "instruction": "more formal",
+        "noContractions": true
+      },
+      {
+        "instruction": "add an example",
+        "longer": true
+      }
+    ],
+    [
+      {
+        "instruction": "/bullets",
+        "shorter": true,
+        "markdown": {
+          "blocks": [
+            "bulletList"
+          ]
+        }
+      },
+      {
+        "instruction": "shorter",
+        "shorter": true,
+        "markdown": {
+          "blocks": [
+            "bulletList"
+          ]
+        }
+      },
+      {
+        "instruction": "/formal",
+        "noContractions": true,
+        "markdown": {
+          "blocks": [
+            "bulletList"
+          ]
+        }
+      }
+    ]
+  ]
+}

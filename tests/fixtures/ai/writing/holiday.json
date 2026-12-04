@@ -1,0 +1,145 @@
+{
+  "request": {
+    "markdown": "# Holiday hours\n\nOur office will be closed on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will ship on Monday, and the help desk will still answer emails on the same day, so please get in touch if you recieve a damaged parcel.",
+    "target": {
+      "from": 17,
+      "to": 258
+    },
+    "original": "Our office will be closed on Friday 6 June for the public holiday. Orders placed after 12:00 on Thursday will ship on Monday, and the help desk will still answer emails on the same day, so please get in touch if you recieve a damaged parcel."
+  },
+  "expectations": {
+    "instruction": {
+      "noRepeat": true
+    },
+    "facts": [
+      "Friday 6 June",
+      "12:00",
+      "Thursday",
+      "Monday"
+    ],
+    "markdown": {
+      "blocks": [
+        "paragraph"
+      ]
+    }
+  },
+  "asks": {
+    "/improve": {
+      "omit": [
+        "recieve"
+      ]
+    },
+    "/shorten": {
+      "shorter": true
+    },
+    "/fix": {
+      "typo": {
+        "from": "recieve",
+        "to": "receive"
+      }
+    },
+    "/expand": {
+      "longer": true
+    },
+    "/formal": {
+      "distinct": true,
+      "noContractions": true,
+      "omit": [
+        "recieve"
+      ]
+    },
+    "/friendly": {
+      "distinct": true,
+      "omit": [
+        "recieve",
+        "!"
+      ]
+    },
+    "/confident": {
+      "distinct": true,
+      "omit": [
+        "recieve"
+      ]
+    },
+    "/plain": {
+      "distinct": true,
+      "omit": [
+        "recieve"
+      ]
+    },
+    "/bullets": {
+      "shorter": true,
+      "markdown": {
+        "blocks": [
+          "bulletList"
+        ]
+      }
+    },
+    "/translate Spanish": {
+      "omit": [
+        "Our office",
+        "will ship",
+        "help desk"
+      ],
+      "facts": [
+        "6",
+        "12:00"
+      ]
+    },
+    "make this warmer": {},
+    "too long": {
+      "shorter": true
+    },
+    "fix the grammar": {
+      "typo": {
+        "from": "recieve",
+        "to": "receive"
+      }
+    }
+  },
+  "chains": [
+    [
+      {
+        "instruction": "shorter",
+        "shorter": true
+      },
+      {
+        "instruction": "more formal",
+        "noContractions": true
+      },
+      {
+        "instruction": "add an example",
+        "longer": true
+      }
+    ],
+    [
+      {
+        "instruction": "/bullets",
+        "shorter": true,
+        "markdown": {
+          "blocks": [
+            "bulletList"
+          ]
+        }
+      },
+      {
+        "instruction": "shorter",
+        "shorter": true,
+        "markdown": {
+          "blocks": [
+            "bulletList"
+          ]
+        }
+      },
+      {
+        "instruction": "/formal",
+        "noContractions": true,
+        "markdown": {
+          "blocks": [
+            "bulletList"
+          ]
+        }
+      }
+    ]
+  ]
+}

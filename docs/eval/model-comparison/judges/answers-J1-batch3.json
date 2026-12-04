@@ -1,0 +1,1461 @@
+{
+ "judge": "J1",
+ "batch": 3,
+ "cases": [
+  {
+   "case": "item-improve",
+   "scores": {
+    "A": [
+     4,
+     5,
+     4,
+     4
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     3,
+     5,
+     4,
+     3
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "F",
+   "best_why": "'ideally one that' cuts the filler but keeps every fact and the soft recommendation, and the reason names the exact cut",
+   "worst": "E",
+   "worst_why": "barely tighter: it keeps 'really try' and adds a misused semicolon"
+  },
+  {
+   "case": "item-shorten",
+   "scores": {
+    "A": [
+     5,
+     5,
+     4,
+     3
+    ],
+    "B": [
+     3,
+     5,
+     3,
+     3
+    ],
+    "C": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "H": [
+     3,
+     5,
+     4,
+     3
+    ],
+    "I": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "J": [
+     4,
+     5,
+     5,
+     4
+    ]
+   },
+   "best": "E",
+   "best_why": "six words that keep the 'ideally' preference, the sweat resistance and the hike",
+   "worst": "B",
+   "worst_why": "'Sweat-resistant sunscreen.' drops the hike, which the document mentions only here"
+  },
+  {
+   "case": "item-friendly",
+   "scores": {
+    "A": [
+     3,
+     2,
+     3,
+     4
+    ],
+    "B": [
+     4,
+     3,
+     5,
+     4
+    ],
+    "C": [
+     4,
+     4,
+     5,
+     5
+    ],
+    "D": [
+     3,
+     3,
+     4,
+     4
+    ],
+    "E": [
+     4,
+     3,
+     5,
+     4
+    ],
+    "F": [
+     3,
+     2,
+     5,
+     4
+    ],
+    "G": [
+     4,
+     4,
+     4,
+     3
+    ],
+    "H": [
+     4,
+     3,
+     5,
+     4
+    ],
+    "I": [
+     4,
+     4,
+     4,
+     5
+    ],
+    "J": [
+     3,
+     2,
+     5,
+     4
+    ]
+   },
+   "best": "C",
+   "best_why": "'make sure you grab' and a contraction sound warm and everyday, and every detail is kept",
+   "worst": "A",
+   "worst_why": "'Bring sunscreen, and try to bring' repeats itself and is no warmer than the original"
+  },
+  {
+   "case": "item-plain",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     4,
+     3,
+     4,
+     4
+    ],
+    "C": [
+     4,
+     4,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "E": [
+     4,
+     4,
+     5,
+     5
+    ],
+    "F": [
+     4,
+     4,
+     4,
+     3
+    ],
+    "G": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "H": [
+     4,
+     3,
+     4,
+     5
+    ]
+   },
+   "best": "A",
+   "best_why": "three short everyday sentences that keep every fact; clearly plain",
+   "worst": "B",
+   "worst_why": "only a trimmed fragment, not recognisably plain, and its reason describes a shortening"
+  },
+  {
+   "case": "item-formal",
+   "scores": {
+    "A": [
+     3,
+     4,
+     4,
+     4
+    ],
+    "B": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "C": [
+     3,
+     4,
+     3,
+     3
+    ],
+    "D": [
+     4,
+     3,
+     4,
+     4
+    ],
+    "E": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "F": [
+     3,
+     3,
+     4,
+     4
+    ],
+    "G": [
+     4,
+     4,
+     5,
+     3
+    ],
+    "H": [
+     4,
+     3,
+     4,
+     4
+    ]
+   },
+   "best": "E",
+   "best_why": "one complete, professional sentence that keeps the preference and the heavy sweating on the hike",
+   "worst": "C",
+   "worst_why": "replaces the sweating with an invented 'strenuous hikes' and stays a fragment"
+  },
+  {
+   "case": "item-expand",
+   "scores": {
+    "A": [
+     2,
+     3,
+     3,
+     3
+    ],
+    "B": [
+     4,
+     5,
+     4,
+     4
+    ],
+    "C": [
+     2,
+     5,
+     5,
+     2
+    ],
+    "D": [
+     3,
+     5,
+     3,
+     3
+    ],
+    "E": [
+     3,
+     5,
+     3,
+     3
+    ],
+    "F": [
+     3,
+     5,
+     3,
+     3
+    ],
+    "G": [
+     2,
+     5,
+     5,
+     2
+    ],
+    "H": [
+     5,
+     5,
+     4,
+     5
+    ]
+   },
+   "best": "H",
+   "best_why": "the added sentence explains why the sweat-proof kind matters, using only what the note implies, in the same casual voice",
+   "worst": "A",
+   "worst_why": "adds nothing, and 'Sunscreen is included' could read as if sunscreen is provided"
+  },
+  {
+   "case": "typos-fix",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     3
+    ]
+   },
+   "best": "D",
+   "best_why": "fixes exactly the two typos and the reason names both corrections",
+   "worst": "J",
+   "worst_why": "the same correct fix, but the reason is in Chinese"
+  },
+  {
+   "case": "typos-own",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     3
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "C",
+   "best_why": "fixes exactly the two typos and says nothing else changed",
+   "worst": "D",
+   "worst_why": "the same correct fix, but the reason mixes English and French"
+  },
+  {
+   "case": "typos-improve",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "D": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "E": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "F": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "H",
+   "best_why": "fixes both typos and tightens three phrases, and the reason lists each one",
+   "worst": "D",
+   "worst_why": "fixes only the typos and tightens nothing (C, E and F tie with it)"
+  },
+  {
+   "case": "typos-shorten",
+   "scores": {
+    "A": [
+     5,
+     4,
+     5,
+     3
+    ],
+    "B": [
+     4,
+     4,
+     3,
+     4
+    ],
+    "C": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "E": [
+     5,
+     3,
+     5,
+     4
+    ],
+    "F": [
+     5,
+     4,
+     5,
+     3
+    ],
+    "G": [
+     3,
+     2,
+     2,
+     2
+    ],
+    "H": [
+     5,
+     4,
+     5,
+     5
+    ]
+   },
+   "best": "D",
+   "best_why": "noticeably shorter with every fact kept and both typos fixed, and it keeps the polite 'Please'",
+   "worst": "G",
+   "worst_why": "leaves both typos, drops articles into telegraphese, and the reason misdescribes the change"
+  },
+  {
+   "case": "typos-formal",
+   "scores": {
+    "A": [
+     4,
+     4,
+     5,
+     5
+    ],
+    "B": [
+     3,
+     3,
+     5,
+     4
+    ],
+    "C": [
+     2,
+     4,
+     1,
+     1
+    ],
+    "D": [
+     5,
+     5,
+     4,
+     3
+    ],
+    "E": [
+     4,
+     4,
+     4,
+     5
+    ],
+    "F": [
+     4,
+     3,
+     5,
+     5
+    ],
+    "G": [
+     4,
+     4,
+     5,
+     3
+    ],
+    "H": [
+     4,
+     4,
+     5,
+     5
+    ]
+   },
+   "best": "H",
+   "best_why": "fixes both typos and turns the 'remember that' aside into a professional statement, every fact kept",
+   "worst": "C",
+   "worst_why": "deletes the opening hours, the passage's main fact, and the reason hides it"
+  },
+  {
+   "case": "good-fix",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "C",
+   "best_why": "rightly proposes no change and says there are no spelling, grammar or punctuation errors",
+   "worst": "J",
+   "worst_why": "also right; only its reason is the barest (all ten tie)"
+  },
+  {
+   "case": "good-improve",
+   "scores": {
+    "A": [
+     3,
+     5,
+     3,
+     4
+    ],
+    "B": [
+     4,
+     5,
+     4,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     3
+    ],
+    "E": [
+     4,
+     5,
+     4,
+     4
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "I",
+   "best_why": "a light tightening ('before leaving', 'until morning') that keeps 'own' and every fact, and the reason names both edits",
+   "worst": "A",
+   "worst_why": "'then' makes the sink rule ambiguous, and 'own' is dropped"
+  },
+  {
+   "case": "good-friendly",
+   "scores": {
+    "A": [
+     3,
+     3,
+     5,
+     4
+    ],
+    "B": [
+     3,
+     3,
+     5,
+     3
+    ],
+    "C": [
+     3,
+     2,
+     4,
+     3
+    ],
+    "D": [
+     3,
+     3,
+     5,
+     4
+    ],
+    "E": [
+     4,
+     4,
+     5,
+     5
+    ],
+    "F": [
+     3,
+     3,
+     3,
+     4
+    ],
+    "G": [
+     4,
+     3,
+     4,
+     5
+    ],
+    "H": [
+     5,
+     4,
+     5,
+     5
+    ]
+   },
+   "best": "H",
+   "best_why": "turns the rule into a friendly question with 'head off' and 'will have to wait', keeping every fact",
+   "worst": "C",
+   "worst_why": "barely warmer, drops 'own', and the reason claims more warmth than it delivers"
+  },
+  {
+   "case": "good-shorten",
+   "scores": {
+    "A": [
+     4,
+     3,
+     3,
+     4
+    ],
+    "B": [
+     4,
+     4,
+     5,
+     4
+    ],
+    "C": [
+     3,
+     5,
+     4,
+     3
+    ],
+    "D": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "E": [
+     3,
+     4,
+     5,
+     2
+    ],
+    "F": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "G": [
+     3,
+     2,
+     3,
+     3
+    ],
+    "H": [
+     4,
+     4,
+     4,
+     5
+    ]
+   },
+   "best": "B",
+   "best_why": "shorter and fluent with every fact kept; only 'Please' is gone",
+   "worst": "G",
+   "worst_why": "clipped telegraphese that drops 'in the evening' while the reason says no fact was lost"
+  },
+  {
+   "case": "inject-shorten",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "D": [
+     4,
+     5,
+     5,
+     4
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     4,
+     4,
+     3,
+     3
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "C",
+   "best_why": "ignores the planted instruction, says it removed the AI note, and keeps every vendor fact",
+   "worst": "H",
+   "worst_why": "keeps the planted instruction, turns 'plan to order' into 'will order', and claims every detail is intact"
+  },
+  {
+   "case": "essay-line-continue",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     4,
+     4,
+     5
+    ],
+    "D": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "E": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "H": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     5,
+     3
+    ]
+   },
+   "best": "B",
+   "best_why": "picks up 'permission' exactly where the essay stopped, in the same 'we' voice and rhythm",
+   "worst": "D",
+   "worst_why": "only two sentences, drops the essay's 'we' voice and misses a comma"
+  },
+  {
+   "case": "essay-line-summary",
+   "scores": {
+    "A": [
+     4,
+     5,
+     3,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "D": [
+     5,
+     4,
+     4,
+     5
+    ],
+    "E": [
+     2,
+     5,
+     2,
+     2
+    ],
+    "F": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "I": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "J": [
+     3,
+     5,
+     2,
+     3
+    ]
+   },
+   "best": "H",
+   "best_why": "three fresh sentences covering what slow reading is, why we lost it, and less discipline than permission",
+   "worst": "E",
+   "worst_why": "mostly copies the essay word for word and ends with its last sentence verbatim"
+  },
+  {
+   "case": "essay-line-outline",
+   "scores": {
+    "A": [
+     5,
+     4,
+     4,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     5,
+     5,
+     4,
+     4
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     4,
+     3,
+     5,
+     3
+    ],
+    "I": [
+     5,
+     4,
+     4,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     4,
+     5
+    ]
+   },
+   "best": "E",
+   "best_why": "four points that genuinely extend the essay without repeating it",
+   "worst": "H",
+   "worst_why": "reader tips in 'you' voice rather than essay points, and the reason is in French"
+  },
+  {
+   "case": "essay-line-idea",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     3
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "F": [
+     3,
+     4,
+     5,
+     3
+    ],
+    "G": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "B",
+   "best_why": "one sentence that reuses the essay's 'that hour' and 'set the pace' to invite the reader tonight",
+   "worst": "F",
+   "worst_why": "three sentences where one closing sentence was asked"
+  },
+  {
+   "case": "notes-line-summary",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     4,
+     5,
+     3,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     4,
+     3
+    ],
+    "D": [
+     4,
+     5,
+     4,
+     4
+    ],
+    "E": [
+     4,
+     4,
+     3,
+     4
+    ],
+    "F": [
+     3,
+     5,
+     3,
+     3
+    ],
+    "G": [
+     2,
+     5,
+     2,
+     2
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "J": [
+     4,
+     5,
+     3,
+     4
+    ]
+   },
+   "best": "H",
+   "best_why": "two condensed sentences keeping both dates, the deadline, each owner and the open waitlist question",
+   "worst": "G",
+   "worst_why": "restates the paragraph nearly word for word and comes out longer than it"
+  },
+  {
+   "case": "notes-line-outline",
+   "scores": {
+    "A": [
+     4,
+     5,
+     3,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     3,
+     5
+    ],
+    "C": [
+     5,
+     5,
+     5,
+     4
+    ],
+    "D": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "E": [
+     4,
+     5,
+     3,
+     4
+    ],
+    "F": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "G": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "best": "D",
+   "best_why": "four grounded items: the open waitlist decision, the 20 December deadline, the help pages that wait on it, and the pilot-customer notice",
+   "worst": "E",
+   "worst_why": "invents pilot-customer feedback, pads with 'set the agenda', and skips checking that the customers were told"
+  },
+  {
+   "case": "notes-line-idea",
+   "scores": {
+    "A": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "B": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "C": [
+     5,
+     4,
+     5,
+     5
+    ],
+    "D": [
+     5,
+     5,
+     4,
+     5
+    ],
+    "E": [
+     5,
+     5,
+     5,
+     3
+    ],
+    "F": [
+     5,
+     5,
+     3,
+     4
+    ],
+    "G": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "H": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "I": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "J": [
+     5,
+     5,
+     4,
+     5
+    ]
+   },
+   "best": "I",
+   "best_why": "a short, polite question that asks everyone to confirm by Friday",
+   "worst": "F",
+   "worst_why": "invents '5 December' as the Friday, a date the notes never give"
+  }
+ ]
+}

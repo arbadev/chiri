@@ -1,0 +1,65 @@
+{
+  "request": {
+    "markdown": "# Returns\n\n## Some information about the way that refunds work\n\nRefunds are paid within 14 days of the return reaching our warehouse.",
+    "target": {
+      "from": 11,
+      "to": 62
+    },
+    "original": "## Some information about the way that refunds work"
+  },
+  "expectations": {
+    "instruction": {
+      "noRepeat": true
+    },
+    "facts": [],
+    "factSignals": [
+      "refund"
+    ],
+    "markdown": {
+      "blocks": [
+        "h2"
+      ]
+    }
+  },
+  "asks": {
+    "/improve": {},
+    "/shorten": {
+      "shorter": true
+    },
+    "/fix": {
+      "unchanged": true
+    },
+    "/formal": {
+      "distinct": true,
+      "noContractions": true
+    },
+    "/friendly": {
+      "distinct": true,
+      "omit": [
+        "!"
+      ]
+    },
+    "/confident": {
+      "distinct": true
+    },
+    "/plain": {
+      "distinct": true
+    },
+    "/translate Spanish": {
+      "omit": [
+        "Some information",
+        "refunds work"
+      ],
+      "factSignals": [
+        "reembols|devoluci"
+      ]
+    },
+    "make this warmer": {},
+    "too long": {
+      "shorter": true
+    },
+    "fix the grammar": {
+      "unchanged": true
+    }
+  }
+}
