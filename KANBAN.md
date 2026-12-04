@@ -12,6 +12,7 @@ Companion to [SPEC.md](SPEC.md). Cards run in the order below. Cards 3 and 4 wer
 | 3 Multiple documents — shipped | PRD-3 | DSN-3 | ENG-6a, ENG-6b1, ENG-6c, ENG-7 | — | QA-4 |
 | 4 Real-time co-editing — shipped in both storage modes | PRD-4 | DSN-4, DSN-5 | ENG-8, ENG-9a to ENG-9c, ENG-10 | AI-4 | QA-5 |
 | Main audit follow-ups, 3 December — shipped | — | DSN-7 | ENG-12 to ENG-14 | — | QA-6 |
+| Owner follow-ups after the audit, 4 December | — | DSN-8 | — | — | — |
 
 Each ticket carries its own Status line: To do, In progress, In review or Done.
 
@@ -968,7 +969,7 @@ Final verification, run by the project lead:
 - Status: Done
 - Area: Tech · Depends on: ENG-9a · Estimate: 90 m
 - Owns: `src/adapters/inbound/http/collaboration.ts`, `src/adapters/outbound/collaboration/sse.ts`, `src/app/api/collaboration/[documentId]/route.ts`, one line each in `src/composition/server.ts` and `next.config.ts`, and the relay and transport tests.
-- Acceptance: the same contract passes on the network adapter against the handler. Bound the body and decode messages with a Schema. Cap retained rooms; test that reaching the cap leaves active rooms working. Test all six points of ENG-8 §4.4: `next start` exits within one second with a stream open; one Yjs instance runs on the server; room state survives dev module reload; updates are batched and a final send is tried when the page hides; hidden tabs give up or share the stream so the front tab can still sync and get a suggestion (eight-tab browser proof in ENG-9c); a second start of the same history merges. The adapter reconnects with a backoff when the stream gives up.
+- Acceptance: the same contract passes on the network adapter against the handler. Bound the body and decode messages with a Schema. Cap retained rooms; test that reaching the cap leaves active rooms working. Test all six points of ENG-8 §4.4: `next start` exits within one second with a stream open; one Yjs instance runs on the server; room state survives dev module reload; updates are batched and a final send is tried when the page hides; hidden tabs give up or share the stream so the front tab can still sync and get a suggestion (eight-tab browser proof in ENG-9c); DSN-8 narrowed this: a hidden page keeps its stream while its browser holds at most four (SPEC §9.2); a second start of the same history merges. The adapter reconnects with a backoff when the stream gives up.
 
 ### ENG-9c · Editor sync and browser storage
 
@@ -1062,6 +1063,17 @@ Final verification, run by the project lead:
 - Definition: make the submission docs describe the last product commit, the deferred audit work and the published archive.
 - Acceptance: record the shipped fixes and count the tests and history at `bbd099a`; check co-editing limits; rehearse cloning without the archive; have a fresh reviewer check five numbers; pass the gate, secret scan and build.
 - Guardrails: docs only, no archive collection or private list; one fresh review, no council.
+
+## Owner follow-ups after the audit — 4 December
+
+### DSN-8 · The writers here, always in the header
+
+- Status: Done
+- Area: Design
+- Owns: the presence adapter files (`src/adapters/inbound/editor/collaboration/presence.tsx`, `writers.ts`, `binding.ts`, `room.ts`), `copy.ts`, `editor-surface.tsx` and its stylesheet; by the lead's decision on the presence lifetime, the stream rule in `src/adapters/outbound/collaboration/sse.ts`; their tests, journey stage 14, SPEC §§3.7, 3.9 and 9, `design.md` and one README limit.
+- Definition: show who else is in the document all the time, as a mark each in their colour with their name, and a placeholder for a writer with no name, replacing a sentence that was also a button and read a colour word as a name.
+- Acceptance and outcome: the header line under the Chiri mark holds this writer's own entry (“You as Mina”, with an invitation to add a name in place) and a pen and name for each other writer, a guest where none is set, then one “+N” opening the full list of up to 32 when the line is full. It was checked at 1280 and 360 px in all five themes, with one, two and three other writers, in browser and in shared storage, in one row with the header's height unchanged, with the contrast floors measured on the page. A name set in one browser reaches the other's header, caret flag, selection label, list and announcement without a reload. A writer stays shown while hidden or covered: the 30 s awareness timeout no longer removes a peer, a rejoining writer renews its presence (an idle writer used to stay unseen after any reconnect), and a hidden page keeps its stream while its browser holds at most four, giving it up by message when a later page needs the room. Limits: more than four Chiri pages in one browser, no Web Locks, and a dead network until the relay notices. Follow-up, not built: a relay-side presence lease (a heartbeat while hidden) would lift the first limit.
+- Landed: the commit that carries this entry.
 
 ---
 

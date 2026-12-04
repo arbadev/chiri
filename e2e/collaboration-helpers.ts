@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 import type { TiptapEditorHTMLElement } from "@tiptap/react";
+import { copy } from "../src/adapters/inbound/editor/copy";
 
 export const editor = (page: Page) => page.getByTestId("editor");
 export const connected = (page: Page) => expect(editor(page)).toHaveAttribute("data-collab", "connected");
@@ -71,3 +72,32 @@ export const asked = (page: Page) => {
   page.on("request", request => { if (request.url().endsWith("/api/suggestions")) sent.push(request.postDataJSON()); });
   return sent;
 };
+
+// What a writer sees of the writers here. The polite region says who came and left (outside the masthead, which keeps its one
+// region for saving); the masthead's line holds the roster: this writer's own entry, a mark for each other writer with room, "+N".
+export const presence = (page: Page) => page.getByTestId("presence");
+export const line = (page: Page) => page.getByRole("banner").locator("[data-connection]");
+export const roster = (page: Page) => page.getByRole("banner").getByRole("list", { name: copy["collab.writers"] });
+export const mine = (page: Page) => roster(page).locator("li[data-own] > button");
+// A pen for each other writer who has room: their mark in the ink, a button that goes to them.
+export const pens = (page: Page) => roster(page).locator("li[data-other]:not([data-overflow]) > button");
+export const more = (page: Page) => roster(page).locator("li[data-more]:not([data-overflow]) > button");
+export const sentence = (page: Page) => line(page).locator("[data-alone]");
+// How each browser prints a writer: a name, or the guest placeholder (numbered when more than one).
+export const label = (page: Page) => mine(page).locator("bdi");
+
+// Each change of the connection status, as a screen reader's polite region would hear it.
+export async function listen(context: Pick<BrowserContext, "addInitScript">) {
+  await context.addInitScript(() => {
+    const heard: string[] = [];
+    Object.assign(window, { heard });
+    let last = "";
+    new MutationObserver(() => {
+      const now = document.querySelector('[data-testid="presence"]')?.textContent ?? "";
+      if (now !== last) heard.push(last = now);
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+}
+export const heard = (page: Page) => page.evaluate(() => (window as unknown as { heard: string[] }).heard.filter(Boolean));
+// This browser's writer has chosen a name (kept in storage as the name field does).
+export const named = (name: string) => (context: Pick<BrowserContext, "addInitScript">) => context.addInitScript(name => localStorage.setItem("chiri:writer-name", name), name);

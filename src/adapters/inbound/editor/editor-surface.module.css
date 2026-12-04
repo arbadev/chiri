@@ -30,26 +30,52 @@
   color: var(--text-muted); font: var(--text-size-small)/var(--line-height-ui) var(--font-ui);
 }
 .connection[data-connection="offline"] { color: var(--warning); font-weight: 550; }
-/* A hidden folio has no invitation. */
+/* A hidden roster has no invitation. */
 .connection:has(> [data-connection][hidden]) { display: none; }
 .invite { display: flex; align-items: center; gap: var(--space-2); }
 .invite button { flex: none; min-block-size: var(--control-height); border-color: var(--control-border); font-size: inherit; }
-.folio {
-  position: relative; display: inline-flex; max-inline-size: 100%; vertical-align: top; white-space: pre;
-  min-height: 0; min-width: 0; padding: 0; border: 0; color: inherit; font: inherit;
-  text-decoration: underline; text-decoration-color: var(--control-border); text-underline-offset: 0.2em;
+/* The writers here, always in view under the Chiri mark: this writer first, then one mark each for the others, and "+N" for
+   those without room. Alone, the row says so beside the one mark. With others it is the whole row, so room can be measured. */
+.roster { display: flex; align-items: center; gap: var(--space-3); flex: 0 1 auto; min-inline-size: 0; }
+.roster[data-crowd] { flex: 1 1 0; }
+/* The first pen stands on the page margin, under the Chiri mark; its hover and target reach a little past it. */
+.people { --mark-pad: var(--space-2); position: relative; display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; margin: 0 0 0 calc(-1 * (var(--mark-pad) + 1px)); padding: 0; list-style: none; }
+/* Marks keep their own width: it is what decides how many have room. */
+.people > li { display: flex; flex: none; max-inline-size: 100%; }
+/* No room: the mark waits in the row, out of sight and out of reach, so that its width can still be read. */
+.people > li[data-overflow] { position: absolute; inset-inline-start: 0; inline-size: max-content; visibility: hidden; pointer-events: none; }
+/* A pen in the writer's ink beside the name, as the pen they leave in the text. A control of masthead size and a full target. */
+.mark {
+  position: relative; display: inline-flex; align-items: center; gap: var(--space-2); min-inline-size: 0; max-inline-size: 100%;
+  min-block-size: 0; block-size: var(--control-height-compact); padding-inline: var(--mark-pad);
+  font: 600 var(--text-size-small)/var(--line-height-ui) var(--font-ui);
 }
-/* Extend down into the folio's reserved space, not up into the title's hit area. */
-.folio::before { content: ""; position: absolute; inset: 0 0 auto; block-size: var(--control-height); }
-.folio::after { content: ""; flex: none; align-self: center; width: 0.4em; height: 0.4em; margin: -0.2em var(--space-1) 0; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); }
-.folio bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mark::before { content: ""; flex: none; block-size: 1.15em; border-inline-start: 2px solid var(--writer, currentColor); }
+.mark::after { content: ""; position: absolute; inset: min(0px, calc((100% - var(--control-height)) / 2)); }
+.mark bdi { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+.lead { flex: none; color: var(--text-muted); font-weight: 400; }
+.mark:has(.lead) { gap: var(--space-1); }
+.mark:has(.lead)::before { margin-inline-end: var(--space-1); }
+/* Not named yet: a placeholder, in the muted italics an untitled document wears; the pen keeps the writer's ink. */
+.mark[data-unnamed] { color: var(--text-muted); font-weight: 400; font-style: italic; }
+.mark[data-unnamed] .lead { font-style: normal; }
+.call { flex: none; color: var(--text); font-style: normal; font-weight: 550; }
+.call::before { content: "·"; margin-inline-end: var(--space-2); color: var(--text-muted); }
+/* One invitation, two lengths: the short one where the row is narrow. Only the one shown is in the page for a screen reader. */
+.short { display: none; }
+.mark[aria-disabled="true"] { cursor: default; }
+.mark[aria-disabled="true"]:hover { background: transparent; border-color: transparent; }
+.mark[aria-disabled="true"]:active { translate: none; box-shadow: none; }
+.more { color: var(--text); font-variant-numeric: tabular-nums; }
+.more::before { content: none; }
+.alone { color: var(--text-muted); font-size: var(--text-size-small); white-space: nowrap; }
 .writers { position-area: block-end span-inline-end; inline-size: min(20rem, calc(100vw - 2 * var(--space-4))); padding: var(--space-3); }
 .writersTitle { margin: 0 0 var(--space-1); color: var(--text-muted); font: 600 var(--text-size-small)/var(--line-height-ui) var(--font-ui); }
 .writers > button { width: 100%; justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .writers > button:not(:disabled) { color: var(--writer); }
 .writers > button:disabled { cursor: not-allowed; background: transparent; }
-.writers form { padding-block-start: var(--space-2); }
-.writers > button + form { margin-block-start: var(--space-2); border-block-start: 1px solid var(--border); }
+.writers form { padding: var(--space-1); }
+.note { margin: var(--space-2) 0 0; color: var(--text-muted); font-size: var(--text-size-small); }
 .writers form > label { display: block; min-height: 0; padding: 0; margin-block-end: var(--space-1); font-size: var(--text-size-small); }
 .writers form > label:hover { background: transparent; }
 .writers form > div { display: flex; gap: var(--space-2); }
@@ -265,6 +291,14 @@ p.notice { margin-block-end: var(--space-4); color: var(--warning); }
   }
   /* The two choices stay together, under the sentence. */
   .guard p { flex-basis: 100%; }
+  /* Room on a phone for this writer's entry and three others: marks sit a little closer, each pen still a full target. */
+  .people { --mark-pad: var(--space-1); gap: var(--space-1); }
+  .mark { gap: var(--space-1); }
+  /* Here the one mark that invites a name keeps only its invitation to the eye; the name others see stays for assistive technology. */
+  .mark[data-unnamed]:has(.call) > :is(.lead, bdi) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .call::before { content: none; }
+  .full { display: none; }
+  .short { display: inline; }
   /* Room for a second menu: here a menu is its mark alone, and keeps its name for assistive technology. */
   .tools :global(.menu-button) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   main.sheet {

@@ -3,7 +3,10 @@ import { expect, test, type Page } from "@playwright/test";
 import type { TiptapEditorHTMLElement } from "@tiptap/react";
 import { copy } from "../../src/adapters/inbound/editor/copy";
 import { storedHistory } from "./history";
-import { original as storedPassage, storedPassageWins } from "../../e2e/collaboration-helpers";
+import { label, mine, original as storedPassage, pens, sentence, storedPassageWins } from "../../e2e/collaboration-helpers";
+
+// The slip under this writer's own entry in the header, where they set their name.
+const slip = (page: Page) => page.getByRole("dialog", { name: copy["collab.name"] });
 
 const editor = (page: Page) => page.getByTestId("editor");
 const saved = (page: Page) => expect(editor(page)).toHaveAttribute("data-save-state", "saved");
@@ -682,6 +685,30 @@ for (const width of [1280, 360]) test.describe(`shared invitation at ${width}px`
   });
 });
 
+// DSN-8: the writers here are in the header all the time, with shared storage too: one, two and three other writers.
+for (const width of [1280, 360]) test(`shared storage at ${width}px: one, two and three other writers are each in the header, in one row, with nothing opened`, async ({ browser, request, baseURL }) => {
+  const id = randomUUID(), phone = width === 360, options = { baseURL: baseURL!, viewport: { width, height: 740 }, isMobile: phone, hasTouch: phone };
+  expect((await request.post("/api/documents", { data: { id, revision: 0, markdown: "# Shared roster" } })).status()).toBe(201);
+  const contexts = await Promise.all([0, 1, 2, 3].map(() => browser.newContext(options)));
+  try {
+    await contexts[1]!.addInitScript(() => localStorage.setItem("chiri:writer-name", "Mina"));
+    const [a] = await Promise.all(contexts.slice(0, 1).map(context => context.newPage()));
+    await a!.goto(`/d/${id}`); await saved(a!); await connected(a!);
+    await expect(sentence(a!)).toHaveText(copy["collab.connected.alone"]);
+    await expect(a!.getByRole("button", { name: copy["collab.copyLink"], exact: true })).toHaveAccessibleDescription(copy["collab.connected.inviteShared"]);
+    const header = () => a!.getByRole("banner").evaluate(el => [el.clientHeight, document.documentElement.scrollWidth, document.querySelectorAll(":popover-open").length]);
+    const solo = await header();
+    for (const [i, context] of contexts.slice(1).entries()) {
+      const page = await context.newPage(); await page.goto(`/d/${id}`); await connected(page);
+      await expect(pens(a!)).toHaveCount(i + 1);
+      await expect(pens(a!).locator("bdi").first()).toHaveText("Mina");
+      const tops = await pens(a!).evaluateAll(buttons => buttons.map(button => Math.round(button.getBoundingClientRect().top)));
+      expect(new Set([...tops, Math.round((await mine(a!).boundingBox())!.y)]).size, "one row").toBe(1);
+      expect(await header()).toEqual([solo[0], Math.min(solo[1]!, width), 0]);
+    }
+  } finally { await Promise.all(contexts.map(context => context.close())); }
+});
+
 // ENG-10: co-editing with shared storage, against the same relay as browser storage.
 test("two isolated browsers on one shared address type at opposite ends and at one position; every key lands once", async ({ page: a, browser, request, baseURL }) => {
   const id = randomUUID(), address = `/api/documents/${id}`;
@@ -695,7 +722,8 @@ test("two isolated browsers on one shared address type at opposite ends and at o
       await saved(page);
       await connected(page);
       if (page === a) {
-        await expect(a.getByRole("banner").locator("[data-connection]")).toHaveText(copy["collab.connected.alone"]);
+        await expect(sentence(a)).toHaveText(copy["collab.connected.alone"]);
+        await expect(mine(a)).toContainText(copy["collab.addName"]);
         await expect(a.getByRole("button", { name: copy["collab.copyLink"], exact: true })).toHaveAccessibleDescription(copy["collab.connected.inviteShared"]);
         await expect(a.getByTestId("presence")).toHaveText(copy["collab.connected.alone"]);
       }
@@ -721,26 +749,23 @@ test("two isolated browsers on one shared address type at opposite ends and at o
     expect(await Promise.all([text(a), text(b)])).toEqual([final, final]);
     const stored = await (await request.get(`${address}?history`)).json();
     expect(once(stored.markdown) && stored.markdown.replace(/[A-X]/g, "")).toBe("we utilize maps.\n\nother words.");
-    // Presence is exposed as in browser storage: each sees the other's caret, named apart.
+    // Presence is exposed as in browser storage: each sees the other's pen in the header and their caret in the text, named apart.
     const labels = await Promise.all([a, b].map(p => p.locator(".writer-caret").first().getAttribute("data-writer")));
+    expect([...labels].sort()).toEqual(["Guest (1)", "Guest (2)"]);
     for (const [i, page] of [a, b].entries()) {
       const joined = copy["collab.connected"].replace("{writers}", labels[i]!);
-      await expect(page.getByRole("banner").locator("[data-connection]")).toHaveText(joined);
-      await expect(page.getByTestId("presence")).toHaveText(joined);
+      await expect(pens(page).locator("bdi")).toHaveText(labels[i]!);
+      await expect(label(page)).toHaveText(labels[1 - i]!); // Each prints the other the way the other prints itself.
+      await expect(page.getByTestId("presence")).toContainText(joined);
     }
-    expect([...labels].sort()).toEqual(["Blue", "Green"]);
-    const line = (p: Page) => p.getByRole("banner").locator("[data-connection]");
-    const panel = (p: Page) => p.getByRole("dialog", { name: copy["collab.writers"] });
-    await line(a).getByRole("button").click();
-    await expect(panel(a).getByRole("button", { name: copy["collab.go"].replace("{writer}", labels[0]!) })).toBeFocused();
-    await a.keyboard.press("Tab"); await expect(panel(a).getByLabel(copy["collab.name"])).toBeFocused();
+    // A name set in the writer's own entry reaches the other header and caret, and its mark goes to the caret.
+    await mine(a).click();
+    await expect(slip(a).getByLabel(copy["collab.name"])).toBeFocused();
     await a.keyboard.type("Fern"); await a.keyboard.press("Enter"); await a.keyboard.press("ArrowLeft");
     await expect(editor(a)).toBeFocused();
     const joined = copy["collab.connected"].replace("{writers}", "Fern");
-    await expect(line(b).getByRole("button", { name: joined })).toBeVisible(); await expect(b.getByTestId("presence")).toContainText(joined);
-    await line(b).getByRole("button").click();
-    await expect(panel(b).getByRole("button", { name: copy["collab.go"].replace("{writer}", "Fern") })).toBeFocused();
-    await b.keyboard.press("Enter"); await expect(editor(b).locator(".writer-flag[data-writer=Fern]")).toBeVisible();
+    await expect(pens(b).locator("bdi")).toHaveText("Fern"); await expect(b.getByTestId("presence")).toContainText(joined);
+    await pens(b).click(); await expect(editor(b).locator(".writer-flag[data-writer=Fern]")).toBeVisible();
     expect(await text(b)).toBe(final);
     await b.reload();
     await connected(b);

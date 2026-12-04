@@ -4,6 +4,7 @@ import * as Y from "yjs";
 import { bindManuscript } from "../../../src/adapters/inbound/editor/collaboration/binding";
 import { fromDisk, Manuscript } from "../../../src/adapters/inbound/editor/collaboration/manuscript";
 import { joinRoom, type Connection } from "../../../src/adapters/inbound/editor/collaboration/room";
+import { inks, roster } from "../../../src/adapters/inbound/editor/collaboration/writers";
 import { seedRecord } from "../../../src/adapters/inbound/editor/collaboration/seed";
 import { makeInMemoryRepository } from "../../../src/adapters/outbound/document/in-memory";
 import { makeInMemoryHub } from "../../../src/adapters/outbound/collaboration/in-memory";
@@ -99,7 +100,22 @@ test("a guest with no copy waits without writing, then mounts a fresh editor on 
   expect(guest.copy!.lineage).toBe(holder.copy!.lineage);
   append(guest.copy!, "!" );
   await until(() => expect(holder.copy!.snapshot().markdown).toBe("First writer!"));
-  await until(() => expect(new Set([...guest.awareness!.getStates().values()].map(value => value.user.name))).toEqual(new Set(["Blue", "Green"])));
+  // Neither writer has chosen a name, so none is published: each browser prints the guest placeholder, and the inks differ.
+  await until(() => expect(new Set([...guest.awareness!.getStates().values()].map(value => `${value.user.name}|${value.user.color}`))).toEqual(new Set([`|${inks.blue}`, `|${inks.green}`])));
+  expect(roster(guest.awareness!).map(writer => writer.label)).toEqual(["Guest (1)", "Guest (2)"]);
+});
+
+test("a writer who rejoins is shown again before they next move: the others dropped them on left and ignore a repeated clock", async () => {
+  const relay = hub(), a = Manuscript.seed("Both"), watcher = visitor(relay, memory(), a);
+  const mover = bindManuscript(Manuscript.read(a.snapshot().sync)); cleanups.push(mover.destroy);
+  const join = () => joinRoom(relay.transport, id, mover, null, async () => { throw Error("one history"); }, () => {});
+  const shown = () => watcher.awareness!.getStates().has(mover.awareness.clientID);
+  let stop = join(); cleanups.push(() => stop());
+  await until(() => expect(shown()).toBe(true));
+  stop(); // This writer's page lets go of its stream: hidden with the browser's limit reached, or a dropped connection.
+  await until(() => expect(shown()).toBe(false)); // The relay said left.
+  stop = join(); // It comes back and is idle.
+  await until(() => expect(shown()).toBe(true));
 });
 
 test("while a caret is in flight the peer still edits, then sees only the latest pending caret", async () => {

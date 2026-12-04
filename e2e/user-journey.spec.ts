@@ -1865,7 +1865,7 @@ test("Stage 13: finding and making documents", async ({ page, context, browser }
 });
 
 test("Stage 14: writing together", async ({ page, context, browser }) => {
-  // Each browser is named Blue or Green automatically; the walk fixes which is which so that its sentences are exact.
+  // Each browser is given Blue or Green as its ink; the walk fixes which is which so that the colours it checks are exact.
   await context.addInitScript(() => localStorage.setItem("chiri:writer", "Blue"));
   // Chromium's offline mode leaves an open event stream alone: J14.6 ends it as a stopped server does, with its error event.
   await context.addInitScript(() => {
@@ -1879,11 +1879,16 @@ test("Stage 14: writing together", async ({ page, context, browser }) => {
   const editor = await open(page), header = page.getByRole("banner"), line = header.locator("[data-connection]"), heard = page.getByTestId("presence");
   const link = header.getByRole("button", { name: "Copy link", exact: true });
   const linkFeedback = header.locator('[aria-live="polite"][aria-atomic="true"]');
+  // Each writer's entry and the other writers' marks, as the roster of the header holds them.
+  const roster = (where: Page) => where.getByRole("banner").getByRole("list", { name: "Writers here" });
+  const mine = (where: Page) => roster(where).locator("li[data-own] > button"), pens = (where: Page) => roster(where).locator("li[data-other]:not([data-overflow]) > button");
   let address = "";
   await step("J14.1", async () => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await expect(editor).toHaveAttribute("data-collab", "connected");
-    await expect(line).toHaveText("Only you here.");
+    await expect(mine(page)).toContainText("You as Guest");
+    await expect(mine(page)).toContainText("Add your name");
+    await expect(line.locator("[data-alone]")).toHaveText("Just you so far.");
     await expect(link).toHaveAccessibleDescription(invite);
     await expect(header.locator("[data-save]")).toHaveText("Saved");
     await expect(line.locator("[data-save]")).toHaveCount(0);
@@ -1903,6 +1908,14 @@ test("Stage 14: writing together", async ({ page, context, browser }) => {
     });
     await page.keyboard.press("Enter");
     await expect(linkFeedback.filter({ hasText: "Couldn't copy the link. Copy it from the address bar." })).toBeVisible();
+    // The entry invites a name in place; the first key goes into its field.
+    await mine(page).click();
+    const field = page.getByRole("dialog", { name: "Your name" }).getByLabel("Your name");
+    await expect(field).toBeFocused();
+    await expect(page.getByRole("dialog", { name: "Your name" })).toContainText("Everyone here sees it. This browser keeps it.");
+    await page.keyboard.type("Ana");
+    await page.getByRole("button", { name: "Set name" }).click();
+    await expect(mine(page)).toHaveText("You as Ana");
   });
   const guest = await browser.newContext();
   try {
@@ -1912,21 +1925,25 @@ test("Stage 14: writing together", async ({ page, context, browser }) => {
       await other.goto(address);
       await expect(theirs).toHaveAttribute("data-collab", "connected");
       await expect(seed(theirs)).toHaveText(seedShelf);
-      await expect(line).toHaveText("Editing with Green.");
+      await expect(pens(page)).toHaveCount(1);
+      await expect(pens(page).locator("bdi")).toHaveText("Guest");
+      await expect(pens(page)).toHaveAttribute("data-tone", "green");
+      await expect(mine(other)).toContainText("You as Guest");
+      await expect(pens(other).locator("bdi")).toHaveText("Ana");
       await expect(link).toHaveCount(0);
-      await expect(line.getByRole("button")).toBeFocused();
-      await expect(other.getByRole("banner").locator("[data-connection]")).toHaveText("Editing with Blue.");
-      await expect(heard).toHaveText("Editing with Green.");
+      await expect(mine(page)).toBeFocused();
+      await expect(heard).toHaveText("Guest joined. Editing with Guest.");
+      await expect(other.getByTestId("presence")).toHaveText("Editing with Ana.");
     });
     const mark = editor.locator(".writer-caret");
     await step("J14.3", async () => {
       await caret(seed(theirs));
       for (let i = 0; i < 6; i++) await other.keyboard.press("Shift+ArrowRight");
       await expect(editor.locator(".writer-selection")).toHaveText("We are");
-      await expect(mark).toHaveAttribute("data-writer", "Green");
+      await expect(mark).toHaveAttribute("data-writer", "Guest");
       const label = mark.locator(".writer-flag");
       await expect(label).toBeVisible();
-      expect(await label.evaluate(el => [getComputedStyle(el, "::after").content, el.getBoundingClientRect().bottom - el.parentElement!.getBoundingClientRect().top])).toEqual(['"Green"', 0]);
+      expect(await label.evaluate(el => [getComputedStyle(el, "::after").content, el.getBoundingClientRect().bottom - el.parentElement!.getBoundingClientRect().top])).toEqual(['"Guest"', 0]);
       await other.keyboard.press("ArrowRight");
       for (const key of " too") {
         await other.keyboard.type(key);
@@ -1946,25 +1963,32 @@ test("Stage 14: writing together", async ({ page, context, browser }) => {
       await page.keyboard.press("ControlOrMeta+a");
       const words = await copied(editor);
       expect(words).toContain("We are too able to make use of the seed shelf");
-      expect(words).not.toContain("Green");
-      expect(await editor.ariaSnapshot()).not.toContain("Green");
-      await other.getByRole("button", { name: "Editing with Blue." }).click();
-      const roster = other.getByRole("dialog", { name: "Writers here" });
-      await roster.getByLabel("Your name in this browser").click(); await other.keyboard.type("Mina");
-      await roster.getByRole("button", { name: "Set name" }).click(); await other.keyboard.press("ArrowRight");
-      await expect(line).toHaveText("Editing with Mina.");
+      expect(words).not.toContain("Guest");
+      expect(await editor.ariaSnapshot()).not.toContain("Guest");
+      await mine(other).click();
+      await expect(other.getByRole("dialog", { name: "Your name" }).getByLabel("Your name")).toBeFocused();
+      await other.keyboard.type("Mina");
+      await other.getByRole("button", { name: "Set name" }).click(); await other.keyboard.press("ArrowRight");
+      await expect(mine(other)).toHaveText("You as Mina");
+      await expect(pens(page).locator("bdi")).toHaveText("Mina");
+      await expect(heard).toHaveText("Guest is now Mina. Editing with Mina.");
+      await expect(mark).toHaveAttribute("data-writer", "Mina");
       const selection = () => editor.evaluate(el => { const { from, to } = (el as TiptapEditorHTMLElement).editor!.state.selection; return [from, to]; });
       const own = await selection();
-      await line.getByRole("button").click();
-      await page.getByRole("button", { name: "Go to Mina" }).click();
+      await pens(page).click();
       await expect(mark).toBeInViewport(); expect(await selection()).toEqual(own);
       await page.keyboard.press("ArrowLeft"); await expect(editor).toBeFocused();
+      await expect(pens(page)).toHaveAttribute("aria-label", "Go to Mina");
+      // A writer who has left the text has no caret to go to, and the mark says so.
+      await other.getByRole("button", { name: "Theme" }).click(); await other.keyboard.press("Escape");
+      await expect(pens(page)).toHaveAttribute("aria-label", "Mina — no caret in the text");
+      await expect(mine(page)).toHaveAttribute("title", "Change your name");
     });
     await step("J14.5", async () => {
       await guest.close();
-      await expect(line).toHaveText("Only you here.");
+      await expect(line.locator("[data-alone]")).toHaveText("Just you so far.");
       await expect(link).toHaveAccessibleDescription(invite);
-      await expect(heard).toHaveText("Mina left. Only you here.");
+      await expect(heard).toHaveText("Mina left. Just you so far.");
       await expect(mark).toHaveCount(0);
       await expect(editor.locator(".writer-selection")).toHaveCount(0);
     });
@@ -1973,6 +1997,7 @@ test("Stage 14: writing together", async ({ page, context, browser }) => {
     await context.setOffline(true);
     await page.evaluate(() => { for (const stream of (window as unknown as { streams: EventSource[] }).streams) stream.dispatchEvent(new Event("error")); });
     await expect(line).toHaveText("Reconnecting. Keep writing. We'll try to send your saved edits.");
+    await expect(roster(page)).toHaveCount(0); // While the connection is down nobody is shown as here.
     await expect(line).toHaveText("Offline. Keep writing. We'll try to send your saved edits when you reconnect.", { timeout: 10_000 });
     await expect(line).toHaveCSS("font-weight", "550");
     await caretAtEnd(editor.getByRole("listitem").last());
@@ -1980,7 +2005,7 @@ test("Stage 14: writing together", async ({ page, context, browser }) => {
     await expect(editor.getByRole("listitem").last()).toHaveText(`${items[1]} Kept.`);
     await expect(header.locator("[data-save]")).toHaveText("Saved");
     await context.setOffline(false);
-    await expect(line).toHaveText("Only you here.", { timeout: 20_000 });
+    await expect(line.locator("[data-alone]")).toHaveText("Just you so far.", { timeout: 20_000 });
     await expect(link).toHaveAccessibleDescription(invite);
   });
 });

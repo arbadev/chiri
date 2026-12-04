@@ -62,7 +62,10 @@ export function joinRoom(transport: typeof CollaborationTransport.Service, id: D
     await send(held ? { _tag: "update", lineage, update: bytes } : { _tag: "start", lineage, state: bytes });
     if (connected && !replacing && !scope.signal.aborted) {
       clearTimeout(timer); timer = undefined; offline = false; backoff = 250;
-      state("connected"); presence();
+      state("connected");
+      // When this stream closed the relay forgot this writer and the others dropped it on `left`, but each keeps its last
+      // clock and ignores an announcement that repeats it. Renew it, so a writer who rejoins is shown before they next move.
+      binding.awareness.setLocalState(binding.awareness.getLocalState());
     }
   }
   const update = (update: Uint8Array, origin: unknown) => {

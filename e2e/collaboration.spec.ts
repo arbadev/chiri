@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { TiptapEditorHTMLElement } from "@tiptap/react";
 import { copy } from "../src/adapters/inbound/editor/copy";
 import { seedRecord } from "../src/adapters/inbound/editor/collaboration/seed";
-import { ask, asked, connected, editor, enter, marks, original, pair, seed, steadily, storedPassageWins } from "./collaboration-helpers";
+import { ask, asked, connected, editor, enter, marks, original, pair, pens, seed, steadily, storedPassageWins } from "./collaboration-helpers";
 
 test.use({ channel: "chromium", launchOptions: { args: ["--remote-debugging-port=0", "--enable-automation"] } });
 const text = (page: Page) => editor(page).evaluate(el => (el as TiptapEditorHTMLElement).editor!.state.doc.textContent);
@@ -500,6 +500,9 @@ test("twenty real keys behind a slow edit acknowledgement send just one followin
 test("the same writer rejoins and exchanges new keys before an old edit acknowledgement arrives", async ({ page: a, browser, baseURL }) => {
   const guest = await browser.newContext(), release = Promise.withResolvers<void>();
   try {
+    // DSN-8: a hidden page keeps its stream while its browser holds at most four. Here four other pages' streams are held
+    // already (their locks), so hiding gives this stream up, as it always did.
+    await a.addInitScript(() => { for (let i = 0; i < 4; i++) void navigator.locks.request(`chiri:stream:other-${i}`, () => new Promise(() => {})); });
     const { b } = await pair(a, guest, baseURL);
     let held = false;
     await a.route("**/api/collaboration/**", async route => {
@@ -523,7 +526,7 @@ test("a rejoining writer no longer sees a peer who left in their absence", async
   try {
     const { b } = await pair(a, guest, baseURL);
     await b.keyboard.press("ArrowRight");
-    const peer = a.getByRole("banner").locator("[data-connection] .writer-name");
+    const peer = pens(a); // The other writer's mark in the roster.
     await expect(peer).toHaveCount(1);
     await a.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
     await expect(editor(a)).toHaveAttribute("data-collab", "reconnecting");

@@ -6,7 +6,10 @@ export const inks = { blue: "#28669d", green: "#386b49", plum: "#785085", ochre:
 export type Tone = keyof typeof inks;
 export const tones = Object.keys(inks) as Tone[];
 export const toneOf = (color: unknown) => tones.find(tone => inks[tone] === color) ?? "blue";
-export const automatic = (tone: Tone) => copy[`collab.writer.${tone}`];
+// An ink's name lets this browser remember its colour. Nobody else is shown it: a writer with no name is a guest.
+export const inkName = (tone: Tone) => copy[`collab.writer.${tone}`];
+// What is shown of a writer who has set no name.
+export const guest = copy["collab.guest"];
 export const nameKey = "chiri:writer-name";
 export function cleanName(value: unknown) {
   if (typeof value !== "string") return "";
@@ -18,13 +21,15 @@ export function cleanName(value: unknown) {
   }
   return name.trimEnd();
 }
-type Writer = { id: number; name: string; tone: Tone; label: string };
+export type Writer = { id: number; name: string; tone: Tone; label: string; named: boolean };
+// Everyone in the room, this writer too, by the label each browser prints and the caret flags carry: a name, or the guest
+// placeholder, numbered when it is not alone. Writers who chose a name come first.
 export function roster(awareness: Awareness): Writer[] {
   const list: Writer[] = [];
   for (const [id, { user }] of awareness.getStates()) {
     if (!user) continue;
-    const tone = toneOf(user.color), name = cleanName(user.name) || automatic(tone);
-    list.push({ id, name, tone, label: name });
+    const given = cleanName(user.name), name = given || guest;
+    list.push({ id, name, tone: toneOf(user.color), label: name, named: given !== "" });
   }
   list.sort((a, b) => a.name === b.name ? a.id - b.id : a.name < b.name ? -1 : 1);
   const reserved = new Set(list.map(p => p.name));
@@ -37,5 +42,15 @@ export function roster(awareness: Awareness): Writer[] {
     }
     i = end;
   }
-  return list;
+  return list.sort((a, b) => Number(b.named) - Number(a.named));
+}
+
+/**
+ * How many of the writers, each `widths[i]` wide with `gap` between, fit in `room`, leaving space for one `more` control
+ * (the "+N") whenever some are left out.
+ */
+export function fits(widths: readonly number[], room: number, gap: number, more: number) {
+  const needs = (shown: number) => widths.slice(0, shown).reduce((sum, width) => sum + width, 0) + gap * Math.max(0, shown - 1) + (shown < widths.length ? gap + more : 0);
+  for (let shown = widths.length; shown > 0; shown--) if (needs(shown) <= room) return shown;
+  return 0;
 }

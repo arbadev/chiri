@@ -7,7 +7,7 @@ import { getRelativeSelection, yCursorPluginKey, ySyncPluginKey, yUndoPluginKey 
 import { Awareness } from "y-protocols/awareness";
 import * as Y from "yjs";
 import { fromDisk, Manuscript, received } from "./manuscript";
-import { automatic, cleanName, inks, nameKey, toneOf, tones } from "./writers";
+import { cleanName, guest, inkName, inks, nameKey, toneOf, tones } from "./writers";
 
 const flagTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
 export function showFlag(caret: HTMLElement) {
@@ -34,15 +34,20 @@ function pendingSelection(view: EditorView) {
 
 export function bindManuscript(copy: Manuscript, remember = true) {
   const awareness = new Awareness(copy.doc);
+  // The relay says who is connected (`left` when a stream closes, the snapshot on rejoin). A hidden window renews its
+  // presence late, so y-protocols' 30 s timeout must not remove a peer: every remote state stays until the relay says otherwise.
+  // shortcut: a writer whose network dies without closing the connection stays listed until the relay notices the dead stream.
+  awareness.on("update", () => { for (const [id, meta] of awareness.meta) if (id !== awareness.clientID) meta.lastUpdated = Infinity; });
   let tone = tones[copy.doc.clientID % 2]!, preferred = "";
   try {
     const saved = localStorage.getItem("chiri:writer");
-    tone = tones.find(key => automatic(key) === saved) ?? tone;
+    tone = tones.find(key => inkName(key) === saved) ?? tone;
     preferred = cleanName(localStorage.getItem(nameKey));
   } catch { /* Storage may be denied. */ }
   let confirming = false, peerPresence = false;
   awareness.on("change", (_change: unknown, origin: unknown) => { if (origin !== "local") peerPresence = true; });
-  const identity = () => ({ name: preferred || automatic(tone), color: inks[tone] });
+  // A writer with no name publishes none: every browser then prints the guest placeholder, and the ink tells guests apart.
+  const identity = () => ({ name: preferred, color: inks[tone] });
   const user = identity();
   const publish = () => {
     const next = identity(), current = awareness.getLocalState()?.user;
@@ -50,13 +55,12 @@ export function bindManuscript(copy: Manuscript, remember = true) {
     Object.assign(user, next);
   };
   const rememberTone = () => {
-    try { if (remember && localStorage.getItem("chiri:writer") !== automatic(tone)) localStorage.setItem("chiri:writer", automatic(tone)); } catch { /* Memory-only browser. */ }
+    try { if (remember && localStorage.getItem("chiri:writer") !== inkName(tone)) localStorage.setItem("chiri:writer", inkName(tone)); } catch { /* Memory-only browser. */ }
   };
   rememberTone();
   return {
     copy, awareness,
     get preferredName() { return preferred; },
-    get automaticName() { return automatic(tone); },
     rename(value: string) {
       preferred = cleanName(value);
       try { if (preferred) localStorage.setItem(nameKey, preferred); else localStorage.removeItem(nameKey); } catch { /* This visit only. */ }
@@ -84,13 +88,13 @@ export function bindManuscript(copy: Manuscript, remember = true) {
           flag.className = "writer-flag";
           // An out-of-flow child in the last noneditable widget makes Chromium insert a real <br> on replacement.
           flag.style.cssText = "position:relative;display:inline-block;inset:auto auto auto -1px;vertical-align:text-top;transform:translateY(-100%)";
-          flag.dataset.writer = caret.dataset.writer = cleanName(writer.name) || automatic(tone);
+          flag.dataset.writer = caret.dataset.writer = cleanName(writer.name) || guest;
           caret.append(flag);
           showFlag(caret);
           return caret;
         },
         // An element of its own: merged onto a suggestion's del or mark, its tint would replace their wash.
-        selectionRender: writer => ({ nodeName: "span", class: "writer-selection", "data-writer": cleanName(writer.name) || automatic(toneOf(writer.color)), "data-tone": toneOf(writer.color) }),
+        selectionRender: writer => ({ nodeName: "span", class: "writer-selection", "data-writer": cleanName(writer.name) || guest, "data-tone": toneOf(writer.color) }),
       }),
       Extension.create({ name: "peerSelection",
         addProseMirrorPlugins() {

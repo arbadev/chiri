@@ -36,7 +36,8 @@ function harness() {
     }
     close() { this.abort.abort(); }
   }
-  vi.stubGlobal("document", page); vi.stubGlobal("window", page); vi.stubGlobal("EventSource", Source);
+  // No Web Locks: a hidden page closes its stream, as it did before pages counted each other. `crowd()` below adds them.
+  vi.stubGlobal("document", page); vi.stubGlobal("window", page); vi.stubGlobal("EventSource", Source); vi.stubGlobal("navigator", {});
   vi.stubGlobal("fetch", (path: string, init: RequestInit) => {
     const url = new URL(path, "http://relay.test").href, request = new Request(url, init);
     if (request.method === "POST") { posts.push(init); return relay.post(request, address(url)); }
@@ -49,9 +50,133 @@ function harness() {
     hidden: (value: boolean) => { page.hidden = value; page.dispatchEvent(new Event("visibilitychange")); },
   };
 }
+// One browser profile's Web Locks and BroadcastChannel. `others` are streams other pages hold; `tell` is another page's
+// message that it opened one past the cap; `heard` collects the messages this page's streams send.
+function crowd() {
+  const held = new Set<string>(), channels = new Set<Channel>(), heard: unknown[] = [], state = { queries: 0 };
+  class Channel extends EventTarget {
+    constructor(readonly name: string) { super(); channels.add(this); }
+    postMessage(data: unknown) { for (const other of channels) if (other !== this) queueMicrotask(() => other.dispatchEvent(new MessageEvent("message", { data }))); }
+    close() { channels.delete(this); }
+  }
+  const locks = {
+    request: (name: string, callback: () => Promise<void>) => { held.add(name); return Promise.resolve().then(callback).finally(() => held.delete(name)); },
+    query: async () => { state.queries++; return { held: [...held].map(name => ({ name, mode: "exclusive" })), pending: [] }; },
+  };
+  vi.stubGlobal("navigator", { locks }); vi.stubGlobal("BroadcastChannel", Channel);
+  const listener = new Channel("chiri:streams");
+  listener.addEventListener("message", event => heard.push((event as MessageEvent).data));
+  return {
+    locks, heard, held: () => [...held].filter(name => name.startsWith("chiri:stream:") && !name.includes("other")).length,
+    others: (count: number) => {
+      for (const name of [...held]) if (name.includes("other")) held.delete(name); // Only the other pages' streams; this page's own stay.
+      for (let i = 0; i < count; i++) held.add(`chiri:stream:other-${i}`);
+    },
+    tell: () => listener.postMessage(0),
+    // The count query behind a hide has answered, and what it decided has run.
+    decided: async (before: number) => { await vi.waitFor(() => expect(state.queries).toBeGreaterThan(before)); await new Promise(resolve => setTimeout(resolve, 0)); },
+    queries: () => state.queries,
+  };
+}
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 collaborationTransportContract("HTTP relay + SSE", harness);
 const lineage = Lineage.make("shared");
+
+// DSN-8: a hidden page keeps its stream while its browser holds at most four for the origin, and yields by message.
+collaborationTest("a hidden page keeps its stream with four in the browser; its edits and the other writer's still flow, and shown again nothing reconnects or joins twice", Effect.gen(function* () {
+  const h = harness(), profile = crowd(), aDoc = yield* makeTestDoc, bDoc = yield* makeTestDoc;
+  const a = yield* openTestWriter(h.transport, aDoc), b = yield* openTestWriter(h.transport, bDoc);
+  yield* a.receive("joined"); yield* b.receive("joined");
+  yield* a.channel.send({ _tag: "start", lineage, state: Y.encodeStateAsUpdate(aDoc) });
+  yield* Effect.promise(() => vi.waitFor(() => expect(profile.held()).toBe(2)));
+  profile.others(2); // Two writers here, two pages elsewhere: four.
+  const before = profile.queries();
+  h.hidden(true);
+  yield* Effect.promise(() => profile.decided(before));
+  expect(h.streams.map(stream => stream.abort.signal.aborted)).toEqual([false, false]);
+  const edit = (text: string) => {
+    const was = Y.encodeStateVector(bDoc);
+    bDoc.getText().insert(0, text);
+    return Effect.runPromise(b.channel.send({ _tag: "update", lineage, update: Y.encodeStateAsUpdate(bDoc, was) }));
+  };
+  yield* Effect.promise(() => edit("while hidden"));
+  expect((yield* a.receive("update"))._tag).toBe("update");
+  h.hidden(false);
+  yield* Effect.promise(() => edit("shown"));
+  expect((yield* a.receive("update"))._tag).toBe("update"); // Next in line: no reconnecting, no second joined.
+  expect(h.streams).toHaveLength(2);
+}));
+
+collaborationTest("a hidden page gives its stream up when its browser holds more than four, and rejoins when shown", Effect.gen(function* () {
+  const h = harness(), profile = crowd(), doc = yield* makeTestDoc, writer = yield* openTestWriter(h.transport, doc);
+  yield* writer.receive("joined");
+  yield* Effect.promise(() => vi.waitFor(() => expect(profile.held()).toBe(1)));
+  profile.others(4); // Four elsewhere and this one: five.
+  const before = profile.queries();
+  h.hidden(true);
+  yield* Effect.promise(() => profile.decided(before));
+  expect(h.streams[0]?.abort.signal.aborted).toBe(true);
+  yield* writer.receive("reconnecting");
+  h.hidden(false);
+  expect((yield* writer.receive("joined")).held).toBeNull();
+  expect(h.streams).toHaveLength(2);
+}));
+
+collaborationTest("a hidden page yields at once when a later page opens a stream past the cap; a visible page does not", Effect.gen(function* () {
+  const h = harness(), profile = crowd(), doc = yield* makeTestDoc, writer = yield* openTestWriter(h.transport, doc);
+  yield* writer.receive("joined");
+  yield* Effect.promise(() => vi.waitFor(() => expect(profile.held()).toBe(1)));
+  profile.others(2);
+  profile.tell(); // Visible: nothing to give up.
+  yield* Effect.promise(() => new Promise(resolve => setTimeout(resolve, 5)));
+  expect(h.streams[0]?.abort.signal.aborted).toBe(false);
+  const before = profile.queries();
+  h.hidden(true);
+  yield* Effect.promise(() => profile.decided(before));
+  expect(h.streams[0]?.abort.signal.aborted).toBe(false); // Three in all: kept.
+  profile.others(4); profile.tell(); // Another page opened a stream: five in all. No timer runs here.
+  yield* Effect.promise(() => vi.waitFor(() => expect(h.streams[0]?.abort.signal.aborted).toBe(true)));
+  yield* writer.receive("reconnecting");
+}));
+
+collaborationTest("the page that opens a stream past the cap says so; one that stays within it does not", Effect.gen(function* () {
+  const h = harness(), profile = crowd();
+  profile.others(3);
+  const doc = yield* makeTestDoc, within = yield* openTestWriter(h.transport, doc);
+  yield* within.receive("joined");
+  yield* Effect.promise(() => vi.waitFor(() => expect(profile.held()).toBe(1)));
+  yield* Effect.promise(() => new Promise(resolve => setTimeout(resolve, 5)));
+  expect(profile.heard).toEqual([]);
+  yield* within.close;
+  profile.others(4);
+  const past = yield* openTestWriter(h.transport, yield* makeTestDoc);
+  yield* past.receive("joined");
+  yield* Effect.promise(() => vi.waitFor(() => expect(profile.heard).toEqual([0])));
+}));
+
+collaborationTest("leaving the page closes a counted stream and releases its lock", Effect.gen(function* () {
+  const h = harness(), profile = crowd(), doc = yield* makeTestDoc, writer = yield* openTestWriter(h.transport, doc);
+  yield* writer.receive("joined");
+  yield* Effect.promise(() => vi.waitFor(() => expect(profile.held()).toBe(1)));
+  window.dispatchEvent(new Event("pagehide"));
+  expect(h.streams[0]?.abort.signal.aborted).toBe(true);
+  yield* Effect.promise(() => vi.waitFor(() => expect(profile.held()).toBe(0)));
+}));
+
+// Without a usable count a hidden page never holds a stream on a guess: it closes it, as it did before.
+for (const [broken, setup] of [
+  ["a refused lock", (world: ReturnType<typeof crowd>) => { world.locks.request = () => Promise.reject(new DOMException("denied", "SecurityError")); }],
+  ["no BroadcastChannel", () => { vi.stubGlobal("BroadcastChannel", undefined); }],
+  ["a count that fails", (world: ReturnType<typeof crowd>) => { world.locks.query = () => Promise.reject(new Error("gone")); }],
+] as const) collaborationTest(`hiding closes the stream as before with ${broken}`, Effect.gen(function* () {
+  const h = harness(), world = crowd(), doc = yield* makeTestDoc;
+  setup(world);
+  const writer = yield* openTestWriter(h.transport, doc);
+  yield* writer.receive("joined");
+  yield* Effect.promise(() => new Promise(resolve => setTimeout(resolve, 5))); // A granted lock would be counted by now.
+  h.hidden(true);
+  yield* Effect.promise(() => vi.waitFor(() => expect(h.streams[0]?.abort.signal.aborted).toBe(true)));
+}));
 
 collaborationTest("a burst is one POST after 30 ms; the last batch flushes on hide and show rejoins", Effect.gen(function* () {
   const h = harness(), doc = yield* makeTestDoc, writer = yield* openTestWriter(h.transport, doc);

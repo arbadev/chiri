@@ -659,7 +659,7 @@ function DocumentView({
       </span>
       <div className={styles.tools}><ThemeMenu /></div>
       {/* Back or Forward can change the URL while this manuscript stays to finish saving. Never invite with that next URL. */}
-      {live && !missing && (shown === "connected" && binding && editor ? <WritersMenu binding={binding} editor={editor} peers={presence.peers}
+      {live && !missing && (shown === "connected" && binding && editor ? <WritersMenu binding={binding} editor={editor} self={presence.self} peers={presence.peers}
         invite={at === urlAddress ? at : null} shared={shared} cancelCaretReveal={suggestions.flow?.cancelCaretReveal} />
         : <p className={styles.connection} data-connection={shown ?? ""}>{said}</p>)}
       {suggestions.notice === "ask.nothingToEdit" &&

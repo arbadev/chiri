@@ -377,7 +377,7 @@ for (const width of [360, 1280]) {
     await expect(paper).toBeFocused();
     await expect(paper).toBeChecked();
     await page.evaluate(() => window.addEventListener("blur", () => { document.body.dataset.leftPage = "true"; }, { once: true }));
-    const writers = page.locator("header [data-connection=connected] button");
+    const writers = page.locator("header [data-connection=connected] li[data-own] > button"); // This writer's own entry opens the roster's first stop.
     await expect(writers).toBeVisible(); // Saving can finish before the room has connected.
     await page.keyboard.press("Tab");
     await expect(writers).toBeFocused(); await expect(paper).toBeHidden();
